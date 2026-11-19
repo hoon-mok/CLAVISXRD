@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="data:," />
+    <title>CLAVISXRD</title>
+  </head>
+  <body>
+    <header class="top">
+      <h1>CLAVISXRD <span class="sub">hydrate PXRD overlay</span></h1>
+      <p class="privacy">Your file is read in this browser only; nothing is uploaded.</p>
+    </header>
+    <main class="layout">
+      <aside class="controls" aria-label="Controls">
+        <section>
+          <h2>Experimental pattern</h2>
+          <label class="file">
+            <input id="file" type="file" accept=".xy,.xye,.dat,.txt,.csv" />
+            <span>Choose or drop a .xy / .xye / .dat file</span>
+          </label>
+          <p id="file-info" class="muted">No file loaded.</p>
+        </section>
+        <section>
+          <h2>Wavelength</h2>
+          <select id="preset" aria-label="Wavelength preset">
+            <option value="cuka1">Cu Kα1 (1.540598 Å)</option>
+            <option value="cuka12">Cu Kα1 + Kα2</option>
+            <option value="custom">Custom λ</option>
+          </select>
+          <label class="inline" id="custom-row" hidden>
+            λ (Å) <input id="custom" type="number" min="0.10001" max="4.99999" step="0.00001" value="0.65303" />
+          </label>
+        </section>
+        <section>
+          <h2>Axis</h2>
+          <div class="seg" role="radiogroup" aria-label="x axis">
+            <label><input type="radio" name="axis" value="tth" checked /> 2θ (°)</label>
+            <label><input type="radio" name="axis" value="q" /> Q (Å⁻¹)</label>
+          </div>
+        </section>
+        <section>
+          <h2>Zero shift <output id="zero-out">0.000°</output></h2>
+          <input id="zero" type="range" min="-0.5" max="0.5" step="0.001" value="0" aria-label="Zero shift" />
+        </section>
+        <section>
+          <h2>References</h2>
+          <div id="refs"></div>
+          <p class="muted note">
+            Calculated patterns are scaled to the experimental maximum for display only; no fitting is done.
+          </p>
+        </section>
+      </aside>
+      <section class="plot-area">
+        <div id="status" role="alert" hidden></div>
+        <div id="plot" role="img" aria-label="PXRD plot"></div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
