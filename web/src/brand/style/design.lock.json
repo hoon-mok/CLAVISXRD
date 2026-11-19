@@ -1,0 +1,138 @@
+{
+  "schema_id": "litfamily.design-lock/v1",
+  "style": "woojin-terminalcore",
+  "family": "landing",
+  "density": "rich",
+  "fonts": [
+    "Meslo LGS NF",
+    "Pretendard"
+  ],
+  "type": {
+    "scale_px": [
+      12,
+      13,
+      14,
+      16,
+      18,
+      20,
+      24,
+      30,
+      38,
+      48
+    ],
+    "display_px": {
+      "min": 40,
+      "max": 96
+    },
+    "moment_px": {
+      "max": 168
+    }
+  },
+  "radius_px": [
+    0
+  ],
+  "space_px": [
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    32,
+    40,
+    48,
+    64,
+    80,
+    96,
+    128
+  ],
+  "colors": {
+    "light": {
+      "canvas": "#e1e2e7",
+      "surface": "#eceef3",
+      "sunken": "#d0d5e3",
+      "ink": "#1f2335",
+      "ink-2": "#343b58",
+      "ink-3": "#4c5585",
+      "line": "#b6bdd3",
+      "line-strong": "#3760bf",
+      "control": "#5d6aa3",
+      "accent": "#2459c9",
+      "accent-hover": "#1b48a8",
+      "on-accent": "#ffffff",
+      "accent-wash": "#d5e1f7",
+      "accent-ink": "#1d4fb8",
+      "accent-2": "#3d6b1f",
+      "accent-2-ink": "#3a6420",
+      "accent-2-wash": "#dbe8cf",
+      "on-accent-2": "#ffffff",
+      "support": "#c9e3ec",
+      "support-ink": "#005f80",
+      "focus": "#2459c9",
+      "positive": "#3d6b1f",
+      "positive-wash": "#dbe8cf",
+      "warning": "#7a5200",
+      "warning-wash": "#efe2c8",
+      "negative": "#c0174a",
+      "negative-wash": "#f6d8e1",
+      "info": "#006a8e",
+      "info-wash": "#cfe6ee",
+      "chart-1": "#1f2335",
+      "chart-2": "#2459c9",
+      "chart-3": "#3d6b1f",
+      "chart-4": "#9854f1",
+      "chart-5": "#b15c00"
+    },
+    "dark": {
+      "canvas": "#16161e",
+      "surface": "#1a1b26",
+      "sunken": "#101018",
+      "ink": "#c0caf5",
+      "ink-2": "#a9b1d6",
+      "ink-3": "#8089b3",
+      "line": "#292e42",
+      "line-strong": "#3b4261",
+      "control": "#565f89",
+      "accent": "#7aa2f7",
+      "accent-hover": "#9bbaff",
+      "on-accent": "#16161e",
+      "accent-wash": "#1f2a4a",
+      "accent-ink": "#89b4fa",
+      "accent-2": "#9ece6a",
+      "accent-2-ink": "#a9dc76",
+      "accent-2-wash": "#1f2b1a",
+      "on-accent-2": "#16161e",
+      "support": "#1d2c3a",
+      "support-ink": "#7dcfff",
+      "focus": "#7dcfff",
+      "positive": "#9ece6a",
+      "positive-wash": "#1f2b1a",
+      "warning": "#e0af68",
+      "warning-wash": "#2e2618",
+      "negative": "#f7768e",
+      "negative-wash": "#3a1d27",
+      "info": "#7dcfff",
+      "info-wash": "#15283a",
+      "chart-1": "#c0caf5",
+      "chart-2": "#7aa2f7",
+      "chart-3": "#9ece6a",
+      "chart-4": "#bb9af7",
+      "chart-5": "#ff9e64"
+    }
+  },
+  "elevation": "flat",
+  "files": {
+    "tokens": "ui/tokens.css",
+    "components": "ui/components.css",
+    "script": "ui/ui.js"
+  },
+  "accent_art": "instrument",
+  "moment": {
+    "scale": "bold",
+    "kind": "interactive-object",
+    "note": "plotting grid that bends toward the pointer",
+    "place": null,
+    "selector": "[data-ui-moment]",
+    "above_fold": true
+  }
+}

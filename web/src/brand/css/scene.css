@@ -1,0 +1,52 @@
+/* Woojin Go · signature scene. Load after terminal.css. Markup and rules: references/signature-scene.md.
+   The default (no class) is the still layout used without JS and under reduced motion. scene.js adds .is-live
+   (pinned, scroll-driven), .is-loop (unpinned, tick-driven, for app screens) and .is-narrow (canvas < 700px). Tokens only: square dots, hairlines, no gradient, blur or glow. */
+
+.tc-scene { position: relative; border-top: var(--bw-rule) solid var(--c-ink); background: var(--c-canvas); }
+.tc-scene__pin { position: relative; display: grid; gap: var(--sp-24); padding-block: var(--sp-48); }
+.tc-scene__canvas { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100%; background: var(--c-canvas); }
+.tc-scene__still { display: block; width: 100%; height: auto; }
+.tc-scene__still + .tc-scene__canvas { display: none; }
+.tc-scene__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-8) var(--sp-24); font-family: var(--font-mono); font-size: var(--fs-xs); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--c-ink-3); }
+.tc-scene__stages { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-32); }
+.tc-scene__stages h2, .tc-scene__stages h3 { margin: 0; font-family: var(--font-display); font-weight: var(--fw-display); text-transform: var(--display-case); letter-spacing: var(--track-display); line-height: var(--lh-display); font-size: var(--fs-4xl); color: var(--c-ink); }
+.tc-scene__stages p { margin: var(--sp-12) 0 0; max-width: 46ch; color: var(--c-ink-2); }
+.tc-scene__readout { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tc-scene__readout strong { display: block; font-weight: var(--fw-text); font-size: var(--fs-4xl); line-height: 1; color: var(--c-ink); }
+.tc-scene__readout small { display: block; margin-top: var(--sp-8); font-size: var(--fs-xs); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--c-ink-3); }
+.tc-scene__steps { display: none; gap: var(--sp-8); align-items: center; margin-top: var(--sp-20); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--c-ink-3); }
+
+/* live: pinned for --tc-scene-length, one stage caption at a time, canvas fills the viewport.
+   The head sits below a sticky site bar: scene.js measures .ui-sitebar (or [data-tc-scene-bar]) into --tc-scene-bar;
+   set --tc-scene-top to place it yourself. */
+.tc-scene.is-live { height: var(--tc-scene-length, 300vh); }
+.tc-scene.is-live .tc-scene__pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; padding: 0; display: block; }
+.tc-scene.is-live .tc-scene__canvas { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; display: block; }
+.tc-scene.is-live .tc-scene__still { display: none; }
+.tc-scene.is-live .tc-scene__head { position: absolute; top: var(--tc-scene-top, calc(var(--tc-scene-bar, 72px) + var(--sp-24))); left: 0; right: 0; }
+.tc-scene.is-live .tc-scene__copy { position: absolute; left: 0; right: 0; bottom: var(--sp-64); display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-24); }
+.tc-scene.is-live .tc-scene__stages > li:not(.is-active) { display: none; }
+.tc-scene.is-live .tc-scene__steps { display: flex; }
+.tc-scene.is-live .tc-scene__readout { text-align: right; }
+.tc-scene__copy > *, .tc-scene__head > * { min-width: 0; }
+.tc-scene.is-live .tc-scene__head, .tc-scene.is-live .tc-scene__copy { z-index: 1; }  /* above the canvas that follows them */
+
+/* phones (scroll drive): drawing on top, one caption at a time below it, readout on one line. */
+@media (max-width: 699px) {
+  .tc-scene.is-live .tc-scene__copy { display: block; bottom: var(--sp-24); }
+  .tc-scene.is-live .tc-scene__stages h2, .tc-scene.is-live .tc-scene__stages h3 { font-size: var(--fs-2xl); }
+  .tc-scene.is-live .tc-scene__stages p { margin-top: var(--sp-8); }
+  .tc-scene.is-live .tc-scene__steps { margin-top: var(--sp-12); }
+  .tc-scene.is-live .tc-scene__readout { display: flex; align-items: baseline; gap: var(--sp-12); margin-top: var(--sp-8); text-align: left; }
+  .tc-scene.is-live .tc-scene__readout strong { font-size: var(--fs-2xl); }
+  .tc-scene.is-live .tc-scene__readout small { margin: 0; }
+}
+
+/* loop drive (app screens): no pin, the scene keeps its box; one caption at a time beside or under it. */
+.tc-scene.is-loop { height: auto; }
+.tc-scene.is-loop .tc-scene__pin { position: relative; height: auto; overflow: visible; display: grid; gap: var(--sp-16); padding-block: var(--sp-24); }
+.tc-scene.is-loop .tc-scene__canvas { position: static; aspect-ratio: var(--tc-scene-aspect, 16 / 9); height: auto; }
+.tc-scene.is-loop .tc-scene__head, .tc-scene.is-loop .tc-scene__copy { position: static; }
+.tc-scene.is-loop .tc-scene__copy { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--sp-16); }
+.tc-scene.is-loop .tc-scene__stages h2, .tc-scene.is-loop .tc-scene__stages h3 { font-size: var(--fs-2xl); }
+.tc-scene.is-loop .tc-scene__readout strong { font-size: var(--fs-2xl); }
