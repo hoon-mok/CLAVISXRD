@@ -1,3 +1,12 @@
 # Owner's GSAS-II runner, reference papers and third-party code (local only, 779 MB)
 2026-11-08_PXRD-GSAS-EXPANSION/
+# ClathRiet and PXRD reference zips from J. Mok (local only, 945 MB)
+REF_Mok-Clathriet/
 .DS_Store
+# Build outputs
+target/
+web/pkg/
+web/dist/
+node_modules/
+# Unpacked GSAS-II source used only to build the golden-data environment
+tools/golden/.gsas2-src/
