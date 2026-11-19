@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <link rel="icon" href="data:," />
     <title>CLAVISXRD</title>
@@ -24,6 +24,27 @@
             <span>Choose or drop a .xy / .xye / .dat file</span>
           </label>
           <p id="file-info" class="muted">No file loaded.</p>
+        </section>
+        <section>
+          <h2>MD structure (.gro)</h2>
+          <label class="file">
+            <input id="md-file" type="file" accept=".gro" />
+            <span>Choose or drop a GROMACS .gro frame</span>
+          </label>
+          <p id="md-info" class="muted">No structure loaded.</p>
+          <div id="md-controls" hidden>
+            <label class="inline">Frame <select id="md-frame" aria-label="MD frame"></select></label>
+            <label class="inline check"><input id="md-h" type="checkbox" checked /> Include hydrogens</label>
+            <label class="inline">
+              Uiso (Å²) <input id="md-uiso" type="number" min="0" max="0.1" step="0.001" value="0" />
+            </label>
+            <div class="ref-body md-lattice">
+              <input id="md-scale" type="range" min="0.97" max="1.03" step="0.0001" value="1" aria-label="MD lattice scale" />
+              <div class="ref-cell"><span id="md-cell"></span><span id="md-scale-out">×1.0000</span></div>
+            </div>
+            <p id="md-busy" class="muted" hidden>Computing…</p>
+            <button id="md-clear" type="button">Remove structure</button>
+          </div>
         </section>
         <section>
           <h2>Wavelength</h2>

@@ -2,7 +2,10 @@
 import { describe, expect, it } from "vitest";
 import {
   arrayMax,
+  buildMdRequest,
   buildRequest,
+  clampUiso,
+  strongTicks,
   CU_KA1,
   DEFAULT_RANGE,
   displayScale,
@@ -50,6 +53,31 @@ describe("controls → simulate request", () => {
     expect(r.min).toBe(10);
     expect(r.max).toBeCloseTo(12.5, 12);
     expect(r.step).toBeCloseTo(0.025, 12);
+  });
+});
+
+describe("controls → simulate_md request", () => {
+  it("adds the hydrogen switch and a clamped Uiso to the reference request", () => {
+    const r = buildMdRequest("cuka12", NaN, DEFAULT_RANGE, 1.004, 0.1, false, 0.02);
+    expect(r).toEqual({ ...buildRequest("cuka12", NaN, DEFAULT_RANGE, 1.004, 0.1), include_h: false, uiso: 0.02 });
+    expect(buildMdRequest("cuka1", NaN, DEFAULT_RANGE, 1, 0, true, 0).include_h).toBe(true);
+    expect(buildMdRequest("cuka1", NaN, DEFAULT_RANGE, 1, 0, true, 5).uiso).toBe(0.1);
+  });
+
+  it("clamps Uiso to [0, 0.1] and maps junk to 0", () => {
+    expect(clampUiso(-0.01)).toBe(0);
+    expect(clampUiso(0.05)).toBe(0.05);
+    expect(clampUiso(0.2)).toBe(0.1);
+    expect(clampUiso(NaN)).toBe(0);
+    expect(clampUiso(Infinity)).toBe(0);
+  });
+
+  it("keeps only ticks at least 1e-3 of the strongest", () => {
+    const t = [{ i: 1000 }, { i: 1 }, { i: 0.999 }, { i: 50 }];
+    expect(strongTicks(t)).toEqual([{ i: 1000 }, { i: 1 }, { i: 50 }]);
+    expect(strongTicks(t, 0.04)).toEqual([{ i: 1000 }, { i: 50 }]);
+    expect(strongTicks([])).toEqual([]);
+    expect(strongTicks([{ i: 0 }])).toEqual([]);
   });
 });
 

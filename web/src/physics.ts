@@ -71,6 +71,43 @@ export function buildRequest(
   };
 }
 
+export interface MdRequest extends SimRequest {
+  include_h: boolean;
+  uiso: number;
+}
+
+/** Largest Uiso (Å²) the engine accepts for MD atoms. */
+export const MAX_UISO = 0.1;
+
+/** Clamp a Uiso entry to [0, MAX_UISO]; anything not a finite number becomes 0. */
+export function clampUiso(u: number): number {
+  return Number.isFinite(u) ? Math.min(Math.max(u, 0), MAX_UISO) : 0;
+}
+
+/** Map the page controls to one `simulate_md` call. */
+export function buildMdRequest(
+  preset: Preset,
+  customLambda: number,
+  range: Range,
+  latticeScale: number,
+  zeroShift: number,
+  includeH: boolean,
+  uiso: number,
+): MdRequest {
+  return {
+    ...buildRequest(preset, customLambda, range, latticeScale, zeroShift),
+    include_h: includeH,
+    uiso: clampUiso(uiso),
+  };
+}
+
+/** Ticks at least `floor` × the strongest one (an MD supercell has thousands of weak ones). */
+export function strongTicks<T extends { i: number }>(ticks: T[], floor = 1e-3): T[] {
+  let m = 0;
+  for (const t of ticks) if (t.i > m) m = t.i;
+  return m > 0 ? ticks.filter((t) => t.i >= floor * m) : [];
+}
+
 /**
  * Linear interpolation of (xs, ys) at `at` (xs ascending); 0 outside. Points up to half a
  * grid step past the last node take its value, since the grid's floor() can drop the end point.

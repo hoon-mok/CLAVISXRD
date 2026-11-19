@@ -3,13 +3,17 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import "./style.css";
 import init, { list_references, parse_experimental, simulate } from "../pkg/clavisxrd.js";
+import type { MdJob, MdMessage, MdReply } from "./md-worker";
 import {
   arrayMax,
+  buildMdRequest,
   buildRequest,
+  clampUiso,
   displayScale,
   type Preset,
   rangeFor,
   resample,
+  strongTicks,
   twoThetaToQ,
   wavelengths,
 } from "./physics";
@@ -43,10 +47,38 @@ interface RefState {
   color: string;
   dash: number[];
 }
+interface MdInfo {
+  frames: number;
+  atoms: number;
+  elements: Record<string, number>;
+  cell: number[];
+  dropped_virtual: number;
+}
+interface MdState {
+  name: string;
+  info: MdInfo;
+  /** Bumped on every successful load, so results of an older file are ignored. */
+  load: number;
+  frame: number;
+  includeH: boolean;
+  uiso: number;
+  scale: number;
+}
+/** One calculated curve on the plot with its tick row. */
+interface Overlay {
+  id: string;
+  label: string;
+  color: string;
+  dash: number[];
+  sim: SimResult;
+  ticks: Tick[];
+}
 
 /** Colours keep ≥3:1 contrast on light backgrounds; dashes separate tick rows without colour. */
 const COLORS = ["#c0392b", "#1f6fa3", "#9a6b00", "#2e7d4f"];
 const DASHES = [[], [6, 3], [2, 2], [8, 3, 2, 3]];
+const MD_COLOR = "#9b59b6";
+const MD_DASH = [4, 2, 1, 2];
 const TICK_ROW = 12;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -64,6 +96,129 @@ let plot: uPlot | null = null;
 let pending = false;
 let lastAxisKey = "";
 const simCache = new Map<string, SimResult>();
+
+let md: MdState | null = null;
+let mdLoads = 0;
+/** Latest MD result and the request key it answers; the curve stays up while a newer one runs. */
+let mdSim: SimResult | null = null;
+let mdSimKey = "";
+let mdError: string | null = null;
+let mdWanted: { key: string; frame: number; req: unknown } | null = null;
+let mdBusy = false;
+const worker = new Worker(new URL("./md-worker.ts", import.meta.url), { type: "module" });
+const replies = new Map<number, (r: MdReply) => void>();
+let nextId = 1;
+worker.onmessage = (e: MessageEvent<MdReply>) => {
+  replies.get(e.data.id)?.(e.data);
+  replies.delete(e.data.id);
+};
+/** A worker that fails to load or to post would leave every request pending; fail them instead. */
+function failAll() {
+  for (const settle of replies.values()) settle({ id: 0, ok: false, error: "the MD worker stopped" } as MdReply);
+  replies.clear();
+}
+worker.onerror = failAll;
+worker.onmessageerror = failAll;
+
+function callWorker(msg: MdJob): Promise<unknown> {
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    replies.set(id, (r) => (r.ok ? resolve(r.value) : reject(new Error(r.error))));
+    worker.postMessage({ ...msg, id } as MdMessage);
+  });
+}
+
+/** Ask the worker for the MD pattern of the current controls; only the newest request runs next. */
+function requestMd(range: ReturnType<typeof rangeFor>) {
+  if (!md) return;
+  const req = buildMdRequest(state.preset, state.custom, range, md.scale, state.zero, md.includeH, md.uiso);
+  const key = JSON.stringify([md.load, md.frame, req]);
+  if (key === mdSimKey || key === mdWanted?.key) return;
+  mdWanted = { key, frame: md.frame, req };
+  if (!mdBusy) void pumpMd();
+}
+
+async function pumpMd() {
+  mdBusy = true;
+  $("md-busy").hidden = false;
+  while (mdWanted && mdWanted.key !== mdSimKey) {
+    const job = mdWanted;
+    const load = md?.load;
+    try {
+      const sim = (await callWorker({ kind: "simulate", frame: job.frame, req: job.req })) as SimResult;
+      if (md && md.load === load) {
+        mdSim = sim;
+        mdError = null;
+      }
+    } catch (e) {
+      if (md && md.load === load) {
+        mdSim = null;
+        mdError = errText(e);
+      }
+    }
+    mdSimKey = job.key;
+  }
+  mdBusy = false;
+  $("md-busy").hidden = true;
+  schedule();
+}
+
+function mdCellText(m: MdState) {
+  const [a, b, c, al, be, ga] = m.info.cell;
+  const s = m.scale;
+  const cubic = Math.abs(a - b) < 1e-4 && Math.abs(a - c) < 1e-4 && [al, be, ga].every((v) => Math.abs(v - 90) < 1e-4);
+  return cubic ? `box a = ${(a * s).toFixed(4)} Å` : `box ${(a * s).toFixed(3)} × ${(b * s).toFixed(3)} × ${(c * s).toFixed(3)} Å`;
+}
+
+function syncMdControls() {
+  const box = $("md-controls");
+  box.hidden = !md;
+  if (!md) {
+    $("md-info").textContent = "No structure loaded.";
+    return;
+  }
+  const i = md.info;
+  const els = Object.entries(i.elements)
+    .map(([e, n]) => `${e} ${n}`)
+    .join(", ");
+  const [, , , al, be, ga] = i.cell;
+  $("md-info").textContent =
+    `${md.name}: ${i.atoms} atoms (${els}), ${mdCellText({ ...md, scale: 1 })}, ` +
+    `angles ${al.toFixed(2)}/${be.toFixed(2)}/${ga.toFixed(2)}°, ${i.frames} frame${i.frames === 1 ? "" : "s"}` +
+    (i.dropped_virtual ? `, ${i.dropped_virtual} virtual sites dropped` : "");
+  $("md-cell").textContent = mdCellText(md);
+  $("md-scale-out").textContent = `×${md.scale.toFixed(4)}`;
+  $("md-scale").setAttribute("aria-valuetext", `${mdCellText(md)}, scale ${md.scale.toFixed(4)}`);
+}
+
+function clearMd() {
+  md = null;
+  mdSim = null;
+  mdSimKey = "";
+  mdWanted = null;
+  mdError = null;
+  syncMdControls();
+}
+
+async function loadMdFile(file: File) {
+  try {
+    const text = await file.text();
+    const info = (await callWorker({ kind: "load", text })) as MdInfo;
+    clearMd();
+    md = { name: file.name, info, load: ++mdLoads, frame: 0, includeH: $<HTMLInputElement>("md-h").checked, uiso: 0, scale: 1 };
+    const frame = $<HTMLSelectElement>("md-frame");
+    frame.replaceChildren(
+      ...Array.from({ length: Math.min(info.frames, 2000) }, (_, k) => new Option(String(k), String(k))),
+    );
+    $<HTMLInputElement>("md-uiso").value = "0";
+    $<HTMLInputElement>("md-scale").value = "1";
+    syncMdControls();
+  } catch (e) {
+    clearMd();
+    mdError = `Could not read ${file.name}: ${errText(e)}`;
+  }
+  schedule();
+}
 
 function showError(msg: string | null) {
   const el = $("status");
@@ -168,16 +323,22 @@ function render() {
     errors.push(errText(e));
   }
   const lambda = lams[0]?.[0] ?? NaN;
-  const sims: { r: RefState; sim: SimResult }[] = [];
+  const sims: Overlay[] = [];
   if (lams.length) {
     for (const r of state.refs.filter((x) => x.enabled)) {
       try {
-        sims.push({ r, sim: simulateCached(r, lams, range) });
+        const sim = simulateCached(r, lams, range);
+        sims.push({ id: r.info.id, label: r.info.label, color: r.color, dash: r.dash, sim, ticks: sim.ticks });
       } catch (e) {
         errors.push(`${r.info.label}: ${errText(e)}`);
       }
     }
+    requestMd(range);
   }
+  if (md && mdSim) {
+    sims.push({ id: "md", label: `MD: ${md.name}`, color: MD_COLOR, dash: MD_DASH, sim: mdSim, ticks: strongTicks(mdSim.ticks) });
+  }
+  if (mdError) errors.push(`MD: ${mdError}`);
   const useQ = state.axis === "q" && Number.isFinite(lambda);
   const toX = (t: number) => (useQ ? twoThetaToQ(t, lambda) : t);
   const xLabel = useQ ? `Q (Å⁻¹), λ = ${lambda.toFixed(5)} Å` : "2θ (°)";
@@ -198,12 +359,14 @@ function render() {
     series.push({ label: "Experimental", stroke: cssVar("--exp"), width: 1 });
   }
   const debug: Record<string, { y: number[]; ticks: Tick[]; scale: number }> = {};
-  for (const { r, sim } of sims) {
-    const k = displayScale(sim.y, expMax);
-    const y = (exp ? resample(sim.two_theta, sim.y, base) : sim.y).map((v) => v * k);
+  for (const o of sims) {
+    const k = displayScale(o.sim.y, expMax);
+    const y = (exp || o.sim.two_theta.length !== base.length ? resample(o.sim.two_theta, o.sim.y, base) : o.sim.y).map(
+      (v) => v * k,
+    );
     data.push(y);
-    series.push({ label: r.info.label, stroke: r.color, width: 1.25, dash: r.dash });
-    debug[r.info.id] = { y, ticks: sim.ticks, scale: k };
+    series.push({ label: o.label, stroke: o.color, width: 1.25, dash: o.dash });
+    debug[o.id] = { y, ticks: o.ticks, scale: k };
   }
   (window as unknown as { __clavisxrd: unknown }).__clavisxrd = {
     axis: useQ ? "q" : "tth",
@@ -215,7 +378,7 @@ function render() {
   showError(errors.length ? errors.join(" · ") : null);
 
   const box = $("plot");
-  const names = [exp ? state.fileName : null, ...sims.map((s) => s.r.info.label)].filter(Boolean);
+  const names = [exp ? state.fileName : null, ...sims.map((s) => s.label)].filter(Boolean);
   box.setAttribute("aria-label", `PXRD plot against ${xLabel}: ${names.join(", ") || "empty"}`);
   const axisKey = `${useQ}|${lambda}|${state.fileName}`;
   const keepX = plot && axisKey === lastAxisKey ? { min: plot.scales.x.min, max: plot.scales.x.max } : null;
@@ -265,13 +428,13 @@ function render() {
           const left = u.bbox.left;
           const right = left + u.bbox.width;
           ctx.save();
-          sims.forEach(({ r, sim }, row) => {
+          sims.forEach((o, row) => {
             const y0 = bottom - (sims.length - row) * TICK_ROW * px + 2 * px;
-            ctx.strokeStyle = r.color;
+            ctx.strokeStyle = o.color;
             ctx.lineWidth = px;
-            ctx.setLineDash(r.dash.map((d) => (d * px) / 3));
+            ctx.setLineDash(o.dash.map((d) => (d * px) / 3));
             ctx.beginPath();
-            for (const t of sim.ticks) {
+            for (const t of o.ticks) {
               const x = u.valToPos(toX(t.two_theta), "x", true);
               if (x < left || x > right) continue;
               ctx.moveTo(x, y0);
@@ -320,6 +483,46 @@ function wire() {
     drop.classList.remove("drag");
     const f = e.dataTransfer?.files[0];
     if (f) loadFile(f);
+  });
+  const mdInput = $<HTMLInputElement>("md-file");
+  mdInput.addEventListener("change", () => {
+    const f = mdInput.files?.[0];
+    mdInput.value = "";
+    if (f) loadMdFile(f);
+  });
+  const mdDrop = mdInput.parentElement as HTMLElement;
+  mdDrop.addEventListener("dragover", () => mdDrop.classList.add("drag"));
+  mdDrop.addEventListener("dragleave", () => mdDrop.classList.remove("drag"));
+  mdDrop.addEventListener("drop", (e) => {
+    mdDrop.classList.remove("drag");
+    const f = e.dataTransfer?.files[0];
+    if (f) loadMdFile(f);
+  });
+  $<HTMLSelectElement>("md-frame").addEventListener("change", (e) => {
+    if (md) md.frame = Number((e.target as HTMLSelectElement).value);
+    schedule();
+  });
+  $<HTMLInputElement>("md-h").addEventListener("change", (e) => {
+    if (md) md.includeH = (e.target as HTMLInputElement).checked;
+    schedule();
+  });
+  const uiso = $<HTMLInputElement>("md-uiso");
+  uiso.addEventListener("change", () => {
+    const u = clampUiso(Number(uiso.value));
+    uiso.value = String(u);
+    if (md) md.uiso = u;
+    schedule();
+  });
+  const mdScale = $<HTMLInputElement>("md-scale");
+  mdScale.addEventListener("input", () => {
+    if (!md) return;
+    md.scale = Number(mdScale.value);
+    syncMdControls();
+    schedule();
+  });
+  $("md-clear").addEventListener("click", () => {
+    clearMd();
+    schedule();
   });
   const preset = $<HTMLSelectElement>("preset");
   const custom = $<HTMLInputElement>("custom");
