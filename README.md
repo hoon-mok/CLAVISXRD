@@ -55,6 +55,43 @@ The instrument profile is a fixed synthetic one (U, V, W = 2, −2, 5; X, Y, Z =
 
 Removing the CH4 guests from sI makes the |F|² comparison fail by a factor of about 20, so the guests really are part of the check. Single FCJ peaks agree with GSAS-II's Fortran routine to about 1e-4 of peak height. The remaining difference comes from GSAS-II's single-precision quadrature.
 
+## MD structures (.gro)
+
+You can also drop one frame of a GROMACS `.gro` file, for example a hydrate box from an MD run. The page computes that structure's PXRD pattern and adds it as an extra curve, so you can check by diffraction whether the simulated crystal is sI, sII or something else.
+
+**Method:** the periodic box is treated as one large unit cell with no symmetry (a P1 supercell), and every atom becomes one site. The same engine that matches GSAS-II then computes the pattern. Rectangular boxes (3 box values) and triclinic boxes (9 values, such as an sH hexagonal box) are both read.
+
+- **Atoms:** atom names map to H, C, N, O, Ar, Kr or Xe (`OW`, `HW1`, `OICE1`, `C`, `XE`, …). Massless virtual sites such as the TIP4P `MW` charge site are dropped and counted. Any other name is an error that lists the unknown names, so no atom is lost silently.
+- **Hydrogens:** included by default, since the MD file has them. A checkbox leaves them out, giving an O-only water framework.
+- **Displacement (Uiso):** 0 by default, because a snapshot already holds the atoms' thermal displacements. It can be set from 0 to 0.1 Å².
+- **Frames:** one frame at a time, picked from a list when the file holds several.
+- **Lattice slider:** scales the box (±3 %), like the reference sliders. A 2×2×2 supercell has its peaks at the same 2θ as the single cell, so you can line it up directly with a reference.
+- **Intensity:** a supercell is brighter than one cell, by the number of cells it holds, but the display scaling removes that. Tick marks are drawn only for peaks at least 1/1000 of the strongest one.
+
+**Speed:** the heavy step is the sum over atoms for every reflection. It is computed once per file, frame and hydrogen setting, then reused, so moving a slider only reweights it. The calculation runs in a background worker so the page stays responsive. Measured in the release WebAssembly build (Node, Cu Kα1, 2θ 5–80°):
+
+| box | atoms | first calculation | slider step |
+|---|---|---|---|
+| sI 2×2×2 | 1 104 | 51 ms | 18 ms |
+| sH 2×2×2 | 1 632 | 201 ms | 131 ms |
+| sII 2×2×2 | 3 264 | 292 ms | 38 ms |
+| sI 4×4×4 | 8 832 | 1.9 s | 76 ms |
+
+A box is refused with a message if it holds more than 50 000 atoms, needs more than 2×10⁶ reflections, or needs more than 3×10⁹ atom-reflection terms (about 4 s, extrapolated from the 1.9 s case). The calculated range follows the loaded pattern, so the fix is a smaller box or a pattern file trimmed to a lower 2θ max. A `.gro` trajectory cut off mid-frame keeps its complete frames.
+
+**Agreement with GSAS-II:** two GenIce sI 2×2×2 boxes were written as P1 CIFs and simulated by GSAS-II 5.10.3 at Cu Kα1, 2θ 5–60°, Uiso 0.01 (`tools/golden/make_golden_md.py`, `fixtures/golden/md/`):
+
+| case | atoms | max d rel. error | max \|F\|² rel. error | Rwp vs GSAS-II (%) |
+|---|---|---|---|---|
+| sI, empty | 1 104 | 3.2e-10 | 4.6e-6 | 0.0080 |
+| sI, CH₄ in all 64 cages | 1 424 | 3.1e-10 | 6.1e-6 | 0.0060 |
+
+As a further check, the symmetric sI-CH4 reference expanded into a 2×2×2 P1 supercell gives exactly 8 times the symmetric pattern (Rwp 4e-12 %), so treating a box as P1 loses nothing.
+
+**Not included:** Debye-equation scattering (amorphous or interface systems), averaging over trajectory frames, trajectory formats (`.xtc`, `.trr`) and fitting.
+
+The test structures in `fixtures/md/` come from ClavisCage (same authors) and from GenIce2; see `fixtures/md/PROVENANCE.md`.
+
 ## Build and run
 
 You need Rust with the `wasm32-unknown-unknown` target, wasm-pack and Node.js 20 or later.
@@ -62,7 +99,8 @@ You need Rust with the `wasm32-unknown-unknown` target, wasm-pack and Node.js 20
 ```sh
 cargo test                                   # engine + golden tests
 wasm-pack build --target web --release --out-dir web/pkg
-node tools/wasm_smoke.mjs                    # prints "OK 4 references"
+node tools/wasm_smoke.mjs                    # prints "OK 4 references" and "OK md"
+node tools/md_bench.mjs                      # MD timing table
 cd web && npm ci && npm test && npm run build
 npx vite preview --host 127.0.0.1 --port 4317
 ```
@@ -77,7 +115,8 @@ The golden fixtures are checked in. To regenerate them, you need a GSAS-II 5.10.
 python tools/golden/make_golden.py
 python tools/golden/make_fcj_fixture.py
 python tools/golden/gen_scatter_data.py
-python3 tools/golden/check_fixtures.py
+python tools/golden/make_golden_md.py
+python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 11"
 ```
 
 ## References

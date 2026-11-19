@@ -11,6 +11,13 @@ Rietveld_Automation examples by the CLAVISXRD authors, exported to CIF with
 GSAS-II; they are owned by those authors and distributed here under the same
 licence as this crate.
 
+The MD test structures in fixtures/md/ are GROMACS .gro files: four ideal
+crystals written by GenIce2 2.2.13.1 (https://github.com/vitroid/GenIce, MIT
+licence) and one MD frame, all taken from the ClavisCage test fixtures by the
+same authors, plus sI_CH4_222.gro generated here with GenIce2. They are
+generated data, not GenIce source code; fixtures/md/PROVENANCE.md lists the
+commands. fixtures/golden/md/ holds GSAS-II simulations of two of them.
+
 This product includes software produced by UChicago Argonne, LLC
 under Contract No. DE-AC02-06CH11357 with the Department of Energy.
 
