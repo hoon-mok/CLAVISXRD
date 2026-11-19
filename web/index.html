@@ -5,82 +5,337 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
+    <meta name="description" content="Overlay a measured powder pattern or a GROMACS frame on calculated sI, sII, sH and ice Ih patterns, in the browser." />
     <link rel="icon" href="data:," />
     <title>CLAVISXRD</title>
   </head>
   <body>
-    <header class="top">
-      <h1>CLAVISXRD <span class="sub">hydrate PXRD overlay</span></h1>
-      <p class="privacy">Your file is read in this browser only; nothing is uploaded.</p>
+    <a class="ui-skip" href="#plot-panel" data-i18n="skip">Skip to the plot</a>
+
+    <header class="ui-sitebar">
+      <div class="ui-container ui-container--wide ui-sitebar__inner">
+        <a class="ui-brand tc-brand" href="#top" data-i18n-aria="brandAria" aria-label="CLAVISXRD, top of page"
+          ><span class="tc-brand__prompt" aria-hidden="true">~/</span>clavisxrd<span class="tc-brand__cursor" aria-hidden="true"></span
+        ></a>
+        <nav class="ui-sitenav xrd-sitenav" aria-label="Tools">
+          <button type="button" class="ui-btn ui-btn--sm xrd-search" id="open-palette" data-i18n-aria="searchAria" aria-label="Open the command palette (Ctrl+K)">
+            <span data-i18n="search">Search</span><kbd class="xrd-kbd" id="kbd-hint">Ctrl K</kbd>
+          </button>
+          <button type="button" class="ui-btn ui-btn--sm" id="open-tour" data-i18n-aria="guideAria" aria-label="Start the guided tour"><span data-i18n="guide">Guide</span></button>
+        </nav>
+      </div>
+      <div class="tc-status">
+        <div class="ui-container ui-container--wide tc-status__inner">
+          <span><span class="tc-status__dot" id="engine-dot"></span> <span id="engine">LOADING ENGINE</span></span>
+          <span data-i18n="filesLocal">FILES STAY IN THIS BROWSER</span>
+          <span class="tc-status__time" id="clock">--:--:--</span>
+        </div>
+      </div>
     </header>
-    <main class="layout">
-      <aside class="controls" aria-label="Controls">
-        <section>
-          <h2>Experimental pattern</h2>
-          <label class="file">
-            <input id="file" type="file" accept=".xy,.xye,.dat,.txt,.csv" />
-            <span>Choose or drop a .xy / .xye / .dat file</span>
-          </label>
-          <p id="file-info" class="muted">No file loaded.</p>
-        </section>
-        <section>
-          <h2>MD structure (.gro)</h2>
-          <label class="file">
-            <input id="md-file" type="file" accept=".gro" />
-            <span>Choose or drop a GROMACS .gro frame</span>
-          </label>
-          <p id="md-info" class="muted">No structure loaded.</p>
-          <div id="md-controls" hidden>
-            <label class="inline">Frame <select id="md-frame" aria-label="MD frame"></select></label>
-            <label class="inline check"><input id="md-h" type="checkbox" checked /> Include hydrogens</label>
-            <label class="inline">
-              Uiso (Å²) <input id="md-uiso" type="number" min="0" max="0.1" step="0.001" value="0" />
-            </label>
-            <div class="ref-body md-lattice">
-              <input id="md-scale" type="range" min="0.97" max="1.03" step="0.0001" value="1" aria-label="MD lattice scale" />
-              <div class="ref-cell"><span id="md-cell"></span><span id="md-scale-out">×1.0000</span></div>
+
+    <main id="top" class="ui-container ui-container--wide xrd">
+      <div class="xrd-intro">
+        <p class="ui-label">clavisxrd · hydrate pxrd</p>
+        <h1 class="ui-display xrd-title" data-i18n="title">Hydrate PXRD, overlaid.</h1>
+        <p class="ui-lead xrd-lead" data-i18n="lead">
+          Load a measured pattern or a GROMACS frame and compare it with sI, sII, sH and ice Ih. Patterns follow GSAS-II 5.10.3 and are computed here; no fitting is done.
+        </p>
+        <div class="xrd-welcome" id="welcome" hidden>
+          <p data-i18n="welcome">New here? A one-minute tour walks through each control.</p>
+          <div class="xrd-welcome__actions">
+            <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="welcome-start" data-i18n="welcomeStart">Start tour</button>
+            <button type="button" class="ui-btn ui-btn--sm ui-btn--quiet" id="welcome-dismiss" data-i18n="welcomeDismiss">Dismiss</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ui-tabs xrd-tabs" role="tablist" data-i18n-aria="tabsAria" aria-label="Page sections">
+        <button type="button" role="tab" id="tab-work" aria-controls="panel-work" aria-selected="true" data-i18n="tabWork">Workbench</button>
+        <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-i18n="tabSettings">Settings</button>
+      </div>
+
+      <div class="xrd-work" id="panel-work" role="tabpanel" aria-labelledby="tab-work">
+        <aside class="xrd-controls" data-i18n-aria="controlsAria" aria-label="Controls">
+          <section class="ui-panel xrd-panel" id="exp-panel" aria-labelledby="exp-title">
+            <div class="ui-panel__head">
+              <h2 class="ui-panel__title" id="exp-title" data-i18n="expTitle">Measured pattern</h2>
+              <span class="ui-coord" id="exp-coord">no file</span>
             </div>
-            <p id="md-busy" class="muted" hidden>Computing…</p>
-            <button id="md-clear" type="button">Remove structure</button>
+            <label class="xrd-drop">
+              <input id="file" type="file" accept=".xy,.xye,.dat,.txt,.csv" />
+              <span data-i18n="expDrop">Choose or drop a .xy, .xye or .dat file</span>
+            </label>
+            <p id="file-info" class="ui-meta">No file loaded.</p>
+          </section>
+
+          <section class="ui-panel xrd-panel" id="md-panel" aria-labelledby="md-title">
+            <div class="ui-panel__head">
+              <h2 class="ui-panel__title" id="md-title" data-i18n="mdTitle">MD structure</h2>
+              <span class="ui-coord" id="md-coord">no frame</span>
+            </div>
+            <label class="xrd-drop">
+              <input id="md-file" type="file" accept=".gro" />
+              <span data-i18n="mdDrop">Choose or drop a GROMACS .gro frame</span>
+            </label>
+            <p id="md-info" class="ui-meta">No structure loaded.</p>
+            <div id="md-controls" class="ui-stack ui-stack--tight xrd-md" hidden>
+              <label class="ui-field">
+                <span class="ui-field__label" data-i18n="mdFrame">Frame</span>
+                <select id="md-frame" class="ui-select"></select>
+              </label>
+              <label class="ui-check">
+                <input id="md-h" type="checkbox" checked />
+                <span data-i18n="mdH">Include hydrogens</span>
+              </label>
+              <label class="ui-field">
+                <span class="ui-field__label" data-i18n="mdUiso">Uiso (Å²), 0 to 0.1</span>
+                <input id="md-uiso" class="ui-input" type="number" min="0" max="0.1" step="0.001" value="0" />
+              </label>
+              <div class="ui-field">
+                <label class="ui-field__label" for="md-scale" data-i18n="mdScale">Lattice scale</label>
+                <input id="md-scale" class="xrd-range" type="range" min="0.97" max="1.03" step="0.0001" value="1" />
+                <div class="xrd-cell"><span id="md-cell"></span><span id="md-scale-out">×1.0000</span></div>
+              </div>
+              <p id="md-busy" class="ui-meta xrd-busy" hidden data-i18n="mdBusy">Computing the MD pattern</p>
+              <button id="md-clear" class="ui-btn ui-btn--sm" type="button" data-i18n="mdClear">Remove structure</button>
+            </div>
+          </section>
+
+          <section class="ui-panel xrd-panel" id="inst-panel" aria-labelledby="inst-title">
+            <div class="ui-panel__head">
+              <h2 class="ui-panel__title" id="inst-title" data-i18n="instTitle">Instrument</h2>
+              <span class="ui-coord" id="inst-coord">cu kα1</span>
+            </div>
+            <div class="ui-stack ui-stack--tight">
+              <label class="ui-field">
+                <span class="ui-field__label" data-i18n="wavelength">Wavelength</span>
+                <select id="preset" class="ui-select">
+                  <option value="cuka1">Cu Kα1 (1.540598 Å)</option>
+                  <option value="cuka12">Cu Kα1 + Kα2</option>
+                  <option value="custom" data-i18n="presetCustom">Custom λ</option>
+                </select>
+              </label>
+              <label class="ui-field" id="custom-row" hidden>
+                <span class="ui-field__label" data-i18n="lambda">λ (Å)</span>
+                <input id="custom" class="ui-input" type="number" min="0.10001" max="4.99999" step="0.00001" value="0.65303" />
+              </label>
+              <fieldset class="ui-field xrd-axis">
+                <legend class="ui-field__label" data-i18n="xAxis">x axis</legend>
+                <div class="xrd-seg">
+                  <label><input type="radio" name="axis" value="tth" checked /><span>2θ (°)</span></label>
+                  <label><input type="radio" name="axis" value="q" /><span>Q (Å⁻¹)</span></label>
+                </div>
+              </fieldset>
+              <div class="ui-field">
+                <label class="ui-field__label xrd-field-row" for="zero"><span data-i18n="zero">Zero shift</span> <output id="zero-out" for="zero">0.000°</output></label>
+                <input id="zero" class="xrd-range" type="range" min="-0.5" max="0.5" step="0.001" value="0" />
+              </div>
+            </div>
+          </section>
+
+          <section class="ui-panel xrd-panel" id="refs-panel" aria-labelledby="refs-title">
+            <div class="ui-panel__head">
+              <h2 class="ui-panel__title" id="refs-title" data-i18n="refsTitle">References</h2>
+              <span class="ui-coord" id="refs-coord">0 on</span>
+            </div>
+            <div id="refs" class="xrd-refs"></div>
+            <p class="ui-meta" data-i18n="refsNote">Calculated patterns are scaled to the measured maximum for display only.</p>
+          </section>
+        </aside>
+
+        <section class="ui-panel ui-panel--flush xrd-plot" id="plot-panel" aria-labelledby="plot-title">
+          <div class="ui-panel__head">
+            <h2 class="ui-panel__title" id="plot-title" data-i18n="plotTitle">Plot</h2>
+            <div class="xrd-head-tools">
+              <span class="ui-coord" id="plot-coord">empty</span>
+              <button type="button" class="ui-btn ui-btn--sm xrd-export" id="open-export" disabled data-i18n-aria="exportAria" aria-label="Export the plot as a figure or data"><span data-i18n="exportBtn">Export</span></button>
+            </div>
           </div>
+          <div id="status" class="ui-callout ui-callout--negative xrd-status" role="alert" hidden></div>
+          <div id="plot" role="img" aria-label="PXRD plot" hidden></div>
+
+          <section class="tc-scene xrd-scene" id="scene" data-tc-scene data-drive="loop" data-frames="48" data-hold="36" aria-labelledby="scene-title">
+            <div class="tc-scene__pin">
+              <div class="tc-scene__head">
+                <span id="scene-title" data-i18n="sceneTitle">From a hydrate box to its pattern</span><span data-i18n="sceneSub">schematic box · computed peaks</span>
+              </div>
+              <canvas class="tc-scene__canvas" role="img" data-i18n-aria="sceneAria" aria-label="An sI hydrate box of 368 water oxygens, a beam reflected at the Bragg angle of its strongest reflection, and the calculated sI-CH4 peaks from 5 to 60 degrees two-theta."></canvas>
+              <div class="tc-scene__copy">
+                <div>
+                  <ol class="tc-scene__stages">
+                    <li data-stage><h3 data-i18n="stage1">Read the box</h3><p data-i18n="stage1Body">Each atom of the frame becomes one site of a large unit cell.</p></li>
+                    <li data-stage><h3 data-i18n="stage2">Find the planes</h3><p data-i18n="stage2Body">X-rays reflect where lattice planes meet the Bragg condition.</p></li>
+                    <li data-stage><h3 data-i18n="stage3">Match GSAS-II</h3><p data-i18n="stage3Body">The peaks are computed here and checked against GSAS-II by test.</p></li>
+                  </ol>
+                  <div class="tc-scene__steps">
+                    <button class="ui-btn ui-btn--sm" type="button" data-tc-scene-step="-1" data-i18n="prev">Previous</button>
+                    <button class="ui-btn ui-btn--sm" type="button" data-tc-scene-step="1" data-i18n="next">Next</button>
+                    <span data-tc-scene-no>1 / 3</span>
+                  </div>
+                </div>
+                <div class="tc-scene__readout"><strong data-tc-scene-value>0</strong><small data-tc-scene-label>water oxygens placed</small></div>
+              </div>
+            </div>
+          </section>
+          <p class="ui-meta xrd-empty" id="empty-hint" data-i18n="emptyHint">Load a pattern, a .gro frame or a reference to plot.</p>
         </section>
-        <section>
-          <h2>Wavelength</h2>
-          <select id="preset" aria-label="Wavelength preset">
-            <option value="cuka1">Cu Kα1 (1.540598 Å)</option>
-            <option value="cuka12">Cu Kα1 + Kα2</option>
-            <option value="custom">Custom λ</option>
-          </select>
-          <label class="inline" id="custom-row" hidden>
-            λ (Å) <input id="custom" type="number" min="0.10001" max="4.99999" step="0.00001" value="0.65303" />
+      </div>
+
+      <div class="xrd-settings" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+        <section class="ui-panel xrd-panel" aria-labelledby="set-look">
+          <div class="ui-panel__head">
+            <h2 class="ui-panel__title" id="set-look" data-i18n="setLook">Display</h2>
+            <span class="ui-coord" data-i18n="setCoord">saved in this browser</span>
+          </div>
+          <fieldset class="xrd-set-row">
+            <legend class="ui-field__label" data-i18n="theme">Theme</legend>
+            <div class="xrd-seg xrd-seg--3">
+              <label><input type="radio" name="set-theme" value="system" /><span data-i18n="themeAuto">Auto</span></label>
+              <label><input type="radio" name="set-theme" value="dark" /><span data-i18n="themeNight">Night</span></label>
+              <label><input type="radio" name="set-theme" value="light" /><span data-i18n="themeDay">Day</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="xrd-set-row">
+            <legend class="ui-field__label" data-i18n="language">Language</legend>
+            <div class="xrd-seg">
+              <label><input type="radio" name="set-lang" value="ko" /><span lang="ko">한국어</span></label>
+              <label><input type="radio" name="set-lang" value="en" /><span lang="en">English</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="xrd-set-row">
+            <legend class="ui-field__label" data-i18n="motion">Motion</legend>
+            <div class="xrd-seg xrd-seg--3" aria-describedby="motion-hint">
+              <label><input type="radio" name="set-motion" value="auto" /><span data-i18n="motionAuto">Auto</span></label>
+              <label><input type="radio" name="set-motion" value="on" /><span data-i18n="motionOn">On</span></label>
+              <label><input type="radio" name="set-motion" value="off" /><span data-i18n="motionOff">Off</span></label>
+            </div>
+            <p class="ui-meta" id="motion-hint" data-i18n="motionHint">Auto follows the system's reduce-motion setting.</p>
+          </fieldset>
+          <label class="xrd-switch">
+            <span class="xrd-switch__text"><span data-i18n="lens">Pointer grid lens</span><small class="ui-meta" data-i18n="lensHint">Bends the background grid near the pointer.</small></span>
+            <input type="checkbox" role="switch" id="set-lens" />
           </label>
         </section>
-        <section>
-          <h2>Axis</h2>
-          <div class="seg" role="radiogroup" aria-label="x axis">
-            <label><input type="radio" name="axis" value="tth" checked /> 2θ (°)</label>
-            <label><input type="radio" name="axis" value="q" /> Q (Å⁻¹)</label>
+
+        <section class="ui-panel xrd-panel" aria-labelledby="set-plot">
+          <div class="ui-panel__head">
+            <h2 class="ui-panel__title" id="set-plot" data-i18n="setPlot">Plot</h2>
           </div>
+          <label class="xrd-switch">
+            <span class="xrd-switch__text"><span data-i18n="ticks">Reflection tick rows</span><small class="ui-meta" data-i18n="ticksHint">Marks each calculated reflection.</small></span>
+            <input type="checkbox" role="switch" id="set-ticks" />
+          </label>
+          <label class="xrd-switch">
+            <span class="xrd-switch__text"><span data-i18n="scene">Empty-plot animation</span><small class="ui-meta" data-i18n="sceneHint">Plays the box-to-pattern loop.</small></span>
+            <input type="checkbox" role="switch" id="set-scene" />
+          </label>
         </section>
-        <section>
-          <h2>Zero shift <output id="zero-out">0.000°</output></h2>
-          <input id="zero" type="range" min="-0.5" max="0.5" step="0.001" value="0" aria-label="Zero shift" />
+
+        <section class="ui-panel xrd-panel" aria-labelledby="set-help">
+          <div class="ui-panel__head">
+            <h2 class="ui-panel__title" id="set-help" data-i18n="setHelp">Help</h2>
+          </div>
+          <div class="xrd-set-actions">
+            <button type="button" class="ui-btn ui-btn--primary" id="set-tour" data-i18n="tourStart">Start tutorial</button>
+            <button type="button" class="ui-btn" id="set-reset" data-i18n="reset">Reset settings</button>
+          </div>
+          <h3 class="ui-field__label" data-i18n="shortcuts">Shortcuts</h3>
+          <dl class="xrd-keys">
+            <dt><kbd class="xrd-kbd" id="kbd-hint-2">Ctrl K</kbd></dt><dd data-i18n="scPalette">Command palette</dd>
+            <dt><kbd class="xrd-kbd">→</kbd> <kbd class="xrd-kbd">←</kbd> <kbd class="xrd-kbd">Esc</kbd></dt><dd data-i18n="scTour">Tutorial: next, back, close</dd>
+          </dl>
         </section>
-        <section>
-          <h2>References</h2>
-          <div id="refs"></div>
-          <p class="muted note">
-            Calculated patterns are scaled to the experimental maximum for display only; no fitting is done.
-          </p>
-        </section>
-      </aside>
-      <section class="plot-area">
-        <div id="status" role="alert" hidden></div>
-        <div id="plot" role="img" aria-label="PXRD plot"></div>
-      </section>
+      </div>
     </main>
+
+    <footer class="ui-footer">
+      <div class="ui-container ui-container--wide xrd-footer">
+        <div class="ui-stack ui-stack--tight">
+          <span class="ui-label xrd-footer-label" data-i18n="footerBy">Designed &amp; built by</span>
+          <a class="tc-signature" href="https://woojingo.vercel.app" aria-label="Woojin Go, homepage">
+            <svg viewBox="0 0 747.533 148.844" aria-hidden="true"><g><path d="M32 32L67.352 32L67.352 51.94A23.568 23.568 0 0 0 51.94 67.352L32 67.352ZM116.844 32L116.844 67.352L96.904 67.352A23.568 23.568 0 0 0 81.492 51.94L81.492 32ZM116.844 116.844L81.492 116.844L81.492 96.904A23.568 23.568 0 0 0 96.904 81.492L116.844 81.492ZM32 116.844L32 81.492L51.94 81.492A23.568 23.568 0 0 0 67.352 96.904L67.352 116.844Z" fill="currentColor"/></g><g><path d="M151.504 39.07H171.23L181.582 84.334H182.168L194.033 39.07H210L221.914 84.529H222.5L232.852 39.07H252.578L231.973 109.773H214.736L202.285 68.074H201.797L189.297 109.773H172.207ZM286.369 110.75Q276.701 110.75 268.962 106.478Q261.223 102.205 256.804 93.953Q252.385 85.701 252.385 74.422Q252.385 62.947 256.804 54.744Q261.223 46.541 268.962 42.317Q276.701 38.094 286.369 38.094Q296.037 38.094 303.752 42.317Q311.467 46.541 315.886 54.744Q320.305 62.947 320.305 74.422Q320.305 85.799 315.886 94.002Q311.467 102.205 303.752 106.478Q296.037 110.75 286.369 110.75ZM286.369 53.67Q281.34 53.67 277.824 56.062Q274.309 58.455 272.478 63.094Q270.646 67.732 270.646 74.422Q270.646 81.111 272.478 85.75Q274.309 90.389 277.824 92.781Q281.34 95.174 286.369 95.174Q291.35 95.174 294.865 92.781Q298.381 90.389 300.236 85.75Q302.092 81.111 302.092 74.422Q302.092 67.732 300.236 63.094Q298.381 58.455 294.865 56.062Q291.35 53.67 286.369 53.67ZM361.078 110.75Q351.41 110.75 343.671 106.478Q335.932 102.205 331.513 93.953Q327.094 85.701 327.094 74.422Q327.094 62.947 331.513 54.744Q335.932 46.541 343.671 42.317Q351.41 38.094 361.078 38.094Q370.746 38.094 378.461 42.317Q386.176 46.541 390.595 54.744Q395.014 62.947 395.014 74.422Q395.014 85.799 390.595 94.002Q386.176 102.205 378.461 106.478Q370.746 110.75 361.078 110.75ZM361.078 53.67Q356.049 53.67 352.533 56.062Q349.018 58.455 347.187 63.094Q345.355 67.732 345.355 74.422Q345.355 81.111 347.187 85.75Q349.018 90.389 352.533 92.781Q356.049 95.174 361.078 95.174Q366.059 95.174 369.574 92.781Q373.09 90.389 374.945 85.75Q376.801 81.111 376.801 74.422Q376.801 67.732 374.945 63.094Q373.09 58.455 369.574 56.062Q366.059 53.67 361.078 53.67ZM448.873 39.07V87.801Q448.873 94.588 445.577 99.788Q442.281 104.988 436.373 107.869Q430.465 110.75 422.896 110.75Q416.012 110.75 410.567 108.357Q405.123 105.965 401.949 100.936Q398.775 95.906 398.775 88.436H416.598Q416.695 91.072 417.623 92.952Q418.551 94.832 420.162 95.784Q421.773 96.736 423.971 96.736Q427.535 96.736 429.342 94.466Q431.148 92.195 431.246 87.801V39.07ZM474.705 109.773H456.932V39.07H474.705ZM543.164 109.773H528.174L500.977 70.271H500.488V109.773H482.715V39.07H497.998L524.805 78.475H525.439V39.07H543.164ZM605.082 53.67Q600.102 53.67 596.464 56.087Q592.826 58.504 590.873 63.167Q588.92 67.83 588.92 74.324Q588.92 80.916 590.8 85.579Q592.68 90.242 596.293 92.708Q599.906 95.174 604.984 95.174Q609.525 95.174 612.724 93.733Q615.922 92.293 617.533 89.632Q619.145 86.971 619.145 83.309L622.367 83.748H605.521V70.76H636.283V80.33Q636.283 89.705 632.279 96.59Q628.275 103.475 621.171 107.112Q614.066 110.75 604.936 110.75Q594.779 110.75 587.016 106.355Q579.252 101.961 574.955 93.758Q570.658 85.555 570.658 74.52Q570.658 63.24 575.175 54.988Q579.691 46.736 587.382 42.415Q595.072 38.094 604.691 38.094Q612.846 38.094 619.608 41.194Q626.371 44.295 630.546 49.764Q634.721 55.232 635.551 62.264H617.484Q616.801 59.529 615.116 57.601Q613.432 55.672 610.917 54.671Q608.402 53.67 605.082 53.67ZM677.203 110.75Q667.535 110.75 659.796 106.478Q652.057 102.205 647.638 93.953Q643.219 85.701 643.219 74.422Q643.219 62.947 647.638 54.744Q652.057 46.541 659.796 42.317Q667.535 38.094 677.203 38.094Q686.871 38.094 694.586 42.317Q702.301 46.541 706.72 54.744Q711.139 62.947 711.139 74.422Q711.139 85.799 706.72 94.002Q702.301 102.205 694.586 106.478Q686.871 110.75 677.203 110.75ZM677.203 53.67Q672.174 53.67 668.658 56.062Q665.143 58.455 663.312 63.094Q661.48 67.732 661.48 74.422Q661.48 81.111 663.312 85.75Q665.143 90.389 668.658 92.781Q672.174 95.174 677.203 95.174Q682.184 95.174 685.699 92.781Q689.215 90.389 691.07 85.75Q692.926 81.111 692.926 74.422Q692.926 67.732 691.07 63.094Q689.215 58.455 685.699 56.062Q682.184 53.67 677.203 53.67Z" fill="currentColor"/></g></svg>
+          </a>
+        </div>
+        <ul class="xrd-links ui-meta">
+          <li>Woojin Go</li>
+          <li><a href="https://woojingo.vercel.app">woojingo.vercel.app</a></li>
+          <li><a href="https://github.com/wjgoarxiv">github.com/wjgoarxiv</a></li>
+          <li><a href="mailto:woojingo.contact@gmail.com">woojingo.contact@gmail.com</a></li>
+          <li data-i18n="footerLicence">Apache-2.0 · GSAS-II notice in NOTICE</li>
+        </ul>
+      </div>
+    </footer>
+
+    <dialog class="xrd-palette" id="palette" aria-labelledby="palette-title">
+      <div class="xrd-palette__head">
+        <span class="ui-label" id="palette-title" data-i18n="paletteTitle">Command palette</span><kbd class="xrd-kbd">Esc</kbd>
+      </div>
+      <input
+        id="palette-input"
+        class="xrd-palette__input"
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="palette-list"
+        aria-autocomplete="list"
+        autocomplete="off"
+        spellcheck="false"
+        data-i18n-aria="paletteTitle"
+        data-i18n-placeholder="palettePlaceholder"
+      />
+      <ul class="xrd-palette__list" id="palette-list" role="listbox" data-i18n-aria="paletteList" aria-label="Commands"></ul>
+      <p class="xrd-palette__foot" data-i18n="paletteFoot">↑↓ move · Enter run · Esc close</p>
+    </dialog>
+
+    <dialog class="ui-dialog xrd-export-dialog" id="export" aria-labelledby="export-title">
+      <form class="xrd-export-form" id="export-form">
+        <div class="ui-panel__head xrd-export-head">
+          <h2 class="ui-panel__title" id="export-title" data-i18n="exTitle">Export figure</h2>
+          <span class="ui-coord" id="export-size"></span>
+        </div>
+        <div class="xrd-export-body">
+          <div class="xrd-export-preview" id="export-preview"></div>
+          <div class="xrd-export-opts">
+            <fieldset class="xrd-set-row">
+              <legend class="ui-field__label" data-i18n="exFormat">Format</legend>
+              <div class="xrd-seg xrd-seg--3">
+                <label><input type="radio" name="ex-format" value="png" checked /><span data-i18n="exPng">PNG · 300 dpi</span></label>
+                <label><input type="radio" name="ex-format" value="svg" /><span data-i18n="exSvg">SVG · vector</span></label>
+                <label><input type="radio" name="ex-format" value="csv" /><span data-i18n="exCsv">CSV · data</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="xrd-set-row">
+              <legend class="ui-field__label" data-i18n="exWidth">Width</legend>
+              <div class="xrd-seg">
+                <label><input type="radio" name="ex-width" value="single" checked /><span data-i18n="exSingle">1 column · 85 mm</span></label>
+                <label><input type="radio" name="ex-width" value="double" /><span data-i18n="exDouble">2 columns · 180 mm</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="xrd-set-row">
+              <legend class="ui-field__label" data-i18n="exLayout">Layout</legend>
+              <div class="xrd-seg">
+                <label><input type="radio" name="ex-layout" value="overlay" checked /><span data-i18n="exOverlay">Overlay</span></label>
+                <label><input type="radio" name="ex-layout" value="stack" /><span data-i18n="exStack">Stacked</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="xrd-set-row">
+              <legend class="ui-field__label" data-i18n="exStyle">Style</legend>
+              <div class="xrd-seg">
+                <label><input type="radio" name="ex-style" value="journal" checked /><span data-i18n="exJournal">Journal</span></label>
+                <label><input type="radio" name="ex-style" value="theme" /><span data-i18n="exTheme">Current theme</span></label>
+              </div>
+            </fieldset>
+            <p class="ui-meta" data-i18n="exNote">Uses the current zoom range and x axis.</p>
+          </div>
+        </div>
+        <div class="ui-dialog__actions">
+          <button type="button" class="ui-btn" id="export-cancel" data-i18n="exCancel">Cancel</button>
+          <button type="button" class="ui-btn ui-btn--primary" id="export-go" data-i18n="exDownload">Download</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
