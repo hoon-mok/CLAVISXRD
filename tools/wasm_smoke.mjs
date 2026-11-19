@@ -44,3 +44,19 @@ const exp = mod.parse_experimental("10 5 1\n10.5 6 2\n");
 if (exp.two_theta.length !== 2) throw new Error("bad experimental parse");
 console.log(`version ${mod.version()}, ${sim.two_theta.length} points, ${sim.ticks.length} ticks`);
 console.log(`OK ${refs.length} references`);
+
+const gro = readFileSync(fileURLToPath(new URL("../fixtures/md/222_S1_inputH2O.gro", import.meta.url)), "utf8");
+const info = mod.parse_md(gro);
+if (info.atoms !== 1104 || info.dropped_virtual !== 368 || info.frames !== 1 || info.elements.O !== 368) throw new Error(`bad parse_md ${JSON.stringify(info)}`);
+const md = mod.simulate_md(gro, 0, { ...base, two_theta_max: 40, wavelengths: [[1.540598, 1.0]] });
+if (md.y.length !== md.two_theta.length || md.ticks.length === 0) throw new Error("bad simulate_md");
+const noH = mod.simulate_md(gro, 0, { ...base, two_theta_max: 40, wavelengths: [[1.540598, 1.0]], include_h: false, uiso: 0.01 });
+if (noH.y.every((v, i) => v === md.y[i])) throw new Error("include_h/uiso ignored");
+let unknown = "";
+try {
+  mod.parse_md("t\n 1\n    1XXX    QQ1    1   0.100   0.200   0.300\n   1.0 1.0 1.0\n");
+} catch (e) {
+  unknown = String(e.message ?? e);
+}
+if (!unknown.includes("QQ1")) throw new Error(`unknown atom name not reported: ${unknown}`);
+console.log(`OK md (${info.atoms} atoms, ${md.ticks.length} ticks)`);

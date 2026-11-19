@@ -57,6 +57,18 @@ impl Cell {
         self.vectors
     }
 
+    /// Fractional coordinates of a Cartesian point (not wrapped).
+    pub fn fractional(&self, cart: [f64; 3]) -> [f64; 3] {
+        self.inverse.map(|r| dot3(&r, &cart))
+    }
+
+    /// a, b, c (Å) and α, β, γ (degrees) of the basis vectors.
+    pub fn parameters(&self) -> [f64; 6] {
+        let [a, b, c] = self.vectors;
+        let angle = |u: &[f64; 3], v: &[f64; 3]| (dot3(u, v) / (norm3(u) * norm3(v))).clamp(-1.0, 1.0).acos().to_degrees();
+        [norm3(&a), norm3(&b), norm3(&c), angle(&b, &c), angle(&a, &c), angle(&a, &b)]
+    }
+
     /// Cell volume in Å³.
     pub fn volume(&self) -> f64 {
         let [a, b, c] = self.vectors;

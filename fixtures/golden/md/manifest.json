@@ -1,0 +1,59 @@
+{
+ "cases": {
+  "md-sI_222": {
+   "cif": "md-sI_222.cif",
+   "elements": {
+    "H": 736,
+    "O": 368
+   },
+   "gro": "fixtures/md/sI_222.gro",
+   "max_multiplicity": 2,
+   "max_ycalc": 1256.399867267324,
+   "pattern_csv": "md-sI_222_pattern.csv",
+   "points": 5501,
+   "refl_csv": "md-sI_222_refl.csv",
+   "reflections_kept": 756,
+   "reflections_total": 7892,
+   "uiso": 0.01
+  },
+  "md-sI_CH4_222": {
+   "cif": "md-sI_CH4_222.cif",
+   "elements": {
+    "C": 64,
+    "H": 992,
+    "O": 368
+   },
+   "gro": "fixtures/md/sI_CH4_222.gro",
+   "max_multiplicity": 2,
+   "max_ycalc": 1516.8389841544367,
+   "pattern_csv": "md-sI_CH4_222_pattern.csv",
+   "points": 5501,
+   "refl_csv": "md-sI_CH4_222_refl.csv",
+   "reflections_kept": 718,
+   "reflections_total": 7892,
+   "uiso": 0.01
+  }
+ },
+ "generator": "tools/golden/make_golden_md.py",
+ "gsas2": {
+  "version": 5848
+ },
+ "instrument": "instrument_cu1.instprm",
+ "range": [
+  5.0,
+  60.0,
+  0.01
+ ],
+ "rel_floor": 0.0001,
+ "sha256": {
+  "fixtures/golden/instrument_cu1.instprm": "be1b49bce06f00a37cb68ede4583e67866cfeff570be563ba21f64dacd86df1a",
+  "fixtures/golden/md/md-sI_222.cif": "37e4e9d4f81aafd450c6a00378565e4e77d38aa4234041930ed05b1f06daf3bb",
+  "fixtures/golden/md/md-sI_222_pattern.csv": "e572f5901dce144df0f48a991c110bfd8d6c9c71a22e87331a385c53f5aa2161",
+  "fixtures/golden/md/md-sI_222_refl.csv": "3ad6041fa46f300a19a71f564f2c9c57507264c33137ed1892743ea696b74dc8",
+  "fixtures/golden/md/md-sI_CH4_222.cif": "cd55c077c8120c56e5dc3e980ae5ae230f421e0800bf3bf0e41ee9dc03068e48",
+  "fixtures/golden/md/md-sI_CH4_222_pattern.csv": "db634143cd7012c5cab79bbb9e77bea75031e757e4fa8eb540aaf14071f7f21b",
+  "fixtures/golden/md/md-sI_CH4_222_refl.csv": "91c668c6e3d4d3def93aa753a993e2bf4da852d58f2ac2d74e40bbbfbd36d0c9",
+  "fixtures/md/sI_222.gro": "189df1acfd2501d66082792d3eda31f0c1b306a853df34dfe258c64596d95df4",
+  "fixtures/md/sI_CH4_222.gro": "a7848acc64484820751512c0bee7370af2a9a7edec2e5cf40809564b8353412e"
+ }
+}

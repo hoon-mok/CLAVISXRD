@@ -93,6 +93,25 @@ def main() -> int:
             elif abs(sites[s["label"]] - s["occ"]) > 5e-4:
                 errors.append(f"{r['reference']}: {s['label']} occupancy CIF {sites[s['label']]} vs manifest {s['occ']}")
 
+    md_manifest = golden / "md/manifest.json"
+    if not md_manifest.is_file():
+        errors.append("md/manifest.json missing")
+    else:
+        md = json.loads(md_manifest.read_text(encoding="utf-8"))
+        for rel, digest in md["sha256"].items():
+            p = root / rel
+            if not p.is_file():
+                errors.append(f"missing {rel}")
+            elif hashlib.sha256(p.read_bytes()).hexdigest() != digest:
+                errors.append(f"hash mismatch {rel}")
+        for name, c in md["cases"].items():
+            for key in ("refl_csv", "pattern_csv"):
+                if not (golden / "md" / c[key]).is_file():
+                    errors.append(f"{name}: missing md/{c[key]}")
+            n_cases += 1
+        if len(md["cases"]) != 2:
+            errors.append(f"expected 2 MD cases, md manifest lists {len(md['cases'])}")
+
     if errors:
         for e in errors:
             print("FIXTURES_FAIL", e)

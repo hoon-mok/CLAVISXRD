@@ -109,6 +109,66 @@ pub fn simulate(
     x: &[f64],
     lattice_scale: f64,
 ) -> Result<Vec<f64>, String> {
+    validate(inst, sample, x, lattice_scale)?;
+    let cell = UnitCell::from_structure(structure)?;
+    let disp = cell.dispersion(inst.lam1);
+    let volume = structure.cell.volume() * lattice_scale.powi(3);
+    let refl = generate(structure, d_min(inst, x, lattice_scale), f64::INFINITY)?;
+    Ok(profile_sum(
+        inst,
+        sample,
+        x,
+        volume,
+        refl.iter().map(|r| {
+            let d = r.d * lattice_scale;
+            (d, cell.f_squared(r.hkl, d, &disp) * r.multiplicity as f64)
+        }),
+    ))
+}
+
+/// Smallest unscaled d to generate: GSAS-II goes down to the d of the upper 2θ limit.
+pub fn d_min(inst: &Instrument, x: &[f64], lattice_scale: f64) -> f64 {
+    let top = x[x.len() - 1] - inst.zero;
+    inst.lam1 / (2.0 * (top.min(179.9) / 2.0).to_radians().sin()) / lattice_scale
+}
+
+/// Sum the peaks `(d Å, |F|²·multiplicity)`, given in order of decreasing d, on grid `x`.
+/// `volume` is the (scaled) cell volume. Inputs must have passed [`validate`].
+pub fn profile_sum(
+    inst: &Instrument,
+    sample: &Sample,
+    x: &[f64],
+    volume: f64,
+    peaks: impl IntoIterator<Item = (f64, f64)>,
+) -> Vec<f64> {
+    let mut y = vec![0.0; x.len()];
+    let shl = inst.shl.max(0.002);
+    for (d, f2_mult) in peaks {
+        let Some(tth) = two_theta(d, inst.lam1) else { continue };
+        let pos = tth + inst.zero;
+        if !(pos > 0.0 && pos < 180.0) {
+            continue;
+        }
+        let (sig, gam) = sig_gam(inst, sample, pos);
+        let area = f2_mult * icorr(1, pos, inst.polariz, volume);
+        match add_peak(x, &mut y, pos, sig, gam, shl, area) {
+            Placed::Below => continue,
+            Placed::Beyond => break,
+            Placed::Added => {}
+        }
+        if let Some((lam2, ratio)) = inst.lam2 {
+            let lam_ratio = 360.0 * (lam2 - inst.lam1) / (std::f64::consts::PI * inst.lam1);
+            let pos2 = pos + lam_ratio * (pos / 2.0).to_radians().tan();
+            if add_peak(x, &mut y, pos2, sig, gam, shl, area * ratio) == Placed::Beyond {
+                break;
+            }
+        }
+    }
+    y
+}
+
+/// Check the grid, lattice scale, instrument and sample before a simulation.
+pub fn validate(inst: &Instrument, sample: &Sample, x: &[f64], lattice_scale: f64) -> Result<(), String> {
     let fin = |v: f64| v.is_finite();
     check(
         x.len() >= 2 && x.iter().all(|v| fin(*v) && *v > 0.0 && *v < 180.0) && x.windows(2).all(|w| w[1] > w[0]),
@@ -127,38 +187,7 @@ pub fn simulate(
     check(
         fin(sample.size) && sample.size > 0.0 && fin(sample.mustrain) && (0.0..=1.0).contains(&sample.lgmix),
         "sample size must be positive, microstrain finite and LGmix within [0, 1]",
-    )?;
-    let cell = UnitCell::from_structure(structure)?;
-    let disp = cell.dispersion(inst.lam1);
-    let volume = structure.cell.volume() * lattice_scale.powi(3);
-    // GSAS-II generates reflections down to the d of the upper 2θ limit, all the way up in d.
-    let top = x[x.len() - 1] - inst.zero;
-    let d_min = inst.lam1 / (2.0 * (top.min(179.9) / 2.0).to_radians().sin()) / lattice_scale;
-    let mut y = vec![0.0; x.len()];
-    let shl = inst.shl.max(0.002);
-    for r in generate(structure, d_min, f64::INFINITY)? {
-        let d = r.d * lattice_scale;
-        let Some(tth) = two_theta(d, inst.lam1) else { continue };
-        let pos = tth + inst.zero;
-        if !(pos > 0.0 && pos < 180.0) {
-            continue;
-        }
-        let (sig, gam) = sig_gam(inst, sample, pos);
-        let area = cell.f_squared(r.hkl, d, &disp) * icorr(r.multiplicity, pos, inst.polariz, volume);
-        match add_peak(x, &mut y, pos, sig, gam, shl, area) {
-            Placed::Below => continue,
-            Placed::Beyond => break,
-            Placed::Added => {}
-        }
-        if let Some((lam2, ratio)) = inst.lam2 {
-            let lam_ratio = 360.0 * (lam2 - inst.lam1) / (std::f64::consts::PI * inst.lam1);
-            let pos2 = pos + lam_ratio * (pos / 2.0).to_radians().tan();
-            if add_peak(x, &mut y, pos2, sig, gam, shl, area * ratio) == Placed::Beyond {
-                break;
-            }
-        }
-    }
-    Ok(y)
+    )
 }
 
 #[cfg(test)]
