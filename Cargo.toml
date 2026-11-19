@@ -1,0 +1,28 @@
+[package]
+name = "clavisxrd"
+version = "0.1.0"
+edition = "2021"
+authors = ["Woojin Go", "Junghoon Mok", "Yongwon Seo"]
+description = "Powder X-ray diffraction patterns for clathrate hydrates, checked against GSAS-II"
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["console_error_panic_hook"]
+
+[dependencies]
+wasm-bindgen = "0.2.100"
+serde = { version = "1.0", features = ["derive"] }
+serde-wasm-bindgen = "0.6"
+console_error_panic_hook = { version = "0.1.7", optional = true }
+
+[dev-dependencies]
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

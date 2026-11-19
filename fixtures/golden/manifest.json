@@ -1,0 +1,1699 @@
+{
+ "cases": [
+  {
+   "instrument": "cu1",
+   "max_ycalc": 158.80223463025663,
+   "pattern_csv": "sI-CH4_cu1_pattern.csv",
+   "points": 7501,
+   "reference": "sI-CH4",
+   "refl_csv": "sI-CH4_cu1_refl.csv",
+   "reflections": 108,
+   "sample": {
+    "Mustrain": [
+     "isotropic",
+     [
+      1000.0,
+      1000.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0.01,
+      0.01
+     ],
+     [
+      false,
+      false
+     ]
+    ],
+    "Size": [
+     "isotropic",
+     [
+      1.0,
+      1.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ]
+   },
+   "site_mult": {
+    "H11": 16,
+    "H12": 48,
+    "H41": 24,
+    "H42": 24,
+    "H43": 48,
+    "H81": 24,
+    "LMC": 6,
+    "LMH1": 48,
+    "LMH2": 48,
+    "LMH3": 48,
+    "LMH4": 48,
+    "O1": 16,
+    "O4": 24,
+    "O8": 6,
+    "SMC": 2,
+    "SMH1": 48,
+    "SMH2": 48,
+    "SMH3": 48,
+    "SMH4": 48
+   },
+   "sites_in_cell": 622
+  },
+  {
+   "instrument": "sync",
+   "max_ycalc": 1199.3027941453338,
+   "pattern_csv": "sI-CH4_sync_pattern.csv",
+   "points": 6601,
+   "reference": "sI-CH4",
+   "refl_csv": "sI-CH4_sync_refl.csv",
+   "reflections": 143,
+   "sample": {
+    "Mustrain": [
+     "isotropic",
+     [
+      1000.0,
+      1000.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0.01,
+      0.01
+     ],
+     [
+      false,
+      false
+     ]
+    ],
+    "Size": [
+     "isotropic",
+     [
+      1.0,
+      1.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ]
+   },
+   "site_mult": {
+    "H11": 16,
+    "H12": 48,
+    "H41": 24,
+    "H42": 24,
+    "H43": 48,
+    "H81": 24,
+    "LMC": 6,
+    "LMH1": 48,
+    "LMH2": 48,
+    "LMH3": 48,
+    "LMH4": 48,
+    "O1": 16,
+    "O4": 24,
+    "O8": 6,
+    "SMC": 2,
+    "SMH1": 48,
+    "SMH2": 48,
+    "SMH3": 48,
+    "SMH4": 48
+   },
+   "sites_in_cell": 622
+  },
+  {
+   "instrument": "cu1",
+   "max_ycalc": 15.619098836762529,
+   "pattern_csv": "Ih_cu1_pattern.csv",
+   "points": 7501,
+   "reference": "Ih",
+   "refl_csv": "Ih_cu1_refl.csv",
+   "reflections": 24,
+   "sample": {
+    "Mustrain": [
+     "isotropic",
+     [
+      1000.0,
+      1000.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0.01,
+      0.01,
+      0.01
+     ],
+     [
+      false,
+      false,
+      false
+     ]
+    ],
+    "Size": [
+     "isotropic",
+     [
+      1.0,
+      1.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ]
+   },
+   "site_mult": {
+    "H2": 12,
+    "H3": 4,
+    "O1": 4
+   },
+   "sites_in_cell": 20
+  },
+  {
+   "instrument": "sync",
+   "max_ycalc": 114.26087026567735,
+   "pattern_csv": "Ih_sync_pattern.csv",
+   "points": 6601,
+   "reference": "Ih",
+   "refl_csv": "Ih_sync_refl.csv",
+   "reflections": 29,
+   "sample": {
+    "Mustrain": [
+     "isotropic",
+     [
+      1000.0,
+      1000.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0.01,
+      0.01,
+      0.01
+     ],
+     [
+      false,
+      false,
+      false
+     ]
+    ],
+    "Size": [
+     "isotropic",
+     [
+      1.0,
+      1.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ]
+   },
+   "site_mult": {
+    "H2": 12,
+    "H3": 4,
+    "O1": 4
+   },
+   "sites_in_cell": 20
+  },
+  {
+   "instrument": "cu1",
+   "max_ycalc": 291.83717880550176,
+   "pattern_csv": "sII-THF_cu1_pattern.csv",
+   "points": 7501,
+   "reference": "sII-THF",
+   "refl_csv": "sII-THF_cu1_refl.csv",
+   "reflections": 98,
+   "sample": {
+    "Mustrain": [
+     "isotropic",
+     [
+      1000.0,
+      1000.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0.01,
+      0.01
+     ],
+     [
+      false,
+      false
+     ]
+    ],
+    "Size": [
+     "isotropic",
+     [
+      1.0,
+      1.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ]
+   },
+   "site_mult": {
+    "H11": 32,
+    "H31": 32,
+    "H32": 96,
+    "H61": 96,
+    "H62": 96,
+    "H63": 192,
+    "O1": 8,
+    "O3": 32,
+    "O6": 96,
+    "RbC12": 192,
+    "RbC13": 192,
+    "RbC14": 192,
+    "RbC17": 192,
+    "RbH15": 192,
+    "RbH16": 192,
+    "RbH18": 192,
+    "RbH19": 192,
+    "RbH20": 192,
+    "RbH21": 192,
+    "RbH22": 192,
+    "RbH23": 192,
+    "RbO11": 192
+   },
+   "sites_in_cell": 3176
+  },
+  {
+   "instrument": "sync",
+   "max_ycalc": 2174.037426395426,
+   "pattern_csv": "sII-THF_sync_pattern.csv",
+   "points": 6601,
+   "reference": "sII-THF",
+   "refl_csv": "sII-THF_sync_refl.csv",
+   "reflections": 125,
+   "sample": {
+    "Mustrain": [
+     "isotropic",
+     [
+      1000.0,
+      1000.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0.01,
+      0.01
+     ],
+     [
+      false,
+      false
+     ]
+    ],
+    "Size": [
+     "isotropic",
+     [
+      1.0,
+      1.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ]
+   },
+   "site_mult": {
+    "H11": 32,
+    "H31": 32,
+    "H32": 96,
+    "H61": 96,
+    "H62": 96,
+    "H63": 192,
+    "O1": 8,
+    "O3": 32,
+    "O6": 96,
+    "RbC12": 192,
+    "RbC13": 192,
+    "RbC14": 192,
+    "RbC17": 192,
+    "RbH15": 192,
+    "RbH16": 192,
+    "RbH18": 192,
+    "RbH19": 192,
+    "RbH20": 192,
+    "RbH21": 192,
+    "RbH22": 192,
+    "RbH23": 192,
+    "RbO11": 192
+   },
+   "sites_in_cell": 3176
+  },
+  {
+   "instrument": "cu1",
+   "max_ycalc": 352.61278303241806,
+   "pattern_csv": "sH-Xe-NH_cu1_pattern.csv",
+   "points": 7501,
+   "reference": "sH-Xe-NH",
+   "refl_csv": "sH-Xe-NH_cu1_refl.csv",
+   "reflections": 197,
+   "sample": {
+    "Mustrain": [
+     "isotropic",
+     [
+      1000.0,
+      1000.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0.01,
+      0.01,
+      0.01
+     ],
+     [
+      false,
+      false,
+      false
+     ]
+    ],
+    "Size": [
+     "isotropic",
+     [
+      1.0,
+      1.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ]
+   },
+   "site_mult": {
+    "H11": 12,
+    "H12": 24,
+    "H13": 12,
+    "H21": 4,
+    "H22": 12,
+    "H31": 12,
+    "H32": 24,
+    "H33": 12,
+    "H41": 12,
+    "H42": 12,
+    "MC": 2,
+    "NH_LC_C1": 24,
+    "NH_LC_C2": 24,
+    "NH_LC_C3": 24,
+    "NH_LC_C4": 24,
+    "NH_LC_C5": 24,
+    "NH_LC_C6": 24,
+    "NH_LC_H10": 24,
+    "NH_LC_H11": 24,
+    "NH_LC_H12": 24,
+    "NH_LC_H13": 24,
+    "NH_LC_H14": 24,
+    "NH_LC_H15": 24,
+    "NH_LC_H16": 24,
+    "NH_LC_H17": 24,
+    "NH_LC_H18": 24,
+    "NH_LC_H19": 24,
+    "NH_LC_H20": 24,
+    "NH_LC_H7": 24,
+    "NH_LC_H8": 24,
+    "NH_LC_H9": 24,
+    "O1": 12,
+    "O2": 4,
+    "O3": 12,
+    "O4": 6,
+    "SC": 3
+   },
+   "sites_in_cell": 655
+  },
+  {
+   "instrument": "sync",
+   "max_ycalc": 2231.782886364122,
+   "pattern_csv": "sH-Xe-NH_sync_pattern.csv",
+   "points": 6601,
+   "reference": "sH-Xe-NH",
+   "refl_csv": "sH-Xe-NH_sync_refl.csv",
+   "reflections": 258,
+   "sample": {
+    "Mustrain": [
+     "isotropic",
+     [
+      1000.0,
+      1000.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0.01,
+      0.01,
+      0.01
+     ],
+     [
+      false,
+      false,
+      false
+     ]
+    ],
+    "Size": [
+     "isotropic",
+     [
+      1.0,
+      1.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ]
+   },
+   "site_mult": {
+    "H11": 12,
+    "H12": 24,
+    "H13": 12,
+    "H21": 4,
+    "H22": 12,
+    "H31": 12,
+    "H32": 24,
+    "H33": 12,
+    "H41": 12,
+    "H42": 12,
+    "MC": 2,
+    "NH_LC_C1": 24,
+    "NH_LC_C2": 24,
+    "NH_LC_C3": 24,
+    "NH_LC_C4": 24,
+    "NH_LC_C5": 24,
+    "NH_LC_C6": 24,
+    "NH_LC_H10": 24,
+    "NH_LC_H11": 24,
+    "NH_LC_H12": 24,
+    "NH_LC_H13": 24,
+    "NH_LC_H14": 24,
+    "NH_LC_H15": 24,
+    "NH_LC_H16": 24,
+    "NH_LC_H17": 24,
+    "NH_LC_H18": 24,
+    "NH_LC_H19": 24,
+    "NH_LC_H20": 24,
+    "NH_LC_H7": 24,
+    "NH_LC_H8": 24,
+    "NH_LC_H9": 24,
+    "O1": 12,
+    "O2": 4,
+    "O3": 12,
+    "O4": 6,
+    "SC": 3
+   },
+   "sites_in_cell": 655
+  },
+  {
+   "instrument": "cu12",
+   "max_ycalc": 173.5016178750597,
+   "pattern_csv": "sI-CH4_cu12_pattern.csv",
+   "points": 7501,
+   "reference": "sI-CH4",
+   "refl_csv": "sI-CH4_cu12_refl.csv",
+   "reflections": 108,
+   "sample": {
+    "Mustrain": [
+     "isotropic",
+     [
+      1000.0,
+      1000.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      0.01,
+      0.01
+     ],
+     [
+      false,
+      false
+     ]
+    ],
+    "Size": [
+     "isotropic",
+     [
+      1.0,
+      1.0,
+      1.0
+     ],
+     [
+      false,
+      false,
+      false
+     ],
+     [
+      0,
+      0,
+      1
+     ],
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ]
+   },
+   "site_mult": {
+    "H11": 16,
+    "H12": 48,
+    "H41": 24,
+    "H42": 24,
+    "H43": 48,
+    "H81": 24,
+    "LMC": 6,
+    "LMH1": 48,
+    "LMH2": 48,
+    "LMH3": 48,
+    "LMH4": 48,
+    "O1": 16,
+    "O4": 24,
+    "O8": 6,
+    "SMC": 2,
+    "SMH1": 48,
+    "SMH2": 48,
+    "SMH3": 48,
+    "SMH4": 48
+   },
+   "sites_in_cell": 622
+  }
+ ],
+ "generator": "tools/golden/make_golden.py",
+ "gsas2": {
+  "git_prevtags": [
+   "5847"
+  ],
+  "git_tags": [
+   "5848"
+  ],
+  "git_version": "e75dbcf7c631478ae7af11efe6d15904e2606db7",
+  "version": 5848
+ },
+ "instruments": {
+  "cu1": {
+   "lam": {
+    "Lam": 1.540598
+   },
+   "range": [
+    5.0,
+    80.0,
+    0.01
+   ]
+  },
+  "cu12": {
+   "lam": {
+    "I(L2)/I(L1)": 0.5,
+    "Lam1": 1.540598,
+    "Lam2": 1.544426
+   },
+   "range": [
+    5.0,
+    80.0,
+    0.01
+   ]
+  },
+  "sync": {
+   "lam": {
+    "Lam": 0.65303
+   },
+   "range": [
+    2.0,
+    35.0,
+    0.005
+   ]
+  }
+ },
+ "polariz": 0.99,
+ "profile": {
+  "SH/L": 0.002,
+  "U": 2.0,
+  "V": -2.0,
+  "W": 5.0,
+  "X": 0.0,
+  "Y": 8.0,
+  "Z": 0.0
+ },
+ "references": [
+  {
+   "attempts": [
+    {
+     "problems": [],
+     "source": "1D/expected/final.gpx"
+    }
+   ],
+   "cif": "sI-CH4.cif",
+   "example": "01_CH4",
+   "phase": "sI",
+   "rb_max_shift_A": 0.0,
+   "reference": "sI-CH4",
+   "rigid_bodies": 2,
+   "sites": [
+    {
+     "label": "O1",
+     "mult": 16,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.021868489635055673
+    },
+    {
+     "label": "H11",
+     "mult": 16,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.026242187562066806
+    },
+    {
+     "label": "H12",
+     "mult": 48,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.026242187562066806
+    },
+    {
+     "label": "O4",
+     "mult": 24,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.021868489635055673
+    },
+    {
+     "label": "H41",
+     "mult": 24,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.026242187562066806
+    },
+    {
+     "label": "H42",
+     "mult": 24,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.026242187562066806
+    },
+    {
+     "label": "H43",
+     "mult": 48,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.026242187562066806
+    },
+    {
+     "label": "O8",
+     "mult": 6,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.021868489635055673
+    },
+    {
+     "label": "H81",
+     "mult": 24,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.026242187562066806
+    },
+    {
+     "label": "SMC",
+     "mult": 2,
+     "occ": 0.945497439147318,
+     "type": "C",
+     "uiso": 0.0626783099804688
+    },
+    {
+     "label": "SMH1",
+     "mult": 48,
+     "occ": 0.039395726631138245,
+     "type": "H",
+     "uiso": 0.0626783099804688
+    },
+    {
+     "label": "SMH2",
+     "mult": 48,
+     "occ": 0.039395726631138245,
+     "type": "H",
+     "uiso": 0.0626783099804688
+    },
+    {
+     "label": "SMH3",
+     "mult": 48,
+     "occ": 0.039395726631138245,
+     "type": "H",
+     "uiso": 0.0626783099804688
+    },
+    {
+     "label": "SMH4",
+     "mult": 48,
+     "occ": 0.039395726631138245,
+     "type": "H",
+     "uiso": 0.0626783099804688
+    },
+    {
+     "label": "LMC",
+     "mult": 8,
+     "occ": 0.7325018249844829,
+     "type": "C",
+     "uiso": 0.08829061130921102
+    },
+    {
+     "label": "LMH1",
+     "mult": 48,
+     "occ": 0.12208363749741381,
+     "type": "H",
+     "uiso": 0.08829061130921102
+    },
+    {
+     "label": "LMH2",
+     "mult": 48,
+     "occ": 0.12208363749741381,
+     "type": "H",
+     "uiso": 0.08829061130921102
+    },
+    {
+     "label": "LMH3",
+     "mult": 48,
+     "occ": 0.12208363749741381,
+     "type": "H",
+     "uiso": 0.08829061130921102
+    },
+    {
+     "label": "LMH4",
+     "mult": 48,
+     "occ": 0.12208363749741381,
+     "type": "H",
+     "uiso": 0.08829061130921102
+    }
+   ],
+   "source": "1D/expected/final.gpx",
+   "source_sha256": "6e340ccde646c3027248a4e5619339e1a9206561e81467de032ca8f43dfc40b8"
+  },
+  {
+   "attempts": [
+    {
+     "problems": [],
+     "source": "1D/expected/final.gpx"
+    }
+   ],
+   "cif": "Ih.cif",
+   "example": "01_CH4",
+   "phase": "Ih",
+   "rb_max_shift_A": 0.0,
+   "reference": "Ih",
+   "rigid_bodies": 0,
+   "sites": [
+    {
+     "label": "O1",
+     "mult": 4,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.022174703678150446
+    },
+    {
+     "label": "H2",
+     "mult": 12,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.026609644413780536
+    },
+    {
+     "label": "H3",
+     "mult": 4,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.026609644413780536
+    }
+   ],
+   "source": "1D/expected/final.gpx",
+   "source_sha256": "6e340ccde646c3027248a4e5619339e1a9206561e81467de032ca8f43dfc40b8"
+  },
+  {
+   "attempts": [
+    {
+     "problems": [],
+     "source": "1D/expected/final.gpx"
+    }
+   ],
+   "cif": "sII-THF.cif",
+   "example": "02_THF",
+   "phase": "sII",
+   "rb_max_shift_A": 0.0,
+   "reference": "sII-THF",
+   "rigid_bodies": 1,
+   "sites": [
+    {
+     "label": "O1",
+     "mult": 8,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.02120812693608543
+    },
+    {
+     "label": "H11",
+     "mult": 32,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.025449752323302512
+    },
+    {
+     "label": "O3",
+     "mult": 32,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.02120812693608543
+    },
+    {
+     "label": "H31",
+     "mult": 32,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.025449752323302512
+    },
+    {
+     "label": "H32",
+     "mult": 96,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.025449752323302512
+    },
+    {
+     "label": "O6",
+     "mult": 96,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.02120812693608543
+    },
+    {
+     "label": "H61",
+     "mult": 96,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.025449752323302512
+    },
+    {
+     "label": "H62",
+     "mult": 96,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.025449752323302512
+    },
+    {
+     "label": "H63",
+     "mult": 192,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.025449752323302512
+    },
+    {
+     "label": "RbO11",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "O",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbC12",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "C",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbC13",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "C",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbC14",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "C",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbH15",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbH16",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbC17",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "C",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbH18",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbH19",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbH20",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbH21",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbH22",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.0517578191103196
+    },
+    {
+     "label": "RbH23",
+     "mult": 192,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.0517578191103196
+    }
+   ],
+   "source": "1D/expected/final.gpx",
+   "source_sha256": "8203f343bead6d4a6792df0e9ea87e43034070e9ef81fd38226cae0fe2041dde"
+  },
+  {
+   "attempts": [
+    {
+     "problems": [],
+     "source": "1D/expected/final.gpx"
+    }
+   ],
+   "cif": "sH-Xe-NH.cif",
+   "example": "05_Xe_NH_sH",
+   "phase": "sH",
+   "rb_max_shift_A": 0.0,
+   "reference": "sH-Xe-NH",
+   "rigid_bodies": 1,
+   "sites": [
+    {
+     "label": "O1",
+     "mult": 12,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.010794808831652802
+    },
+    {
+     "label": "H11",
+     "mult": 12,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.012953770597983362
+    },
+    {
+     "label": "H12",
+     "mult": 24,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.012953770597983362
+    },
+    {
+     "label": "H13",
+     "mult": 12,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.012953770597983362
+    },
+    {
+     "label": "O2",
+     "mult": 4,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.010794808831652802
+    },
+    {
+     "label": "H21",
+     "mult": 4,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.012953770597983362
+    },
+    {
+     "label": "H22",
+     "mult": 12,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.012953770597983362
+    },
+    {
+     "label": "O3",
+     "mult": 12,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.010794808831652802
+    },
+    {
+     "label": "H31",
+     "mult": 12,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.012953770597983362
+    },
+    {
+     "label": "H32",
+     "mult": 24,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.012953770597983362
+    },
+    {
+     "label": "H33",
+     "mult": 12,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.012953770597983362
+    },
+    {
+     "label": "O4",
+     "mult": 6,
+     "occ": 1.0,
+     "type": "O",
+     "uiso": 0.010794808831652802
+    },
+    {
+     "label": "H41",
+     "mult": 12,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.012953770597983362
+    },
+    {
+     "label": "H42",
+     "mult": 12,
+     "occ": 0.5,
+     "type": "H",
+     "uiso": 0.012953770597983362
+    },
+    {
+     "label": "SC",
+     "mult": 3,
+     "occ": 0.9019764879578288,
+     "type": "Xe",
+     "uiso": 0.045173755674741724
+    },
+    {
+     "label": "MC",
+     "mult": 2,
+     "occ": 0.9223116460568093,
+     "type": "Xe",
+     "uiso": 0.045357600708031895
+    },
+    {
+     "label": "NH_LC_C1",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "C",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_C2",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "C",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_C3",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "C",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_C4",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "C",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_C5",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "C",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_C6",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "C",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_H7",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H8",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H9",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H10",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H11",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H12",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H13",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H14",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H15",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H16",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H17",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H18",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H19",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H20",
+     "mult": 24,
+     "occ": 0.041666666666666664,
+     "type": "H",
+     "uiso": 0.07500000000000001
+    }
+   ],
+   "source": "1D/expected/final.gpx",
+   "source_sha256": "f4cfd9f229ff67fd04d57d53ec76e5b8c44a8febafe67be938124e93c850afc8"
+  }
+ ],
+ "scattering": {
+  "C": {
+   "anomalous": {
+    "0.65303": {
+     "fp": 0.0026042237103755645,
+     "fpp": 0.0013314253463284377
+    },
+    "1.540598": {
+     "fp": 0.018051842455752604,
+     "fpp": 0.009054152520272809
+    }
+   },
+   "f0": {
+    "0": 5.9992,
+    "0.2": 3.55962600440591,
+    "0.5": 1.6857623586457102,
+    "1": 1.1152000156986035
+   },
+   "fa": [
+    2.31,
+    1.02,
+    1.5886,
+    0.865
+   ],
+   "fb": [
+    20.8439,
+    10.2075,
+    0.5687,
+    51.6512
+   ],
+   "fc": 0.2156
+  },
+  "H": {
+   "anomalous": {
+    "0.65303": {
+     "fp": 0.0,
+     "fpp": 0.0
+    },
+    "1.540598": {
+     "fp": 0.0,
+     "fpp": 0.0
+    }
+   },
+   "f0": {
+    "0": 0.999953,
+    "0.2": 0.5680595743718908,
+    "0.5": 0.10303040240335734,
+    "1": 0.00910498381495256
+   },
+   "fa": [
+    0.493002,
+    0.322912,
+    0.140191,
+    0.04081
+   ],
+   "fb": [
+    10.5109,
+    26.1257,
+    3.14236,
+    57.7997
+   ],
+   "fc": 0.003038
+  },
+  "O": {
+   "anomalous": {
+    "0.65303": {
+     "fp": 0.008646120407180304,
+     "fpp": 0.005035257128473177
+    },
+    "1.540598": {
+     "fp": 0.04919179880796928,
+     "fpp": 0.032239830840902
+    }
+   },
+   "f0": {
+    "0": 7.9994000000000005,
+    "0.2": 5.622562246686012,
+    "0.5": 2.3371908504940193,
+    "1": 1.376922056234139
+   },
+   "fa": [
+    3.0485,
+    2.2868,
+    1.5463,
+    0.867
+   ],
+   "fb": [
+    13.2771,
+    5.7011,
+    0.3239,
+    32.9089
+   ],
+   "fc": 0.2508
+  },
+  "Xe": {
+   "anomalous": {
+    "0.65303": {
+     "fp": -0.5505882703922249,
+     "fpp": 1.6904677550319702
+    },
+    "1.540598": {
+     "fp": -0.5188944206890018,
+     "fpp": 7.34756476681177
+    }
+   },
+   "f0": {
+    "0": 54.001599999999996,
+    "0.2": 43.090573490852606,
+    "0.5": 28.786150287084542,
+    "1": 17.601928844315132
+   },
+   "fa": [
+    20.2933,
+    19.0298,
+    8.9767,
+    1.99
+   ],
+   "fb": [
+    3.9282,
+    0.344,
+    26.4659,
+    64.2658
+   ],
+   "fc": 3.7118
+  }
+ },
+ "sha256": {
+  "fixtures/golden/Ih_cu1_pattern.csv": "c180e8bde9469397df870ecf812f988c743e51ec8ba2e3370dca6e6a45dd7b95",
+  "fixtures/golden/Ih_cu1_refl.csv": "f222f1b0e7f6466b031b77e04aa5c2329c73a84c0ffeb90281dcee225fd6df48",
+  "fixtures/golden/Ih_sync_pattern.csv": "a41f27f25e9c249516f0e603e5d29c8fd17fa48ef5ab78588c4008f88db46f19",
+  "fixtures/golden/Ih_sync_refl.csv": "421f794366b895ba9216db75182ca787eff265f56bf071d4a18c1c0ef2c7ab29",
+  "fixtures/golden/instrument_cu1.instprm": "be1b49bce06f00a37cb68ede4583e67866cfeff570be563ba21f64dacd86df1a",
+  "fixtures/golden/instrument_cu12.instprm": "d420af9c84dbe0c71d15dff33d29dfb4a36b0f0cfd661dbcbbe48890a1b5fbc9",
+  "fixtures/golden/instrument_sync.instprm": "c015c8e20e5b7b537c5837d5ca45355eeb11c58dfee6bb7e390d70647b79a792",
+  "fixtures/golden/sH-Xe-NH_cu1_pattern.csv": "f03e3a6c491115cf254420f881dd438f0baeca14b9a1d1ddf925ea10b54bc924",
+  "fixtures/golden/sH-Xe-NH_cu1_refl.csv": "85eac62e9a58c6b7ffba2cfe6fd11c75615de704880a69d2d640ccb59e00bc3c",
+  "fixtures/golden/sH-Xe-NH_sync_pattern.csv": "a44ed178432418610fbd371995ecb5695375a6e0739ac67e95c5bda4bed0fa78",
+  "fixtures/golden/sH-Xe-NH_sync_refl.csv": "559183ca1df850b168615607aa0704ba7887d63b9250a9e211eb297fa61f8cf0",
+  "fixtures/golden/sI-CH4_cu12_pattern.csv": "9e8e603896a6c8d5021b2bcb564d0b8b669206606479f2bd9d9c6856aa712f60",
+  "fixtures/golden/sI-CH4_cu12_refl.csv": "6c164de680b2c19491a441ef657351fac259a9f9bbd53fcb392c08605080cf23",
+  "fixtures/golden/sI-CH4_cu1_pattern.csv": "87343cc13f620d59cbb559b250d33a95f476891638dc8610dc40be9d8ee8e8c1",
+  "fixtures/golden/sI-CH4_cu1_refl.csv": "6c164de680b2c19491a441ef657351fac259a9f9bbd53fcb392c08605080cf23",
+  "fixtures/golden/sI-CH4_sync_pattern.csv": "2ba48869a46604cccb90e9562a4ab804bd6e5f0820e4c10852751cbccf1be25d",
+  "fixtures/golden/sI-CH4_sync_refl.csv": "1498df0eac0b66d3217874e6f1242a78ee16668545ca2cbbd9e4c4630cacc570",
+  "fixtures/golden/sII-THF_cu1_pattern.csv": "5bb41ed4baecb073a9186d6974ff4013b3d6b34387325977e03db5342d8d0c1a",
+  "fixtures/golden/sII-THF_cu1_refl.csv": "79cbec47cf67734fbd45fcff11780314fb0e4e3183a243d029b1b04df8ff5e43",
+  "fixtures/golden/sII-THF_sync_pattern.csv": "f200306262152fa8432da25196d9c9fca0fdb398ade50c0a1a5ac8d0e519a486",
+  "fixtures/golden/sII-THF_sync_refl.csv": "70d946e6a0827cacba8781494fa8c0203adf7ce1e00f89658f78fdc044d842a0",
+  "fixtures/structures/Ih.cif": "f73f278f290889241b1ab79d78172273a630fa113b948437fedd6960911e57b3",
+  "fixtures/structures/sH-Xe-NH.cif": "63d0586ec78e5213c9a6dce7c160dd8c21742f2d41b2e6457e72704854e847db",
+  "fixtures/structures/sI-CH4.cif": "9bd2a2a57e8f34a9cdf60c83ba4cc01ae5c6dd8c0e7881ea6e40bd3c95e04fc7",
+  "fixtures/structures/sII-THF.cif": "e56c33cb88d636419615d02de2a248aaf2e89f07badc52e9035adde11210b310"
+ }
+}

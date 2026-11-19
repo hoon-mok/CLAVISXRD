@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
+
+//! CLAVISXRD: simulated powder X-ray diffraction for clathrate hydrates, verified against GSAS-II.
+
+pub mod cell;
+pub mod cif;
+mod data;
+pub mod expdata;
+pub mod intensity;
+pub mod pattern;
+pub mod profile;
+pub mod reflections;
+pub mod scatter;
+pub mod sf;
+pub mod symmetry;
+pub mod wasm;
