@@ -1,0 +1,22 @@
+{
+  "name": "clavisxrd",
+  "type": "module",
+  "collaborators": [
+    "Woojin Go",
+    "Junghoon Mok",
+    "Yongwon Seo"
+  ],
+  "description": "Powder X-ray diffraction patterns for clathrate hydrates, checked against GSAS-II",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "files": [
+    "clavisxrd_bg.wasm",
+    "clavisxrd.js",
+    "clavisxrd.d.ts"
+  ],
+  "main": "clavisxrd.js",
+  "types": "clavisxrd.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

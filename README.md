@@ -105,9 +105,15 @@ cd web && npm ci && npm test && npm run build
 npx vite preview --host 127.0.0.1 --port 4317
 ```
 
+`web/pkg/` (the built engine) is checked in so that a host without Rust can build the page. After changing the Rust code, run `cd web && npm run wasm` and commit `web/pkg/` with it.
+
 There is no `npm run dev`. The page's Content-Security-Policy blocks the `<style>` tags that Vite's dev server injects, so use the built page.
 
 `expdata::tests::reads_ra_examples` reads three measured patterns from the local Rietveld_Automation examples in the git-ignored `2026-11-08_PXRD-GSAS-EXPANSION/` folder, so on a fresh clone that one test fails until the folder is present.
+
+### Deploy on Vercel
+
+Import the repository in Vercel and keep the project root at the repository root. `vercel.json` installs and builds inside `web/` and serves `web/dist`; no framework preset or extra setting is needed. The site is static: patterns are computed in the visitor's browser and no file leaves it.
 
 The golden fixtures are checked in. To regenerate them, you need a GSAS-II 5.10.3 build (see `tools/golden/env.md`) and these commands:
 
