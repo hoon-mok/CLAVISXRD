@@ -12,3 +12,5 @@ tools/golden/.gsas2-src/
 # Python bytecode
 __pycache__/
 *.pyc
+# Notion-only attachments fetched 2026-11-23 (local only, ~1 GB)
+REF_Notion-extra/
