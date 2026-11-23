@@ -40,6 +40,30 @@ export function parse_md(text) {
 }
 
 /**
+ * @param {string} cif_text
+ * @param {string | null} [block]
+ * @returns {any}
+ */
+export function parse_structure(cif_text, block) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(cif_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(block) ? 0 : passStringToWasm0(block, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.parse_structure(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * @param {string} ref_id
  * @param {any} request
  * @returns {any}
@@ -65,6 +89,19 @@ export function simulate_md(text, frame, request) {
     const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.simulate_md(ptr0, len0, val2, request);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * @param {number} handle
+ * @param {any} request
+ * @returns {any}
+ */
+export function simulate_structure(handle, request) {
+    const ret = wasm.simulate_structure(handle, request);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }

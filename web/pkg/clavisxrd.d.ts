@@ -7,9 +7,13 @@ export function parse_experimental(text: string): any;
 
 export function parse_md(text: string): any;
 
+export function parse_structure(cif_text: string, block?: string | null): any;
+
 export function simulate(ref_id: string, request: any): any;
 
 export function simulate_md(text: string, frame: number, request: any): any;
+
+export function simulate_structure(handle: number, request: any): any;
 
 export function start(): void;
 
@@ -22,8 +26,10 @@ export interface InitOutput {
     readonly list_references: () => [number, number, number];
     readonly parse_experimental: (a: number, b: number) => [number, number, number];
     readonly parse_md: (a: number, b: number) => [number, number, number];
+    readonly parse_structure: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly simulate: (a: number, b: number, c: any) => [number, number, number];
     readonly simulate_md: (a: number, b: number, c: number, d: any) => [number, number, number];
+    readonly simulate_structure: (a: number, b: any) => [number, number, number];
     readonly start: () => void;
     readonly version: () => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;

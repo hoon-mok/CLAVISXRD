@@ -264,11 +264,13 @@ function cssVar(name: string) {
 }
 
 function cellText(r: RefState) {
-  const [a, , c, , , gamma] = r.info.cell;
+  const [a, b, c] = r.info.cell;
   const s = r.scale;
-  return Math.abs(gamma - 120) < 1e-6
-    ? `a = ${(a * s).toFixed(4)} Å, c = ${(c * s).toFixed(4)} Å`
-    : `a = ${(a * s).toFixed(4)} Å`;
+  const same = (x: number, y: number) => Math.abs(x - y) < 1e-6;
+  const f = (v: number) => (v * s).toFixed(4);
+  if (same(a, b) && same(b, c)) return `a = ${f(a)} Å`;
+  if (same(a, b)) return `a = ${f(a)} Å, c = ${f(c)} Å`;
+  return `a = ${f(a)} Å, b = ${f(b)} Å, c = ${f(c)} Å`;
 }
 
 function buildRefControls() {
@@ -398,7 +400,7 @@ function render() {
     data.push(y);
     series.push({ label: o.label, stroke: o.color, width: 2, dash: o.dash });
     debug[o.id] = { y, ticks: o.ticks, scale: k };
-    figCalc.push({ label: o.label, kind: "calc", slot: o.id === "md" ? 4 : state.refs.findIndex((r) => r.info.id === o.id), y, themeColor: o.color, dash: o.dash, scale: k, ticks: o.ticks.map((tk) => ({ x: toX(tk.two_theta), hkl: tk.hkl, d: tk.d, i: tk.i })) });
+    figCalc.push({ label: o.label, kind: "calc", slot: o.id === "md" ? state.refs.length : state.refs.findIndex((r) => r.info.id === o.id), y, themeColor: o.color, dash: o.dash, scale: k, ticks: o.ticks.map((tk) => ({ x: toX(tk.two_theta), hkl: tk.hkl, d: tk.d, i: tk.i })) });
   }
   (window as unknown as { __clavisxrd: unknown }).__clavisxrd = {
     axis: useQ ? "q" : "tth",
@@ -1023,7 +1025,7 @@ async function main() {
     enabled: false,
     scale: 1,
     color: COLORS[i % COLORS.length],
-    dash: DASHES[i % DASHES.length],
+    dash: DASHES[(i + Math.floor(i / COLORS.length)) % DASHES.length],
   }));
   try {
     const req = buildRequest("cuka1", 0, { min: 5, max: 60, step: 0.02 }, 1, 0);

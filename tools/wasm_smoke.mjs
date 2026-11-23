@@ -60,3 +60,33 @@ try {
 }
 if (!unknown.includes("QQ1")) throw new Error(`unknown atom name not reported: ${unknown}`);
 console.log(`OK md (${info.atoms} atoms, ${md.ticks.length} ticks)`);
+
+const check = (ok, what) => {
+  if (!ok) throw new Error(`FAIL ${what}`);
+  console.log(`PASS ${what}`);
+};
+const pmma = [
+  "data_pmma", "_cell_length_a 6", "_cell_length_b 5", "_cell_length_c 7",
+  "_cell_angle_alpha 90", "_cell_angle_beta 90", "_cell_angle_gamma 90",
+  "_symmetry_space_group_name_H-M 'P m m a'",
+  "loop_", "_atom_site_label", "_atom_site_type_symbol", "_atom_site_fract_x", "_atom_site_fract_y",
+  "_atom_site_fract_z", "_atom_site_U_iso_or_equiv",
+  "W1 Wa 0.1 0.2 0.3 0.03", "O1 O 0.25 0 0.4 0.02", "",
+].join("\n");
+const st = mod.parse_structure(pmma);
+check(st.space_group === "P m m a" && st.laue === "mmm" && st.atoms.map((a) => a.mult).join() === "8,2", "parse_structure H-M-only Pmma");
+const sreq = { ...base, wavelengths: [[1.540598, 1.0]] };
+const sx = mod.simulate_structure(st.handle, sreq);
+check(sx.y.length === sx.two_theta.length && sx.y.some((v) => v > 0) && sx.warnings.length === 0, "simulate_structure X-ray");
+const sn = mod.simulate_structure(st.handle, { ...sreq, radiation: "neutron" });
+check(sn.y.some((v) => v > 0) && sn.y.some((v, i) => Math.abs(v - sx.y[i]) > 1e-9 * Math.max(1, Math.abs(v))), "simulate_structure neutron");
+const wide = mod.simulate_structure(st.handle, { ...sreq, two_theta_max: 90 });
+check(wide.warnings.length === 1 && wide.warnings[0].includes("Wa"), "pseudo-atom range warning at 2θ = 90° Cu Kα");
+let missing = "";
+try {
+  mod.parse_structure(pmma.replace("_cell_length_b 5\n", ""));
+} catch (e) {
+  missing = String(e.message ?? e);
+}
+check(missing.includes("_cell_length_b"), "malformed CIF names the missing tag");
+check(refs.length === 7 && refs.some((r) => r.id === "TBAB-P-4"), "list_references includes the semiclathrates and dry ice");
