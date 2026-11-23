@@ -33,6 +33,7 @@ fn cu1() -> Instrument {
     let p = &m["profile"];
     let g = |k: &str| p[k].as_f64().unwrap();
     Instrument {
+        radiation: clavisxrd::pattern::Radiation::XRay,
         lam1: m["instruments"]["cu1"]["lam"]["Lam"].as_f64().unwrap(),
         lam2: None,
         polariz: m["polariz"].as_f64().unwrap(),
@@ -153,6 +154,7 @@ fn p1_supercell_equals_symmetric_reference() {
             frac: f.map(|v| v as f64 / 1e7),
             occupancy: w,
             u_iso: f64::from_bits(u),
+            u_aniso: None,
         })
         .collect();
     sites.sort_by(|a, b| a.frac.partial_cmp(&b.frac).unwrap().then(a.element.cmp(&b.element)));
@@ -162,6 +164,8 @@ fn p1_supercell_equals_symmetric_reference() {
         cell: big,
         ops: vec![SymOp::parse("x,y,z").unwrap()],
         sites,
+        space_group: None,
+        warnings: Vec::new(),
     };
     let x: Vec<f64> = (0..=5500).map(|i| 5.0 + 0.01 * i as f64).collect();
     let inst = cu1();

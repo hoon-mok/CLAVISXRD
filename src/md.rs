@@ -35,6 +35,7 @@ pub fn structure_from_frame(frame: &MdFrame, include_h: bool, u_iso: f64) -> Res
                 frac: a.frac,
                 occupancy: 1.0,
                 u_iso,
+                u_aniso: None,
             }
         })
         .collect();
@@ -47,6 +48,8 @@ pub fn structure_from_frame(frame: &MdFrame, include_h: bool, u_iso: f64) -> Res
         cell: frame.cell,
         ops: vec![SymOp::parse("x,y,z")?],
         sites,
+        space_group: None,
+        warnings: Vec::new(),
     })
 }
 

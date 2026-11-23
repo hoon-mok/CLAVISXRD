@@ -1,0 +1,92 @@
+{
+ "cases": {
+  "aniso-P21c": {
+   "atoms": {
+    "Br1": {
+     "adp": "A",
+     "mult": 4,
+     "u": [
+      0.032,
+      0.024,
+      0.041,
+      -0.005,
+      0.012,
+      0.002
+     ]
+    },
+    "H1": {
+     "adp": "I",
+     "mult": 4,
+     "u": 0.05
+    },
+    "O1": {
+     "adp": "A",
+     "mult": 4,
+     "u": [
+      0.018,
+      0.026,
+      0.021,
+      0.003,
+      0.006,
+      -0.004
+     ]
+    }
+   },
+   "cif": "aniso-P21c.cif",
+   "refl_csv": "aniso-P21c_refl.csv",
+   "reflections": 246
+  },
+  "aniso-Pmma": {
+   "atoms": {
+    "C1": {
+     "adp": "A",
+     "mult": 4,
+     "u": [
+      0.025,
+      0.012,
+      0.03,
+      0.0,
+      0.007,
+      0.0
+     ]
+    },
+    "O1": {
+     "adp": "A",
+     "mult": 8,
+     "u": [
+      0.02,
+      0.031,
+      0.017,
+      0.004,
+      -0.006,
+      0.003
+     ]
+    },
+    "Xe1": {
+     "adp": "I",
+     "mult": 2,
+     "u": 0.04
+    }
+   },
+   "cif": "aniso-Pmma.cif",
+   "refl_csv": "aniso-Pmma_refl.csv",
+   "reflections": 94
+  }
+ },
+ "generator": "tools/golden/make_golden_aniso.py",
+ "gsas2": {
+  "version": 5848
+ },
+ "instrument": "fixtures/golden/instrument_cu1.instprm",
+ "range": [
+  5.0,
+  80.0,
+  0.01
+ ],
+ "sha256": {
+  "fixtures/golden/aniso/aniso-P21c.cif": "9e3064af61a15d3fbb5ea59b718f927a0c435e5063bdbe96a63f1721c629fcfe",
+  "fixtures/golden/aniso/aniso-P21c_refl.csv": "9a0dcd512f529252126a0eb54bd5029d9c8b733b59a45dd3b0d7ba84d70fa502",
+  "fixtures/golden/aniso/aniso-Pmma.cif": "2f99c891a40399d343b05ff8c1985a05daa80eda9503bd2d85692bf706d20c2d",
+  "fixtures/golden/aniso/aniso-Pmma_refl.csv": "d64c9e0adbf64f1079b376880fc2689a264c1dc97b44aadb2edbac041ad5b589"
+ }
+}

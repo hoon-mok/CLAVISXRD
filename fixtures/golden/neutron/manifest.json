@@ -1,0 +1,47 @@
+{
+ "cases": [
+  {
+   "max_ycalc": 0.12002427824503177,
+   "pattern_csv": "Ih_pnc_pattern.csv",
+   "points": 5751,
+   "reference": "Ih",
+   "refl_csv": "Ih_pnc_refl.csv",
+   "reflections": 55
+  },
+  {
+   "max_ycalc": 1.39812507209581,
+   "pattern_csv": "sI-CH4_pnc_pattern.csv",
+   "points": 5751,
+   "reference": "sI-CH4",
+   "refl_csv": "sI-CH4_pnc_refl.csv",
+   "reflections": 267
+  }
+ ],
+ "generator": "tools/golden/make_golden_neutron.py",
+ "gsas2": {
+  "version": 5848
+ },
+ "lam": 1.5,
+ "polariz_in_file": 0.5,
+ "profile": {
+  "SH/L": 0.002,
+  "U": 2.0,
+  "V": -2.0,
+  "W": 5.0,
+  "X": 0.0,
+  "Y": 8.0,
+  "Z": 0.0
+ },
+ "range": [
+  5.0,
+  120.0,
+  0.02
+ ],
+ "sha256": {
+  "fixtures/golden/neutron/Ih_pnc_pattern.csv": "68365a2c1419114583ec4c77055f939bc2d0e903b02390fc6b0d5876562821ce",
+  "fixtures/golden/neutron/Ih_pnc_refl.csv": "9dfe394cba9e260c51afb6674fd1b6c524772adb12f8c0b9b9ca77f7e5a00ae5",
+  "fixtures/golden/neutron/instrument_pnc.instprm": "927a2f48a74541a36c1946309490a925f443c5820dd15c54f1e708f841b0aab7",
+  "fixtures/golden/neutron/sI-CH4_pnc_pattern.csv": "03585a0789eb3bd36c8664739cd3fd6a49e9b9fb883465e6706dee2d9137fa60",
+  "fixtures/golden/neutron/sI-CH4_pnc_refl.csv": "561879b255e477d4c6ba3c734667687b6c1fc05cec519051186e17302757774e"
+ }
+}

@@ -10,16 +10,22 @@ use crate::cif::{parse_cif, Structure};
 use crate::expdata::{self, ExpData};
 use crate::intensity::{icorr, two_theta};
 use crate::md::{MdModel, MAX_UISO};
-use crate::pattern::{d_min, profile_sum, simulate as simulate_pattern, validate, Instrument, Sample};
+use crate::pattern::{
+    d_min, effective_polariz, profile_sum, simulate as simulate_pattern, structure_factors, validate, Instrument, Radiation, Sample,
+};
 use crate::reflections::generate;
 use crate::sf::UnitCell;
 
-/// Reference structures (guests included) exported from the RA example refinements.
-const REFERENCES: [(&str, &str, &str); 4] = [
+/// Reference structures (guests included): the RA example refinements, then the third-party
+/// CIFs listed in fixtures/structures/PROVENANCE.md.
+const REFERENCES: [(&str, &str, &str); 7] = [
     ("sI-CH4", "sI CH4 hydrate (Pm-3n)", include_str!("../fixtures/structures/sI-CH4.cif")),
     ("sII-THF", "sII THF hydrate (Fd-3m)", include_str!("../fixtures/structures/sII-THF.cif")),
     ("sH-Xe-NH", "sH Xe + neohexane hydrate (P6/mmm)", include_str!("../fixtures/structures/sH-Xe-NH.cif")),
     ("Ih", "Hexagonal ice Ih (P63/mmc)", include_str!("../fixtures/structures/Ih.cif")),
+    ("TBAB-P-4", "TBAB semiclathrate hydrate (P-4)", include_str!("../fixtures/structures/TBAB-P-4.cif")),
+    ("TBPB-Pmma", "TBPB semiclathrate hydrate (Pmma)", include_str!("../fixtures/structures/TBPB-Pmma.cif")),
+    ("CO2-I", "Dry ice CO2-I, 1.0 GPa (Pa-3)", include_str!("../fixtures/structures/CO2-I.cif")),
 ];
 
 /// Synthetic instrument profile used for every reference (same as the GSAS-II golden runs).
@@ -107,6 +113,7 @@ fn instrument(req: &SimRequest) -> Result<Instrument, String> {
         return Err("zero shift must be within ±5°".into());
     }
     Ok(Instrument {
+        radiation: Radiation::XRay,
         lam1,
         lam2,
         polariz: profile_value("Polariz."),
@@ -131,21 +138,21 @@ fn grid(req: &SimRequest) -> Result<Vec<f64>, String> {
 }
 
 pub fn simulate_reference(id: &str, req: &SimRequest) -> Result<SimResult, String> {
-    simulate_structure(&reference(id)?, req, 0.0)
+    simulate_parsed(&reference(id)?, &instrument(req)?, req, 0.0)
 }
 
 /// Pattern and ticks of `s`; ticks weaker than `tick_floor` × the strongest tick are dropped.
-fn simulate_structure(s: &Structure, req: &SimRequest, tick_floor: f64) -> Result<SimResult, String> {
-    let inst = instrument(req)?;
+fn simulate_parsed(s: &Structure, inst: &Instrument, req: &SimRequest, tick_floor: f64) -> Result<SimResult, String> {
     let x = grid(req)?;
     let scale = req.lattice_scale;
     if !(scale.is_finite() && (0.5..=2.0).contains(&scale)) {
         return Err("lattice scale must be within 0.5–2".into());
     }
-    let y = simulate_pattern(s, &inst, &Sample::default(), &x, scale)?;
+    let y = simulate_pattern(s, inst, &Sample::default(), &x, scale)?;
 
     let cell = UnitCell::from_structure(s)?;
-    let disp = cell.dispersion(inst.lam1);
+    let f2 = structure_factors(&cell, inst)?;
+    let polariz = effective_polariz(inst);
     let volume = s.cell.volume() * scale.powi(3);
     let (lo, hi) = (x[0], x[x.len() - 1]);
     let d_min = inst.lam1 / (2.0 * ((hi - inst.zero).clamp(0.01, 179.9) / 2.0).to_radians().sin()) / scale;
@@ -158,7 +165,7 @@ fn simulate_structure(s: &Structure, req: &SimRequest, tick_floor: f64) -> Resul
                 hkl: r.hkl,
                 two_theta: tth,
                 d,
-                i: cell.f_squared(r.hkl, d, &disp) * icorr(r.multiplicity, tth, inst.polariz, volume),
+                i: f2(r.hkl, d) * icorr(r.multiplicity, tth, polariz, volume),
             })
         })
         .collect();
@@ -167,6 +174,158 @@ fn simulate_structure(s: &Structure, req: &SimRequest, tick_floor: f64) -> Resul
         ticks.retain(|t| t.i >= tick_floor * imax);
     }
     Ok(SimResult { two_theta: x, y, ticks })
+}
+
+/// Largest number of parsed structures kept for [`simulate_structure`]; the oldest goes first.
+pub const MAX_STRUCTURES: usize = 16;
+
+thread_local! {
+    /// (next handle, [(handle, structure)] with the most recently used last).
+    static STRUCTURES: std::cell::RefCell<(u32, Vec<(u32, Structure)>)> = const { std::cell::RefCell::new((1, Vec::new())) };
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AtomInfo {
+    pub label: String,
+    pub species: String,
+    pub xyz: [f64; 3],
+    pub occ: f64,
+    /// U_iso (Å²) of an isotropic site, or U_eq of an anisotropic one.
+    pub uiso: f64,
+    /// U11, U22, U33, U12, U13, U23 (Å²) when the site is anisotropic.
+    pub uij: Option<[f64; 6]>,
+    /// Images of the site in the unit cell.
+    pub mult: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StructureInfo {
+    pub handle: u32,
+    pub block: String,
+    /// a, b, c (Å), α, β, γ (°)
+    pub cell: [f64; 6],
+    pub space_group: Option<String>,
+    pub laue: Option<String>,
+    pub atoms: Vec<AtomInfo>,
+    pub warnings: Vec<String>,
+}
+
+/// Parse a CIF (block `block`, or the first with atoms) and keep it under a new handle.
+pub fn structure_info(text: &str, block: Option<&str>) -> Result<StructureInfo, String> {
+    let s = crate::cif::parse_cif_block(text, block)?;
+    UnitCell::from_structure(&s)?;
+    let atoms = s
+        .sites
+        .iter()
+        .map(|site| AtomInfo {
+            label: site.label.clone(),
+            species: site.element.clone(),
+            xyz: site.frac,
+            occ: site.occupancy,
+            uiso: site.u_iso,
+            uij: site.u_aniso,
+            mult: crate::symmetry::expand_site(&s.ops, site.frac, crate::symmetry::SITE_TOL).len(),
+        })
+        .collect();
+    let laue = s.space_group.as_deref().and_then(crate::symmetry::space_group).map(|g| g.laue.to_string());
+    let mut info = StructureInfo {
+        handle: 0,
+        block: s.name.clone(),
+        cell: s.parameters,
+        space_group: s.space_group.clone(),
+        laue,
+        atoms,
+        warnings: s.warnings.clone(),
+    };
+    info.handle = STRUCTURES.with(|store| {
+        let mut store = store.borrow_mut();
+        let handle = store.0;
+        store.0 = store.0.wrapping_add(1).max(1);
+        if store.1.len() >= MAX_STRUCTURES {
+            store.1.remove(0);
+        }
+        store.1.push((handle, s));
+        handle
+    });
+    Ok(info)
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct StructRequest {
+    #[serde(flatten)]
+    pub sim: SimRequest,
+    /// "xray" (default) or "neutron".
+    #[serde(default)]
+    pub radiation: Option<String>,
+    /// Instrument overrides; the embedded golden profile fills what is left out.
+    #[serde(default)]
+    pub polariz: Option<f64>,
+    #[serde(default)]
+    pub uvw: Option<[f64; 3]>,
+    #[serde(default)]
+    pub xy: Option<[f64; 2]>,
+    #[serde(default)]
+    pub shl: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StructSimResult {
+    #[serde(flatten)]
+    pub result: SimResult,
+    pub warnings: Vec<String>,
+}
+
+fn struct_instrument(req: &StructRequest) -> Result<Instrument, String> {
+    let mut inst = instrument(&req.sim)?;
+    inst.radiation = match req.radiation.as_deref() {
+        None | Some("xray") => Radiation::XRay,
+        Some("neutron") => Radiation::Neutron,
+        Some(other) => return Err(format!("radiation must be \"xray\" or \"neutron\", got {other:?}")),
+    };
+    if let Some(p) = req.polariz {
+        inst.polariz = p;
+    }
+    if let Some(uvw) = req.uvw {
+        inst.uvw = uvw;
+    }
+    if let Some([x, y]) = req.xy {
+        inst.xyz[0] = x;
+        inst.xyz[1] = y;
+    }
+    if let Some(shl) = req.shl {
+        inst.shl = shl;
+    }
+    Ok(inst)
+}
+
+/// Simulate a structure kept by [`structure_info`]. Warns when an X-ray pattern runs past the
+/// range in which a pseudo atom's form factor is valid.
+pub fn simulate_handle(handle: u32, req: &StructRequest) -> Result<StructSimResult, String> {
+    let inst = struct_instrument(req)?;
+    let s = STRUCTURES.with(|store| {
+        let mut store = store.borrow_mut();
+        let i = store.1.iter().position(|(h, _)| *h == handle).ok_or_else(|| format!("unknown structure handle {handle}"))?;
+        let entry = store.1.remove(i);
+        let s = entry.1.clone();
+        store.1.push(entry);
+        Ok::<_, String>(s)
+    })?;
+    let result = simulate_parsed(&s, &inst, &req.sim, 0.0)?;
+    let mut warnings = Vec::new();
+    if inst.radiation == Radiation::XRay {
+        let s_max = ((req.sim.two_theta_max - inst.zero) / 2.0).to_radians().sin() / inst.lam1;
+        let cell = UnitCell::from_structure(&s)?;
+        for e in &cell.elements {
+            if let Some(limit) = e.valid_s_max().filter(|m| s_max > *m) {
+                let tth = 2.0 * (limit * inst.lam1).asin().to_degrees() + inst.zero;
+                warnings.push(format!(
+                    "pseudo atom {} is valid up to sin θ/λ = {limit:.2} Å⁻¹ (2θ = {tth:.1}°); this pattern reaches {s_max:.2} Å⁻¹",
+                    e.name()
+                ));
+            }
+        }
+    }
+    Ok(StructSimResult { result, warnings })
 }
 
 /// Largest number of scattering atoms one MD frame may hold.
@@ -282,7 +441,7 @@ pub fn simulate_md_frame(text: &str, frame: usize, req: &MdRequest) -> Result<Si
                     hkl: p.hkl,
                     two_theta: tth,
                     d: p.d,
-                    i: p.f2_mult * icorr(1, tth, inst.polariz, volume),
+                    i: p.f2_mult * icorr(1, tth, effective_polariz(&inst), volume),
                 })
             })
             .collect();
@@ -332,6 +491,17 @@ pub fn simulate_md(text: &str, frame: usize, request: JsValue) -> Result<JsValue
 }
 
 #[wasm_bindgen]
+pub fn parse_structure(cif_text: &str, block: Option<String>) -> Result<JsValue, JsError> {
+    to_js(&structure_info(cif_text, block.as_deref()).map_err(|e| JsError::new(&e))?)
+}
+
+#[wasm_bindgen]
+pub fn simulate_structure(handle: u32, request: JsValue) -> Result<JsValue, JsError> {
+    let req: StructRequest = serde_wasm_bindgen::from_value(request).map_err(|e| JsError::new(&e.to_string()))?;
+    to_js(&simulate_handle(handle, &req).map_err(|e| JsError::new(&e))?)
+}
+
+#[wasm_bindgen]
 pub fn parse_experimental(text: &str) -> Result<JsValue, JsError> {
     let d: ExpData = expdata::parse(text).map_err(|e| JsError::new(&e))?;
     to_js(&d)
@@ -353,9 +523,9 @@ mod tests {
     }
 
     #[test]
-    fn lists_four_references() {
+    fn lists_seven_references() {
         let ids: Vec<String> = references().into_iter().map(|r| r.id).collect();
-        assert_eq!(ids, ["sI-CH4", "sII-THF", "sH-Xe-NH", "Ih"]);
+        assert_eq!(ids, ["sI-CH4", "sII-THF", "sH-Xe-NH", "Ih", "TBAB-P-4", "TBPB-Pmma", "CO2-I"]);
     }
 
     #[test]
@@ -400,6 +570,54 @@ mod tests {
         assert!(simulate_reference("Ih", &r).is_err());
     }
 
+    /// H-M symbol only (no ops loop), one pseudo atom, one anisotropic site.
+    const PMMA: &str = "data_pmma\n_cell_length_a 6\n_cell_length_b 5\n_cell_length_c 7\n_cell_angle_alpha 90\n\
+        _cell_angle_beta 90\n_cell_angle_gamma 90\n_symmetry_space_group_name_H-M 'P m m a'\nloop_\n_atom_site_label\n\
+        _atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_U_iso_or_equiv\n\
+        W1 Wa 0.1 0.2 0.3 0.03\nO1 O 0.25 0 0.4 0.02\nloop_\n_atom_site_aniso_label\n_atom_site_aniso_U_11\n\
+        _atom_site_aniso_U_22\n_atom_site_aniso_U_33\n_atom_site_aniso_U_12\n_atom_site_aniso_U_13\n_atom_site_aniso_U_23\n\
+        O1 0.02 0.03 0.025 0 0 0\n";
+
+    fn struct_req(radiation: &str, tth_max: f64) -> StructRequest {
+        let mut sim = req(1.0, 0.0);
+        sim.two_theta_max = tth_max;
+        StructRequest { sim, radiation: Some(radiation.into()), polariz: None, uvw: None, xy: None, shl: None }
+    }
+
+    #[test]
+    fn structure_api_parses_and_simulates() {
+        let info = structure_info(PMMA, None).unwrap();
+        assert_eq!((info.block.as_str(), info.space_group.as_deref(), info.laue.as_deref()), ("pmma", Some("P m m a"), Some("mmm")));
+        assert_eq!(info.atoms.iter().map(|a| a.mult).collect::<Vec<_>>(), [8, 2]);
+        assert!(info.atoms[0].uij.is_none() && info.atoms[1].uij.is_some());
+        for radiation in ["xray", "neutron"] {
+            let out = simulate_handle(info.handle, &struct_req(radiation, 60.0)).unwrap();
+            assert!(out.result.y.iter().any(|v| *v > 0.0) && !out.result.ticks.is_empty(), "{radiation}");
+            assert!(out.warnings.is_empty(), "{radiation}: {:?}", out.warnings);
+        }
+        let x = simulate_handle(info.handle, &struct_req("xray", 60.0)).unwrap().result.y;
+        let n = simulate_handle(info.handle, &struct_req("neutron", 60.0)).unwrap().result.y;
+        assert!(x.iter().zip(&n).any(|(a, b)| (a - b).abs() > 1e-9 * a.abs().max(1.0)), "neutron path ignored");
+        // Cu Kα at 2θ = 90° reaches sin θ/λ = 0.46 Å⁻¹, past the pseudo-atom range.
+        let w = simulate_handle(info.handle, &struct_req("xray", 90.0)).unwrap().warnings;
+        assert!(w.len() == 1 && w[0].contains("Wa"), "{w:?}");
+        assert!(simulate_handle(info.handle, &struct_req("neutron", 90.0)).unwrap().warnings.is_empty());
+        assert!(simulate_handle(info.handle, &struct_req("gamma", 60.0)).is_err());
+    }
+
+    #[test]
+    fn structure_handles_are_bounded() {
+        let first = structure_info(PMMA, Some("pmma")).unwrap().handle;
+        for _ in 0..MAX_STRUCTURES {
+            structure_info(PMMA, None).unwrap();
+        }
+        let e = simulate_handle(first, &struct_req("xray", 60.0)).unwrap_err();
+        assert!(e.contains("unknown structure handle"), "{e}");
+        let e = structure_info(&PMMA.replace("_cell_length_b 5\n", ""), None).unwrap_err();
+        assert!(e.contains("_cell_length_b"), "{e}");
+        assert!(structure_info(PMMA, Some("nope")).is_err());
+    }
+
     fn md(name: &str) -> String {
         std::fs::read_to_string(format!("{}/fixtures/md/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
     }
@@ -433,7 +651,7 @@ mod tests {
             let fast = simulate_md_frame(&text, 0, &q).unwrap().y;
             let f = crate::gro::read_frame(&text, 0).unwrap();
             let s = crate::md::structure_from_frame(&f, h, uiso).unwrap();
-            let slow = simulate_structure(&s, &q.sim, 0.0).unwrap().y;
+            let slow = simulate_parsed(&s, &instrument(&q.sim).unwrap(), &q.sim, 0.0).unwrap().y;
             let top = slow.iter().cloned().fold(0.0, f64::max);
             let worst = fast.iter().zip(&slow).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max) / top;
             assert!(worst < 1e-9, "scale {scale} uiso {uiso} H {h}: max diff {worst:e} of peak");
@@ -444,7 +662,7 @@ mod tests {
         q.sim.two_theta_max = 40.0;
         let fast = simulate_md_frame(&text, 0, &q).unwrap().y;
         let s = crate::md::structure_from_frame(&crate::gro::read_frame(&text, 0).unwrap(), true, 0.0).unwrap();
-        let slow = simulate_structure(&s, &q.sim, 0.0).unwrap().y;
+        let slow = simulate_parsed(&s, &instrument(&q.sim).unwrap(), &q.sim, 0.0).unwrap().y;
         let top = slow.iter().cloned().fold(0.0, f64::max);
         let worst = fast.iter().zip(&slow).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max) / top;
         assert!(worst < 1e-6, "sH merged peaks: max diff {worst:e} of peak");
@@ -457,7 +675,7 @@ mod tests {
         q.sim.wavelengths = vec![(1.5, 1.0)];
         let fast = simulate_md_frame(&text, 0, &q).unwrap().y;
         let s = crate::md::structure_from_frame(&crate::gro::read_frame(&text, 0).unwrap(), true, 0.0).unwrap();
-        let slow = simulate_structure(&s, &q.sim, 0.0).unwrap().y;
+        let slow = simulate_parsed(&s, &instrument(&q.sim).unwrap(), &q.sim, 0.0).unwrap().y;
         let top = slow.iter().cloned().fold(0.0, f64::max);
         let worst = fast.iter().zip(&slow).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max) / top;
         assert!(worst < 1e-9, "rebuilt model: max diff {worst:e} of peak");

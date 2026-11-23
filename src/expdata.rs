@@ -79,6 +79,11 @@ mod tests {
 
     #[test]
     fn reads_ra_examples() {
+        // The examples folder is git-ignored local data; a fresh clone does not have it.
+        if !std::path::Path::new(RA).is_dir() {
+            println!("skipped: {RA} not present");
+            return;
+        }
         let xe = example("05_Xe_NH_sH/raw_1D_Cuka/Xe_NH_LP_100s_0018.dat");
         assert_eq!((xe.two_theta.len(), xe.columns), (2571, 6));
         assert!(xe.sigma.is_some());

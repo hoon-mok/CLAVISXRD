@@ -57,6 +57,12 @@ impl Cell {
         self.vectors
     }
 
+    /// Reciprocal vectors `a*`, `b*`, `c*` as rows (Å⁻¹, no 2π).
+    #[inline]
+    pub fn reciprocal(&self) -> [[f64; 3]; 3] {
+        self.inverse
+    }
+
     /// Fractional coordinates of a Cartesian point (not wrapped).
     pub fn fractional(&self, cart: [f64; 3]) -> [f64; 3] {
         self.inverse.map(|r| dot3(&r, &cart))

@@ -6,7 +6,7 @@ mod common;
 use std::collections::HashMap;
 
 use clavisxrd::reflections::generate;
-use clavisxrd::symmetry::{expand_site, hkl_orbit, SITE_TOL};
+use clavisxrd::symmetry::{expand_site, hkl_orbit, representative, SITE_TOL};
 use common::*;
 
 /// Site multiplicities GSAS-II derived when it read our CIF (the simulation project), not the
@@ -136,6 +136,7 @@ pub fn golden_instrument(name: &str) -> clavisxrd::pattern::Instrument {
     let p = &m["profile"];
     let g = |k: &str| p[k].as_f64().unwrap();
     clavisxrd::pattern::Instrument {
+        radiation: clavisxrd::pattern::Radiation::XRay,
         lam1: lam.get("Lam").or_else(|| lam.get("Lam1")).unwrap().as_f64().unwrap(),
         lam2: lam.get("Lam2").map(|l2| (l2.as_f64().unwrap(), lam["I(L2)/I(L1)"].as_f64().unwrap())),
         polariz: m["polariz"].as_f64().unwrap(),
@@ -199,7 +200,7 @@ fn refl_hkl_mult_d() {
             let hkl = [row[0] as i32, row[1] as i32, row[2] as i32];
             let d = s.cell.d_spacing(hkl);
             worst_d = worst_d.max(((d - row[4]) / row[4]).abs());
-            let rep = *hkl_orbit(&s.ops, hkl).last().unwrap();
+            let rep = representative(&hkl_orbit(&s.ops, hkl));
             let mult = by_orbit.get(&rep).unwrap_or_else(|| panic!("{}: {hkl:?} not generated", case.refl_csv));
             assert_eq!(*mult as f64, row[3], "{}: multiplicity of {hkl:?}", case.refl_csv);
             golden_orbits.insert(rep);

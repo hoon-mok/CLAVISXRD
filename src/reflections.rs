@@ -4,11 +4,11 @@
 //! Unique powder reflections with multiplicities.
 
 use crate::cif::Structure;
-use crate::symmetry::{hkl_orbit, is_absent};
+use crate::symmetry::{hkl_orbit, is_absent, representative};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reflection {
-    /// Representative indices: the largest member of the Laue orbit in lexicographic order.
+    /// Representative indices, [`representative`] of the Laue orbit.
     pub hkl: [i32; 3],
     /// Number of Laue-equivalent indices, Friedel pairs included.
     pub multiplicity: u32,
@@ -48,8 +48,7 @@ pub fn generate(structure: &Structure, d_min: f64, d_max: f64) -> Result<Vec<Ref
                 if is_absent(&structure.ops, hkl) {
                     continue;
                 }
-                let rep = *orbit.last().expect("orbit contains hkl itself");
-                out.push(Reflection { hkl: rep, multiplicity: orbit.len() as u32, d });
+                out.push(Reflection { hkl: representative(&orbit), multiplicity: orbit.len() as u32, d });
             }
         }
     }

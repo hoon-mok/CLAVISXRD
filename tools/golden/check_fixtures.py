@@ -112,6 +112,29 @@ def main() -> int:
         if len(md["cases"]) != 2:
             errors.append(f"expected 2 MD cases, md manifest lists {len(md['cases'])}")
 
+    for sub in ("aniso", "neutron", "refs"):
+        sub_manifest = golden / sub / "manifest.json"
+        if not sub_manifest.is_file():
+            errors.append(f"{sub}/manifest.json missing")
+            continue
+        for rel, digest in json.loads(sub_manifest.read_text(encoding="utf-8"))["sha256"].items():
+            p = root / rel
+            if not p.is_file():
+                errors.append(f"missing {rel}")
+            elif hashlib.sha256(p.read_bytes()).hexdigest() != digest:
+                errors.append(f"hash mismatch {rel}")
+
+    tables_manifest = golden / "tables_manifest.json"
+    if not tables_manifest.is_file():
+        errors.append("tables_manifest.json missing")
+    else:
+        for name, digest in json.loads(tables_manifest.read_text(encoding="utf-8"))["sha256"].items():
+            p = root / "src/data" / name
+            if not p.is_file():
+                errors.append(f"missing src/data/{name}")
+            elif hashlib.sha256(p.read_bytes()).hexdigest() != digest:
+                errors.append(f"hash mismatch src/data/{name} (regenerate with tools/golden/gen_tables.py)")
+
     if errors:
         for e in errors:
             print("FIXTURES_FAIL", e)

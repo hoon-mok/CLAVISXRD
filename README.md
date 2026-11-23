@@ -109,7 +109,9 @@ npx vite preview --host 127.0.0.1 --port 4317
 
 There is no `npm run dev`. The page's Content-Security-Policy blocks the `<style>` tags that Vite's dev server injects, so use the built page.
 
-`expdata::tests::reads_ra_examples` reads three measured patterns from the local Rietveld_Automation examples in the git-ignored `2026-11-08_PXRD-GSAS-EXPANSION/` folder, so on a fresh clone that one test fails until the folder is present.
+`expdata::tests::reads_ra_examples` reads three measured patterns from the local Rietveld_Automation examples in the git-ignored `2026-11-08_PXRD-GSAS-EXPANSION/` folder. On a fresh clone that folder is absent and the test prints a skip line.
+
+`bash scripts/check.sh` runs every check in order: the Rust tests, the fixture check, the WASM smoke test and the web tests and build.
 
 ### Deploy on Vercel
 
@@ -120,8 +122,11 @@ The golden fixtures are checked in. To regenerate them, you need a GSAS-II 5.10.
 ```sh
 python tools/golden/make_golden.py
 python tools/golden/make_fcj_fixture.py
-python tools/golden/gen_scatter_data.py
+python tools/golden/gen_tables.py               # needs the local ACELAB plugin installer for pseudo atoms
 python tools/golden/make_golden_md.py
+python tools/golden/make_golden_aniso.py       # anisotropic Uij (synthetic Pmma, P21/c)
+python tools/golden/make_golden_neutron.py     # constant-wavelength neutron (Ih, sI-CH4)
+python tools/golden/make_golden_refs.py        # TBAB, TBPB, dry ice
 python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 11"
 ```
 

@@ -5,7 +5,7 @@
 
 pub mod cell;
 pub mod cif;
-mod data;
+pub mod data;
 pub mod expdata;
 pub mod gro;
 pub mod intensity;

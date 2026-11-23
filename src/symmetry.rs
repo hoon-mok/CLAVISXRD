@@ -93,6 +93,49 @@ fn parse_component(s: &str) -> Result<([i32; 3], f64), String> {
     Ok((rot, trans))
 }
 
+/// One space group as GSAS-II `SpcGroup` sets it up. Translations and centring vectors are in
+/// twenty-fourths of a cell edge; `ops` excludes the inversion images and centring copies.
+#[derive(Debug)]
+pub struct SpaceGroupData {
+    pub symbol: &'static str,
+    /// International Tables number, 0 when GSAS-II gives none for this setting.
+    pub number: u16,
+    pub laue: &'static str,
+    pub system: &'static str,
+    pub lattice: char,
+    pub centro: bool,
+    pub cen: &'static [[i8; 3]],
+    pub ops: &'static [([i8; 9], [i8; 3])],
+    /// GSAS-II `spg2origins`: added to origin-choice-1 coordinates to reach the tabulated setting.
+    pub origin1_shift: Option<[i8; 3]>,
+}
+
+impl SpaceGroupData {
+    /// All operators of the conventional cell: each op, its inversion image, times each centring.
+    pub fn full_ops(&self) -> Vec<SymOp> {
+        let mut out = Vec::new();
+        for c in self.cen {
+            for (r, t) in self.ops {
+                for sign in if self.centro { &[1, -1][..] } else { &[1][..] } {
+                    let rot = [0, 1, 2].map(|i| [0, 1, 2].map(|j| sign * r[3 * i + j] as i32));
+                    let trans = [0, 1, 2].map(|i| wrap((sign * t[i] as i32 + c[i] as i32) as f64 / 24.0));
+                    out.push(SymOp { rot, trans });
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Look up a Hermann–Mauguin or Hall symbol the way GSAS-II spells it, ignoring case, spaces and
+/// underscores (`Pm-3n`, `P m -3 n`, `P 6_3/m m c`, `-P 4 2 3 -1n`).
+pub fn space_group(symbol: &str) -> Option<&'static SpaceGroupData> {
+    let key: String = symbol.chars().filter(|c| !c.is_whitespace() && *c != '_').collect::<String>().to_ascii_lowercase();
+    let aliases = crate::data::spacegroups::ALIASES;
+    let i = aliases.binary_search_by(|(k, _)| (*k).cmp(key.as_str())).ok()?;
+    Some(&crate::data::spacegroups::SPACE_GROUPS[aliases[i].1 as usize])
+}
+
 #[inline]
 fn wrap(v: f64) -> f64 {
     let w = v - v.floor();
@@ -141,6 +184,16 @@ pub fn hkl_orbit(ops: &[SymOp], h: [i32; 3]) -> Vec<[i32; 3]> {
     }
     out.sort();
     out
+}
+
+/// The member of a Laue orbit whose |F|² stands for the whole orbit: the most non-negative
+/// indices, then the lexicographically smallest. In a non-centrosymmetric group with anomalous
+/// scattering, Friedel mates differ, and GSAS-II evaluates this member (checked on TBAB, P-4).
+pub fn representative(orbit: &[[i32; 3]]) -> [i32; 3] {
+    *orbit
+        .iter()
+        .min_by_key(|h| (h.iter().filter(|v| **v < 0).count(), **h))
+        .expect("orbit contains hkl itself")
 }
 
 /// True when the space group forbids `h`: an operator with h R = h and h·t not an integer.

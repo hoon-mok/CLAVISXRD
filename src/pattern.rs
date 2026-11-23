@@ -11,9 +11,18 @@ use crate::profile::{fcj_voigt, window};
 use crate::reflections::generate;
 use crate::sf::UnitCell;
 
+/// The probe: X-rays (GSAS-II `PXC`) or constant-wavelength neutrons (`PNC`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Radiation {
+    #[default]
+    XRay,
+    Neutron,
+}
+
 /// Constant-wavelength instrument, GSAS-II `.instprm` conventions.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Instrument {
+    pub radiation: Radiation,
     /// Primary wavelength (Lam, or Lam1 of a doublet), Å.
     pub lam1: f64,
     /// Second line of a doublet: (Lam2 Å, I(L2)/I(L1)).
@@ -29,7 +38,7 @@ pub struct Instrument {
 }
 
 /// Isotropic sample broadening, GSAS-II HAP `Size` and `Mustrain`. One `lgmix` stands for
-/// both `Size;mx` and `Mustrain;mx`; anisotropic ADPs in a CIF are not read (U_iso only).
+/// both `Size;mx` and `Mustrain;mx`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sample {
     /// Crystallite size, µm.
@@ -111,19 +120,39 @@ pub fn simulate(
 ) -> Result<Vec<f64>, String> {
     validate(inst, sample, x, lattice_scale)?;
     let cell = UnitCell::from_structure(structure)?;
-    let disp = cell.dispersion(inst.lam1);
     let volume = structure.cell.volume() * lattice_scale.powi(3);
     let refl = generate(structure, d_min(inst, x, lattice_scale), f64::INFINITY)?;
-    Ok(profile_sum(
-        inst,
-        sample,
-        x,
-        volume,
-        refl.iter().map(|r| {
-            let d = r.d * lattice_scale;
-            (d, cell.f_squared(r.hkl, d, &disp) * r.multiplicity as f64)
-        }),
-    ))
+    let f2 = structure_factors(&cell, inst)?;
+    Ok(profile_sum(inst, sample, x, volume, refl.iter().map(|r| {
+        let d = r.d * lattice_scale;
+        (d, f2(r.hkl, d) * r.multiplicity as f64)
+    })))
+}
+
+/// |F|² as a function of (hkl, d Å).
+pub type FSquared<'a> = Box<dyn Fn([i32; 3], f64) -> f64 + 'a>;
+
+/// |F|²(hkl, d) for the instrument's radiation and primary wavelength.
+pub fn structure_factors<'a>(cell: &'a UnitCell, inst: &Instrument) -> Result<FSquared<'a>, String> {
+    Ok(match inst.radiation {
+        Radiation::XRay => {
+            let disp = cell.dispersion(inst.lam1);
+            Box::new(move |h, d| cell.f_squared(h, d, &disp))
+        }
+        Radiation::Neutron => {
+            let b = cell.neutron_lengths()?;
+            Box::new(move |h, d| cell.f_squared_neutron(h, d, &b))
+        }
+    })
+}
+
+/// Polarisation fraction to use in the intensity factor: GSAS-II applies the polarisation
+/// correction to X-ray data only (`GetIntensityCorr`); P = 1 makes the factor exactly 1.
+pub fn effective_polariz(inst: &Instrument) -> f64 {
+    match inst.radiation {
+        Radiation::XRay => inst.polariz,
+        Radiation::Neutron => 1.0,
+    }
 }
 
 /// Smallest unscaled d to generate: GSAS-II goes down to the d of the upper 2θ limit.
@@ -146,11 +175,13 @@ pub fn profile_sum(
     for (d, f2_mult) in peaks {
         let Some(tth) = two_theta(d, inst.lam1) else { continue };
         let pos = tth + inst.zero;
-        if !(pos > 0.0 && pos < 180.0) {
+        // GSAS-II lists only reflections inside the 2θ range, so the tails of peaks below the
+        // first point are left out; this matters for large cells (TBAB (001) sits at 2.3° Cu).
+        if !(pos >= x[0] && pos < 180.0) {
             continue;
         }
         let (sig, gam) = sig_gam(inst, sample, pos);
-        let area = f2_mult * icorr(1, pos, inst.polariz, volume);
+        let area = f2_mult * icorr(1, pos, effective_polariz(inst), volume);
         match add_peak(x, &mut y, pos, sig, gam, shl, area) {
             Placed::Below => continue,
             Placed::Beyond => break,
@@ -199,6 +230,7 @@ mod tests {
     fn invalid_inputs_are_errors() {
         let s = parse_cif(include_str!("../fixtures/structures/Ih.cif")).unwrap();
         let inst = Instrument {
+            radiation: Radiation::XRay,
             lam1: 1.54,
             lam2: None,
             polariz: 0.99,
@@ -225,6 +257,7 @@ mod tests {
     fn coarse_grid_keeps_later_peaks() {
         let s = parse_cif(include_str!("../fixtures/structures/Ih.cif")).unwrap();
         let inst = Instrument {
+            radiation: Radiation::XRay,
             lam1: 1.54,
             lam2: None,
             polariz: 0.99,
