@@ -1,0 +1,1250 @@
+{
+ "schema": "clavisxrd.project/v1",
+ "name": "tbpb_v2",
+ "histogram": {
+  "data": {
+   "path": ".litclaude/local-data/tbpb_v2/TBPB_257_100k_15S_0067.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    1.5,
+    26.78288208660472
+   ],
+   "local_only": true,
+   "integration": {
+    "image": ".litclaude/local-data/tbpb_v2/TBPB_257_100k_15S_0067.tif",
+    "mask": ".litclaude/local-data/tbpb_v2/mask.bmp",
+    "imctrl": ".litclaude/local-data/tbpb_v2/240327_6D.imctrl",
+    "extra": {
+     "pixelSize": [
+      78.125,
+      78.125
+     ],
+     "det2theta": 0.0
+    }
+   },
+   "extract": {
+    "zip": "REF_Notion-extra/Semi-clathrate_Pmma_data.zip",
+    "member": "TPBP_2_57 (38H2O)/v2_original_wavelength_image_virtual_atom/"
+   }
+  },
+  "limits": [
+   1.5,
+   26.7807
+  ],
+  "scale": 1.0,
+  "instrument": {
+   "type": "PXC",
+   "lam": 0.65303,
+   "polariz": 0.99,
+   "azimuth": 0.0,
+   "Zero": -0.0013579768762529202,
+   "U": -1.9096950461085278,
+   "V": -2.3109866530788623,
+   "W": 0.9253652734326058,
+   "X": 0.12985780423889892,
+   "Y": 3.067172326581522,
+   "Z": 0.0,
+   "SH/L": 0.002
+  },
+  "geometry": "Debye-Scherrer",
+  "gonio_radius": 200.0,
+  "displacement": {
+   "DisplaceX": 0.0,
+   "DisplaceY": 0.0
+  },
+  "absorption": {
+   "Absorption": 0.0
+  },
+  "background": {
+   "type": "chebyschev-1",
+   "coeffs": [
+    5.6161299358,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "phases": [
+  {
+   "name": "TBPB_38H2O",
+   "space_group": "P m m a",
+   "cell": [
+    21.15483,
+    12.70923,
+    12.02562,
+    90.0,
+    90.0,
+    90.0
+   ],
+   "framework": "TBPB",
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "Br1",
+     "type": "Br",
+     "xyz": [
+      0.25,
+      0.5,
+      0.01194341079068335
+     ],
+     "occ": 1.0,
+     "mult": 2,
+     "adp": "A",
+     "uij": [
+      0.06821123443807929,
+      0.07864699247899506,
+      0.09220631851180648,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "label": "O1",
+     "type": "Wa",
+     "xyz": [
+      0.18354,
+      0.0,
+      0.04197
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O2",
+     "type": "Wa",
+     "xyz": [
+      0.18365,
+      0.0,
+      0.43729
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O3",
+     "type": "Wa",
+     "xyz": [
+      0.11762,
+      0.0,
+      0.24036
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O4",
+     "type": "Wa",
+     "xyz": [
+      0.055552332,
+      0.305699411,
+      0.057725605
+     ],
+     "occ": 1.0,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O5",
+     "type": "Wa",
+     "xyz": [
+      0.141444736,
+      0.176473183,
+      0.93813915
+     ],
+     "occ": 1.0,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O6",
+     "type": "Wa",
+     "xyz": [
+      0.104049291,
+      0.5,
+      0.115082048
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O7",
+     "type": "Wa",
+     "xyz": [
+      0.25,
+      0.265214951,
+      0.87295174
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O8",
+     "type": "Wa",
+     "xyz": [
+      0.041235664,
+      0.179743026,
+      0.244196913
+     ],
+     "occ": 1.0,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O9",
+     "type": "Wa",
+     "xyz": [
+      0.140274689,
+      0.180287676,
+      0.554769652
+     ],
+     "occ": 1.0,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O10",
+     "type": "Wa",
+     "xyz": [
+      0.05258854,
+      0.296552001,
+      0.438401352
+     ],
+     "occ": 1.0,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O11",
+     "type": "Wa",
+     "xyz": [
+      0.079592801,
+      0.103258128,
+      0.747717716
+     ],
+     "occ": 1.0,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O12",
+     "type": "Wa",
+     "xyz": [
+      0.25,
+      0.219427277,
+      0.651011481
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "O13",
+     "type": "Wa",
+     "xyz": [
+      0.074209072,
+      0.5,
+      0.351605569
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.02718230769230769
+    },
+    {
+     "label": "P1",
+     "type": "P",
+     "xyz": [
+      0.24506,
+      0.50799,
+      0.50371
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C1A",
+     "type": "Xb",
+     "xyz": [
+      0.26884,
+      0.61446,
+      0.41434
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C2A",
+     "type": "Xb",
+     "xyz": [
+      0.22061,
+      0.64674,
+      0.32724
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C3A",
+     "type": "Xb",
+     "xyz": [
+      0.22573,
+      0.7427,
+      0.2641
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C4A",
+     "type": "Xc",
+     "xyz": [
+      0.2724,
+      0.7767,
+      0.1788
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C1B",
+     "type": "Xb",
+     "xyz": [
+      0.21547,
+      0.4001,
+      0.42169
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C2B",
+     "type": "Xb",
+     "xyz": [
+      0.26128,
+      0.35575,
+      0.33887
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C3B",
+     "type": "Xb",
+     "xyz": [
+      0.26355,
+      0.26051,
+      0.27278
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C4B",
+     "type": "Xc",
+     "xyz": [
+      0.20827,
+      0.2396,
+      0.1983
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C1C",
+     "type": "Xb",
+     "xyz": [
+      0.18336,
+      0.55095,
+      0.59475
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C2C",
+     "type": "Xb",
+     "xyz": [
+      0.15576,
+      0.47091,
+      0.67529
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C3C",
+     "type": "Xb",
+     "xyz": [
+      0.10106,
+      0.52276,
+      0.74261
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C4C",
+     "type": "Xc",
+     "xyz": [
+      0.06768,
+      0.4364,
+      0.8095
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C1D",
+     "type": "Xb",
+     "xyz": [
+      0.3113,
+      0.4596,
+      0.58164
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C2D",
+     "type": "Xb",
+     "xyz": [
+      0.34117,
+      0.5383,
+      0.6617
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C3D",
+     "type": "Xb",
+     "xyz": [
+      0.39823,
+      0.4881,
+      0.72359
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    },
+    {
+     "label": "C4D",
+     "type": "Xc",
+     "xyz": [
+      0.42138,
+      0.5544,
+      0.822
+     ],
+     "occ": 0.25,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.031998627450980394
+    }
+   ]
+  },
+  {
+   "name": "Ih",
+   "space_group": "P 63/m m c",
+   "cell": [
+    4.499051530998057,
+    4.499051530998057,
+    7.3294577844000095,
+    90.0,
+    90.0,
+    120.00000000000001
+   ],
+   "framework": null,
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "Wa",
+     "xyz": [
+      0.33333,
+      0.666666,
+      0.0625
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.01
+    }
+   ]
+  }
+ ],
+ "cages": [
+  {
+   "phase": "TBPB_38H2O",
+   "cage": "cation",
+   "atoms": [
+    "P1",
+    "C1A",
+    "C2A",
+    "C3A",
+    "C4A",
+    "C1B",
+    "C2B",
+    "C3B",
+    "C4B",
+    "C1C",
+    "C2C",
+    "C3C",
+    "C4C",
+    "C1D",
+    "C2D",
+    "C3D",
+    "C4D"
+   ],
+   "cages_per_cell": 2
+  }
+ ],
+ "constraints": [
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:15"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:16"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:17"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:18"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:19"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:20"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:21"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:22"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:23"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:24"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:25"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:26"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:27"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:28"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:29"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:30"
+   ],
+   "mults": [
+    8.0,
+    -8.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:15"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:16"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:17"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:18"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:19"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:20"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:21"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:22"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:23"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:24"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:25"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:26"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:27"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:28"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:29"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:30"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:2"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:3"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:4"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:5"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:6"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:7"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:8"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:9"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:10"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:11"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:12"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:1",
+    "0::AUiso:13"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  }
+ ],
+ "recipe": {
+  "name": "hydrate_default",
+  "stages": [
+   {
+    "name": "background",
+    "blocks": [
+     "background",
+     "hist_scale"
+    ]
+   },
+   {
+    "name": "hist_scale",
+    "blocks": [
+     "hist_scale"
+    ]
+   },
+   {
+    "name": "phase_scales",
+    "blocks": [
+     "phase_scales"
+    ]
+   },
+   {
+    "name": "lattice_scan",
+    "blocks": [
+     "lattice_scan"
+    ]
+   },
+   {
+    "name": "cells_start",
+    "blocks": [
+     "cells"
+    ]
+   },
+   {
+    "name": "zero",
+    "blocks": [
+     "Zero"
+    ]
+   },
+   {
+    "name": "W",
+    "blocks": [
+     "W"
+    ]
+   },
+   {
+    "name": "X",
+    "blocks": [
+     "X"
+    ]
+   },
+   {
+    "name": "U",
+    "blocks": [
+     "U"
+    ]
+   },
+   {
+    "name": "Y",
+    "blocks": [
+     "Y"
+    ]
+   },
+   {
+    "name": "V",
+    "blocks": [
+     "V"
+    ]
+   },
+   {
+    "name": "cells",
+    "blocks": [
+     "cells"
+    ]
+   },
+   {
+    "name": "guest_occ",
+    "blocks": [
+     "guest_occ"
+    ]
+   },
+   {
+    "name": "guest_uiso",
+    "blocks": [
+     "guest_uiso"
+    ]
+   },
+   {
+    "name": "host_o",
+    "blocks": [
+     "host_o"
+    ]
+   },
+   {
+    "name": "final",
+    "blocks": [
+     "background",
+     "phase_scales",
+     "Zero",
+     "U",
+     "V",
+     "W",
+     "X",
+     "Y",
+     "cells",
+     "guest_occ",
+     "guest_uiso",
+     "host_o"
+    ]
+   }
+  ],
+  "max_cycles": 20,
+  "background_terms": 12
+ },
+ "controls": {
+  "max cyc": 20,
+  "min dM/M": 0.001,
+  "SVDtol": 1e-06,
+  "Marquardt": -3
+ },
+ "rules": {
+  "guest_h_uiso": 1.5,
+  "host_h_uiso": 1.2,
+  "sigma2_floor": 1.0
+ },
+ "notes": [
+  "TBPB_38H2O/cation: theta=1 n=2 atoms=17",
+  "TBP+ cation (P, Xb, Xc) is one guest group; water is Wa; Br keeps its Uij fixed"
+ ],
+ "source": {
+  "zip_sha256": "6e258a56d3b2f33a29ab2f32c176bae7c43ea68999051b7b039bfa367061a68b",
+  "member": "TPBP_2_57 (38H2O)/v2_original_wavelength_image_virtual_atom/0.gpx"
+ },
+ "ra_reference_rwp": null,
+ "lab_2_gpx_rwp_for_reference": 2.4
+}

@@ -20,6 +20,10 @@ Cases:
   local; tests skip when they are absent.
 - ``tbpb_v1``: the TBPB 2.57 (38 H2O) Pmma project ``v1_CuKa_all_atom/0.gpx`` from the Notion zip.
   Its data are written to ``.litclaude/local-data/tbpb_v1/`` (git-ignored), never to fixtures.
+- ``tbpb_v2``: the same sample from its detector image (``v2_original_wavelength_image_virtual_atom/``):
+  GSAS-II integrates the image, the start model is that folder's ``0.gpx`` (TBPB hydrate + ice Ih) with
+  water, CH2 and CH3 as ACELAB pseudo atoms (see ``add_pseudo_atoms``). Image, mask, controls and
+  pattern are written to ``.litclaude/local-data/tbpb_v2/`` only.
 - ``syn_si_ch4`` and ``syn_two_phase``: patterns simulated by GSAS-II from known parameters with
   seeded Poisson noise, refined from perturbed start values.
 
@@ -43,6 +47,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -58,6 +63,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RA = ROOT / "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples"
 TBPB_ZIP = ROOT / "REF_Notion-extra/Semi-clathrate_Pmma_data.zip"
 TBPB_DIR = "TPBP_2_57 (38H2O)/v1_CuKa_all_atom/"
+TBPB2_DIR = "TPBP_2_57 (38H2O)/v2_original_wavelength_image_virtual_atom/"
 LOCAL = ROOT / ".litclaude/local-data"
 STRUCT = ROOT / "fixtures/structures"
 OUT = ROOT / "fixtures/golden/refine"
@@ -214,7 +220,8 @@ class Model:
 
     def host(self, ph, el: str) -> list[int]:
         guests = self.guest_indices(ph)
-        return [i for i, a in enumerate(ph.atoms()) if a.type == el and i not in guests]
+        types = ("O", "Wa") if el == "O" else (el,)
+        return [i for i, a in enumerate(ph.atoms()) if a.type in types and i not in guests]
 
 
 def normalise_groups(model: Model, theta: dict | None = None, guest_u: float | None = None,
@@ -1105,6 +1112,128 @@ def tbpb_case(tmp: Path) -> dict | None:
     return run_case(case, model, data_ref, notes, extra)
 
 
+def add_pseudo_atoms():
+    """Register the pseudo atoms of ``src/data/pseudo_data.rs`` in this process's GSAS-II tables.
+    Upstream has no such types; resonant terms are zero because Xsect.dat has no rows for them."""
+    from GSASII import ElementTable as ET
+    from GSASII import atmdata
+    text = (ROOT / "src/data/pseudo_data.rs").read_text(encoding="utf-8")
+    row = re.compile(r'symbol: "(\w+)".*?z: (\d+), fa: \[(.*?)\], fb: \[(.*?)\], fc: (.*?), constituents: &\[(.*?)\] \}')
+    names = [e[0][0] for e in ET.ElTable]
+    for sym, z, fa, fb, fc, parts in row.findall(text):
+        numbers = lambda s: [float(v) for v in s.split(",")]  # noqa: E731
+        mass = sum(int(n) * atmdata.AtmBlens[el + "_"]["Mass"] for el, n in re.findall(r'\("(\w+)", (\d+)\)', parts))
+        atmdata.XrayFF[sym] = {"Z": int(z), "fa": numbers(fa), "fb": numbers(fb), "fc": float(fc)}
+        atmdata.AtmSize[sym] = atmdata.AtmSize["O"]
+        atmdata.ElecFF[sym] = dict(atmdata.ElecFF["O"])  # SetupGeneral needs an entry; X-ray fits never use it
+        atmdata.AtmBlens[sym + "_"] = {"Mass": mass, "SL": [0.0, 0.0], "SA": 0.0}
+        ET.ElTable.append(([sym],) + tuple(ET.ElTable[names.index("O")][1:]))
+
+
+def united_atoms(ph, cations):
+    """Water O -> Wa, CHn of the guest -> Xb or Xc, hydrogens removed; Wa and the guest get one
+    isotropic U each, the mean of their U11 U22 U33."""
+    from GSASII import GSASIIElem as G2elem
+    from GSASII import GSASIIlattice as G2lat
+    cx, ct, _, cia = ph.data["General"]["AtomPtrs"]
+    amat = G2lat.cell2AB(ph.data["General"]["Cell"][1:7])[0]
+    atoms = ph.data["Atoms"]
+    carbons = [a for a in atoms if a[ct] == "C"]
+    bonded = {a[0]: 0 for a in carbons}
+    for a in atoms:
+        if a[ct] == "H" and cations(a[0]):
+            def dist(c):
+                d = np.array(a[cx:cx + 3], float) - np.array(c[cx:cx + 3], float)
+                return np.linalg.norm(amat @ (d - np.round(d)))
+            near = min(carbons, key=dist)
+            if dist(near) > 1.25 or near[cx + 3] != a[cx + 3]:
+                raise SystemExit(f"{a[0]}: no carbon within 1.25 A with the same fraction")
+            bonded[near[0]] += 1
+    kept = [a for a in atoms if a[ct] != "H"]
+    for a in kept:
+        a[ct] = {"O": "Wa", "C": {2: "Xb", 3: "Xc"}.get(bonded.get(a[0]))}.get(a[ct], a[ct])
+        if a[ct] is None:
+            raise SystemExit(f"{a[0]}: {bonded[a[0]]} hydrogens")
+    for group in ([a for a in kept if a[ct] == "Wa"], [a for a in kept if cations(a[0])]):
+        u = float(np.mean([np.mean(a[cia + 2:cia + 5]) if a[cia] == "A" else a[cia + 1] for a in group])) if group else 0.0
+        for a in group:
+            a[cia], a[cia + 1] = "I", u
+    ph.data["Atoms"] = kept
+    G2elem.SetupGeneral(ph.data, None)
+
+
+def tbpb2_case(tmp: Path) -> dict | None:
+    from PIL import Image
+
+    from make_golden_image import integrate_image, read_controls
+    case = "tbpb_v2"
+    if not TBPB_ZIP.is_file():
+        print(f"skipped: {TBPB_ZIP} not present")
+        return None
+    zf = zipfile.ZipFile(TBPB_ZIP)
+    dest = LOCAL / case
+    dest.mkdir(parents=True, exist_ok=True)
+    (LOCAL / ".gitignore").write_text("*\n", encoding="utf-8")
+    files = {"image": "TBPB_257_100k_15S_0067.tif", "mask": "mask.bmp", "imctrl": "240327_6D.imctrl"}
+    for name in files.values():
+        (dest / name).write_bytes(zf.read(TBPB2_DIR + name))
+    instprm = tmp / "tbpb2.instprm"
+    instprm.write_bytes(zf.read(TBPB2_DIR + "240327_6D_image.instprm"))
+    gpx = tmp / "tbpb2.gpx"
+    gpx.write_bytes(zf.read(TBPB2_DIR + "0.gpx"))
+
+    proj = G2sc.G2Project(gpxfile=str(gpx))
+    h0 = proj.histograms()[0]
+    lab = np.asarray(h0.data["data"][1], float)
+    lo, hi = (float(v) for v in h0.data["Limits"][1])
+    strip_project(proj)
+    for im in proj.images():
+        del proj.data[im.name]
+        proj.names[:] = [r for r in proj.names if r[0] != im.name]
+
+    extra = {"pixelSize": [78.125, 78.125], "det2theta": 0.0}
+    with Image.open(dest / files["mask"]) as im:
+        black = np.all(np.asarray(im.convert("RGB")) == 0, axis=2)
+    x, y = integrate_image(dest / files["image"], {**read_controls(dest / files["imctrl"]), **extra}, black, tmp)
+    use = (x >= lo) & (x <= hi) & (y > 0)
+    print(f"  {len(x)} bins, {use.sum()} used; {black.sum()} masked pixels")
+    if len(x) == lab.shape[1]:
+        k = np.sum(y * lab[1]) / np.sum(lab[1] ** 2)
+        print(f"  lab 0.gpx pattern x {k:.4f}: Rwp {100 * np.sqrt(np.sum((y - k * lab[1])[use] ** 2 / y[use]) / np.sum(y[use])):.3f} %")
+    x, y = x[use], y[use]
+    data_path = dest / "TBPB_257_100k_15S_0067.xye"
+    np.savetxt(data_path, np.column_stack([x, y, np.sqrt(y)]), fmt="%.10g")
+    x, y, s = np.loadtxt(data_path, unpack=True)
+
+    def cation(label: str) -> bool:
+        return label == "P1" or label.startswith("C") or (label.startswith("H") and label[2:3].isalpha())
+
+    add_pseudo_atoms()
+    for ph in proj.phases():
+        united_atoms(ph, cation if ph.name.startswith("TBPB") else (lambda _: False))
+    proj.save()
+    h = proj.add_powder_histogram(str(data_path), str(instprm), phases="all", fmthint="xye")
+    tbpb = next(ph.name for ph in proj.phases() if ph.name.startswith("TBPB"))
+    frameworks = {ph.name: "TBPB" if ph.name == tbpb else None for ph in proj.phases()}
+    model = Model(proj, h.name, {tbpb: {"cation": cation}}, frameworks)
+    set_pattern(model, x, y, 1 / s ** 2)
+    start_background(model, y)
+    proj.save()
+    model.reload()
+    notes = normalise_groups(model)
+    notes.append("TBP+ cation (P, Xb, Xc) is one guest group; water is Wa; Br keeps its Uij fixed")
+    rel = lambda p: str(p.relative_to(ROOT))  # noqa: E731
+    data_ref = {"path": rel(data_path), "columns": [1, 2, 3], "weight_mode": "sigma",
+                "two_theta": [lo, hi], "local_only": True,
+                "integration": {k: rel(dest / v) for k, v in files.items()} | {"extra": extra},
+                "extract": {"zip": rel(TBPB_ZIP), "member": TBPB2_DIR}}
+    lst = zf.read(TBPB2_DIR + "2.lst").decode(errors="replace")
+    ref = float(re.findall(r"Final refinement wR = +([0-9.]+)%", lst)[-1])
+    extra_out = {"source": {"zip_sha256": sha256(TBPB_ZIP), "member": TBPB2_DIR + "0.gpx"}, "ra_reference_rwp": None,
+                 "lab_2_gpx_rwp_for_reference": ref}
+    return run_case(case, model, data_ref, notes, extra_out)
+
+
 def syn_case(case: str, spec: dict, tmp: Path) -> dict | None:
     lo, hi, step = SYN_RANGE
     folder = OUT / case
@@ -1222,6 +1351,10 @@ def main(argv: list[str]) -> int:
                     results.append(r)
         if not wanted or "tbpb_v1" in wanted:
             r = tbpb_case(tmp)
+            if r:
+                results.append(r)
+        if not wanted or "tbpb_v2" in wanted:
+            r = tbpb2_case(tmp)
             if r:
                 results.append(r)
     # Plan rule: an RA case whose Rwp exceeds twice the RA reference is BLOCKED and leaves the

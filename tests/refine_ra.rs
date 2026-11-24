@@ -6,7 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
-use clavisxrd::refine::cages::{guests, occupancy};
+use clavisxrd::io::{bmpmask::parse_bmp_mask, image, imctrl::parse_imctrl, tiff::parse_tiff};
+use clavisxrd::refine::cages::{guests, hydrate_constraints, occupancy};
 use clavisxrd::refine::lsq::Observed;
 use clavisxrd::refine::model::{Constraint, Project};
 use clavisxrd::refine::params::ParamId;
@@ -81,7 +82,11 @@ fn theta_misses(r: &Run, g: &Value) -> Vec<String> {
 }
 
 fn check(case: &str) {
-    let Some((mut p, obs)) = load(case) else { return };
+    let Some((p, obs)) = load(case) else { return };
+    check_from(case, p, obs);
+}
+
+fn check_from(case: &str, mut p: Project, obs: Observed) {
     let clock = std::time::Instant::now();
     let r = run(&mut p, &obs, &hydrate_default(), &mut |_| true).unwrap();
     println!("{case}: {} points, {:.1} s", obs.x.len(), clock.elapsed().as_secs_f64());
@@ -147,6 +152,52 @@ fn ra05_xe_nh_sh() {
 #[test]
 fn tbpb_v1() {
     check("tbpb_v1");
+}
+
+/// The TBPB image integrated here, cut to the points GSAS-II refined (σ = √I, as 1/I weights).
+fn tbpb_v2_observed() -> Option<(Project, Observed)> {
+    let (p, golden) = load("tbpb_v2")?;
+    let data = json("tbpb_v2", "start.json")["histogram"]["data"].clone();
+    let read = |k: &str| std::fs::read(root().join(data["integration"][k].as_str().unwrap())).ok();
+    let (Some(tif), Some(mask), Some(ctrl)) = (read("image"), read("mask"), read("imctrl")) else {
+        println!("skipped: TBPB image not present");
+        return None;
+    };
+    let mut m = parse_imctrl(std::str::from_utf8(&ctrl).unwrap()).unwrap();
+    m.extend(data["integration"]["extra"].as_object().unwrap().clone());
+    let r = image::integrate(&parse_tiff(&tif).unwrap(), Some(&parse_bmp_mask(&mask).unwrap()), &image::Controls::from_map(&m).unwrap()).unwrap();
+    let (lo, hi) = (data["two_theta"][0].as_f64().unwrap(), data["two_theta"][1].as_f64().unwrap());
+    let pat = &r.patterns[0];
+    let use_: Vec<usize> = (0..r.two_theta.len()).filter(|&i| r.two_theta[i] >= lo && r.two_theta[i] <= hi && pat.intensity[i] > 0.0).collect();
+    let pick = |v: &[f64]| use_.iter().map(|&i| v[i]).collect::<Vec<_>>();
+    let (x, y, s) = (pick(&r.two_theta), pick(&pat.intensity), pick(&pat.sigma));
+    assert_eq!(x.len(), golden.x.len());
+    let worst = y.iter().zip(&golden.y).map(|(a, b)| (a - b).abs() / b).fold(0.0, f64::max);
+    println!("tbpb_v2: {} pixels, worst bin against GSAS-II {worst:.1e}", r.pixels_used);
+    assert!(worst < 1e-3);
+    Some((p, Observed::from_sigma(x, y, &s)))
+}
+
+#[test]
+fn tbpb_v2() {
+    let Some((p, obs)) = tbpb_v2_observed() else { return };
+    let lab = json("tbpb_v2", "start.json")["lab_2_gpx_rwp_for_reference"].as_f64().unwrap();
+    println!("lab 2.gpx (36 background terms, rigid body): Rwp {lab} %");
+    check_from("tbpb_v2", p, obs);
+}
+
+/// Failure QA: without the TBP+ cation the fit is more than 1 pp worse.
+#[test]
+fn tbpb_v2_without_the_cation_fits_worse() {
+    let Some((mut p, obs)) = tbpb_v2_observed() else { return };
+    let full = golden("tbpb_v2").1["Rwp"].as_f64().unwrap();
+    let g = p.cages.remove(0);
+    let ph = p.phases.iter_mut().find(|ph| ph.name == g.phase).unwrap();
+    ph.atoms.retain(|a| !g.atoms.contains(&a.label));
+    p.constraints = hydrate_constraints(&p).unwrap();
+    let r = run(&mut p, &obs, &hydrate_default(), &mut |_| true).unwrap();
+    println!("without the cation: Rwp {:.4}, with it {full:.4}", r.fit.rwp);
+    assert!(r.fit.rwp > full + 1.0);
 }
 
 /// Failure QA: every cage occupancy forced to 0.5 and held fails the θ check.

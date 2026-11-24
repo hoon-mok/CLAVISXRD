@@ -47,6 +47,11 @@
    "Rwp": 3.027108967827,
    "case": "tbpb_v1",
    "ra_reference_rwp": null
+  },
+  {
+   "Rwp": 2.113841365213371,
+   "case": "tbpb_v2",
+   "ra_reference_rwp": null
   }
  ],
  "generator": "tools/golden/make_golden_refine.py",
@@ -115,6 +120,13 @@
   "fixtures/golden/refine/tbpb_v1/forward_final.csv": "91b19f6dbd7831f9530101eccbdb9b67e0b1bbb63da4942a54fe4f74b6b2682d",
   "fixtures/golden/refine/tbpb_v1/refl_TBPB_38H2O.csv": "db592c757a3148ae79bb50d3381576b2943e2338628fb6ba97befdeef5538abe",
   "fixtures/golden/refine/tbpb_v1/stages.json": "ce2190aad370163bddfe3c68cde2cdff30794865d3e4479d721499110ebff06a",
-  "fixtures/golden/refine/tbpb_v1/start.json": "fb3d8095fd72cc08fb16ef35955a1f68b9b38e23d0fd2dfdfea5943b1f4028a5"
+  "fixtures/golden/refine/tbpb_v1/start.json": "fb3d8095fd72cc08fb16ef35955a1f68b9b38e23d0fd2dfdfea5943b1f4028a5",
+  "fixtures/golden/refine/tbpb_v2/final.json": "5b69d0d798f429d40daaf66ab3fec1931e4c88042228beaa4b77cf4901a11ac2",
+  "fixtures/golden/refine/tbpb_v2/forward.csv": "0a95391fd1db5e38a214834aa806d8e5519dfd8e47b7dde38d4f63adc6d680fe",
+  "fixtures/golden/refine/tbpb_v2/forward_final.csv": "50681e63343ee5ea0b8ad422d82a67fc43bf1386966568023d287acf46225e04",
+  "fixtures/golden/refine/tbpb_v2/refl_Ih.csv": "8040411fac6a5cacc4686509901e72c2d669ee32058340c49f24ded479d80996",
+  "fixtures/golden/refine/tbpb_v2/refl_TBPB_38H2O.csv": "7830835e4ee9b8cafb3e613877130021f8659038b8d08cf86dbe0c57272b70a1",
+  "fixtures/golden/refine/tbpb_v2/stages.json": "011dd21b7f56ca5944ec8ee6a76e5cbdff83d2416714ed5c5e204c93cfc52242",
+  "fixtures/golden/refine/tbpb_v2/start.json": "783e43fed847ea63d2a7f2c532ded077702633fdbebe0575d32f1aedbc5a1ccb"
  }
 }
