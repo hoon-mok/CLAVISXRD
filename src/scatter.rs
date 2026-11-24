@@ -182,6 +182,19 @@ impl Species {
         }
     }
 
+    /// Atomic mass, g/mol; natural abundance unless an isotope. A pseudo atom gets the sum of its
+    /// constituents.
+    pub fn mass(&self) -> Result<f64, String> {
+        let entry = |key: &str| neutron_entry(key).map(|n| n.mass).ok_or_else(|| format!("no atomic mass for {key}"));
+        match self.kind {
+            Kind::Pseudo(p) => p.constituents.iter().try_fold(0.0, |sum, (el, n)| Ok(sum + entry(&format!("{el}_"))? * *n as f64)),
+            Kind::Atom(e) => match self.neutron_key {
+                Some(key) => entry(key),
+                None => entry(&format!("{}_", e.symbol.trim_end_matches(|c: char| !c.is_ascii_alphabetic()))),
+            },
+        }
+    }
+
     /// Coherent neutron scattering length (real part, 1e-12 cm). A pseudo atom gets the sum of
     /// its constituents. Resonant isotopes are an error.
     pub fn b_neutron(&self) -> Result<f64, String> {

@@ -76,14 +76,14 @@ pub fn sig_gam(inst: &Instrument, sample: &Sample, pos: f64) -> (f64, f64) {
 
 /// Where a peak window falls relative to the grid.
 #[derive(PartialEq)]
-enum Placed {
+pub(crate) enum Placed {
     Below,
     Added,
     Beyond,
 }
 
 /// Add one peak of integrated intensity `area` at `pos` to `y` on grid `x`.
-fn add_peak(x: &[f64], y: &mut [f64], pos: f64, sig: f64, gam: f64, shl: f64, area: f64) -> Placed {
+pub(crate) fn add_peak(x: &[f64], y: &mut [f64], pos: f64, sig: f64, gam: f64, shl: f64, area: f64) -> Placed {
     let (fmin, fmax) = window(pos, sig, gam, shl);
     let i_beg = x.partition_point(|&v| v < pos - fmin);
     let i_fin = x.partition_point(|&v| v < pos + fmax);
