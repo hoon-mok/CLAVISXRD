@@ -159,9 +159,48 @@ A box is refused with a message if it holds more than 50 000 atoms, needs more t
 
 As a further check, the symmetric sI-CH4 reference expanded into a 2×2×2 P1 supercell gives exactly 8 times the symmetric pattern (Rwp 4e-12 %), so treating a box as P1 loses nothing.
 
-**Not included:** Debye-equation scattering (amorphous or interface systems), averaging over trajectory frames, trajectory formats (`.xtc`, `.trr`) and fitting.
+**Not included on the page:** Debye-equation scattering (amorphous or interface systems), trajectories and fitting. The engine reads trajectories; see the next section.
 
 The test structures in `fixtures/md/` come from ClavisCage (same authors) and from GenIce2; see `fixtures/md/PROVENANCE.md`.
+
+## MD thermal link
+
+The engine turns the thermal motion in an MD run into quantities a powder pattern can be compared with. These functions are in the Rust crate and the WebAssembly build. The page does not use them yet.
+
+**Input:** GROMACS `.trr`, `.xtc` or multi-frame `.gro` trajectories with a `.gro` or `.tpr` topology. Files stay on disk: `web/src/traj-worker.ts` reads an index from the frame headers, then the frames in slices of at most 8 MB. Several replicate files go into one result, with progress messages and cancel.
+
+**Reference:** a project phase of the same framework. The box must be a whole multiple of its cell. The water oxygens give the origin and remove the drift. Guests are assigned to cages, and cage symmetry and molecular symmetry map them onto the guest sites of the phase.
+
+**Method A, displacement parameters (`md_uiso`):** U<sub>ij</sub> is the mean product of displacements about the mean position at each site, over all equivalent cages. Uiso = trace/3 and B = 8π²Uiso. A guest that moves to another site inside its cage (0.6 Å over 20 ps) starts a new stretch, so a hop does not count as vibration. The table gives Uiso, U<sub>ij</sub>, B, the number of samples and the value of each replicate.
+
+**Method B, averaged structure factors (`md_average_f`):** the pattern of |⟨F⟩|², which is what Bragg peaks measure, as opposed to ⟨|F|²⟩. It works in two ways. With a project, the MD guests are averaged and added to the fixed structure factor of the host. Without one, the whole box is averaged.
+
+**In a fit (`apply_md_uiso`):** sets and holds the Uiso of the table. Hydrogens follow their heavy atom where the project ties them and that gives one value. Sites without a counterpart keep their value and are listed in a warning. A table of another framework is an error.
+
+**Agreement with the lab's EtOH60 study** (sI with CO₂ and ethanol, 3×3×3 cells, three replicates of 1 601 frames; `fixtures/golden/md_thermal/`):
+
+| quantity | lab | CLAVISXRD |
+|---|---|---|
+| Uiso, small-cage CO₂: C, O (Å²) | 0.0260, 0.0580 | 0.0262, 0.0582 |
+| Uiso, large-cage CO₂: C, O (Å²) | 0.0720, 0.0990 | 0.0719, 0.0989 |
+| Uiso, large-cage ethanol, mean of heavy atoms (Å²) | 0.0487 | 0.0482 |
+| Uiso, ethanol CH₃, CH₂, O (Å²) | 0.0537, 0.0376, 0.0549 | 0.0542, 0.0367, 0.0536 |
+| Rwp of the averaged pattern, full range (%) | 3.10969 | 3.10985 |
+| Rwp, low-angle range (%) | 2.58487 | 2.58539 |
+| Rwp, weak range (%) | 1.36879 | 1.36881 |
+| Rwp of the off-center model with MD Uiso held (%) | 2.85 | 2.84 |
+
+Each of the 73 values of |⟨F⟩|² agrees to 9e-7 relative. In the weak range, ⟨|F|²⟩ in place of |⟨F⟩|² gives an Rwp higher by 0.112 percentage points. Synthetic harmonic oscillators return their known Uiso to 0.04 %.
+
+The CO₂ rows are independent checks. The ethanol rows are a calibration: the lab's rule for labelling ethanol sites is not documented, and the rule here was picked among 112 with the lab's values in view. It was then fixed and is the same for every case.
+
+The last row refines the two parameters of the lab's own fit, the small-cage occupancy and the CO₂ to ethanol ratio of the large cage. The small-cage occupancy comes out at 0.725 and that of the large-cage CO₂ at 0.445. The lab has 0.734 and 0.466; our fit of its model with its own Uiso gives 0.740 and 0.462.
+
+**Speed** (`tools/traj_bench.mjs`, release WebAssembly, Node 22 on one Mac): a 282 MB (296 million bytes) `.trr` of 6 150 atoms and 2 001 frames is indexed in 0.1 to 1.6 s. Method A on 1 601 of its frames takes 1.1 to 1.7 s with at most 7.9 MB of file data and 28 MB of WebAssembly memory. A cancelled run stops within milliseconds.
+
+**Limits:** classical MD lacks zero-point motion, so it underestimates U at low temperature, and U depends on the box size; no correction is applied. Cages are known for sI, sII and sH in their standard settings; others need their centres given.
+
+The EtOH60 trajectories stay outside the repository. Set `CLAVISXRD_ETOH60` to the package's `collaboration` folder to run the tests that need them; without it they are skipped.
 
 ## Build and run
 
@@ -174,6 +213,7 @@ node tools/wasm_smoke.mjs                    # prints "OK 7 references", "OK md"
 node tools/md_bench.mjs                      # MD timing table
 node tools/fit_bench.mjs                     # refinement timing
 node tools/image_bench.mjs                   # image integration timing
+node tools/traj_bench.mjs <project> <job.json> <run.trr> <topology.gro> [align.gro]  # trajectory timing
 cd web && npm ci && npm test && npm run build
 npx vite preview --host 127.0.0.1 --port 4317
 ```
@@ -205,6 +245,7 @@ python tools/golden/make_golden_image.py       # image integration (lab images s
 python tools/golden/make_golden_tof.py         # time-of-flight neutron
 python tools/golden/make_golden_gpx.py         # .gpx reader (lab projects stay local)
 python tools/golden/check_bundle.py            # export bundles rebuilt in GSAS-II
+python tools/golden/make_golden_md_thermal.py   # MD thermal numbers (needs the local EtOH60 package)
 python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 24"
 ```
 
@@ -214,6 +255,8 @@ python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 24"
 - D. T. Cromer & D. Liberman (1981), Anomalous dispersion calculations near to and on the long-wavelength side of an absorption edge, *Acta Cryst.* A37, 267–268. doi:10.1107/S0567739481000600
 - P. Thompson, D. E. Cox & J. B. Hastings (1987), Rietveld refinement of Debye–Scherrer synchrotron X-ray data from Al2O3, *J. Appl. Cryst.* 20, 79–83. doi:10.1107/S0021889887087090
 - L. W. Finger, D. E. Cox & A. P. Jephcoat (1994), A correction for powder diffraction peak asymmetry due to axial divergence, *J. Appl. Cryst.* 27, 892–900. doi:10.1107/S0021889894004218
+- Hinuma (2025), *Acta Cryst.* A81, 279. doi:10.1107/S2053273325004620 (displacement parameters from MD)
+- Wych et al. (2019), *Struct. Dyn.* 6, 064704. doi:10.1063/1.5132692 (Bragg and diffuse intensity from MD)
 - *International Tables for Crystallography* Vol. C, Table 6.1.1.4: X-ray form-factor coefficients, as tabulated in GSAS-II.
 
 ## Licence

@@ -27,6 +27,46 @@ same authors, plus sI_CH4_222.gro generated here with GenIce2. They are
 generated data, not GenIce source code; fixtures/md/PROVENANCE.md lists the
 commands. fixtures/golden/md/ holds GSAS-II simulations of two of them.
 
+The trajectory readers in src/traj/ come from ClavisCage, whose owners (the
+authors of this crate) relicensed these parts to Apache-2.0 on 2026-11-23:
+trr.rs, index.rs and the frame layout of xtc.rs from
+frontend/src/lib/trajectory/decoder/gromacsDecoder.ts, tpr.rs from
+tprTopology.ts, topo.rs from wasm-engine/src/parser.rs (residue lists),
+residues/classification.ts and guests/guestMolecules.ts. The native_pair files in
+fixtures/md/ are ClavisCage test fixtures. None of its TRACE, GRADE or F4 code is
+included.
+
+src/traj/xtc.rs holds the XTC decompression of Mol* 5.9.0
+(mol-io/reader/xtc/parser, "Adapted from NGL"), changed to Rust with bounds checks
+by the CLAVISXRD authors, under this licence:
+
+  Copyright (c) 2017 - now, Mol* contributors
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+  THE SOFTWARE.
+
+src/md_thermal/ is new code. The displacement parameters follow the definition in
+Hinuma, Acta Cryst. A 81, 279 (2025), doi:10.1107/S2053273325004620, and the
+frame-averaged structure factors that in Wych et al., Struct. Dyn. 6, 064704
+(2019), doi:10.1063/1.5132692. The site rules were written after the method
+description of the authors' EtOH60 MD+XRD package; none of its scripts is copied,
+and fixtures/golden/md_thermal/ holds numbers derived from it, not its data.
+
 src/data/pseudo_data.rs holds the X-ray form-factor coefficients of the six
 ACELAB pseudo atoms (Wa = H2O, Gb = OH, Xa = CH, Xb = CH2, Xc = CH3, Me = CH4),
 copied by tools/golden/gen_tables.py from the ACELAB GSAS-II plugin installer

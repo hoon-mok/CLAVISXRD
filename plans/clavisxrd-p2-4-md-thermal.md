@@ -110,7 +110,7 @@ Owner decisions:
 > Implementation + Test = ONE todo. Never separate them.
 > Rows start at column zero as `- [ ] N. <title>`; start-work cannot see an indented row.
 <!-- APPEND TASK BATCHES BELOW THIS LINE — never rewrite the headers above. -->
-- [ ] 1. TRR reader, frame index and multi-frame GRO with full boxes
+- [x] 1. TRR reader, frame index and multi-frame GRO with full boxes
   What to do / Must NOT do:
   - `src/traj/trr.rs` is ported from ClavisCage `frontend/src/lib/trajectory/decoder/gromacsDecoder.ts` (666 lines, owner's code) for header parsing, `indexTrrFrames` and frame decode, keeping all 9 box values.
   - `Frame { step, time, box: [[f64;3];3], x: Vec<[f32;3]> }`.
@@ -122,7 +122,7 @@ Owner decisions:
   QA scenarios: happy tests; failure = a truncated TRR indexes the complete frames and reports the cut. Evidence task-1.txt.
   Commit: Y | feat(traj): TRR reader, frame index and full triclinic boxes
 
-- [ ] 2. XTC decompression port
+- [x] 2. XTC decompression port
   What to do / Must NOT do:
   - Port the Mol* XTC parser to `src/traj/xtc.rs`, with the MIT notice in the file header and in NOTICE.
   - Copy `frontend/tests/fixtures/gromacs/native_pair.xtc` (with its paired reference, if any) into `fixtures/md/` with a provenance line.
@@ -132,7 +132,7 @@ Owner decisions:
   QA scenarios: happy test; failure = a corrupted magic number returns `Err`. Evidence task-2.txt.
   Commit: Y | feat(traj): XTC reader ported from Mol* (MIT)
 
-- [ ] 3. Topology (.gro, .tpr) and water/guest classification
+- [x] 3. Topology (.gro, .tpr) and water/guest classification
   What to do / Must NOT do:
   - Port `tprTopology.ts` (261 lines), `parser.rs:291-372` (owner's GPL header; the owner relicensed it on 2026-11-23, recorded in NOTICE), `residues/classification.ts` and `guests/guestMolecules.ts`.
   - The output is per-atom: element, residue, molecule, class.
@@ -143,7 +143,7 @@ Owner decisions:
   QA scenarios: happy test; failure = an unknown residue is reported by name, not dropped. Evidence task-3.txt.
   Commit: Y | feat(traj): topology and water/guest classification
 
-- [ ] 4. Per-site Uij/Uiso from trajectories (method A)
+- [x] 4. Per-site Uij/Uiso from trajectories (method A)
   What to do / Must NOT do: Implement Must have 4 in `src/md_thermal/uiso.rs`, using `finalbox.gro` for alignment and Pm-3n cage centres from the reference gpx (54 SC, 162 LC in the 3×3×3 box). Run 400–2000 ps at 1 ps (1601 frames) × 3 replicates.
   Parallelization: Wave 2 | Blocked by: 1,3 | Blocks: 6,7
   References: `collaboration/2_Uiso_screening/MD_Uiso_screening.md` (steps 1-4), `.litclaude/litresearch/md-pxrd-thermal/synthesis.md` (Uij definition, Wyckoff symmetrisation).
@@ -151,7 +151,7 @@ Owner decisions:
   QA scenarios: happy test; failure = the negative control. Evidence task-4.txt.
   Commit: Y | feat(md): per-site Uij and Uiso from trajectories
 
-- [ ] 5. Frame-averaged structure factor |⟨F⟩|² (method B)
+- [x] 5. Frame-averaged structure factor |⟨F⟩|² (method B)
   What to do / Must NOT do:
   - `src/md_thermal/average_f.rs` covers modes (i) and (ii).
   - Golden level 1: start from `md_sampled_lc_geometry.npz` (converted to JSON by the golden script) and the reference gpx. The per-reflection |⟨F⟩|² must match `reflection_structure_factors.csv` and the Rwp must match `summary.json`.
@@ -165,7 +165,7 @@ Owner decisions:
   QA scenarios: happy test; failure = using ⟨|F|²⟩ instead of |⟨F⟩|² changes the weak-range Rwp by > 0.05 pp (asserted). Evidence task-5.txt.
   Commit: Y | feat(md): frame-averaged structure factors
 
-- [ ] 6. Fix Uiso from MD in the fit
+- [x] 6. Fix Uiso from MD in the fit
   What to do / Must NOT do: `apply_md_uiso(project, table)` maps and holds the values. Refine the EtOH60 offcenter model from the gpx with MD Uiso fixed.
   Parallelization: Wave 3 | Blocked by: 4, P2-2 | Blocks: 7
   References: `2_Uiso_screening/offcenter_MD.gpx`, `.lst`, P2-2 `refine::recipe`.
@@ -173,7 +173,7 @@ Owner decisions:
   QA scenarios: happy test; failure = a table for a different framework returns `Err`. Evidence task-6.txt.
   Commit: Y | feat(md): hold Uiso from MD in refinements
 
-- [ ] 7. Trajectory worker, WASM exports and benchmark
+- [x] 7. Trajectory worker, WASM exports and benchmark
   What to do / Must NOT do:
   - `web/src/traj-worker.ts` holds the protocol (index → frames → results, with progress and cancel) and a vitest test with a synthetic TRR Blob.
   - WASM exports from Must have 7.
@@ -185,7 +185,7 @@ Owner decisions:
   QA scenarios: happy bench; failure = cancel mid-run returns within 1 s. Evidence task-7.txt.
   Commit: Y | feat(wasm): trajectory worker and MD thermal APIs
 
-- [ ] 8. NOTICE, README and handoff
+- [x] 8. NOTICE, README and handoff
   What to do / Must NOT do:
   - NOTICE: the Mol* MIT notice, the ClavisCage owner-provenance and relicence line, and the method citations (Hinuma 2025, Wych 2019 from the synthesis).
   - A README section "MD thermal link" with the goldens table.
@@ -198,16 +198,16 @@ Owner decisions:
 
 ## Final verification wave
 > Runs in parallel after ALL todos. ALL must APPROVE. Surface the results, then complete the work; a commit and push still ask first.
-- [ ] F1. Plan compliance audit
+- [x] F1. Plan compliance audit
   - Must-have → test map.
   - The owner's licence decision is honoured: no TRACE/GRADE/F4 code (`rg -i "trace|grade" src/traj src/md_thermal` shows no ported code).
-- [ ] F2. Code quality review
+- [x] F2. Code quality review
   - clippy is clean.
   - A `code-reviewer` subagent reviews `src/traj` and `src/md_thermal`.
-- [ ] F3. Real Manual-QA
+- [x] F3. Real Manual-QA
   - Fresh check.sh, smoke and traj_bench, saved to `final.txt`.
   - Scratch extractions are removed.
-- [ ] F4. Scope fidelity
+- [x] F4. Scope fidelity
   - No UI beyond the worker, no raw trajectories in git, and `../02_CLAVISCAGE` is untouched (`git -C ../02_CLAVISCAGE status` unchanged).
 
 ## Commit strategy
@@ -220,12 +220,12 @@ Owner decisions:
   - Check the golden env.
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: traj::trr, traj::xtc | scenario: TRR/XTC/GRO frames with full boxes decode exactly
-- [ ] C002 | channel: cli | test: traj::topo | scenario: EtOH60 classification counts
-- [ ] C003 | channel: cli | test: tests/md_uiso.rs | scenario: Uiso table within max(0.002 Å², 5 %) of the lab table
-- [ ] C004 | channel: cli | test: tests/md_average_f.rs | scenario: |<F>|² Rwp within 0.05 pp (level 1) and 0.3 pp (level 2)
-- [ ] C005 | channel: cli | test: tests/md_fixed_uiso.rs | scenario: fixed-Uiso fit within 0.3 pp of the lab .lst
-- [ ] C006 | channel: cli | test: traj-worker vitest + tools/traj_bench.mjs | scenario: 296 MB TRR indexed ≤ 10 s, ≤ 64 MB resident
+- [x] C001 | channel: cli | test: traj::trr, traj::xtc | scenario: TRR/XTC/GRO frames with full boxes decode exactly
+- [x] C002 | channel: cli | test: traj::topo | scenario: EtOH60 classification counts
+- [x] C003 | channel: cli | test: tests/md_uiso.rs | scenario: Uiso table within max(0.002 Å², 5 %) of the lab table
+- [x] C004 | channel: cli | test: tests/md_average_f.rs | scenario: |<F>|² Rwp within 0.05 pp (level 1) and 0.3 pp (level 2)
+- [x] C005 | channel: cli | test: tests/md_fixed_uiso.rs | scenario: fixed-Uiso fit within 0.3 pp of the lab .lst
+- [x] C006 | channel: cli | test: traj-worker vitest + tools/traj_bench.mjs | scenario: 296 MB TRR indexed ≤ 10 s, ≤ 64 MB resident
 
 ## Done when
 
