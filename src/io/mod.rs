@@ -4,6 +4,7 @@
 //! Readers and writers for detector images, calibration files, masks and projects.
 
 pub mod bmpmask;
+pub mod export;
 pub mod gpx;
 pub mod image;
 pub mod imctrl;
