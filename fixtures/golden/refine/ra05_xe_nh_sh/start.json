@@ -1,0 +1,1448 @@
+{
+ "schema": "clavisxrd.project/v1",
+ "name": "ra05_xe_nh_sh",
+ "histogram": {
+  "data": {
+   "path": "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/05_Xe_NH_sH/raw_1D_Cuka/Xe_NH_LP_100s_0018.dat",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    3,
+    66.5
+   ],
+   "local_only": true,
+   "sha256": "9213a198895b0df811bce3715115a338d827befacfdadf0ab5a6faeacbe0c9ca"
+  },
+  "limits": [
+   3.01727504,
+   66.49241707
+  ],
+  "scale": 1.0,
+  "instrument": {
+   "type": "PXC",
+   "lam": 1.540598,
+   "polariz": 0.981,
+   "azimuth": 0.0,
+   "Zero": -0.002741861546551637,
+   "U": -30.083010954699887,
+   "V": 15.716237922048279,
+   "W": 2.6348910414596496,
+   "X": -0.09476523776722799,
+   "Y": 7.968158334959535,
+   "Z": 0.0,
+   "SH/L": 0.002
+  },
+  "geometry": "Debye-Scherrer",
+  "gonio_radius": 200.0,
+  "displacement": {
+   "DisplaceX": 0.0,
+   "DisplaceY": 0.0
+  },
+  "absorption": {
+   "Absorption": 0.0
+  },
+  "background": {
+   "type": "chebyschev-1",
+   "coeffs": [
+    1092.972140982,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "phases": [
+  {
+   "name": "sH",
+   "space_group": "P 6/m m m",
+   "cell": [
+    12.2,
+    12.2,
+    10.1,
+    90.0,
+    90.0,
+    120.0
+   ],
+   "framework": "sH",
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.38368,
+      0.35661
+     ],
+     "occ": 1.0,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H11",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.4640078688524599,
+      0.35661
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H12",
+     "type": "H",
+     "xyz": [
+      0.07482929764026851,
+      0.3954495682341696,
+      0.3083637546431368
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H13",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.3836800000000001,
+      0.45363970297029704
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "O2",
+     "type": "O",
+     "xyz": [
+      0.33333,
+      0.66667,
+      0.13171
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H21",
+     "type": "H",
+     "xyz": [
+      0.33333,
+      0.66667,
+      0.034680297029702975
+     ],
+     "occ": 0.5,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H22",
+     "type": "H",
+     "xyz": [
+      0.28950945097055053,
+      0.5790218968177648,
+      0.16346072152121807
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "O3",
+     "type": "O",
+     "xyz": [
+      0.20822,
+      0.41643,
+      0.22236
+     ],
+     "occ": 1.0,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H31",
+     "type": "H",
+     "xyz": [
+      0.25204054902944945,
+      0.5040781031822351,
+      0.19060927847878192
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H32",
+     "type": "H",
+     "xyz": [
+      0.1333907023597315,
+      0.40466043176583044,
+      0.2706062453568632
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H33",
+     "type": "H",
+     "xyz": [
+      0.18072951467677315,
+      0.3614525438620254,
+      0.14421138945956635
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "O4",
+     "type": "O",
+     "xyz": [
+      0.13,
+      0.26,
+      0.0
+     ],
+     "occ": 1.0,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H41",
+     "type": "H",
+     "xyz": [
+      0.03724536658920734,
+      0.21362268329460368,
+      0.0
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H42",
+     "type": "H",
+     "xyz": [
+      0.15749048532322682,
+      0.3149774561379746,
+      0.07814861054043364
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "SC",
+     "type": "Xe",
+     "xyz": [
+      0.5,
+      0.5,
+      0.0
+     ],
+     "occ": 1.0,
+     "mult": 3,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "MC",
+     "type": "Xe",
+     "xyz": [
+      0.6666666666666666,
+      0.3333333333333333,
+      0.5
+     ],
+     "occ": 1.0,
+     "mult": 2,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "NH_LC_C1",
+     "type": "C",
+     "xyz": [
+      0.19300465406781986,
+      0.030124510610705563,
+      0.5048352511494577
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_C2",
+     "type": "C",
+     "xyz": [
+      0.08643250390193408,
+      0.03754683522380309,
+      0.5796460765501418
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_C3",
+     "type": "C",
+     "xyz": [
+      -0.037675075004750695,
+      -0.005875263640593924,
+      0.4991329268335076
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_C4",
+     "type": "C",
+     "xyz": [
+      -0.09795690405409238,
+      -0.14646772076582407,
+      0.45731722949067904
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_C5",
+     "type": "C",
+     "xyz": [
+      -0.13277305301467374,
+      0.008301401746723683,
+      0.5889669020579029
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_C6",
+     "type": "C",
+     "xyz": [
+      -0.012611754797813943,
+      0.07750947470842134,
+      0.37457178327366925
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "NH_LC_H7",
+     "type": "H",
+     "xyz": [
+      0.2752705235862642,
+      0.062194022269786584,
+      0.5693744489225974
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H8",
+     "type": "H",
+     "xyz": [
+      0.2231839579113905,
+      0.0907507135978304,
+      0.41731608791297387
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H9",
+     "type": "H",
+     "xyz": [
+      0.1632931118934592,
+      -0.0666296255163307,
+      0.4746067432738582
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H10",
+     "type": "H",
+     "xyz": [
+      0.12331902759764851,
+      0.13523219367936729,
+      0.6124546764775762
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H11",
+     "type": "H",
+     "xyz": [
+      0.06443653825539968,
+      -0.019909634270745255,
+      0.6693047754242958
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H12",
+     "type": "H",
+     "xyz": [
+      -0.11294824060042266,
+      -0.20683128459852665,
+      0.5432588110318235
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H13",
+     "type": "H",
+     "xyz": [
+      -0.037985866967689526,
+      -0.1602381879087525,
+      0.3868344975355579
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H14",
+     "type": "H",
+     "xyz": [
+      -0.18950521915618856,
+      -0.17878039093024675,
+      0.40969903174389455
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H15",
+     "type": "H",
+     "xyz": [
+      -0.15406841402073185,
+      -0.05000004804030259,
+      0.6779427987720725
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H16",
+     "type": "H",
+     "xyz": [
+      -0.22179650163124442,
+      -0.021115467035870965,
+      0.5369393994680152
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H17",
+     "type": "H",
+     "xyz": [
+      -0.09442505665863142,
+      0.10656075838858738,
+      0.6200409550696341
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H18",
+     "type": "H",
+     "xyz": [
+      0.0476803439003628,
+      0.06471350750860011,
+      0.3036052199394602
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H19",
+     "type": "H",
+     "xyz": [
+      0.03366115212777675,
+      0.17764293156735617,
+      0.4011280748223087
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    },
+    {
+     "label": "NH_LC_H20",
+     "type": "H",
+     "xyz": [
+      -0.10129301225243878,
+      0.052835723377004554,
+      0.32422939614639423
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.07500000000000001
+    }
+   ]
+  },
+  {
+   "name": "Ih",
+   "space_group": "P 63/m m c",
+   "cell": [
+    4.5,
+    4.5,
+    7.33,
+    90.0,
+    90.0,
+    120.0
+   ],
+   "framework": null,
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.33333,
+      0.66667,
+      0.0625
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H2",
+     "type": "H",
+     "xyz": [
+      0.45190654628563065,
+      0.5480934537143693,
+      0.018034684449199524
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H3",
+     "type": "H",
+     "xyz": [
+      0.33333,
+      0.66667,
+      0.19619713506139153
+     ],
+     "occ": 0.5,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.012
+    }
+   ]
+  }
+ ],
+ "cages": [
+  {
+   "phase": "sH",
+   "cage": "SC",
+   "atoms": [
+    "SC"
+   ],
+   "cages_per_cell": 3
+  },
+  {
+   "phase": "sH",
+   "cage": "MC",
+   "atoms": [
+    "MC"
+   ],
+   "cages_per_cell": 2
+  },
+  {
+   "phase": "sH",
+   "cage": "LC",
+   "atoms": [
+    "NH_LC_C1",
+    "NH_LC_C2",
+    "NH_LC_C3",
+    "NH_LC_C4",
+    "NH_LC_C5",
+    "NH_LC_C6",
+    "NH_LC_H7",
+    "NH_LC_H8",
+    "NH_LC_H9",
+    "NH_LC_H10",
+    "NH_LC_H11",
+    "NH_LC_H12",
+    "NH_LC_H13",
+    "NH_LC_H14",
+    "NH_LC_H15",
+    "NH_LC_H16",
+    "NH_LC_H17",
+    "NH_LC_H18",
+    "NH_LC_H19",
+    "NH_LC_H20"
+   ],
+   "cages_per_cell": 1
+  }
+ ],
+ "constraints": [
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:17"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:18"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:19"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:20"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:21"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:22"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:23"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:24"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:25"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:26"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:27"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:28"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:29"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:30"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:31"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:32"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:33"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:34"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:16",
+    "0::Afrac:35"
+   ],
+   "mults": [
+    24.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:17"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:18"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:19"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:20"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:21"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:22"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:23"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:24"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:25"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:26"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:27"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:28"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:29"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:30"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:31"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:32"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:33"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:34"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:16",
+    "0::AUiso:35"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:4"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:7"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:11"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:1"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:2"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:3"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:5"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:6"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:8"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:9"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:10"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:12"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:13"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "1::AUiso:0",
+    "1::AUiso:1"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "1::AUiso:0",
+    "1::AUiso:2"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  }
+ ],
+ "recipe": {
+  "name": "hydrate_default",
+  "stages": [
+   {
+    "name": "background",
+    "blocks": [
+     "background",
+     "hist_scale"
+    ]
+   },
+   {
+    "name": "hist_scale",
+    "blocks": [
+     "hist_scale"
+    ]
+   },
+   {
+    "name": "phase_scales",
+    "blocks": [
+     "phase_scales"
+    ]
+   },
+   {
+    "name": "lattice_scan",
+    "blocks": [
+     "lattice_scan"
+    ]
+   },
+   {
+    "name": "cells_start",
+    "blocks": [
+     "cells"
+    ]
+   },
+   {
+    "name": "zero",
+    "blocks": [
+     "Zero"
+    ]
+   },
+   {
+    "name": "W",
+    "blocks": [
+     "W"
+    ]
+   },
+   {
+    "name": "X",
+    "blocks": [
+     "X"
+    ]
+   },
+   {
+    "name": "U",
+    "blocks": [
+     "U"
+    ]
+   },
+   {
+    "name": "Y",
+    "blocks": [
+     "Y"
+    ]
+   },
+   {
+    "name": "V",
+    "blocks": [
+     "V"
+    ]
+   },
+   {
+    "name": "cells",
+    "blocks": [
+     "cells"
+    ]
+   },
+   {
+    "name": "guest_occ",
+    "blocks": [
+     "guest_occ"
+    ]
+   },
+   {
+    "name": "guest_uiso",
+    "blocks": [
+     "guest_uiso"
+    ]
+   },
+   {
+    "name": "host_o",
+    "blocks": [
+     "host_o"
+    ]
+   },
+   {
+    "name": "final",
+    "blocks": [
+     "background",
+     "phase_scales",
+     "Zero",
+     "U",
+     "V",
+     "W",
+     "X",
+     "Y",
+     "cells",
+     "guest_occ",
+     "guest_uiso",
+     "host_o"
+    ]
+   }
+  ],
+  "max_cycles": 20,
+  "background_terms": 12
+ },
+ "controls": {
+  "max cyc": 20,
+  "min dM/M": 0.001,
+  "SVDtol": 1e-06,
+  "Marquardt": -3
+ },
+ "rules": {
+  "guest_h_uiso": 1.5,
+  "host_h_uiso": 1.2,
+  "sigma2_floor": 1.0
+ },
+ "notes": [
+  "sH/SC: theta=1 n=3 atoms=1",
+  "sH/MC: theta=1 n=2 atoms=1",
+  "sH/LC: theta=1 n=1 atoms=20",
+  "1 residue rigid bodies removed; guest atoms kept at their start positions"
+ ],
+ "source": {
+  "example": "05_Xe_NH_sH",
+  "initial_gpx_sha256": "f3ae34888a233bedbee8024c4fb951c951f93f943c0a1120b073d8f2e19c43e6",
+  "instrument_sha256": "80a6048180d9f13e73175d5f4b7d5b20ae4af2d3ccc0a0ec98238741492de3ec"
+ },
+ "ra_reference_rwp": 7.001470981884015
+}

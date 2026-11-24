@@ -41,6 +41,57 @@ def cif_sites(path: Path) -> dict[str, float]:
     return sites
 
 
+REFINE_CSV = {"forward.csv": "two_theta,ycalc,ybkg", "forward_final.csv": "two_theta,ycalc,ybkg",
+              "data.csv": "two_theta,intensity,sigma"}
+
+
+def csv_ok(path: Path, header: str) -> bool:
+    with open(path, encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    return len(rows) >= 2 and ",".join(rows[0]) == header
+
+
+def check_refine(root: Path, refine: Path, errors: list[str]) -> int:
+    """P2-2 refinement goldens: manifest hashes, per-case files, plan floor of 4 RA cases."""
+    manifest = refine / "manifest.json"
+    if not manifest.is_file():
+        errors.append("refine/manifest.json missing")
+        return 0
+    m = json.loads(manifest.read_text(encoding="utf-8"))
+    for rel, digest in m["sha256"].items():
+        p = root / rel
+        if not p.is_file():
+            errors.append(f"missing {rel}")
+        elif hashlib.sha256(p.read_bytes()).hexdigest() != digest:
+            errors.append(f"hash mismatch {rel}")
+    for c in m["cases"]:
+        folder = refine / c["case"]
+        need = ["start.json", "stages.json", "final.json", "forward.csv", "forward_final.csv"]
+        if c["case"].startswith("syn_"):
+            need.append("data.csv")
+        for name in need:
+            p = folder / name
+            if not p.is_file():
+                errors.append(f"refine/{c['case']}: missing {name}")
+            elif name in REFINE_CSV and not csv_ok(
+                    p, REFINE_CSV[name] if c["case"].startswith("syn_") else REFINE_CSV[name].removesuffix(",ybkg")):
+                errors.append(f"refine/{c['case']}: bad or empty {name}")
+        if not list(folder.glob("refl_*.csv")):
+            errors.append(f"refine/{c['case']}: no refl_<phase>.csv")
+        ref = c.get("ra_reference_rwp")
+        if ref and c["Rwp"] > 2 * ref:
+            errors.append(f"refine/{c['case']}: Rwp {c['Rwp']} above 2 x RA reference {ref}")
+        if (folder / "data.csv").is_file() and not c["case"].startswith("syn_"):
+            errors.append(f"refine/{c['case']}: measured data must not be committed")
+    for c in m.get("blocked", []):
+        if (refine / c["case"]).exists():
+            errors.append(f"refine/{c['case']}: blocked case still has a folder")
+    n_ra = sum(1 for c in m["cases"] if c["case"].startswith("ra"))
+    if n_ra < 4:
+        errors.append(f"refine: {n_ra} RA cases, plan needs at least 4")
+    return len(m["cases"])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(Path(__file__).resolve().parents[2]))
@@ -123,6 +174,8 @@ def main() -> int:
                 errors.append(f"missing {rel}")
             elif hashlib.sha256(p.read_bytes()).hexdigest() != digest:
                 errors.append(f"hash mismatch {rel}")
+
+    n_cases += check_refine(root, golden / "refine", errors)
 
     tables_manifest = golden / "tables_manifest.json"
     if not tables_manifest.is_file():

@@ -1,0 +1,120 @@
+{
+ "blocked": [
+  {
+   "Rwp": 21.0673885582132,
+   "case": "ra06_ch4_mcp",
+   "ra_reference_rwp": 10.034303216863432,
+   "reason": "Rwp 21.0674 > 2 x RA reference 10.0343"
+  }
+ ],
+ "cases": [
+  {
+   "Rwp": 4.73377665079231,
+   "case": "syn_si_ch4",
+   "ra_reference_rwp": null
+  },
+  {
+   "Rwp": 5.347200166282225,
+   "case": "syn_two_phase",
+   "ra_reference_rwp": null
+  },
+  {
+   "Rwp": 5.173217228043984,
+   "case": "ra01_ch4",
+   "ra_reference_rwp": 5.574082238334498
+  },
+  {
+   "Rwp": 6.1174209809300395,
+   "case": "ra02_thf",
+   "ra_reference_rwp": 5.675382674016702
+  },
+  {
+   "Rwp": 16.194042286719718,
+   "case": "ra03_r22n2_si",
+   "ra_reference_rwp": 8.634623847283136
+  },
+  {
+   "Rwp": 5.87338613431218,
+   "case": "ra04_r22n2_sii",
+   "ra_reference_rwp": 3.925299626382194
+  },
+  {
+   "Rwp": 5.118155487554402,
+   "case": "ra05_xe_nh_sh",
+   "ra_reference_rwp": 7.001470981884015
+  },
+  {
+   "Rwp": 3.027108967827,
+   "case": "tbpb_v1",
+   "ra_reference_rwp": null
+  }
+ ],
+ "generator": "tools/golden/make_golden_refine.py",
+ "gsas2": {
+  "git_version": "e75dbcf7c631478ae7af11efe6d15904e2606db7",
+  "version": 5848
+ },
+ "sha256": {
+  "fixtures/golden/refine/constraints.json": "9063a2af620282a7e9be0464000de250f66783c1c582ee75ac48a3a0001c1bee",
+  "fixtures/golden/refine/ra01_ch4/derv.csv": "f73366cbc5b5d18dfe301751fed4197ea7e4994a6e13edfb2cb40e2de46264e7",
+  "fixtures/golden/refine/ra01_ch4/derv_fd.csv": "67e7da04676657ff0722611e97c9e38014837f156de01d805d935e94776fd944",
+  "fixtures/golden/refine/ra01_ch4/final.json": "d9755e5027383db3cda5d060b9beb32d5e1a2925e2a1a8c7eb2f661b7a2a9834",
+  "fixtures/golden/refine/ra01_ch4/forward.csv": "9fea86729b8a4edde5a4e18778dfd031202beb403f39319884d84be43b940c76",
+  "fixtures/golden/refine/ra01_ch4/forward_final.csv": "15590b63f0776c29e9d50af5a9e84515d80459f82bfbe81da87249b1bfcf1345",
+  "fixtures/golden/refine/ra01_ch4/refl_Ih.csv": "afe6d9dde04535c48071d750a03788c7aa3d862768ec0d4f72271546243700d9",
+  "fixtures/golden/refine/ra01_ch4/refl_sI.csv": "763e819f583b5d6251ca01d280c5aa94f9ea2f04d40306fe75dec42e46a7737a",
+  "fixtures/golden/refine/ra01_ch4/stages.json": "81a661a6c35eb5f1dd236022b2395ef5e42c36c98d22649f546115c955ac0f41",
+  "fixtures/golden/refine/ra01_ch4/start.json": "8109111ed277c5cc74fc851fcaa52f04ed896e98388f8f6f354cfec6f22b6d06",
+  "fixtures/golden/refine/ra02_thf/final.json": "8a96ca68bc1e6b8a86bb9c551c9160cb4b7034de00ad604b853f4836558bae4d",
+  "fixtures/golden/refine/ra02_thf/forward.csv": "061522ef9fcca344c2c2e0dd2c83d5fafc82aa65fb0208f6b33572375d73e537",
+  "fixtures/golden/refine/ra02_thf/forward_final.csv": "173e1cbf60a899fb53ee866e271984373bb1d5d89d98c665a32d64d0658b0734",
+  "fixtures/golden/refine/ra02_thf/refl_Ih.csv": "80ce632cc7b7387ca2d5e74044a3a3aee27ce1844fedcc21bbfce478425a91e8",
+  "fixtures/golden/refine/ra02_thf/refl_sII.csv": "d970fcf27a9fe1a5bebf7afc1191a66935c32ab590a4d59ca9a1faf8c68d3901",
+  "fixtures/golden/refine/ra02_thf/stages.json": "3198009830c80f2347c178199431326e5ddc1bff34793abd3444462afcd2b23a",
+  "fixtures/golden/refine/ra02_thf/start.json": "65b0fe62457ed70f79a7618040afaafdc2bc4b65f67854ee32299f69cbce57f5",
+  "fixtures/golden/refine/ra03_r22n2_si/final.json": "cc107ff8118e1a341374942b57387f67d2983ede82e8eabb061c45e2905d9058",
+  "fixtures/golden/refine/ra03_r22n2_si/forward.csv": "0e05a5c697cf11a33175f3e8a71b7bfd07ac117046d79900f8af0855c12a1fe0",
+  "fixtures/golden/refine/ra03_r22n2_si/forward_final.csv": "00bc12d05ba0d48722c82ea5421378aac0bf3dae3bc4b5b0273fb82ce278bd64",
+  "fixtures/golden/refine/ra03_r22n2_si/refl_Ih.csv": "80ce632cc7b7387ca2d5e74044a3a3aee27ce1844fedcc21bbfce478425a91e8",
+  "fixtures/golden/refine/ra03_r22n2_si/refl_sI.csv": "9aff7d1505c5a93fed00e0e34d898279f794b018312a5d760de39f67042f4c4e",
+  "fixtures/golden/refine/ra03_r22n2_si/stages.json": "8df93468ffa17d4f59b9911a8a8eca1426bed45d0d8b265aef58b9372ee29e28",
+  "fixtures/golden/refine/ra03_r22n2_si/start.json": "282892c3733ecfda9a6f9bee8fed3d998562b21f9ee48f9e324001c7debc11e6",
+  "fixtures/golden/refine/ra04_r22n2_sii/final.json": "8e1607952a30d88a9a72e784ce4c6a60db343b482402ef3048555a5481b89c0c",
+  "fixtures/golden/refine/ra04_r22n2_sii/forward.csv": "ae7e4cae8ce199d3a00dc2174a64b367697c12c1dd22f2972b4366376f645cc7",
+  "fixtures/golden/refine/ra04_r22n2_sii/forward_final.csv": "e2e813070469d70646780218db8cf44ef65f8441cdf62ae0988133c00427e9a0",
+  "fixtures/golden/refine/ra04_r22n2_sii/refl_Ih.csv": "33d15c19a16447e3fe26c23b8afc7ebf31466fee1d1988fde27bbd96ae3eb68e",
+  "fixtures/golden/refine/ra04_r22n2_sii/refl_sII.csv": "2187008e5191fb39c4f51de900ec680ed2831942ab0f931e09e3c5390978996f",
+  "fixtures/golden/refine/ra04_r22n2_sii/stages.json": "bcd7e5a614662100c1d61e1ab45068d61d024b87cd1d3bc8174e1a3043b4fd95",
+  "fixtures/golden/refine/ra04_r22n2_sii/start.json": "b0042a7dda977c4cc1c766639b379634c4bd81a49db02ce2dba3e9c7abd3629c",
+  "fixtures/golden/refine/ra05_xe_nh_sh/final.json": "9da4028e52b3b41b4ce4f43b4755fbafa2280c34756a04befab40c67be88b9a0",
+  "fixtures/golden/refine/ra05_xe_nh_sh/forward.csv": "5496c2c0eaf353337305ffa5b3a55bdfa86ff56b6e04fbbc8c5e1bf18d9a5233",
+  "fixtures/golden/refine/ra05_xe_nh_sh/forward_final.csv": "26d90126b1b38163ccf2ecee74827f1809bf9b298e72960b780da03abcc0c70d",
+  "fixtures/golden/refine/ra05_xe_nh_sh/refl_Ih.csv": "33d15c19a16447e3fe26c23b8afc7ebf31466fee1d1988fde27bbd96ae3eb68e",
+  "fixtures/golden/refine/ra05_xe_nh_sh/refl_sH.csv": "83eadcc0a1a423d6584f4a9986d2648c811d961e38516e23739e0dbfbeeb7fc8",
+  "fixtures/golden/refine/ra05_xe_nh_sh/stages.json": "9aa58ff965f1cd2f108213b9901c61cecf511e6866ff656372af1f75350e70ef",
+  "fixtures/golden/refine/ra05_xe_nh_sh/start.json": "032c1e05d8f2c394ec4bb4c319b2196363caa9de7569e7fe39c927c32249a0d9",
+  "fixtures/golden/refine/rigid_thf.json": "05205bdfc1c5872f2fde17805f8580c7f4b6424c9629a9dcd27395ccb415bc45",
+  "fixtures/golden/refine/syn_si_ch4/data.csv": "494bab9179a137a31e2953159cdd799e1dbf3ac1288429385c407b000f866cc6",
+  "fixtures/golden/refine/syn_si_ch4/final.json": "b1aa1663b62c1f6515e9a6f09097fb967e9a2c94a711bbe0bd5cbc04fa8010b6",
+  "fixtures/golden/refine/syn_si_ch4/forward.csv": "c5a428fd4d475f32a347abdf637c45bb5bb4ab29d0942aba301db4e89dde3f38",
+  "fixtures/golden/refine/syn_si_ch4/forward_final.csv": "5a2f2809de33f4eb327419f3f91aa1913c27edca72531735e87042605a7b2e8c",
+  "fixtures/golden/refine/syn_si_ch4/lsq.json": "fa98c400d6c3eeaa428b2fda85bcbb85a7892329ea0dee6d602c077e98742d61",
+  "fixtures/golden/refine/syn_si_ch4/refl_sI-CH4.csv": "fb84114150f15667e15a41bb469d3caeb4dcb6faed448fac857c03e4e2fb6b74",
+  "fixtures/golden/refine/syn_si_ch4/stages.json": "234bc5b4e18b1b022a88973535c58c27438853af631843e3c729317d46bcca21",
+  "fixtures/golden/refine/syn_si_ch4/start.json": "922d31ffdab7a903349ff8aa1b797ac2791016de33e703ec208a881626e761b8",
+  "fixtures/golden/refine/syn_two_phase/data.csv": "f515de5d90d74f6dbb8d4f1f1f1aacfb3e5fe7ddcafd0cf0a56856085154ef2b",
+  "fixtures/golden/refine/syn_two_phase/final.json": "b2c918ac2fcf84a35d224430ac77d8bcd6aaa56c441d5b764dbfd1119356d641",
+  "fixtures/golden/refine/syn_two_phase/forward.csv": "3c9492d0a44dd801976e1b2c3b1fb16fbda3db2fcc5d1f414f610d17921fc59f",
+  "fixtures/golden/refine/syn_two_phase/forward_final.csv": "a469f055f4ed70c1c058f1017c304ff795406d73142041134ca5b066f62bacea",
+  "fixtures/golden/refine/syn_two_phase/refl_Ih.csv": "9b050c8a0012866088f5049ca6898ca70aee4708cbf3f15b9e275487d73841ad",
+  "fixtures/golden/refine/syn_two_phase/refl_sI-CH4.csv": "3368560326b75755c891ac7de3abb910c9bacc181e200634548c3eaa3976a61e",
+  "fixtures/golden/refine/syn_two_phase/stages.json": "a6819fb9546681a3ba2e27893d8bf951dc31a6997f267af662b573c6f335ed90",
+  "fixtures/golden/refine/syn_two_phase/start.json": "35ed30954b31a1d4548922dcc3dc0ea14824c6aa49e26bcf1c8b26062b95931f",
+  "fixtures/golden/refine/tbpb_v1/final.json": "0789a2fd261b1112a4a0562ec1bc02fb4c237b86c88ce773ab9bb425ae09781e",
+  "fixtures/golden/refine/tbpb_v1/forward.csv": "d0806482f2d0abffcb376d43d6620b1299ca4ddb9476a040c854ebd7eef8dedd",
+  "fixtures/golden/refine/tbpb_v1/forward_final.csv": "91b19f6dbd7831f9530101eccbdb9b67e0b1bbb63da4942a54fe4f74b6b2682d",
+  "fixtures/golden/refine/tbpb_v1/refl_TBPB_38H2O.csv": "db592c757a3148ae79bb50d3381576b2943e2338628fb6ba97befdeef5538abe",
+  "fixtures/golden/refine/tbpb_v1/stages.json": "ce2190aad370163bddfe3c68cde2cdff30794865d3e4479d721499110ebff06a",
+  "fixtures/golden/refine/tbpb_v1/start.json": "fb3d8095fd72cc08fb16ef35955a1f68b9b38e23d0fd2dfdfea5943b1f4028a5"
+ }
+}

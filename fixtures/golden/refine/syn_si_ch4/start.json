@@ -1,0 +1,1142 @@
+{
+ "schema": "clavisxrd.project/v1",
+ "name": "syn_si_ch4",
+ "histogram": {
+  "data": {
+   "path": "fixtures/golden/refine/syn_si_ch4/data.csv",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    5.0,
+    70.0
+   ],
+   "local_only": false
+  },
+  "limits": [
+   5.0,
+   70.0
+  ],
+  "scale": 1.0,
+  "instrument": {
+   "type": "PXC",
+   "lam": 1.540598,
+   "polariz": 0.99,
+   "azimuth": 0.0,
+   "Zero": 0.0,
+   "U": 2.0,
+   "V": -2.0,
+   "W": 4.0,
+   "X": 0.3,
+   "Y": 3.0,
+   "Z": 0.0,
+   "SH/L": 0.002
+  },
+  "geometry": "Debye-Scherrer",
+  "gonio_radius": 200.0,
+  "displacement": {
+   "DisplaceX": 0.0,
+   "DisplaceY": 0.0
+  },
+  "absorption": {
+   "Absorption": 0.0
+  },
+  "background": {
+   "type": "chebyschev-1",
+   "coeffs": [
+    356.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "phases": [
+  {
+   "name": "sI-CH4",
+   "space_group": "P m -3 n",
+   "cell": [
+    11.89,
+    11.89,
+    11.89,
+    90.0,
+    90.0,
+    90.0
+   ],
+   "framework": "sI",
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.18681,
+      0.18681,
+      0.18681
+     ],
+     "occ": 1.0,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.015
+    },
+    {
+     "label": "H11",
+     "type": "H",
+     "xyz": [
+      0.23141,
+      0.23141,
+      0.23141
+     ],
+     "occ": 0.5,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.018
+    },
+    {
+     "label": "H12",
+     "type": "H",
+     "xyz": [
+      0.11855,
+      0.22826,
+      0.16008
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.018
+    },
+    {
+     "label": "O4",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.31202,
+      0.11998
+     ],
+     "occ": 1.0,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.015
+    },
+    {
+     "label": "H41",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.37668,
+      0.16411
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.018
+    },
+    {
+     "label": "H42",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.30902,
+      0.03453
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.018
+    },
+    {
+     "label": "H43",
+     "type": "H",
+     "xyz": [
+      0.06526,
+      0.26456,
+      0.14071
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.018
+    },
+    {
+     "label": "O8",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.5,
+      0.25
+     ],
+     "occ": 1.0,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.015
+    },
+    {
+     "label": "H81",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.43234,
+      0.20288
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.018
+    },
+    {
+     "label": "SMC",
+     "type": "C",
+     "xyz": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "occ": 0.6,
+     "mult": 2,
+     "adp": "I",
+     "uiso": 0.03
+    },
+    {
+     "label": "SMH1",
+     "type": "H",
+     "xyz": [
+      0.57905,
+      0.48989,
+      0.45135
+     ],
+     "occ": 0.024999999999999998,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.045
+    },
+    {
+     "label": "SMH2",
+     "type": "H",
+     "xyz": [
+      0.49815,
+      0.43796,
+      0.5697
+     ],
+     "occ": 0.024999999999999998,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.045
+    },
+    {
+     "label": "SMH3",
+     "type": "H",
+     "xyz": [
+      0.49588,
+      0.58645,
+      0.53519
+     ],
+     "occ": 0.024999999999999998,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.045
+    },
+    {
+     "label": "SMH4",
+     "type": "H",
+     "xyz": [
+      0.42685,
+      0.48577,
+      0.44377
+     ],
+     "occ": 0.024999999999999998,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.045
+    },
+    {
+     "label": "LMC",
+     "type": "C",
+     "xyz": [
+      1.0,
+      0.25,
+      0.5
+     ],
+     "occ": 0.6999999999999998,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.03
+    },
+    {
+     "label": "LMH1",
+     "type": "H",
+     "xyz": [
+      1.07905,
+      0.23989,
+      0.45135
+     ],
+     "occ": 0.08749999999999998,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.045
+    },
+    {
+     "label": "LMH2",
+     "type": "H",
+     "xyz": [
+      0.99815,
+      0.18796,
+      0.5697
+     ],
+     "occ": 0.08749999999999998,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.045
+    },
+    {
+     "label": "LMH3",
+     "type": "H",
+     "xyz": [
+      0.99588,
+      0.33645,
+      0.53519
+     ],
+     "occ": 0.08749999999999998,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.045
+    },
+    {
+     "label": "LMH4",
+     "type": "H",
+     "xyz": [
+      0.92685,
+      0.23577,
+      0.44377
+     ],
+     "occ": 0.08749999999999998,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.045
+    }
+   ]
+  }
+ ],
+ "cages": [
+  {
+   "phase": "sI-CH4",
+   "cage": "SC",
+   "atoms": [
+    "SMC",
+    "SMH1",
+    "SMH2",
+    "SMH3",
+    "SMH4"
+   ],
+   "cages_per_cell": 2
+  },
+  {
+   "phase": "sI-CH4",
+   "cage": "LC",
+   "atoms": [
+    "LMC",
+    "LMH1",
+    "LMH2",
+    "LMH3",
+    "LMH4"
+   ],
+   "cages_per_cell": 6
+  }
+ ],
+ "constraints": [
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:9",
+    "0::Afrac:10"
+   ],
+   "mults": [
+    2.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:9",
+    "0::Afrac:11"
+   ],
+   "mults": [
+    2.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:9",
+    "0::Afrac:12"
+   ],
+   "mults": [
+    2.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:9",
+    "0::Afrac:13"
+   ],
+   "mults": [
+    2.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:9",
+    "0::AUiso:10"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:9",
+    "0::AUiso:11"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:9",
+    "0::AUiso:12"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:9",
+    "0::AUiso:13"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:15"
+   ],
+   "mults": [
+    6.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:16"
+   ],
+   "mults": [
+    6.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:17"
+   ],
+   "mults": [
+    6.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:18"
+   ],
+   "mults": [
+    6.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:15"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:16"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:17"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:18"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:3"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:7"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:1"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:2"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:4"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:5"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:6"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:8"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  }
+ ],
+ "recipe": {
+  "name": "hydrate_default",
+  "stages": [
+   {
+    "name": "background",
+    "blocks": [
+     "background",
+     "hist_scale"
+    ]
+   },
+   {
+    "name": "hist_scale",
+    "blocks": [
+     "hist_scale"
+    ]
+   },
+   {
+    "name": "phase_scales",
+    "blocks": [
+     "phase_scales"
+    ]
+   },
+   {
+    "name": "lattice_scan",
+    "blocks": [
+     "lattice_scan"
+    ]
+   },
+   {
+    "name": "cells_start",
+    "blocks": [
+     "cells"
+    ]
+   },
+   {
+    "name": "zero",
+    "blocks": [
+     "Zero"
+    ]
+   },
+   {
+    "name": "W",
+    "blocks": [
+     "W"
+    ]
+   },
+   {
+    "name": "X",
+    "blocks": [
+     "X"
+    ]
+   },
+   {
+    "name": "U",
+    "blocks": [
+     "U"
+    ]
+   },
+   {
+    "name": "Y",
+    "blocks": [
+     "Y"
+    ]
+   },
+   {
+    "name": "V",
+    "blocks": [
+     "V"
+    ]
+   },
+   {
+    "name": "cells",
+    "blocks": [
+     "cells"
+    ]
+   },
+   {
+    "name": "guest_occ",
+    "blocks": [
+     "guest_occ"
+    ]
+   },
+   {
+    "name": "guest_uiso",
+    "blocks": [
+     "guest_uiso"
+    ]
+   },
+   {
+    "name": "host_o",
+    "blocks": [
+     "host_o"
+    ]
+   },
+   {
+    "name": "final",
+    "blocks": [
+     "background",
+     "phase_scales",
+     "Zero",
+     "U",
+     "V",
+     "W",
+     "X",
+     "Y",
+     "cells",
+     "guest_occ",
+     "guest_uiso",
+     "host_o"
+    ]
+   }
+  ],
+  "max_cycles": 20,
+  "background_terms": 12
+ },
+ "controls": {
+  "max cyc": 20,
+  "min dM/M": 0.001,
+  "SVDtol": 1e-06,
+  "Marquardt": -3
+ },
+ "rules": {
+  "guest_h_uiso": 1.5,
+  "host_h_uiso": 1.2,
+  "sigma2_floor": 1.0
+ },
+ "notes": [
+  "sI-CH4/SC: theta=0.6 n=1.2 atoms=5",
+  "sI-CH4/LC: theta=0.7 n=4.2 atoms=5",
+  "synthetic: GSAS-II simulation from the truth block plus seeded Poisson noise"
+ ],
+ "truth": {
+  "phases": [
+   {
+    "name": "sI-CH4",
+    "space_group": "P m -3 n",
+    "cell": [
+     11.9,
+     11.9,
+     11.9,
+     90.0,
+     90.0,
+     90.0
+    ],
+    "framework": "sI",
+    "scale": 1.0,
+    "size": {
+     "model": "isotropic",
+     "value": 1.0,
+     "mix": 1.0
+    },
+    "mustrain": {
+     "model": "isotropic",
+     "value": 1000.0,
+     "mix": 1.0
+    },
+    "atoms": [
+     {
+      "label": "O1",
+      "type": "O",
+      "xyz": [
+       0.18381,
+       0.18381,
+       0.18381
+      ],
+      "occ": 1.0,
+      "mult": 16,
+      "adp": "I",
+      "uiso": 0.02
+     },
+     {
+      "label": "H11",
+      "type": "H",
+      "xyz": [
+       0.23141,
+       0.23141,
+       0.23141
+      ],
+      "occ": 0.5,
+      "mult": 16,
+      "adp": "I",
+      "uiso": 0.024
+     },
+     {
+      "label": "H12",
+      "type": "H",
+      "xyz": [
+       0.11855,
+       0.22826,
+       0.16008
+      ],
+      "occ": 0.5,
+      "mult": 48,
+      "adp": "I",
+      "uiso": 0.024
+     },
+     {
+      "label": "O4",
+      "type": "O",
+      "xyz": [
+       0.0,
+       0.30902,
+       0.11698
+      ],
+      "occ": 1.0,
+      "mult": 24,
+      "adp": "I",
+      "uiso": 0.02
+     },
+     {
+      "label": "H41",
+      "type": "H",
+      "xyz": [
+       0.0,
+       0.37668,
+       0.16411
+      ],
+      "occ": 0.5,
+      "mult": 24,
+      "adp": "I",
+      "uiso": 0.024
+     },
+     {
+      "label": "H42",
+      "type": "H",
+      "xyz": [
+       0.0,
+       0.30902,
+       0.03453
+      ],
+      "occ": 0.5,
+      "mult": 24,
+      "adp": "I",
+      "uiso": 0.024
+     },
+     {
+      "label": "H43",
+      "type": "H",
+      "xyz": [
+       0.06526,
+       0.26456,
+       0.14071
+      ],
+      "occ": 0.5,
+      "mult": 48,
+      "adp": "I",
+      "uiso": 0.024
+     },
+     {
+      "label": "O8",
+      "type": "O",
+      "xyz": [
+       0.0,
+       0.5,
+       0.25
+      ],
+      "occ": 1.0,
+      "mult": 6,
+      "adp": "I",
+      "uiso": 0.02
+     },
+     {
+      "label": "H81",
+      "type": "H",
+      "xyz": [
+       0.0,
+       0.43234,
+       0.20288
+      ],
+      "occ": 0.5,
+      "mult": 24,
+      "adp": "I",
+      "uiso": 0.024
+     },
+     {
+      "label": "SMC",
+      "type": "C",
+      "xyz": [
+       0.5,
+       0.5,
+       0.5
+      ],
+      "occ": 0.8,
+      "mult": 2,
+      "adp": "I",
+      "uiso": 0.05
+     },
+     {
+      "label": "SMH1",
+      "type": "H",
+      "xyz": [
+       0.57905,
+       0.48989,
+       0.45135
+      ],
+      "occ": 0.03333333333333333,
+      "mult": 48,
+      "adp": "I",
+      "uiso": 0.07500000000000001
+     },
+     {
+      "label": "SMH2",
+      "type": "H",
+      "xyz": [
+       0.49815,
+       0.43796,
+       0.5697
+      ],
+      "occ": 0.03333333333333333,
+      "mult": 48,
+      "adp": "I",
+      "uiso": 0.07500000000000001
+     },
+     {
+      "label": "SMH3",
+      "type": "H",
+      "xyz": [
+       0.49588,
+       0.58645,
+       0.53519
+      ],
+      "occ": 0.03333333333333333,
+      "mult": 48,
+      "adp": "I",
+      "uiso": 0.07500000000000001
+     },
+     {
+      "label": "SMH4",
+      "type": "H",
+      "xyz": [
+       0.42685,
+       0.48577,
+       0.44377
+      ],
+      "occ": 0.03333333333333333,
+      "mult": 48,
+      "adp": "I",
+      "uiso": 0.07500000000000001
+     },
+     {
+      "label": "LMC",
+      "type": "C",
+      "xyz": [
+       1.0,
+       0.25,
+       0.5
+      ],
+      "occ": 0.9499999999999998,
+      "mult": 6,
+      "adp": "I",
+      "uiso": 0.05
+     },
+     {
+      "label": "LMH1",
+      "type": "H",
+      "xyz": [
+       1.07905,
+       0.23989,
+       0.45135
+      ],
+      "occ": 0.11874999999999998,
+      "mult": 48,
+      "adp": "I",
+      "uiso": 0.07500000000000001
+     },
+     {
+      "label": "LMH2",
+      "type": "H",
+      "xyz": [
+       0.99815,
+       0.18796,
+       0.5697
+      ],
+      "occ": 0.11874999999999998,
+      "mult": 48,
+      "adp": "I",
+      "uiso": 0.07500000000000001
+     },
+     {
+      "label": "LMH3",
+      "type": "H",
+      "xyz": [
+       0.99588,
+       0.33645,
+       0.53519
+      ],
+      "occ": 0.11874999999999998,
+      "mult": 48,
+      "adp": "I",
+      "uiso": 0.07500000000000001
+     },
+     {
+      "label": "LMH4",
+      "type": "H",
+      "xyz": [
+       0.92685,
+       0.23577,
+       0.44377
+      ],
+      "occ": 0.11874999999999998,
+      "mult": 48,
+      "adp": "I",
+      "uiso": 0.07500000000000001
+     }
+    ]
+   }
+  ],
+  "histogram": {
+   "data": {},
+   "limits": [
+    5.0,
+    70.0
+   ],
+   "scale": 40.0,
+   "instrument": {
+    "type": "PXC",
+    "lam": 1.540598,
+    "polariz": 0.99,
+    "azimuth": 0.0,
+    "Zero": 0.015,
+    "U": 3.0,
+    "V": -3.0,
+    "W": 5.0,
+    "X": 0.5,
+    "Y": 4.0,
+    "Z": 0.0,
+    "SH/L": 0.002
+   },
+   "geometry": "Debye-Scherrer",
+   "gonio_radius": 200.0,
+   "displacement": {
+    "DisplaceX": 0.0,
+    "DisplaceY": 0.0
+   },
+   "absorption": {
+    "Absorption": 0.0
+   },
+   "background": {
+    "type": "chebyschev-1",
+    "coeffs": [
+     400.0,
+     -60.0,
+     25.0,
+     -10.0,
+     4.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "occupancy": [
+   {
+    "phase": "sI-CH4",
+    "cage": "SC",
+    "theta": 0.8,
+    "sigma": null,
+    "population": 1.6,
+    "cages_per_cell": 2
+   },
+   {
+    "phase": "sI-CH4",
+    "cage": "LC",
+    "theta": 0.9499999999999998,
+    "sigma": null,
+    "population": 5.699999999999999,
+    "cages_per_cell": 6
+   },
+   {
+    "phase": "sI-CH4",
+    "cage": "hydration_number",
+    "theta": 6.3013698630137,
+    "waters_per_cell": 46.0,
+    "guests_per_cell": 7.299999999999999
+   }
+  ],
+  "weight_fractions": {
+   "sI-CH4": 1.0
+  }
+ },
+ "seed": 20261124,
+ "ra_reference_rwp": null
+}

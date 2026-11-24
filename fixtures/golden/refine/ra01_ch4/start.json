@@ -1,0 +1,882 @@
+{
+ "schema": "clavisxrd.project/v1",
+ "name": "ra01_ch4",
+ "histogram": {
+  "data": {
+   "path": "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/01_CH4/raw_1D_Cuka/CH4_1_30s_0056.dat",
+   "columns": [
+    1,
+    2
+   ],
+   "weight_mode": "poisson",
+   "two_theta": [
+    3,
+    66.5
+   ],
+   "local_only": true,
+   "sha256": "c5f25d2a93a67297097a29c7e749408861e13e1ae2bb481947d7214eace4ec03"
+  },
+  "limits": [
+   3.00090758,
+   66.4895572
+  ],
+  "scale": 1.0,
+  "instrument": {
+   "type": "PXC",
+   "lam": 1.540598,
+   "polariz": 0.981,
+   "azimuth": 0.0,
+   "Zero": -0.002546600260442466,
+   "U": 4.672633088053309,
+   "V": -4.734243154405817,
+   "W": 4.644167473763964,
+   "X": 0.466717129170837,
+   "Y": 3.0063808809861117,
+   "Z": 0.0,
+   "SH/L": 0.002
+  },
+  "geometry": "Debye-Scherrer",
+  "gonio_radius": 200.0,
+  "displacement": {
+   "DisplaceX": 0.0,
+   "DisplaceY": 0.0
+  },
+  "absorption": {
+   "Absorption": 0.0
+  },
+  "background": {
+   "type": "chebyschev-1",
+   "coeffs": [
+    222.12227244000002,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "phases": [
+  {
+   "name": "sI",
+   "space_group": "P m -3 n",
+   "cell": [
+    11.88605,
+    11.886047699776208,
+    11.886047699776208,
+    90.0,
+    90.0,
+    90.0
+   ],
+   "framework": "sI",
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.18340925194848964,
+      0.18340925194848964,
+      0.18340925194848964
+     ],
+     "occ": 1.0,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.014758848392277403
+    },
+    {
+     "label": "H11",
+     "type": "H",
+     "xyz": [
+      0.2308935206764511,
+      0.2308935206764511,
+      0.2308935206764511
+     ],
+     "occ": 0.5,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.017710618070732882
+    },
+    {
+     "label": "H12",
+     "type": "H",
+     "xyz": [
+      0.1181284647486767,
+      0.22801247673309086,
+      0.15980254362466972
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.017710618070732882
+    },
+    {
+     "label": "O4",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.30918110194252235,
+      0.11712191444806085
+     ],
+     "occ": 1.0,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.014758848392277403
+    },
+    {
+     "label": "H41",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.3767724259913309,
+      0.1642977030090895
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.017710618070732882
+    },
+    {
+     "label": "H42",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.30908380207551667,
+      0.03477220887384891
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.017710618070732882
+    },
+    {
+     "label": "H43",
+     "type": "H",
+     "xyz": [
+      0.06516286804422602,
+      0.26436265813532855,
+      0.14071041690433983
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.017710618070732882
+    },
+    {
+     "label": "O8",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.5,
+      0.25
+     ],
+     "occ": 1.0,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.014758848392277403
+    },
+    {
+     "label": "H81",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.43231137608418585,
+      0.20292392472701737
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.017710618070732882
+    },
+    {
+     "label": "SMC",
+     "type": "C",
+     "xyz": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "occ": 1.0,
+     "mult": 2,
+     "adp": "I",
+     "uiso": 0.008693532324176032
+    },
+    {
+     "label": "SMH1",
+     "type": "H",
+     "xyz": [
+      0.5790456928570125,
+      0.4898937010823815,
+      0.4513468013468014
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.013040298486264049
+    },
+    {
+     "label": "SMH2",
+     "type": "H",
+     "xyz": [
+      0.4981534369647565,
+      0.43795767414635456,
+      0.5696969696969697
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.013040298486264049
+    },
+    {
+     "label": "SMH3",
+     "type": "H",
+     "xyz": [
+      0.4958807096920293,
+      0.5864425226312031,
+      0.5351851851851852
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.013040298486264049
+    },
+    {
+     "label": "SMH4",
+     "type": "H",
+     "xyz": [
+      0.42685714066846026,
+      0.4857691219578024,
+      0.44377104377104376
+     ],
+     "occ": 0.041666666666666664,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.013040298486264049
+    },
+    {
+     "label": "LMC",
+     "type": "C",
+     "xyz": [
+      1.0,
+      0.25,
+      0.5
+     ],
+     "occ": 1.0,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.0881728385256653
+    },
+    {
+     "label": "LMH1",
+     "type": "H",
+     "xyz": [
+      1.0790456928570125,
+      0.2398937010823815,
+      0.4513468013468014
+     ],
+     "occ": 0.125,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.13225925778849795
+    },
+    {
+     "label": "LMH2",
+     "type": "H",
+     "xyz": [
+      0.9981534369647566,
+      0.1879576741463546,
+      0.5696969696969697
+     ],
+     "occ": 0.125,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.13225925778849795
+    },
+    {
+     "label": "LMH3",
+     "type": "H",
+     "xyz": [
+      0.9958807096920294,
+      0.33644252263120306,
+      0.5351851851851852
+     ],
+     "occ": 0.125,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.13225925778849795
+    },
+    {
+     "label": "LMH4",
+     "type": "H",
+     "xyz": [
+      0.9268571406684603,
+      0.2357691219578024,
+      0.44377104377104376
+     ],
+     "occ": 0.125,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.13225925778849795
+    }
+   ]
+  },
+  {
+   "name": "Ih",
+   "space_group": "P 63/m m c",
+   "cell": [
+    4.503093767963785,
+    4.503093767963785,
+    7.3346456160258615,
+    90.0,
+    90.0,
+    120.00000000000001
+   ],
+   "framework": null,
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.33333,
+      0.66667,
+      0.060544685053105805
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.011986260800117984
+    },
+    {
+     "label": "H2",
+     "type": "H",
+     "xyz": [
+      0.45205805137984395,
+      0.5479419486201561,
+      0.017657339805903248
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.01438351296014158
+    },
+    {
+     "label": "H3",
+     "type": "H",
+     "xyz": [
+      0.33333,
+      0.66667,
+      0.19499495131953112
+     ],
+     "occ": 0.5,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.01438351296014158
+    }
+   ]
+  }
+ ],
+ "cages": [
+  {
+   "phase": "sI",
+   "cage": "SC",
+   "atoms": [
+    "SMC",
+    "SMH1",
+    "SMH2",
+    "SMH3",
+    "SMH4"
+   ],
+   "cages_per_cell": 2
+  },
+  {
+   "phase": "sI",
+   "cage": "LC",
+   "atoms": [
+    "LMC",
+    "LMH1",
+    "LMH2",
+    "LMH3",
+    "LMH4"
+   ],
+   "cages_per_cell": 6
+  }
+ ],
+ "constraints": [
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:9",
+    "0::Afrac:10"
+   ],
+   "mults": [
+    2.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:9",
+    "0::Afrac:11"
+   ],
+   "mults": [
+    2.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:9",
+    "0::Afrac:12"
+   ],
+   "mults": [
+    2.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:9",
+    "0::Afrac:13"
+   ],
+   "mults": [
+    2.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:9",
+    "0::AUiso:10"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:9",
+    "0::AUiso:11"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:9",
+    "0::AUiso:12"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:9",
+    "0::AUiso:13"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:15"
+   ],
+   "mults": [
+    6.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:16"
+   ],
+   "mults": [
+    6.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:17"
+   ],
+   "mults": [
+    6.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:14",
+    "0::Afrac:18"
+   ],
+   "mults": [
+    6.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:15"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:16"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:17"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:14",
+    "0::AUiso:18"
+   ],
+   "mults": [
+    1.5,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:3"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:7"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:1"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:2"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:4"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:5"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:6"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:8"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "1::AUiso:0",
+    "1::AUiso:1"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "1::AUiso:0",
+    "1::AUiso:2"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  }
+ ],
+ "recipe": {
+  "name": "hydrate_default",
+  "stages": [
+   {
+    "name": "background",
+    "blocks": [
+     "background",
+     "hist_scale"
+    ]
+   },
+   {
+    "name": "hist_scale",
+    "blocks": [
+     "hist_scale"
+    ]
+   },
+   {
+    "name": "phase_scales",
+    "blocks": [
+     "phase_scales"
+    ]
+   },
+   {
+    "name": "lattice_scan",
+    "blocks": [
+     "lattice_scan"
+    ]
+   },
+   {
+    "name": "cells_start",
+    "blocks": [
+     "cells"
+    ]
+   },
+   {
+    "name": "zero",
+    "blocks": [
+     "Zero"
+    ]
+   },
+   {
+    "name": "W",
+    "blocks": [
+     "W"
+    ]
+   },
+   {
+    "name": "X",
+    "blocks": [
+     "X"
+    ]
+   },
+   {
+    "name": "U",
+    "blocks": [
+     "U"
+    ]
+   },
+   {
+    "name": "Y",
+    "blocks": [
+     "Y"
+    ]
+   },
+   {
+    "name": "V",
+    "blocks": [
+     "V"
+    ]
+   },
+   {
+    "name": "cells",
+    "blocks": [
+     "cells"
+    ]
+   },
+   {
+    "name": "guest_occ",
+    "blocks": [
+     "guest_occ"
+    ]
+   },
+   {
+    "name": "guest_uiso",
+    "blocks": [
+     "guest_uiso"
+    ]
+   },
+   {
+    "name": "host_o",
+    "blocks": [
+     "host_o"
+    ]
+   },
+   {
+    "name": "final",
+    "blocks": [
+     "background",
+     "phase_scales",
+     "Zero",
+     "U",
+     "V",
+     "W",
+     "X",
+     "Y",
+     "cells",
+     "guest_occ",
+     "guest_uiso",
+     "host_o"
+    ]
+   }
+  ],
+  "max_cycles": 20,
+  "background_terms": 12
+ },
+ "controls": {
+  "max cyc": 20,
+  "min dM/M": 0.001,
+  "SVDtol": 1e-06,
+  "Marquardt": -3
+ },
+ "rules": {
+  "guest_h_uiso": 1.5,
+  "host_h_uiso": 1.2,
+  "sigma2_floor": 1.0
+ },
+ "notes": [
+  "sI/SC: theta=1 n=2 atoms=5",
+  "sI/LC: theta=1 n=6 atoms=5",
+  "2 residue rigid bodies removed; guest atoms kept at their start positions"
+ ],
+ "source": {
+  "example": "01_CH4",
+  "initial_gpx_sha256": "9c7ae76c87de16459d78656a62b3704f8f3b791c555edb138690b7534c87c385",
+  "instrument_sha256": "b1a8289472de76ba10b236a293701172bef89e7580fbdab833e9e56d9af9daf5"
+ },
+ "ra_reference_rwp": 5.574082238334498
+}
