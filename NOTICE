@@ -67,6 +67,24 @@ authors from Python/Fortran to Rust:
 - src/symmetry.rs: the representative of each Laue orbit is the member
   GSAS-II evaluates, which matters for Friedel pairs in non-centrosymmetric
   groups.
+- src/refine/lsq.rs: least squares ported from GSASIImath.HessianLSQ and pinv;
+  covariance, sigma and R values as GSASIIstrMain.RefineCore.
+- src/refine/constraints.rs: constraints ported from GSASIImapvars
+  (GenerateConstraints, CheckEquivalences, Map2Dict, Dict2Map, Dict2Deriv,
+  ComputeDepESD).
+- src/refine/rigid.rs: rigid-body placement after
+  GSASIIstrMath.ApplyRBModels and GSASIImath.UpdateRBXYZ, QsymAxis, prodQQ,
+  prodQVQ and AV2Q.
+- src/refine/forward.rs: GSASIIpwd.getBackground (Chebyshev) and
+  GSASIIstrMath.GetReflPos (sample displacement), GetIntensityCorr, GetAbsorb,
+  getPowderProfile and GSASIIstrIO.GetHistogramPhaseData.
+- src/refine/jacobian.rs: derivative columns after
+  GSASIIstrMath.getPowderProfileDerv and GSASIIpwd.getBackgroundDerv.
+- src/refine/quant.rs: weight fractions ported from
+  GSASIIstrMath.calcMassFracs.
+- src/refine/model.rs and src/refine/params.rs: parameter names and the cell
+  terms A0 to A5 follow GSASIIlattice.cell2A and cellVary, GSASIIstrIO and
+  GSASIIobj.CompileVarDesc.
 
 GSAS-II licence, reproduced as its terms require:
 
