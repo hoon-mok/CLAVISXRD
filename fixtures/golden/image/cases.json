@@ -1,0 +1,210 @@
+{
+ "cases": {
+  "ra01_ch4": {
+   "extra": {
+    "IOtth": [
+     3.0,
+     27.0
+    ],
+    "LRazimuth": [
+     0.0,
+     360.0
+    ],
+    "det2theta": 0.0,
+    "fullIntegrate": true,
+    "outAzimuths": 1,
+    "outChannels": 10000,
+    "pixelSize": [
+     78.125,
+     78.125
+    ],
+    "type": "PWDR"
+   },
+   "image": "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/01_CH4/raw_2D/CH4_1_30s_0056.tif",
+   "imctrl": "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20250321/calibration/20250321.imctrl",
+   "local_only": true,
+   "mask": "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20250321/calibration/user_provided_mask.bmp",
+   "pattern": ".litclaude/local-data/image/ra01_ch4.csv",
+   "pattern_sha256": "406f8f4b29520f16e80e769df0a09cdf5c096fdc0fe49350541edbca074cfdbe",
+   "points": 10000
+  },
+  "ra06_ch4_mcp": {
+   "extra": {
+    "IOtth": [
+     3.0,
+     25.0
+    ],
+    "LRazimuth": [
+     0.0,
+     360.0
+    ],
+    "det2theta": 0.0,
+    "fullIntegrate": true,
+    "outAzimuths": 1,
+    "outChannels": 10000,
+    "pixelSize": [
+     78.125,
+     78.125
+    ],
+    "type": "PWDR"
+   },
+   "image": "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/06_CH4_MCP_noIRF/raw_2D/CH4_MCP_140s_0026.tif",
+   "imctrl": "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/06_CH4_MCP_noIRF/calibration/from_setupinfo.imctrl",
+   "local_only": true,
+   "mask": "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/06_CH4_MCP_noIRF/calibration/mask.bmp",
+   "pattern": ".litclaude/local-data/image/ra06_ch4_mcp.csv",
+   "pattern_sha256": "552cea97c97c5d177aba215e44aaa1ff2c368621fc94765ddca951c6c444efe8",
+   "points": 10000
+  },
+  "syn_sectors": {
+   "controls": {
+    "DetDepth": 0.02,
+    "Flat Bkg": 0.0,
+    "IOtth": [
+     3.0,
+     26.0
+    ],
+    "LRazimuth": [
+     30.0,
+     390.0
+    ],
+    "Oblique": [
+     0.5,
+     false
+    ],
+    "PolaVal": [
+     0.95,
+     false
+    ],
+    "SampleAbs": [
+     0.0,
+     false
+    ],
+    "azmthOff": 5.0,
+    "binType": "2-theta",
+    "center": [
+     49.3,
+     55.7
+    ],
+    "det2theta": 8.0,
+    "distance": 150.0,
+    "fullIntegrate": false,
+    "outAzimuths": 3,
+    "outChannels": 800,
+    "pixelSize": [
+     200.0,
+     200.0
+    ],
+    "rotation": -37.0,
+    "tilt": 4.0,
+    "type": "PWDR",
+    "wavelength": 0.65
+   },
+   "image": "fixtures/golden/image/syn.tif",
+   "mask": "fixtures/golden/image/syn_mask.bmp",
+   "pattern": "fixtures/golden/image/syn_sectors.csv",
+   "rings": [
+    [
+     6.0,
+     400.0
+    ],
+    [
+     9.5,
+     900.0
+    ],
+    [
+     14.2,
+     250.0
+    ],
+    [
+     18.0,
+     600.0
+    ],
+    [
+     23.7,
+     350.0
+    ]
+   ]
+  },
+  "syn_tilt": {
+   "controls": {
+    "DetDepth": 0.02,
+    "Flat Bkg": 2.0,
+    "IOtth": [
+     3.0,
+     26.0
+    ],
+    "LRazimuth": [
+     0.0,
+     360.0
+    ],
+    "Oblique": [
+     0.5,
+     true
+    ],
+    "PolaVal": [
+     0.95,
+     false
+    ],
+    "SampleAbs": [
+     0.0,
+     false
+    ],
+    "azmthOff": 5.0,
+    "binType": "2-theta",
+    "center": [
+     49.3,
+     55.7
+    ],
+    "det2theta": 0.0,
+    "distance": 150.0,
+    "fullIntegrate": true,
+    "outAzimuths": 1,
+    "outChannels": 2302,
+    "pixelSize": [
+     200.0,
+     200.0
+    ],
+    "rotation": -37.0,
+    "tilt": 4.0,
+    "type": "PWDR",
+    "wavelength": 0.65
+   },
+   "image": "fixtures/golden/image/syn.tif",
+   "mask": "fixtures/golden/image/syn_mask.bmp",
+   "pattern": "fixtures/golden/image/syn_tilt.csv",
+   "rings": [
+    [
+     6.0,
+     400.0
+    ],
+    [
+     9.5,
+     900.0
+    ],
+    [
+     14.2,
+     250.0
+    ],
+    [
+     18.0,
+     600.0
+    ],
+    [
+     23.7,
+     350.0
+    ]
+   ]
+  }
+ },
+ "generator": "tools/golden/make_golden_image.py",
+ "gsas2": {
+  "version": 5848
+ },
+ "sha256": {
+  "fixtures/golden/image/syn.tif": "aa52f8b6011d0334f2cedc7849deb2d133ff622cb7d7e306ba0cc770a0282573",
+  "fixtures/golden/image/syn_mask.bmp": "eb372c6df40dd44bd664d74af716d825812755e0d8f209f7f988585698edfde2",
+  "fixtures/golden/image/syn_sectors.csv": "75400f795b3f4b57ca2b54edb34ca864b74cd0552bbe13b79e06a6e3f393abb5",
+  "fixtures/golden/image/syn_tilt.csv": "95fa8229078a47f09736ad81dd4cab3fe42d7bc75742b907f2c8d536aaa7b2a5"
+ }
+}

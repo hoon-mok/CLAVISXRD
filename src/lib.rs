@@ -9,6 +9,7 @@ pub mod data;
 pub mod expdata;
 pub mod gro;
 pub mod intensity;
+pub mod io;
 pub mod md;
 pub mod pattern;
 pub mod profile;

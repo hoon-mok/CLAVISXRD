@@ -1,0 +1,732 @@
+{
+ "bmp": {
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/06_CH4_MCP_noIRF/calibration/mask.bmp": {
+   "column_sum": 326829731,
+   "excluded": 227377,
+   "row_sum": 360662578,
+   "shape": [
+    2880,
+    2880
+   ]
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20191130/calibration/mask.bmp": {
+   "column_sum": 242473145,
+   "excluded": 165011,
+   "row_sum": 302716532,
+   "shape": [
+    2880,
+    2880
+   ]
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20220310/calibration/THF_preserved_fixed_mask_union.bmp": {
+   "column_sum": 610131850,
+   "excluded": 329346,
+   "row_sum": 529345377,
+   "shape": [
+    2880,
+    2880
+   ]
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20220310/calibration/mask_220310.bmp": {
+   "column_sum": 505353522,
+   "excluded": 274214,
+   "row_sum": 390765324,
+   "shape": [
+    2880,
+    2880
+   ]
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20220310/calibration/user_provided_mask.bmp": {
+   "column_sum": 357683148,
+   "excluded": 193416,
+   "row_sum": 439967335,
+   "shape": [
+    2880,
+    2880
+   ]
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20250321/calibration/user_provided_mask.bmp": {
+   "column_sum": 357683148,
+   "excluded": 193416,
+   "row_sum": 439967335,
+   "shape": [
+    2880,
+    2880
+   ]
+  }
+ },
+ "generator": "tools/golden/make_golden_image.py",
+ "gsas2": {
+  "version": 5848
+ },
+ "imctrl": {
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/06_CH4_MCP_noIRF/calibration/from_setupinfo.imctrl": {
+   "DetDepth": 0.0,
+   "Flat Bkg": 0.0,
+   "Oblique": [
+    0.5,
+    false
+   ],
+   "PolaVal": [
+    0.981,
+    false
+   ],
+   "SampleAbs": [
+    0.0,
+    false
+   ],
+   "SampleShape": "'Cylinder'",
+   "azmthOff": 0.0,
+   "binType": "'2-theta'",
+   "center": [
+    112.5546875,
+    182.53109375000003
+   ],
+   "distance": 439.9411,
+   "rotation": 0.0,
+   "tilt": 0.0,
+   "type": "'PWDR'",
+   "wavelength": 0.6530295347097862
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20191130/calibration/191130_6D.imctrl": {
+   "DetDepth": 0.0,
+   "Flat Bkg": 0.0,
+   "IOtth": [
+    3.0,
+    27.0
+   ],
+   "LRazimuth": [
+    0.0,
+    360.0
+   ],
+   "Oblique": [
+    0.5,
+    false
+   ],
+   "PolaVal": [
+    0.981,
+    false
+   ],
+   "SampleAbs": [
+    0.0,
+    false
+   ],
+   "SampleShape": "Cylinder",
+   "azmthOff": 0.0,
+   "background image": [
+    "",
+    -1.0
+   ],
+   "binType": "2-theta",
+   "calibdmin": 1.0,
+   "calibrant": "LaB6  SRM660c",
+   "calibskip": 0,
+   "center": [
+    112.596,
+    172.569
+   ],
+   "color": "Paired",
+   "cutoff": 10.0,
+   "dark image": [
+    "",
+    -1.0
+   ],
+   "distance": 398.941,
+   "fullIntegrate": true,
+   "invert_x": false,
+   "invert_y": true,
+   "outAzimuths": 1,
+   "outChannels": 10000,
+   "pixLimit": 10,
+   "rotation": -64.89,
+   "setdist": 100.0,
+   "tilt": 0.017,
+   "type": "PWDR",
+   "varyList": {
+    "dep": false,
+    "det-X": true,
+    "det-Y": true,
+    "dist": true,
+    "phi": true,
+    "sag": false,
+    "tilt": true,
+    "wave": false
+   },
+   "wavelength": 0.65303
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20220310/calibration/220310_6D.imctrl": {
+   "DetDepth": 0.0,
+   "Flat Bkg": 0.0,
+   "IOtth": [
+    3.0,
+    27.0
+   ],
+   "LRazimuth": [
+    0.0,
+    360.0
+   ],
+   "Oblique": [
+    0.5,
+    false
+   ],
+   "PolaVal": [
+    0.981,
+    false
+   ],
+   "SampleAbs": [
+    0.0,
+    false
+   ],
+   "SampleShape": "Cylinder",
+   "azmthOff": 0.0,
+   "background image": [
+    "",
+    -1.0
+   ],
+   "binType": "2-theta",
+   "calibdmin": 1.0,
+   "calibrant": "LaB6  SRM660c",
+   "calibskip": 0,
+   "center": [
+    112.504,
+    172.583
+   ],
+   "color": "Paired",
+   "cutoff": 10.0,
+   "dark image": [
+    "",
+    -1.0
+   ],
+   "distance": 399.964,
+   "fullIntegrate": true,
+   "invert_x": false,
+   "invert_y": true,
+   "outAzimuths": 1,
+   "outChannels": 10000,
+   "pixLimit": 10,
+   "rotation": -81.99,
+   "setdist": 400.0,
+   "tilt": 0.08,
+   "type": "PWDR",
+   "varyList": {
+    "dep": false,
+    "det-X": true,
+    "det-Y": true,
+    "dist": true,
+    "phi": true,
+    "sag": false,
+    "tilt": true,
+    "wave": false
+   },
+   "wavelength": 0.65303
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20250321/calibration/20250321.imctrl": {
+   "DetDepth": 0.0,
+   "Flat Bkg": 0.0,
+   "IOtth": [
+    3.0,
+    27.0
+   ],
+   "LRazimuth": [
+    0.0,
+    360.0
+   ],
+   "Oblique": [
+    0.5,
+    false
+   ],
+   "PolaVal": [
+    0.981,
+    false
+   ],
+   "SampleAbs": [
+    0.0,
+    false
+   ],
+   "SampleShape": "Cylinder",
+   "azmthOff": 0.0,
+   "background image": [
+    "",
+    -1.0
+   ],
+   "binType": "2-theta",
+   "calibdmin": 1.0,
+   "calibrant": "LaB6  SRM660c",
+   "calibskip": 0,
+   "center": [
+    112.169,
+    172.59
+   ],
+   "color": "Paired",
+   "cutoff": 10.0,
+   "dark image": [
+    "",
+    -1.0
+   ],
+   "distance": 401.16,
+   "fullIntegrate": true,
+   "invert_x": false,
+   "invert_y": true,
+   "outAzimuths": 1,
+   "outChannels": 12000,
+   "pixLimit": 10,
+   "rotation": -65.17,
+   "setdist": 400.0,
+   "tilt": 0.063,
+   "type": "PWDR",
+   "varyList": {
+    "dep": false,
+    "det-X": true,
+    "det-Y": true,
+    "dist": true,
+    "phi": true,
+    "sag": false,
+    "tilt": true,
+    "wave": false
+   },
+   "wavelength": 0.65303
+  }
+ },
+ "tif": {
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/01_CH4/raw_2D/CH4_1_30s_0056.tif": {
+   "dtype": "float32",
+   "max": 5937.0,
+   "negative_pixels": 0,
+   "non_integer_pixels": 0,
+   "shape": [
+    2880,
+    2880
+   ],
+   "spots": [
+    [
+     0,
+     0,
+     10,
+     10.0
+    ],
+    [
+     1440,
+     1440,
+     29,
+     29.0
+    ],
+    [
+     2336,
+     1441,
+     31,
+     31.0
+    ],
+    [
+     100,
+     2700,
+     22,
+     22.0
+    ],
+    [
+     2879,
+     2879,
+     10,
+     10.0
+    ]
+   ],
+   "sum_getifdata": 270919792,
+   "sum_library": 270919792.0
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/02_THF/raw_2D/pure_THF_0026.tif": {
+   "dtype": "float32",
+   "max": 65535.0,
+   "negative_pixels": 0,
+   "non_integer_pixels": 0,
+   "shape": [
+    2880,
+    2880
+   ],
+   "spots": [
+    [
+     0,
+     0,
+     10,
+     10.0
+    ],
+    [
+     1440,
+     1440,
+     148,
+     148.0
+    ],
+    [
+     2336,
+     1441,
+     153,
+     153.0
+    ],
+    [
+     100,
+     2700,
+     149,
+     149.0
+    ],
+    [
+     2879,
+     2879,
+     10,
+     10.0
+    ]
+   ],
+   "sum_getifdata": 4581179283,
+   "sum_library": 4581179283.0
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/03_R22_N2_sI/raw_2D/R22_N2_73_27_0018_220310.tif": {
+   "dtype": "float32",
+   "max": 65535.0,
+   "negative_pixels": 0,
+   "non_integer_pixels": 0,
+   "shape": [
+    2880,
+    2880
+   ],
+   "spots": [
+    [
+     0,
+     0,
+     10,
+     10.0
+    ],
+    [
+     1440,
+     1440,
+     180,
+     180.0
+    ],
+    [
+     2336,
+     1441,
+     182,
+     182.0
+    ],
+    [
+     100,
+     2700,
+     244,
+     244.0
+    ],
+    [
+     2879,
+     2879,
+     10,
+     10.0
+    ]
+   ],
+   "sum_getifdata": 5067517375,
+   "sum_library": 5067517375.0
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/04_R22_N2_sII/raw_2D/R22_5mol_N2_100K_100s_0060_191130.tif": {
+   "dtype": "float32",
+   "max": 65535.0,
+   "negative_pixels": 0,
+   "non_integer_pixels": 0,
+   "shape": [
+    2880,
+    2880
+   ],
+   "spots": [
+    [
+     0,
+     0,
+     10,
+     10.0
+    ],
+    [
+     1440,
+     1440,
+     84,
+     84.0
+    ],
+    [
+     2336,
+     1441,
+     101,
+     101.0
+    ],
+    [
+     100,
+     2700,
+     41,
+     41.0
+    ],
+    [
+     2879,
+     2879,
+     10,
+     10.0
+    ]
+   ],
+   "sum_getifdata": 764985069,
+   "sum_library": 764985069.0
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/05_Xe_NH_sH/optional_HP_control/Xe_NH_HP_100s_0016.tif": {
+   "dtype": "float32",
+   "max": 43056.0,
+   "negative_pixels": 0,
+   "non_integer_pixels": 0,
+   "shape": [
+    2880,
+    2880
+   ],
+   "spots": [
+    [
+     0,
+     0,
+     10,
+     10.0
+    ],
+    [
+     1440,
+     1440,
+     60,
+     60.0
+    ],
+    [
+     2336,
+     1441,
+     49,
+     49.0
+    ],
+    [
+     100,
+     2700,
+     47,
+     47.0
+    ],
+    [
+     2879,
+     2879,
+     10,
+     10.0
+    ]
+   ],
+   "sum_getifdata": 1100152467,
+   "sum_library": 1100152467.0
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/05_Xe_NH_sH/raw_2D/Xe_NH_LP_100s_0018.tif": {
+   "dtype": "float32",
+   "max": 65535.0,
+   "negative_pixels": 0,
+   "non_integer_pixels": 0,
+   "shape": [
+    2880,
+    2880
+   ],
+   "spots": [
+    [
+     0,
+     0,
+     10,
+     10.0
+    ],
+    [
+     1440,
+     1440,
+     101,
+     101.0
+    ],
+    [
+     2336,
+     1441,
+     104,
+     104.0
+    ],
+    [
+     100,
+     2700,
+     47,
+     47.0
+    ],
+    [
+     2879,
+     2879,
+     10,
+     10.0
+    ]
+   ],
+   "sum_getifdata": 894285590,
+   "sum_library": 894285590.0
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/06_CH4_MCP_noIRF/raw_2D/CH4_MCP_140s_0026.tif": {
+   "dtype": "float32",
+   "max": 54982.0,
+   "negative_pixels": 0,
+   "non_integer_pixels": 0,
+   "shape": [
+    2880,
+    2880
+   ],
+   "spots": [
+    [
+     0,
+     0,
+     22,
+     22.0
+    ],
+    [
+     1440,
+     1440,
+     724,
+     724.0
+    ],
+    [
+     2336,
+     1441,
+     32,
+     32.0
+    ],
+    [
+     100,
+     2700,
+     162,
+     162.0
+    ],
+    [
+     2879,
+     2879,
+     20,
+     20.0
+    ]
+   ],
+   "sum_getifdata": 3141489920,
+   "sum_library": 3141489920.0
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20191130/raw_2D/LaB6_18.986keV_5s_0001.tif": {
+   "dtype": "float32",
+   "max": 1036.0,
+   "negative_pixels": 0,
+   "non_integer_pixels": 0,
+   "shape": [
+    2880,
+    2880
+   ],
+   "spots": [
+    [
+     0,
+     0,
+     10,
+     10.0
+    ],
+    [
+     1440,
+     1440,
+     12,
+     12.0
+    ],
+    [
+     2336,
+     1441,
+     15,
+     15.0
+    ],
+    [
+     100,
+     2700,
+     39,
+     39.0
+    ],
+    [
+     2879,
+     2879,
+     10,
+     10.0
+    ]
+   ],
+   "sum_getifdata": 122151819,
+   "sum_library": 122151819.0
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20220310/raw_2D/LaB6_18_986keV_10s_0001.tif": {
+   "dtype": "float32",
+   "max": 65535.0,
+   "negative_pixels": 0,
+   "non_integer_pixels": 0,
+   "shape": [
+    2880,
+    2880
+   ],
+   "spots": [
+    [
+     0,
+     0,
+     11,
+     11.0
+    ],
+    [
+     1440,
+     1440,
+     23,
+     23.0
+    ],
+    [
+     2336,
+     1441,
+     24,
+     24.0
+    ],
+    [
+     100,
+     2700,
+     24,
+     24.0
+    ],
+    [
+     2879,
+     2879,
+     10,
+     10.0
+    ]
+   ],
+   "sum_getifdata": 3563473523,
+   "sum_library": 3563473523.0
+  },
+  "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/_references/20250321/raw_2D/Ref_LaB6_18.986keV_20s_0001.tif": {
+   "dtype": "float32",
+   "max": 65535.0,
+   "negative_pixels": 0,
+   "non_integer_pixels": 0,
+   "shape": [
+    2880,
+    2880
+   ],
+   "spots": [
+    [
+     0,
+     0,
+     10,
+     10.0
+    ],
+    [
+     1440,
+     1440,
+     27,
+     27.0
+    ],
+    [
+     2336,
+     1441,
+     27,
+     27.0
+    ],
+    [
+     100,
+     2700,
+     20,
+     20.0
+    ],
+    [
+     2879,
+     2879,
+     10,
+     10.0
+    ]
+   ],
+   "sum_getifdata": 241204792,
+   "sum_library": 241204792.0
+  }
+ }
+}
