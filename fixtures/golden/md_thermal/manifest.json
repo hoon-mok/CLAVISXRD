@@ -1,0 +1,7 @@
+{
+ "source": "REF_Notion-extra/MD+XRD.zip (EtOH60)",
+ "sha256": {
+  "fixtures/golden/md_thermal/goldens.json": "d55512eb17c156d03b9b8e682ca0cb266021646f605c5fa0f3c44355b38b275f",
+  "fixtures/golden/md_thermal/reflections.csv": "15eb12ce7233570557748dc9b4cd8b89a730ebc49c47412a5b4a33cfdc988842"
+ }
+}

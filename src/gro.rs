@@ -97,7 +97,7 @@ pub fn count_frames(text: &str) -> Result<usize, String> {
     Ok(frames(text)?.len())
 }
 
-fn coordinates(line: &str) -> Result<[f64; 3], String> {
+pub(crate) fn coordinates(line: &str) -> Result<[f64; 3], String> {
     let tail = line.get(20..).ok_or_else(|| format!("atom line too short: {line:?}"))?;
     let dots: Vec<usize> = tail.match_indices('.').map(|(i, _)| i).take(2).collect();
     let width = match dots.as_slice() {
@@ -117,25 +117,25 @@ fn coordinates(line: &str) -> Result<[f64; 3], String> {
     Ok(xyz)
 }
 
-fn box_cell(line: &str) -> Result<Cell, String> {
+/// Box vectors (nm, as rows) of a box line.
+pub(crate) fn box_vectors(line: &str) -> Result<[[f64; 3]; 3], String> {
     let v: Vec<f64> = line
         .split_whitespace()
         .map(|t| t.parse::<f64>().ok().filter(|x| x.is_finite()).ok_or_else(|| format!("bad box value {t:?}")))
         .collect::<Result<_, _>>()?;
-    let nm = |x: f64| x * 10.0;
     let vectors = match v.as_slice() {
-        [x, y, z] => [[nm(*x), 0.0, 0.0], [0.0, nm(*y), 0.0], [0.0, 0.0, nm(*z)]],
-        [v1x, v2y, v3z, v1y, v1z, v2x, v2z, v3x, v3y] => [
-            [nm(*v1x), nm(*v1y), nm(*v1z)],
-            [nm(*v2x), nm(*v2y), nm(*v2z)],
-            [nm(*v3x), nm(*v3y), nm(*v3z)],
-        ],
+        [x, y, z] => [[*x, 0.0, 0.0], [0.0, *y, 0.0], [0.0, 0.0, *z]],
+        [v1x, v2y, v3z, v1y, v1z, v2x, v2z, v3x, v3y] => [[*v1x, *v1y, *v1z], [*v2x, *v2y, *v2z], [*v3x, *v3y, *v3z]],
         _ => return Err(format!("box line needs 3 or 9 values, found {}", v.len())),
     };
     if vectors.iter().any(|r| r.iter().map(|x| x * x).sum::<f64>() <= 0.0) || v[..3].iter().any(|x| *x <= 0.0) {
         return Err("box lengths must be positive".into());
     }
-    Cell::from_vectors(vectors)
+    Ok(vectors)
+}
+
+fn box_cell(line: &str) -> Result<Cell, String> {
+    Cell::from_vectors(box_vectors(line)?.map(|r| r.map(|x| x * 10.0)))
 }
 
 /// Read frame `idx` (0-based).

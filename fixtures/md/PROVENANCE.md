@@ -27,4 +27,14 @@ GenIce2 (https://github.com/vitroid/GenIce, MIT licence) writes ideal crystals: 
 lattice, one hydrogen arrangement obeying the ice rules, fixed by the seed. The structures are
 generated data, not GenIce source code.
 
-Full hashes: `shasum -a 256 fixtures/md/*.gro`.
+Trajectories (added 2026-11-25):
+
+| File | Source | Content | sha256 |
+|------|--------|---------|--------|
+| `native_pair.trr`, `.xtc`, `.tpr` | ClavisCage `web-app/frontend/tests/fixtures/gromacs/` (same authors), unchanged | one water, the same frames in both formats, and its run input (GROMACS 2026.2) | `e407af23…`, `239786df…`, `0c6a56f9…` |
+| `sH_222.xtc` | written here by `gmx trjconv` (GROMACS 2026.2) | `sH_222.gro` moved by a fixed formula, 3 frames of 1632 atoms, hexagonal box, precision 1000 | `ca0f1a01…` |
+| `wide.xtc` | written here by `gmx trjconv` | 20 atoms over a wide range, precision 10⁶ | `e71ebb8f…` |
+
+The formulas of the two written files are in the tests of `src/traj/xtc.rs`.
+
+Full hashes: `shasum -a 256 fixtures/md/*`.
