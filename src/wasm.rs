@@ -9,14 +9,17 @@ use wasm_bindgen::prelude::*;
 use crate::cif::{parse_cif, Structure};
 use crate::expdata::{self, ExpData};
 use crate::intensity::{icorr, two_theta};
+use crate::io::{bmpmask, export, gpx, image, imctrl, tiff};
 use crate::md::{MdModel, MAX_UISO};
 use crate::pattern::{
     d_min, effective_polariz, profile_sum, simulate as simulate_pattern, structure_factors, validate, Instrument, Radiation, Sample,
 };
+use crate::refine::model::Project;
 use crate::refine::recipe::hydrate_default;
 use crate::refine::session;
 use crate::reflections::generate;
 use crate::sf::UnitCell;
+use crate::tof::{self, TofInstrument};
 
 /// Reference structures (guests included): the RA example refinements, then the third-party
 /// CIFs listed in fixtures/structures/PROVENANCE.md.
@@ -300,18 +303,22 @@ fn struct_instrument(req: &StructRequest) -> Result<Instrument, String> {
     Ok(inst)
 }
 
-/// Simulate a structure kept by [`structure_info`]. Warns when an X-ray pattern runs past the
-/// range in which a pseudo atom's form factor is valid.
-pub fn simulate_handle(handle: u32, req: &StructRequest) -> Result<StructSimResult, String> {
-    let inst = struct_instrument(req)?;
-    let s = STRUCTURES.with(|store| {
+fn kept_structure(handle: u32) -> Result<Structure, String> {
+    STRUCTURES.with(|store| {
         let mut store = store.borrow_mut();
         let i = store.1.iter().position(|(h, _)| *h == handle).ok_or_else(|| format!("unknown structure handle {handle}"))?;
         let entry = store.1.remove(i);
         let s = entry.1.clone();
         store.1.push(entry);
-        Ok::<_, String>(s)
-    })?;
+        Ok(s)
+    })
+}
+
+/// Simulate a structure kept by [`structure_info`]. Warns when an X-ray pattern runs past the
+/// range in which a pseudo atom's form factor is valid.
+pub fn simulate_handle(handle: u32, req: &StructRequest) -> Result<StructSimResult, String> {
+    let inst = struct_instrument(req)?;
+    let s = kept_structure(handle)?;
     let result = simulate_parsed(&s, &inst, &req.sim, 0.0)?;
     let mut warnings = Vec::new();
     if inst.radiation == Radiation::XRay {
@@ -328,6 +335,69 @@ pub fn simulate_handle(handle: u32, req: &StructRequest) -> Result<StructSimResu
         }
     }
     Ok(StructSimResult { result, warnings })
+}
+
+/// Request of [`simulate_structure`] with `radiation: "tof"`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TofRequest {
+    /// Text of a GSAS-II PNT instrument parameter file.
+    pub instprm: String,
+    /// Time-of-flight range (µs).
+    pub tof_min: f64,
+    pub tof_max: f64,
+    /// Step as a fraction of the time of flight (ΔT/T).
+    pub step: f64,
+    #[serde(default = "one")]
+    pub lattice_scale: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TofTick {
+    pub hkl: [i32; 3],
+    pub tof: f64,
+    pub d: f64,
+    /// Integrated intensity |F|²·Icorr.
+    pub i: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TofSimResult {
+    pub tof: Vec<f64>,
+    pub y: Vec<f64>,
+    pub ticks: Vec<TofTick>,
+}
+
+/// Time-of-flight neutron pattern of a structure kept by [`structure_info`].
+pub fn simulate_handle_tof(handle: u32, req: &TofRequest) -> Result<TofSimResult, String> {
+    let inst = TofInstrument::from_instprm(&req.instprm)?;
+    let (lo, hi, step) = (req.tof_min, req.tof_max, req.step);
+    if !(lo.is_finite() && hi.is_finite() && step.is_finite() && 0.0 < lo && lo < hi && 0.0 < step && step <= 0.1) {
+        return Err("need 0 < TOF min < TOF max and 0 < step ≤ 0.1".into());
+    }
+    let scale = req.lattice_scale;
+    if !(0.5..=2.0).contains(&scale) {
+        return Err("lattice scale must be within 0.5–2".into());
+    }
+    let intervals = ((hi / lo).ln() / step.ln_1p()).floor();
+    if intervals >= MAX_POINTS as f64 {
+        return Err(format!("{intervals} points requested; at most {MAX_POINTS}"));
+    }
+    let x: Vec<f64> = (0..=intervals as i32).map(|i| lo * (1.0 + step).powi(i)).collect();
+    let s = kept_structure(handle)?;
+    let y = tof::simulate(&s, &inst, &Sample::default(), &x, scale)?;
+    let cell = UnitCell::from_structure(&s)?;
+    let b = cell.neutron_lengths()?;
+    let volume = s.cell.volume() * scale.powi(3);
+    let ticks = generate(&s, lo / inst.dif_c / scale, f64::INFINITY)?
+        .into_iter()
+        .map(|r| {
+            let d = r.d * scale;
+            let i = cell.f_squared_neutron(r.hkl, d, &b) * r.multiplicity as f64 * inst.lorentz(d) / volume;
+            TofTick { hkl: r.hkl, tof: inst.tof(d), d, i }
+        })
+        .filter(|t| (lo..=hi).contains(&t.tof))
+        .collect();
+    Ok(TofSimResult { tof: x, y, ticks })
 }
 
 /// Largest number of scattering atoms one MD frame may hold.
@@ -497,8 +567,14 @@ pub fn parse_structure(cif_text: &str, block: Option<String>) -> Result<JsValue,
     to_js(&structure_info(cif_text, block.as_deref()).map_err(|e| JsError::new(&e))?)
 }
 
+/// Pattern of a parsed structure: X-ray or constant-wavelength neutron ([`StructRequest`]), or
+/// time-of-flight neutron when `radiation` is "tof" ([`TofRequest`]).
 #[wasm_bindgen]
 pub fn simulate_structure(handle: u32, request: JsValue) -> Result<JsValue, JsError> {
+    if js_sys::Reflect::get(&request, &"radiation".into()).is_ok_and(|r| r == "tof") {
+        let req: TofRequest = serde_wasm_bindgen::from_value(request).map_err(|e| JsError::new(&e.to_string()))?;
+        return to_js(&simulate_handle_tof(handle, &req).map_err(|e| JsError::new(&e))?);
+    }
     let req: StructRequest = serde_wasm_bindgen::from_value(request).map_err(|e| JsError::new(&e.to_string()))?;
     to_js(&simulate_handle(handle, &req).map_err(|e| JsError::new(&e))?)
 }
@@ -541,6 +617,110 @@ pub fn fit_cancel(handle: u32) -> Result<(), JsError> {
 #[wasm_bindgen]
 pub fn fit_result(handle: u32) -> Result<JsValue, JsError> {
     to_js(&session::result(handle).map_err(|e| JsError::new(&e))?)
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ImageInfo {
+    pub width: usize,
+    pub height: usize,
+    pub description: Option<String>,
+    pub min: f64,
+    pub max: f64,
+    pub sum: f64,
+}
+
+pub fn image_info(data: &[u8]) -> Result<ImageInfo, String> {
+    let im = tiff::parse_tiff(data)?;
+    let fold = |f: fn(f64, f64) -> f64| im.pixels.iter().copied().reduce(f).unwrap_or(0.0);
+    Ok(ImageInfo {
+        width: im.width,
+        height: im.height,
+        min: fold(f64::min),
+        max: fold(f64::max),
+        sum: fold(|a, b| a + b),
+        description: im.description,
+    })
+}
+
+/// `controls`: the object of `parse_imctrl` plus the keys of [`image::Controls::from_map`] it lacks.
+pub fn integrate_bytes(tif: &[u8], mask: Option<&[u8]>, controls: &str) -> Result<image::Integrated, String> {
+    let map = serde_json::from_str(controls).map_err(|e| format!("image controls: {e}"))?;
+    let controls = image::Controls::from_map(&map)?;
+    let mask = mask.map(bmpmask::parse_bmp_mask).transpose()?;
+    image::integrate(&tiff::parse_tiff(tif)?, mask.as_ref(), &controls)
+}
+
+/// Size, range and description of a TIFF detector image.
+#[wasm_bindgen]
+pub fn parse_image(data: &[u8]) -> Result<JsValue, JsError> {
+    to_js(&image_info(data).map_err(|e| JsError::new(&e))?)
+}
+
+#[wasm_bindgen]
+pub fn parse_imctrl(text: &str) -> Result<JsValue, JsError> {
+    to_js(&imctrl::parse_imctrl(text).map_err(|e| JsError::new(&e))?)
+}
+
+/// 1D patterns from a TIFF image, an optional .bmp mask and image controls (JSON).
+#[wasm_bindgen]
+pub fn integrate_image(tif: &[u8], mask: Option<Vec<u8>>, controls_json: &str) -> Result<JsValue, JsError> {
+    to_js(&integrate_bytes(tif, mask.as_deref(), controls_json).map_err(|e| JsError::new(&e))?)
+}
+
+/// A project as a JS object, through its JSON so that both forms hold the same.
+fn project_to_js(project: &Project) -> Result<JsValue, JsError> {
+    let text = export::to_json(project).map_err(|e| JsError::new(&e))?;
+    js_sys::JSON::parse(&text).map_err(|e| JsError::new(&format!("project JSON: {e:?}")))
+}
+
+fn read_project(json: &str) -> Result<Project, JsError> {
+    Project::from_json(json).map_err(|e| JsError::new(&e))
+}
+
+/// A GSAS-II project file as `{project, histograms, warnings}`; `histogram` picks one by name (the
+/// first by default).
+#[wasm_bindgen]
+pub fn parse_gpx(data: &[u8], histogram: Option<String>) -> Result<JsValue, JsError> {
+    let out = gpx::read_gpx(data, histogram.as_deref()).map_err(|e| JsError::new(&e))?;
+    let result = js_sys::Object::new();
+    for (key, value) in
+        [("project", project_to_js(&out.project)?), ("histograms", to_js(&out.histograms)?), ("warnings", to_js(&out.warnings)?)]
+    {
+        js_sys::Reflect::set(&result, &key.into(), &value).map_err(|e| JsError::new(&format!("{e:?}")))?;
+    }
+    Ok(result.into())
+}
+
+/// Check a project object and return its JSON.
+#[wasm_bindgen]
+pub fn project_to_json(project: JsValue) -> Result<String, JsError> {
+    let text = js_sys::JSON::stringify(&project).map_err(|e| JsError::new(&format!("project: {e:?}")))?;
+    let text = text.as_string().ok_or_else(|| JsError::new("project: not an object"))?;
+    export::to_json(&read_project(&text)?).map_err(|e| JsError::new(&e))
+}
+
+/// Check a project JSON and return it as an object.
+#[wasm_bindgen]
+pub fn project_from_json(json: &str) -> Result<JsValue, JsError> {
+    project_to_js(&read_project(json)?)
+}
+
+/// CIF of one phase of a project JSON.
+#[wasm_bindgen]
+pub fn export_cif(project_json: &str, phase: usize) -> Result<String, JsError> {
+    export::cif(&read_project(project_json)?, phase).map_err(|e| JsError::new(&e))
+}
+
+/// Observed and calculated pattern of a project JSON with points, as CSV.
+#[wasm_bindgen]
+pub fn export_csv(project_json: &str) -> Result<String, JsError> {
+    export::csv(&read_project(project_json)?).map_err(|e| JsError::new(&e))
+}
+
+/// Zip with the files and script that build the project in GSAS-II.
+#[wasm_bindgen]
+pub fn export_bundle(project_json: &str) -> Result<Vec<u8>, JsError> {
+    export::bundle(&read_project(project_json)?).map_err(|e| JsError::new(&e))
 }
 
 #[cfg(test)]
@@ -639,6 +819,28 @@ mod tests {
         assert!(w.len() == 1 && w[0].contains("Wa"), "{w:?}");
         assert!(simulate_handle(info.handle, &struct_req("neutron", 90.0)).unwrap().warnings.is_empty());
         assert!(simulate_handle(info.handle, &struct_req("gamma", 60.0)).is_err());
+    }
+
+    #[test]
+    fn time_of_flight_simulation() {
+        let instprm = std::fs::read_to_string(format!("{}/fixtures/golden/tof/instrument_pnt.instprm", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let handle = structure_info(PMMA, None).unwrap().handle;
+        let r = TofRequest { instprm, tof_min: 2000.0, tof_max: 20000.0, step: 1e-3, lattice_scale: 1.0 };
+        let out = simulate_handle_tof(handle, &r).unwrap();
+        assert!(out.tof.len() == out.y.len() && *out.tof.last().unwrap() <= 20000.0 + 1e-6);
+        let top = out.ticks.iter().max_by(|a, b| a.i.total_cmp(&b.i)).unwrap();
+        let near = |t: f64| out.y[out.tof.partition_point(|x| *x < t)];
+        assert!(near(top.tof) > 0.1 * out.y.iter().cloned().fold(0.0, f64::max));
+        for (bad, what) in [
+            (TofRequest { step: 1e-9, ..r.clone() }, "points requested"),
+            (TofRequest { step: f64::NAN, ..r.clone() }, "step"),
+            (TofRequest { tof_min: 0.0, ..r.clone() }, "TOF min"),
+            (TofRequest { lattice_scale: f64::NAN, ..r.clone() }, "lattice scale"),
+            (TofRequest { instprm: r.instprm.replace("difC", "dif"), ..r.clone() }, "difC"),
+        ] {
+            let e = simulate_handle_tof(handle, &bad).unwrap_err();
+            assert!(e.contains(what), "{e}");
+        }
     }
 
     #[test]

@@ -128,3 +128,44 @@ check(fails(() => mod.fit_create(JSON.stringify(broken))).includes("`scale`"), "
 check(fails(() => mod.fit_run(handle, "{}")).includes("`name`"), "fit: malformed recipe names the field");
 check(fails(() => mod.fit_run(handle, recipe, () => { throw new Error("stop here"); })).includes("stop here"), "fit: callback error is returned");
 check(fails(() => mod.fit_result(4242)).includes("4242"), "fit: unknown handle");
+
+const bytes = (n) => readFileSync(fileURLToPath(new URL(`../fixtures/golden/${n}`, import.meta.url)));
+const tif = bytes("image/syn.tif");
+const imageCase = JSON.parse(bytes("image/cases.json")).cases.syn_tilt;
+const im = mod.parse_image(tif);
+const flat = mod.integrate_image(tif, bytes("image/syn_mask.bmp"), JSON.stringify(imageCase.controls));
+const rows = bytes("image/syn_tilt.csv").toString().trim().split("\n").slice(1).map((l) => l.split(",").map(Number));
+check(im.width === 512 && im.height === 512 && flat.two_theta.length === rows.length, "image: synthetic image integrated");
+const peak = Math.max(...rows.map((r) => r[1]));
+check(
+  rows.every((r, i) => r[1] < 1e-3 * peak || Math.abs(flat.patterns[0].intensity[i] / r[1] - 1) < 1e-3),
+  "image: pattern matches GSAS-II",
+);
+for (const n of [4000, tif.length - 1]) {
+  const message = fails(() => mod.parse_image(tif.subarray(0, n)));
+  check(/offset \d+/.test(message), `image: ${message}`);
+}
+check(mod.parse_image(tif).sum === im.sum, "image: module works after the error");
+
+const gpx = mod.parse_gpx(bytes("gpx/syn.gpx"));
+check(gpx.project.phases.length === 2 && gpx.histograms.length === 2 && gpx.warnings.length > 0, "gpx: synthetic project read");
+check(mod.parse_gpx(bytes("gpx/syn.gpx"), "PWDR syn tof").project.histogram.instrument.type === "PNT", "gpx: second histogram by name");
+check(fails(() => mod.parse_gpx(Buffer.from("cos\nsystem\n(S'true'\ntR."))).includes("not allowed"), "gpx: code in a pickle is refused");
+const json = mod.project_to_json(gpx.project);
+check(json === mod.project_to_json(mod.project_from_json(json)), "project JSON round trip");
+check(fails(() => mod.project_from_json("{}")) !== "", "project JSON: empty object refused");
+const cif = mod.export_cif(json, 0);
+check(mod.parse_structure(cif).atoms.length === gpx.project.phases[0].atoms.length, "export_cif read back");
+check(mod.export_csv(json).startsWith("two_theta,obs,calc,bkg,diff,sigma\n"), "export_csv");
+const zip = mod.export_bundle(json);
+check(zip[0] === 0x50 && zip[1] === 0x4b && Buffer.from(zip).includes("make_gpx.py"), `export_bundle (${zip.length} bytes)`);
+check(fails(() => mod.export_cif(json, 9)).includes("9"), "export_cif: unknown phase");
+const fromGpx = mod.fit_create(json);
+check(fromGpx > 0, "fit_create takes the project of a gpx");
+
+const ice = mod.parse_structure(readFileSync(fileURLToPath(new URL("../fixtures/structures/Ih.cif", import.meta.url)), "utf8"));
+const instprm = bytes("tof/instrument_pnt.instprm").toString();
+const tofReq = { radiation: "tof", instprm, tof_min: 2000, tof_max: 20000, step: 0.001 };
+const tof = mod.simulate_structure(ice.handle, tofReq);
+check(tof.tof.length === tof.y.length && tof.ticks.length > 20 && tof.y.some((v) => v > 0), "TOF: simulated");
+check(fails(() => mod.simulate_structure(ice.handle, { ...tofReq, instprm: instprm.replace("difC", "x") })).includes("difC"), "TOF: missing difC named");

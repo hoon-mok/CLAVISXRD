@@ -1,15 +1,24 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const export_bundle: (a: number, b: number) => [number, number, number, number];
+export const export_cif: (a: number, b: number, c: number) => [number, number, number, number];
+export const export_csv: (a: number, b: number) => [number, number, number, number];
 export const fit_cancel: (a: number) => [number, number];
 export const fit_create: (a: number, b: number) => [number, number, number];
 export const fit_result: (a: number) => [number, number, number];
 export const fit_run: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const integrate_image: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
 export const list_recipes: () => [number, number, number];
 export const list_references: () => [number, number, number];
 export const parse_experimental: (a: number, b: number) => [number, number, number];
+export const parse_gpx: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const parse_image: (a: number, b: number) => [number, number, number];
+export const parse_imctrl: (a: number, b: number) => [number, number, number];
 export const parse_md: (a: number, b: number) => [number, number, number];
 export const parse_structure: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const project_from_json: (a: number, b: number) => [number, number, number];
+export const project_to_json: (a: any) => [number, number, number, number];
 export const simulate: (a: number, b: number, c: any) => [number, number, number];
 export const simulate_md: (a: number, b: number, c: number, d: any) => [number, number, number];
 export const simulate_structure: (a: number, b: any) => [number, number, number];
