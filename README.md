@@ -71,6 +71,7 @@ The engine can also refine a structure against a measured pattern (Rietveld). Th
 | ra02_thf | 6.1174 | 6.1158 | LC 1.0390 ± 0.0034 | LC 1.0391 ± 0.0034 |
 | ra05_xe_nh_sh | 5.1182 | 5.0704 | SC 0.8878 ± 0.0084, MC 0.8936 ± 0.0093, LC 1.1026 ± 0.0190 | SC 0.8889 ± 0.0083, MC 0.8931 ± 0.0092, LC 1.1074 ± 0.0191 |
 | tbpb_v1 | 3.0271 | 3.0272 | cation 0.9567 ± 0.0037 | cation 0.9567 ± 0.0037 |
+| tbpb_v2 (from the image, pseudo atoms) | 2.1138 | 2.1138 | cation 0.9450 ± 0.0017 | cation 0.9450 ± 0.0017 |
 
 Three further Rietveld_Automation cases have no usable golden with this recipe. ra06_ch4_mcp diverges in GSAS-II. In ra03_r22n2_si and ra04_r22n2_sii GSAS-II stops early at unphysical values (water Uiso below −1 Å², θ up to 404), where our fit ends elsewhere (Rwp 14.30 against 16.19, and 7.57 against 5.87). Their tests are ignored with that reason. In ra05_xe_nh_sh the GSAS-II run reaches the loop limit without settling. θ above 1 is a result of the fixed recipe, not a physical occupancy.
 
@@ -84,6 +85,46 @@ Three further Rietveld_Automation cases have no usable golden with this recipe. 
 | ra01_ch4 | 2 489 | 5.5 to 6.7 s |
 
 The measured patterns stay outside the repository. Tests that need one print `skipped: <path> not present` and pass; the synthetic cases always run.
+
+## Data in and out
+
+These functions are in the Rust crate and the WebAssembly build. The page does not use them yet.
+
+### Detector images
+
+`integrate_image(tif, mask, controls)` turns a 2D detector image into 1D patterns, one per azimuth sector.
+
+- **Image:** a one-channel uncompressed TIFF, in strips or tiles, with 8-, 16- or 32-bit integers or 32-bit floats. `parse_image` reports its size and range.
+- **Controls:** a GSAS-II `.imctrl` file, read by `parse_imctrl` as plain values without evaluating anything. Keys the file lacks, such as the pixel size, come from the caller.
+- **Mask:** a 1-, 8- or 24-bit `.bmp`, with the ACELAB convention that black pixels are excluded.
+- **Method:** a port of GSAS-II's `ImageIntegrate`, with detector tilt and distance, the polarisation and oblique corrections, 2θ binning and interpolation over empty bins. Automatic pixel masking is not included.
+
+Every bin of the synthetic and lab test images matches GSAS-II to 1e-3 or better. A 2880 × 2880 image takes 0.5 s in Node (`tools/image_bench.mjs`).
+
+### Time-of-flight neutrons
+
+`simulate_structure` takes `radiation: "tof"` with the text of a GSAS-II PNT instrument file, `tof_min`, `tof_max` (µs) and `step` (ΔT/T). The peak shape is GSAS-II's back-to-back exponentials with a pseudo-Voigt. A TOF project can also be refined (difC, difA, difB, Zero and the profile terms). Against GSAS-II the patterns of Ih and sI-CH4 differ by an Rwp of 0.0006 % and 0.0002 %. These goldens are synthetic; no measured TOF data was available.
+
+### GSAS-II projects (.gpx)
+
+`parse_gpx(bytes, histogram?)` reads a `.gpx` file and returns `{project, histograms, warnings}`. A `.gpx` is a Python pickle, which can hold code. The reader is a small decoder of its own that only rebuilds plain values and numpy arrays; a global outside GSAS-II's list of safe ones is an error, and nothing from the file is ever run. Parts with no place in the project model, such as background peaks, are left out and listed in `warnings`.
+
+The warnings also name sites whose stored multiplicity differs from the symmetry. GSAS-II miscounts a site that sits 1e-10 from a cell edge, and its occupancies then refer to the wrong number of atoms.
+
+### Exports
+
+| function | result |
+|---|---|
+| `export_cif(project_json, phase)` | CIF with the standard uncertainties of the last fit |
+| `export_csv(project_json)` | position, observed, calculated, background, difference, σ |
+| `project_to_json`, `project_from_json` | the whole project, without loss |
+| `export_bundle(project_json)` | zip with CIFs, pattern, instrument file, project JSON and `make_gpx.py` |
+
+To get a `.gpx`, unpack the bundle and run `python make_gpx.py` with the Python of a GSAS-II 5 installation. The script sets every value, refine flag, constraint and rigid body, and stops with the name of any parameter GSAS-II does not have. `tools/golden/check_bundle.py` builds nine projects this way and compares Rwp at zero cycles: the largest difference is 0.012 percentage points.
+
+GSAS-II gives all atoms of a rigid body one occupancy. A body whose atoms differ in occupancy, or whose occupancies are refined, is therefore left out of the `.gpx`; its atoms keep their positions and the script says so. Pseudo atoms work only in a process that registers them as the script does.
+
+Standard uncertainties of the cell are written for cubic, tetragonal, orthorhombic and hexagonal cells; the others need covariances that the project does not keep.
 
 ## MD structures (.gro)
 
@@ -132,6 +173,7 @@ wasm-pack build --target web --release --out-dir web/pkg
 node tools/wasm_smoke.mjs                    # prints "OK 7 references", "OK md" and PASS lines
 node tools/md_bench.mjs                      # MD timing table
 node tools/fit_bench.mjs                     # refinement timing
+node tools/image_bench.mjs                   # image integration timing
 cd web && npm ci && npm test && npm run build
 npx vite preview --host 127.0.0.1 --port 4317
 ```
@@ -159,7 +201,11 @@ python tools/golden/make_golden_aniso.py       # anisotropic Uij (synthetic Pmma
 python tools/golden/make_golden_neutron.py     # constant-wavelength neutron (Ih, sI-CH4)
 python tools/golden/make_golden_refs.py        # TBAB, TBPB, dry ice
 python tools/golden/make_golden_refine.py      # refinements (real cases need the local patterns)
-python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 19"
+python tools/golden/make_golden_image.py       # image integration (lab images stay local)
+python tools/golden/make_golden_tof.py         # time-of-flight neutron
+python tools/golden/make_golden_gpx.py         # .gpx reader (lab projects stay local)
+python tools/golden/check_bundle.py            # export bundles rebuilt in GSAS-II
+python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 24"
 ```
 
 ## References

@@ -35,6 +35,10 @@ doi:10.1021/ja905426e). The coefficients are valid for sin(theta)/lambda up to
 0.40 1/A. ACELAB gives these atoms a neutron scattering length of zero;
 CLAVISXRD instead sums the lengths of the constituent atoms.
 
+src/io/bmpmask.rs uses the pixel-mask convention (black = excluded) of the ACELAB
+GSAS-II add-on bmp_mask.py from the Rietveld_Automation package; none of its
+code is copied.
+
 This product includes software produced by UChicago Argonne, LLC
 under Contract No. DE-AC02-06CH11357 with the Department of Energy.
 
@@ -67,6 +71,21 @@ authors from Python/Fortran to Rust:
 - src/symmetry.rs: the representative of each Laue orbit is the member
   GSAS-II evaluates, which matters for Friedel pairs in non-centrosymmetric
   groups.
+- src/tof.rs: time-of-flight profile ported from the Fortran routines EPSVOIGT,
+  HFUNC, GERFC and EXPINT (sources/powsubs: epsvoigt.for, hfunc.for, gerfc.for,
+  expint.for), value only; positions, widths, windows and intensity factors
+  follow GSASIIlattice.Dsp2pos, GSASIIpwd.getWidthsTOF and the TOF branches of
+  GSASIIstrMath.getPowderProfile, GetReflSigGamTOF and GetSampleSigGam.
+- src/io/image.rs: image integration ported from GSASIIimage.ImageIntegrate,
+  Make2ThetaAzimuthMap, Fill2ThetaAzimuthMap and GetTthAzmG and from the Fortran
+  routine HIST2D (sources/histogram2d.for); polarisation and oblique corrections
+  follow GSASIIpwd.Polarization and Oblique.
+- src/io/imctrl.rs: image-control keys of GSASIIfiles.LoadControls.
+- src/io/pickle.rs: the readable globals of a project file are those of
+  GSASIIfiles._GPX_SAFE_GLOBALS. src/io/gpx.rs follows the project layout of
+  GSASIIstrIO and GSASIIscriptable.
+- src/io/make_gpx.py: calls GSASIIscriptable of an installed GSAS-II; no GSAS-II
+  code is copied into it.
 - src/refine/lsq.rs: least squares ported from GSASIImath.HessianLSQ and pinv;
   covariance, sigma and R values as GSASIIstrMain.RefineCore.
 - src/refine/constraints.rs: constraints ported from GSASIImapvars
@@ -85,6 +104,21 @@ authors from Python/Fortran to Rust:
 - src/refine/model.rs and src/refine/params.rs: parameter names and the cell
   terms A0 to A5 follow GSASIIlattice.cell2A and cellVary, GSASIIstrIO and
   GSASIIobj.CompileVarDesc.
+
+The GSAS-II Fortran routines in sources/powsubs that src/tof.rs and
+src/profile.rs are ported from carry this notice (sources/INCLDS/COPYRIGT.FOR):
+
+  Written by Allen C. Larson and Robert B. Von Dreele, MS-H805, Los Alamos
+  National Laboratory, Los Alamos, NM 87545. Copyright, 1984-2000, The Regents
+  of the University of California. This software was produced under a U.S.
+  Government contract (W-7405-ENG-36) by the Los Alamos National Laboratory,
+  which is operated by the University of California for the U.S. Department of
+  Energy. The U.S. Government is licensed to use, reproduce, and distribute
+  this software. Permission is granted to the public to copy and use this
+  software without charge, provided that this notice and any statement of
+  authorship are reproduced on all copies. Neither the Government nor the
+  University makes any warranty, express or implied, or assumes any liability
+  or responsibility for the use of this software.
 
 GSAS-II licence, reproduced as its terms require:
 

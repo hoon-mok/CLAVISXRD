@@ -105,7 +105,7 @@ Owner decisions (2026-11-24, chat):
 > Implementation + Test = ONE todo. Never separate them.
 > Rows start at column zero as `- [ ] N. <title>`; start-work cannot see an indented row.
 <!-- APPEND TASK BATCHES BELOW THIS LINE — never rewrite the headers above. -->
-- [ ] 1. TIFF, .imctrl and .bmp mask readers
+- [x] 1. TIFF, .imctrl and .bmp mask readers
   What to do / Must NOT do:
   - `src/io/{mod,tiff,imctrl,bmpmask}.rs`. Read `GSASII_plugin/runtime/GSASII/acelab_plugin/bmp_mask.py` to fix the mask polarity, and record the rule in the code comment and NOTICE.
   - The golden script `make_golden_image.py` (part 1) dumps the pixel sums and spot pixels of each RA tif through GSAS-II `GetTifData` (`imports/G2img_1TIF.py:59`), and the parsed `.imctrl` dicts.
@@ -117,7 +117,7 @@ Owner decisions (2026-11-24, chat):
   QA scenarios: happy tests; failure = a compressed TIFF returns `Err("TIFF compression <n> unsupported")`. Evidence task-1.txt.
   Commit: Y | feat(io): TIFF, image-control and mask readers
 
-- [ ] 2. Image integration matched to GSAS-II
+- [x] 2. Image integration matched to GSAS-II
   What to do / Must NOT do:
   - Port the geometry, polarisation, oblique, binning and empty-bin interpolation from Must have 5.
   - Process in pixel blocks so a 2880² float image fits in browser memory (≤ 300 MB peak).
@@ -129,7 +129,7 @@ Owner decisions (2026-11-24, chat):
   QA scenarios: happy test + bench; failure = the negative control. Evidence task-2.txt.
   Commit: Y | feat(io): 2D image integration matched to GSAS-II
 
-- [ ] 3. TBPB v2: image → virtual-atom refinement golden
+- [x] 3. TBPB v2: image → virtual-atom refinement golden
   What to do / Must NOT do:
   - Extend P2-2's `make_golden_refine.py` with `tbpb_v2`: from the zip's `v2_original_wavelength_image_virtual_atom/` take `TBPB_257_100k_15S_0067.tif`, `240327_6D.imctrl`, `240327_6D_image.instprm`, `mask.bmp` and `0.gpx` as the start model.
   - GSAS-II integrates and then refines with `hydrate_default` adapted to Pmma: per-cage equivalences from the structure and virtual atoms Wa/Me/Xc etc. as in the gpx.
@@ -141,7 +141,7 @@ Owner decisions (2026-11-24, chat):
   QA scenarios: happy test; failure = the cation-removed negative control raises Rwp above 1 %. Evidence task-3.txt.
   Commit: Y | test(refine): TBPB virtual-atom image-to-fit golden
 
-- [ ] 4. Time-of-flight neutron: simulate and refine
+- [x] 4. Time-of-flight neutron: simulate and refine
   What to do / Must NOT do:
   - Add `Instrument::Tof{…}` with the profile from Must have 6.
   - `make_golden_tof.py` simulates Ih and sI-CH4 with the GSAS-II default TOF instprm (`G2/defaultIparms.py:74-118`, one bank) and writes `fixtures/golden/tof/`, the same layout as `fixtures/golden/neutron/`.
@@ -153,7 +153,7 @@ Owner decisions (2026-11-24, chat):
   QA scenarios: happy test; failure = an instprm missing `difC` returns `Err` naming it. Evidence task-4.txt.
   Commit: Y | feat(engine): time-of-flight neutron simulation and refinement
 
-- [ ] 5. Safe pickle decoder and .gpx reader
+- [x] 5. Safe pickle decoder and .gpx reader
   What to do / Must NOT do:
   - `src/io/pickle.rs` is a stack machine for protocols 0–2 with the allowlist from Must have 7. Numpy arrays are rebuilt from dtype, shape and bytes (latin-1 `_codecs.encode` strings).
   - `src/io/gpx.rs` maps the GSAS-II tree to `clavisxrd.project/v1`.
@@ -164,7 +164,7 @@ Owner decisions (2026-11-24, chat):
   QA scenarios: happy test; failure = the malicious pickle. Evidence task-5.txt.
   Commit: Y | feat(io): safe GSAS-II project reader
 
-- [ ] 6. Exports and the GSAS-II bundle
+- [x] 6. Exports and the GSAS-II bundle
   What to do / Must NOT do:
   - A CIF writer (round-trips through `cif::parse_cif`), a CSV writer, project JSON serialise and parse, and `export_bundle` (a stored zip writer).
   - `make_gpx.py` template: GSASIIscriptable `G2Project(newgpx=…)`, `add_phase` per CIF, `add_powder_histogram` with the instprm, then background, limits, refine flags, constraints and rigid bodies.
@@ -175,7 +175,7 @@ Owner decisions (2026-11-24, chat):
   QA scenarios: happy = check_bundle; failure = a bundle with a constraint on a missing parameter makes the driver exit non-zero with the name. Evidence task-6.txt.
   Commit: Y | feat(io): CIF, CSV, project JSON and GSAS-II export bundle
 
-- [ ] 7. WASM I/O APIs, smoke and bench
+- [x] 7. WASM I/O APIs, smoke and bench
   What to do / Must NOT do:
   - Exports from Must have 10.
   - Extend `tools/wasm_smoke.mjs`: integrate the synthetic image, parse the synthetic gpx, export and re-import project JSON, simulate TOF.
@@ -186,7 +186,7 @@ Owner decisions (2026-11-24, chat):
   QA scenarios: happy smoke; failure = a truncated TIFF gives a JS error naming the offset, with no abort. Evidence task-7.txt.
   Commit: Y | feat(wasm): image, gpx, TOF and export APIs
 
-- [ ] 8. NOTICE, README and handoff
+- [x] 8. NOTICE, README and handoff
   What to do / Must NOT do: NOTICE gets GSAS-II image/TOF/gpx-derived lines, the LANL Fortran notice and the ACELAB bmp mask convention. README sections: images, TOF, gpx, exports. `HANDOFF.md` is updated.
   Parallelization: Wave 4 | Blocked by: 1–6 | Blocks: F1–F4
   References: `NOTICE`, `README.md`, `HANDOFF.md`.
@@ -196,17 +196,17 @@ Owner decisions (2026-11-24, chat):
 
 ## Final verification wave
 > Runs in parallel after ALL todos. ALL must APPROVE. Surface the results, then complete the work; a commit and push still ask first.
-- [ ] F1. Plan compliance audit
+- [x] F1. Plan compliance audit
   - Every Must-have item maps to a passing test in the evidence files.
   - The owner decisions are honoured: TOF is synthetic, and there is no direct gpx writer.
-- [ ] F2. Code quality review
+- [x] F2. Code quality review
   - clippy is clean.
   - A `security-reviewer` subagent reviews the pickle decoder and approves.
   - A `code-reviewer` subagent reviews `src/io/`.
-- [ ] F3. Real Manual-QA
+- [x] F3. Real Manual-QA
   - Fresh `bash scripts/check.sh`, smoke, `image_bench.mjs` and `check_bundle.py`, saved to `final.txt`.
   - Scratch extractions are removed.
-- [ ] F4. Scope fidelity
+- [x] F4. Scope fidelity
   - Changes stay in engine, tests, tools, fixtures, `web/pkg`, docs, plans and `.litclaude`.
   - No lab images or patterns in git, and no UI changes.
 
@@ -220,13 +220,13 @@ Owner decisions (2026-11-24, chat):
   - Check the golden env.
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: io:: unit tests | scenario: TIFF/imctrl/bmp readers match GSAS-II reads
-- [ ] C002 | channel: cli | test: tests/golden_image.rs + tools/image_bench.mjs | scenario: integration within 1e-3/bin, Rwp ≤ 0.5 %, ≤ 15 s
-- [ ] C003 | channel: cli | test: refine_ra tbpb_v2 | scenario: TBPB virtual-atom fit from image matches GSAS-II
-- [ ] C004 | channel: cli | test: tests/golden_tof.rs | scenario: TOF simulate + refine match GSAS-II synthetic goldens
-- [ ] C005 | channel: cli | test: tests/gpx_read.rs | scenario: gpx fields match; disallowed globals refused; fuzz no panic
-- [ ] C006 | channel: cli | test: check_bundle.py | scenario: exported driver rebuilds the project in GSAS-II, ΔRwp ≤ 0.1 pp
-- [ ] C007 | channel: cli | test: tools/wasm_smoke.mjs | scenario: new I/O exports PASS
+- [x] C001 | channel: cli | test: io:: unit tests | scenario: TIFF/imctrl/bmp readers match GSAS-II reads
+- [x] C002 | channel: cli | test: tests/golden_image.rs + tools/image_bench.mjs | scenario: integration within 1e-3/bin, Rwp ≤ 0.5 %, ≤ 15 s
+- [x] C003 | channel: cli | test: refine_ra tbpb_v2 | scenario: TBPB virtual-atom fit from image matches GSAS-II
+- [x] C004 | channel: cli | test: tests/golden_tof.rs | scenario: TOF simulate + refine match GSAS-II synthetic goldens
+- [x] C005 | channel: cli | test: tests/gpx_read.rs | scenario: gpx fields match; disallowed globals refused; fuzz no panic
+- [x] C006 | channel: cli | test: check_bundle.py | scenario: exported driver rebuilds the project in GSAS-II, ΔRwp ≤ 0.1 pp
+- [x] C007 | channel: cli | test: tools/wasm_smoke.mjs | scenario: new I/O exports PASS
 
 ## Done when
 
