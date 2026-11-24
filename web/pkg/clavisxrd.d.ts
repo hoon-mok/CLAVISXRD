@@ -2,6 +2,71 @@
 /* eslint-disable */
 
 /**
+ * Method B: frame-averaged structure factors.
+ */
+export class MdAverageF {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * `{factors, pattern, warnings}` of the guests on their host, or the pattern of the whole box with
+     * its number of frames.
+     */
+    finish(): any;
+    /**
+     * The bytes of one frame.
+     */
+    push(name: string, bytes: Uint8Array | number[]): void;
+    replicate(topology_name: string, topology: Uint8Array | number[], align?: Uint8Array | number[] | null): any;
+}
+
+/**
+ * Method A: displacement parameters.
+ */
+export class MdUiso {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Number of frames used.
+     */
+    finish_replicate(): number;
+    /**
+     * The bytes of one frame.
+     */
+    push(name: string, bytes: Uint8Array | number[]): void;
+    replicate(topology_name: string, topology: Uint8Array | number[], align?: Uint8Array | number[] | null): any;
+    table(): any;
+}
+
+/**
+ * Frame index of a trajectory, by the ranges it asks for.
+ */
+export class TrajIndexer {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    feed(bytes: Uint8Array | number[]): void;
+    /**
+     * `{frames: [{start, end, atoms, step, time}], without_coordinates, cut}`
+     */
+    finish(): any;
+    /**
+     * Bytes looked at, of the whole file.
+     */
+    progress(): Float64Array;
+    /**
+     * [start, end) of the bytes to read next.
+     */
+    want(): Float64Array | undefined;
+}
+
+/**
+ * Hold the Uiso of a method-A table in a project: `{project, applied}`.
+ */
+export function apply_md_uiso(project_json: string, table: any): any;
+
+/**
  * Zip with the files and script that build the project in GSAS-II.
  */
 export function export_bundle(project_json: string): Uint8Array;
@@ -42,6 +107,18 @@ export function integrate_image(tif: Uint8Array | number[], mask: Uint8Array | n
 export function list_recipes(): any;
 
 export function list_references(): any;
+
+/**
+ * Start method B. With a project, the guests named in `job.guests` are averaged on the fixed atoms of
+ * phase `phase`; without one, the whole box is averaged and `job.request` is a `simulate_md` request.
+ */
+export function md_average_f(project_json: string | null | undefined, phase: number, job: any): MdAverageF;
+
+/**
+ * Start method A on phase `phase` of a project. For every trajectory: `replicate`, then `push` each
+ * frame, then `finish_replicate`; `table` at the end.
+ */
+export function md_uiso(project_json: string, phase: number, job: any): MdUiso;
 
 export function parse_experimental(text: string): any;
 
@@ -84,12 +161,33 @@ export function simulate_structure(handle: number, request: any): any;
 
 export function start(): void;
 
+/**
+ * Decode the frames in `bytes` (whole frames of one file): `[{step, time, cell, x}]` in nm, `x` a
+ * Float32Array of 3 × atoms.
+ */
+export function traj_frames(name: string, bytes: Uint8Array | number[]): any;
+
+/**
+ * Start indexing a .trr, .xtc or .gro trajectory of `size` bytes: read the range of `want`, hand it to
+ * `feed`, repeat until `want` is undefined, then `finish`.
+ */
+export function traj_index(name: string, size: number): TrajIndexer;
+
+/**
+ * Residues of a .gro or .tpr topology with their class and counts.
+ */
+export function traj_topology(name: string, bytes: Uint8Array | number[]): any;
+
 export function version(): string;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_mdaveragef_free: (a: number, b: number) => void;
+    readonly __wbg_mduiso_free: (a: number, b: number) => void;
+    readonly __wbg_trajindexer_free: (a: number, b: number) => void;
+    readonly apply_md_uiso: (a: number, b: number, c: any) => [number, number, number];
     readonly export_bundle: (a: number, b: number) => [number, number, number, number];
     readonly export_cif: (a: number, b: number, c: number) => [number, number, number, number];
     readonly export_csv: (a: number, b: number) => [number, number, number, number];
@@ -100,6 +198,15 @@ export interface InitOutput {
     readonly integrate_image: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly list_recipes: () => [number, number, number];
     readonly list_references: () => [number, number, number];
+    readonly md_average_f: (a: number, b: number, c: number, d: any) => [number, number, number];
+    readonly md_uiso: (a: number, b: number, c: number, d: any) => [number, number, number];
+    readonly mdaveragef_finish: (a: number) => [number, number, number];
+    readonly mdaveragef_push: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly mdaveragef_replicate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly mduiso_finish_replicate: (a: number) => [number, number, number];
+    readonly mduiso_push: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly mduiso_replicate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly mduiso_table: (a: number) => [number, number, number];
     readonly parse_experimental: (a: number, b: number) => [number, number, number];
     readonly parse_gpx: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly parse_image: (a: number, b: number) => [number, number, number];
@@ -112,6 +219,13 @@ export interface InitOutput {
     readonly simulate_md: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly simulate_structure: (a: number, b: any) => [number, number, number];
     readonly start: () => void;
+    readonly traj_frames: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly traj_index: (a: number, b: number, c: number) => [number, number, number];
+    readonly traj_topology: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly trajindexer_feed: (a: number, b: number, c: number) => [number, number];
+    readonly trajindexer_finish: (a: number) => [number, number, number];
+    readonly trajindexer_progress: (a: number) => [number, number, number, number];
+    readonly trajindexer_want: (a: number) => [number, number, number, number];
     readonly version: () => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

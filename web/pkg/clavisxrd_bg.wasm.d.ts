@@ -1,6 +1,10 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_mdaveragef_free: (a: number, b: number) => void;
+export const __wbg_mduiso_free: (a: number, b: number) => void;
+export const __wbg_trajindexer_free: (a: number, b: number) => void;
+export const apply_md_uiso: (a: number, b: number, c: any) => [number, number, number];
 export const export_bundle: (a: number, b: number) => [number, number, number, number];
 export const export_cif: (a: number, b: number, c: number) => [number, number, number, number];
 export const export_csv: (a: number, b: number) => [number, number, number, number];
@@ -11,6 +15,15 @@ export const fit_run: (a: number, b: number, c: number, d: number) => [number, n
 export const integrate_image: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
 export const list_recipes: () => [number, number, number];
 export const list_references: () => [number, number, number];
+export const md_average_f: (a: number, b: number, c: number, d: any) => [number, number, number];
+export const md_uiso: (a: number, b: number, c: number, d: any) => [number, number, number];
+export const mdaveragef_finish: (a: number) => [number, number, number];
+export const mdaveragef_push: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+export const mdaveragef_replicate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+export const mduiso_finish_replicate: (a: number) => [number, number, number];
+export const mduiso_push: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+export const mduiso_replicate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+export const mduiso_table: (a: number) => [number, number, number];
 export const parse_experimental: (a: number, b: number) => [number, number, number];
 export const parse_gpx: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const parse_image: (a: number, b: number) => [number, number, number];
@@ -23,6 +36,13 @@ export const simulate: (a: number, b: number, c: any) => [number, number, number
 export const simulate_md: (a: number, b: number, c: number, d: any) => [number, number, number];
 export const simulate_structure: (a: number, b: any) => [number, number, number];
 export const start: () => void;
+export const traj_frames: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const traj_index: (a: number, b: number, c: number) => [number, number, number];
+export const traj_topology: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const trajindexer_feed: (a: number, b: number, c: number) => [number, number];
+export const trajindexer_finish: (a: number) => [number, number, number];
+export const trajindexer_progress: (a: number) => [number, number, number, number];
+export const trajindexer_want: (a: number) => [number, number, number, number];
 export const version: () => [number, number];
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

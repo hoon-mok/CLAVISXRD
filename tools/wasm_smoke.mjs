@@ -169,3 +169,52 @@ const tofReq = { radiation: "tof", instprm, tof_min: 2000, tof_max: 20000, step:
 const tof = mod.simulate_structure(ice.handle, tofReq);
 check(tof.tof.length === tof.y.length && tof.ticks.length > 20 && tof.y.some((v) => v > 0), "TOF: simulated");
 check(fails(() => mod.simulate_structure(ice.handle, { ...tofReq, instprm: instprm.replace("difC", "x") })).includes("difC"), "TOF: missing difC named");
+
+// A TRR of the sI methane box whose carbons oscillate by 0.2 Å: Uiso = 0.2²/2 Å².
+const box = readFileSync(fileURLToPath(new URL("../fixtures/md/sI_CH4_222.gro", import.meta.url)));
+const lines = box.toString().split("\n");
+const atoms = Number(lines[1]);
+const trrFrame = (k) => {
+  const out = [];
+  const int = (v) => out.push(v >> 24, (v >> 16) & 255, (v >> 8) & 255, v & 255);
+  const real = (v) => out.push(...new Uint8Array(new Float32Array([v]).buffer).reverse());
+  [1993, 13, 12].forEach(int);
+  out.push(...Buffer.from("GMX_trn_file"));
+  [0, 0, 36, 0, 0, 0, 0, 12 * atoms, 0, 0, atoms, k, 0].forEach(int);
+  [k, 0].forEach(real);
+  lines[2 + atoms].trim().split(/\s+/).map(Number).flatMap((b, i) => [0, 1, 2].map((j) => (i === j ? b : 0))).forEach(real);
+  for (const line of lines.slice(2, 2 + atoms)) {
+    const guest = line.slice(5, 10).includes("CH4");
+    for (const c of [0, 1, 2]) real(Number(line.slice(20 + 8 * c, 28 + 8 * c)) + (guest ? 0.02 * Math.sin(2 * Math.PI * (k / 8 + c / 3)) : 0));
+  }
+  return Uint8Array.from(out);
+};
+const trr = Buffer.concat(Array.from({ length: 16 }, (_, k) => trrFrame(k)));
+const indexer = mod.traj_index("run.trr", trr.length);
+let reads = 0;
+for (let w = indexer.want(); w; w = indexer.want()) reads += indexer.feed(trr.subarray(...w)) ?? w[1] - w[0];
+const index = indexer.finish();
+check(index.frames.length === 16 && index.frames[5].time === 5 && reads < 0.05 * trr.length, `traj_index: 16 frames from ${reads} of ${trr.length} bytes`);
+check(mod.traj_topology("box.gro", box).atoms === atoms, "traj_topology");
+const part = trr.subarray(index.frames[2].start, index.frames[3].end);
+const decoded = mod.traj_frames("run.trr", part);
+check(decoded.length === 2 && decoded[1].x.length === 3 * atoms && decoded[1].time === 3, "traj_frames");
+const md16 = (job) => {
+  job.replicate("box.gro", box);
+  for (const f of index.frames) job.push("run.trr", trr.subarray(f.start, f.end));
+  return job;
+};
+const startJson = fitText("start.json");
+const methodA = md16(mod.md_uiso(startJson, 0));
+methodA.finish_replicate();
+const uisoTable = methodA.table();
+check(uisoTable.rows.length === 2 && uisoTable.rows.every((r) => Math.abs(r.uiso / 0.02 - 1) < 0.02), `md_uiso: ${uisoTable.rows.map((r) => `${r.site} ${r.uiso.toFixed(5)}`).join(", ")} (0.02)`);
+check(md16(mod.md_average_f(startJson, 0)).finish().factors.frames === 16, "md_average_f: guests on their host");
+check(md16(mod.md_average_f(undefined, 0, { request: { ...sreq, two_theta_max: 20 }, stride: 8 })).finish().frames === 2, "md_average_f: whole box");
+const applied = mod.apply_md_uiso(startJson, uisoTable);
+check(
+  applied.project.phases[0].atoms.find((x) => x.label === "LMC").uiso === uisoTable.rows.find((r) => r.site === "LMC").uiso && mod.fit_create(JSON.stringify({ ...applied.project, histogram: project.histogram })) > 0,
+  "apply_md_uiso",
+);
+check(fails(() => mod.apply_md_uiso(startJson, { ...uisoTable, space_group: "F d -3 m" })).includes("framework"), "apply_md_uiso: another framework refused");
+check(fails(() => mod.traj_frames("run.trr", trr.subarray(0, 1000))) !== "" && fails(() => mod.traj_index("run.dcd", 10)).includes("dcd"), "trajectory: cut and unknown files refused");

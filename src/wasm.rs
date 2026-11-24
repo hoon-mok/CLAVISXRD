@@ -463,11 +463,17 @@ fn md_key(text: &str, frame: usize, include_h: bool) -> u64 {
 fn build_md_model(text: &str, frame: usize, include_h: bool, d0_min: f64) -> Result<MdModel, String> {
     let f = crate::gro::read_frame(text, frame)?;
     let atoms = f.atoms.iter().filter(|a| include_h || a.element != "H").count();
+    check_md_work(atoms, f.cell.volume(), d0_min)?;
+    MdModel::new(&f, include_h, d0_min)
+}
+
+/// Refuse a box that would take too long or too much memory.
+pub(crate) fn check_md_work(atoms: usize, volume: f64, d0_min: f64) -> Result<(), String> {
     if atoms > MAX_MD_ATOMS {
         return Err(format!("{atoms} atoms; at most {MAX_MD_ATOMS} are supported"));
     }
     // Reflections in half the reciprocal sphere of radius 1/d_min.
-    let n_refl = 2.0 * std::f64::consts::PI / 3.0 * f.cell.volume() / d0_min.powi(3);
+    let n_refl = 2.0 * std::f64::consts::PI / 3.0 * volume / d0_min.powi(3);
     let work = atoms as f64 * n_refl;
     if !(work.is_finite() && work <= MAX_MD_WORK && n_refl <= MAX_MD_REFL) {
         return Err(format!(
@@ -475,10 +481,11 @@ fn build_md_model(text: &str, frame: usize, include_h: bool, d0_min: f64) -> Res
              (limits {MAX_MD_REFL:.0e} and {MAX_MD_WORK:.0e}); use a smaller box, or trim the pattern file to a lower 2θ max"
         ));
     }
-    MdModel::new(&f, include_h, d0_min)
+    Ok(())
 }
 
-pub fn simulate_md_frame(text: &str, frame: usize, req: &MdRequest) -> Result<SimResult, String> {
+/// Checked instrument and grid of a request.
+pub(crate) fn md_setup(req: &MdRequest) -> Result<(Instrument, Vec<f64>), String> {
     let inst = instrument(&req.sim)?;
     let x = grid(&req.sim)?;
     let scale = req.sim.lattice_scale;
@@ -488,8 +495,37 @@ pub fn simulate_md_frame(text: &str, frame: usize, req: &MdRequest) -> Result<Si
     if !(req.uiso.is_finite() && (0.0..=MAX_UISO).contains(&req.uiso)) {
         return Err(format!("Uiso must be within 0–{MAX_UISO} Å²"));
     }
-    let sample = Sample::default();
-    validate(&inst, &sample, &x, scale)?;
+    validate(&inst, &Sample::default(), &x, scale)?;
+    Ok((inst, x))
+}
+
+/// Pattern and ticks of a model.
+pub(crate) fn md_result(model: &MdModel, inst: &Instrument, x: Vec<f64>, req: &MdRequest) -> SimResult {
+    let scale = req.sim.lattice_scale;
+    let peaks = model.peaks(inst.lam1, scale, req.uiso, d_min(inst, &x, scale));
+    let volume = model.cell.volume() * scale.powi(3);
+    let y = profile_sum(inst, &Sample::default(), &x, volume, peaks.iter().map(|p| (p.d, p.f2_mult)));
+    let (lo, hi) = (x[0], x[x.len() - 1]);
+    let mut ticks: Vec<Tick> = peaks
+        .iter()
+        .filter_map(|p| {
+            let tth = two_theta(p.d, inst.lam1)? + inst.zero;
+            (lo..=hi).contains(&tth).then(|| Tick {
+                hkl: p.hkl,
+                two_theta: tth,
+                d: p.d,
+                i: p.f2_mult * icorr(1, tth, effective_polariz(inst), volume),
+            })
+        })
+        .collect();
+    let imax = ticks.iter().map(|t| t.i).fold(0.0, f64::max);
+    ticks.retain(|t| t.i >= MD_TICK_FLOOR * imax);
+    SimResult { two_theta: x, y, ticks }
+}
+
+pub fn simulate_md_frame(text: &str, frame: usize, req: &MdRequest) -> Result<SimResult, String> {
+    let (inst, x) = md_setup(req)?;
+    let scale = req.sim.lattice_scale;
     let d0 = d_min(&inst, &x, scale);
     let key = md_key(text, frame, req.include_h);
     MD_CACHE.with(|cache| {
@@ -501,29 +537,11 @@ pub fn simulate_md_frame(text: &str, frame: usize, req: &MdRequest) -> Result<Si
             *cache = Some((key, build_md_model(text, frame, req.include_h, build_d)?));
         }
         let model = &cache.as_ref().expect("model just built").1;
-        let peaks = model.peaks(inst.lam1, scale, req.uiso, d0);
-        let volume = model.cell.volume() * scale.powi(3);
-        let y = profile_sum(&inst, &sample, &x, volume, peaks.iter().map(|p| (p.d, p.f2_mult)));
-        let (lo, hi) = (x[0], x[x.len() - 1]);
-        let mut ticks: Vec<Tick> = peaks
-            .iter()
-            .filter_map(|p| {
-                let tth = two_theta(p.d, inst.lam1)? + inst.zero;
-                (lo..=hi).contains(&tth).then(|| Tick {
-                    hkl: p.hkl,
-                    two_theta: tth,
-                    d: p.d,
-                    i: p.f2_mult * icorr(1, tth, effective_polariz(&inst), volume),
-                })
-            })
-            .collect();
-        let imax = ticks.iter().map(|t| t.i).fold(0.0, f64::max);
-        ticks.retain(|t| t.i >= MD_TICK_FLOOR * imax);
-        Ok(SimResult { two_theta: x, y, ticks })
+        Ok(md_result(model, &inst, x, req))
     })
 }
 
-fn to_js<T: Serialize>(v: &T) -> Result<JsValue, JsError> {
+pub(crate) fn to_js<T: Serialize>(v: &T) -> Result<JsValue, JsError> {
     // Maps (MdInfo.elements) become plain objects, not JS `Map`s.
     v.serialize(&serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true))
         .map_err(|e| JsError::new(&e.to_string()))
@@ -668,7 +686,7 @@ pub fn integrate_image(tif: &[u8], mask: Option<Vec<u8>>, controls_json: &str) -
 }
 
 /// A project as a JS object, through its JSON so that both forms hold the same.
-fn project_to_js(project: &Project) -> Result<JsValue, JsError> {
+pub(crate) fn project_to_js(project: &Project) -> Result<JsValue, JsError> {
     let text = export::to_json(project).map_err(|e| JsError::new(&e))?;
     js_sys::JSON::parse(&text).map_err(|e| JsError::new(&format!("project JSON: {e:?}")))
 }
