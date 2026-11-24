@@ -7,6 +7,7 @@
 //! Both place an MD box on a reference crystal: the box is a whole multiple of the reference cell,
 //! its water oxygens give the origin, and each guest is expressed in the frame of its cage.
 
+pub mod average_f;
 pub mod uiso;
 
 use serde::{Deserialize, Serialize};

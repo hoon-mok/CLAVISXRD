@@ -93,40 +93,39 @@ impl MdModel {
         let s = structure_from_frame(frame, include_h, 0.0)?;
         let refl: Vec<([i32; 3], u32, f64)> =
             generate(&s, d0_min, f64::INFINITY)?.into_iter().map(|r| (r.hkl, r.multiplicity, r.d)).collect();
-        let mut elements: Vec<&'static ElementData> = Vec::new();
-        let mut index = Vec::with_capacity(s.sites.len());
-        for site in &s.sites {
-            let e = element(&site.element)?;
-            let i = elements.iter().position(|x| std::ptr::eq(*x, e)).unwrap_or_else(|| {
-                elements.push(e);
-                elements.len() - 1
-            });
-            index.push(i);
-        }
-        let ne = elements.len();
-        let lim = refl.iter().fold([0i32; 3], |m, (h, ..)| [0, 1, 2].map(|i| m[i].max(h[i].abs())));
-        let mut sums = vec![(0.0, 0.0); refl.len() * ne];
-        // exp(2πi n x) for n in -lim..=lim on each axis, rebuilt per atom.
-        let mut tables: [Vec<(f64, f64)>; 3] = lim.map(|l| vec![(0.0, 0.0); 2 * l as usize + 1]);
-        for (site, &e) in s.sites.iter().zip(&index) {
-            for (axis, table) in tables.iter_mut().enumerate() {
-                let l = lim[axis];
-                for (n, slot) in (-l..=l).zip(table.iter_mut()) {
-                    let (sin, cos) = (2.0 * PI * n as f64 * site.frac[axis]).sin_cos();
-                    *slot = (cos, sin);
-                }
-            }
-            for (r, (h, ..)) in refl.iter().enumerate() {
-                let a = tables[0][(h[0] + lim[0]) as usize];
-                let b = tables[1][(h[1] + lim[1]) as usize];
-                let c = tables[2][(h[2] + lim[2]) as usize];
-                let ab = (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
-                let acc = &mut sums[r * ne + e];
-                acc.0 += ab.0 * c.0 - ab.1 * c.1;
-                acc.1 += ab.0 * c.1 + ab.1 * c.0;
-            }
-        }
+        let (elements, sums) = geometry_sums(&s, &refl)?;
         Ok(Self { cell: s.cell, atoms: s.sites.len(), d0_min, elements, refl, sums })
+    }
+
+    /// Make this model the mean of `n` frames, `frame` being the last of them; the order of the atoms
+    /// must not change. Call [`MdModel::settle`] after the last one.
+    pub(crate) fn average(&mut self, frame: &MdFrame, include_h: bool, n: usize) -> Result<(), String> {
+        let s = structure_from_frame(frame, include_h, 0.0)?;
+        let (elements, sums) = geometry_sums(&s, &self.refl)?;
+        if s.sites.len() != self.atoms || !elements.iter().zip(&self.elements).all(|(a, b)| std::ptr::eq(*a, *b)) {
+            return Err("the frames do not hold the same atoms".into());
+        }
+        let n = n as f64;
+        for (m, v) in self.sums.iter_mut().zip(&sums) {
+            m.0 += (v.0 - m.0) / n;
+            m.1 += (v.1 - m.1) / n;
+        }
+        let (mut cell, new) = (self.cell.vectors(), s.cell.vectors());
+        cell.iter_mut().flatten().zip(new.iter().flatten()).for_each(|(m, v)| *m += (v - *m) / n);
+        self.cell = Cell::from_vectors(cell)?;
+        Ok(())
+    }
+
+    /// Spacings of the mean cell, and the reflections in their order.
+    pub(crate) fn settle(&mut self) {
+        let ne = self.elements.len();
+        let mut order: Vec<usize> = (0..self.refl.len()).collect();
+        for r in &mut self.refl {
+            r.2 = self.cell.d_spacing(r.0);
+        }
+        order.sort_by(|a, b| self.refl[*b].2.total_cmp(&self.refl[*a].2));
+        self.sums = order.iter().flat_map(|r| self.sums[r * ne..(r + 1) * ne].to_vec()).collect();
+        self.refl = order.iter().map(|r| self.refl[*r]).collect();
     }
 
     /// Peaks at wavelength `lam1`, lattice scale `scale` and isotropic `u_iso`, for unscaled
@@ -168,6 +167,45 @@ impl MdModel {
         }
         out
     }
+}
+
+/// The elements of a P1 structure and S_e(h) of every reflection.
+#[allow(clippy::type_complexity)]
+fn geometry_sums(s: &Structure, refl: &[([i32; 3], u32, f64)]) -> Result<(Vec<&'static ElementData>, Vec<(f64, f64)>), String> {
+    let mut elements: Vec<&'static ElementData> = Vec::new();
+    let mut index = Vec::with_capacity(s.sites.len());
+    for site in &s.sites {
+        let e = element(&site.element)?;
+        let i = elements.iter().position(|x| std::ptr::eq(*x, e)).unwrap_or_else(|| {
+            elements.push(e);
+            elements.len() - 1
+        });
+        index.push(i);
+    }
+    let ne = elements.len();
+    let lim = refl.iter().fold([0i32; 3], |m, (h, ..)| [0, 1, 2].map(|i| m[i].max(h[i].abs())));
+    let mut sums = vec![(0.0, 0.0); refl.len() * ne];
+    // exp(2πi n x) for n in -lim..=lim on each axis, rebuilt per atom.
+    let mut tables: [Vec<(f64, f64)>; 3] = lim.map(|l| vec![(0.0, 0.0); 2 * l as usize + 1]);
+    for (site, &e) in s.sites.iter().zip(&index) {
+        for (axis, table) in tables.iter_mut().enumerate() {
+            let l = lim[axis];
+            for (n, slot) in (-l..=l).zip(table.iter_mut()) {
+                let (sin, cos) = (2.0 * PI * n as f64 * site.frac[axis]).sin_cos();
+                *slot = (cos, sin);
+            }
+        }
+        for (r, (h, ..)) in refl.iter().enumerate() {
+            let a = tables[0][(h[0] + lim[0]) as usize];
+            let b = tables[1][(h[1] + lim[1]) as usize];
+            let c = tables[2][(h[2] + lim[2]) as usize];
+            let ab = (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
+            let acc = &mut sums[r * ne + e];
+            acc.0 += ab.0 * c.0 - ab.1 * c.1;
+            acc.1 += ab.0 * c.1 + ab.1 * c.0;
+        }
+    }
+    Ok((elements, sums))
 }
 
 #[cfg(test)]

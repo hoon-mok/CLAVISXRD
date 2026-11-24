@@ -102,8 +102,13 @@ impl UnitCell {
         self.f_squared_with(hkl, 1.0 / (2.0 * d).powi(2), lengths)
     }
 
-    /// |Σ f w T exp(2πi h·x)|² with per-element complex f.
     fn f_squared_with(&self, hkl: [i32; 3], sq: f64, f: &[(f64, f64)]) -> f64 {
+        let (re, im) = self.f_complex(hkl, sq, f);
+        re * re + im * im
+    }
+
+    /// Σ f w T exp(2πi h·x) with per-element complex f, at sq = 1/(2d)².
+    pub(crate) fn f_complex(&self, hkl: [i32; 3], sq: f64, f: &[(f64, f64)]) -> (f64, f64) {
         let h = hkl.map(|v| v as f64);
         let (mut re, mut im) = (0.0, 0.0);
         for a in &self.atoms {
@@ -120,6 +125,6 @@ impl UnitCell {
             re += fr * cos - fi * sin;
             im += fr * sin + fi * cos;
         }
-        re * re + im * im
+        (re, im)
     }
 }

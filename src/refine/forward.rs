@@ -204,6 +204,16 @@ impl Forward {
         Ok(&self.cache[i].as_ref().expect("cache filled above").f2)
     }
 
+    /// Use these |F|² for phase `i` (in the order of its run list) while its atoms and cell stay as
+    /// they are in `project`.
+    pub fn set_f_squared(&mut self, project: &Project, i: usize, f2: Vec<f64>) -> Result<(), String> {
+        if self.reflections.get(i).map(Vec::len) != Some(f2.len()) {
+            return Err(format!("phase {i}: {} structure factors do not fit its reflection list", f2.len()));
+        }
+        self.cache[i] = Some(PhaseCache { key: structural_key(&project.phases[i]), f2 });
+        Ok(())
+    }
+
     /// y_calc = background + Σ_phases Σ_hkl scale·|F|²·mult·corrections·profile.
     pub fn calc(&mut self, project: &Project) -> Result<Calc, String> {
         let parts = self.evaluate(project, &mut [])?;

@@ -90,7 +90,7 @@ pub struct Lsq<E> {
 
 /// Eigen-decomposition of a symmetric matrix by cyclic Jacobi rotations: (values, vectors as
 /// columns `v[i][k]`).
-fn sym_eigen(a: &[Vec<f64>]) -> (Vec<f64>, Vec<Vec<f64>>) {
+pub(crate) fn sym_eigen(a: &[Vec<f64>]) -> (Vec<f64>, Vec<Vec<f64>>) {
     let n = a.len();
     let mut m = a.to_vec();
     let mut v: Vec<Vec<f64>> = (0..n).map(|i| (0..n).map(|j| if i == j { 1.0 } else { 0.0 }).collect()).collect();
