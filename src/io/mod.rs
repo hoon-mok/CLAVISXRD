@@ -4,8 +4,10 @@
 //! Readers and writers for detector images, calibration files, masks and projects.
 
 pub mod bmpmask;
+pub mod gpx;
 pub mod image;
 pub mod imctrl;
+pub mod pickle;
 pub mod tiff;
 
 /// `n` bytes of `data` at `at`, or an error naming the offset.

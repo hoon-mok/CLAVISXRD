@@ -163,7 +163,7 @@ def main() -> int:
         if len(md["cases"]) != 2:
             errors.append(f"expected 2 MD cases, md manifest lists {len(md['cases'])}")
 
-    for sub in ("aniso", "neutron", "refs"):
+    for sub in ("aniso", "neutron", "refs", "tof", "gpx"):
         sub_manifest = golden / sub / "manifest.json"
         if not sub_manifest.is_file():
             errors.append(f"{sub}/manifest.json missing")
@@ -175,7 +175,28 @@ def main() -> int:
             elif hashlib.sha256(p.read_bytes()).hexdigest() != digest:
                 errors.append(f"hash mismatch {rel}")
 
+    for path in sorted((golden / "gpx").glob("*.json")):
+        hist = json.loads(path.read_text(encoding="utf-8")).get("histogram")
+        if not path.name.startswith(("syn", "manifest")) and hist and {"x", "y", "w"} & set(hist["points"]):
+            errors.append(f"gpx/{path.name}: measured data must not be committed")
+
     n_cases += check_refine(root, golden / "refine", errors)
+
+    image_manifest = golden / "image/cases.json"
+    if not image_manifest.is_file():
+        errors.append("image/cases.json missing")
+    else:
+        im = json.loads(image_manifest.read_text(encoding="utf-8"))
+        for rel, digest in im["sha256"].items():
+            p = root / rel
+            if not p.is_file():
+                errors.append(f"missing {rel}")
+            elif hashlib.sha256(p.read_bytes()).hexdigest() != digest:
+                errors.append(f"hash mismatch {rel}")
+        for name, c in im["cases"].items():
+            if c.get("local_only") and not c["pattern"].startswith(".litclaude/local-data/"):
+                errors.append(f"image/{name}: a lab pattern must stay in .litclaude/local-data")
+            n_cases += 1
 
     tables_manifest = golden / "tables_manifest.json"
     if not tables_manifest.is_file():

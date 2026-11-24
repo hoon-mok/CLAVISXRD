@@ -1,0 +1,69 @@
+{
+ "gsasii": "5.10.3",
+ "cases": [
+  {
+   "case": "syn",
+   "gpx": "syn.gpx",
+   "histogram": null,
+   "local_only": false,
+   "sha256": "93cf8ff171dbf4deb8042de13866225eca59099743b5af5870bfac3d1718334d"
+  },
+  {
+   "case": "syn_tof",
+   "gpx": "syn.gpx",
+   "histogram": "PWDR syn tof",
+   "local_only": false,
+   "sha256": "93cf8ff171dbf4deb8042de13866225eca59099743b5af5870bfac3d1718334d"
+  },
+  {
+   "case": "ra01_initial",
+   "gpx": "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/01_CH4/structure/initial.gpx",
+   "member": null,
+   "histogram": null,
+   "local_only": true,
+   "sha256": "9c7ae76c87de16459d78656a62b3704f8f3b791c555edb138690b7534c87c385"
+  },
+  {
+   "case": "ra01_final",
+   "gpx": "2026-11-08_PXRD-GSAS-EXPANSION/03_Rietveld-script/Rietveld_Automation/examples/01_CH4/1D/expected/final.gpx",
+   "member": null,
+   "histogram": null,
+   "local_only": true,
+   "sha256": "6e340ccde646c3027248a4e5619339e1a9206561e81467de032ca8f43dfc40b8"
+  },
+  {
+   "case": "tbpb_v2_0",
+   "gpx": "REF_Notion-extra/Semi-clathrate_Pmma_data.zip",
+   "member": "TPBP_2_57 (38H2O)/v2_original_wavelength_image_virtual_atom/0.gpx",
+   "histogram": null,
+   "local_only": true,
+   "sha256": "16d6f3a5c67107bcb0dc46be95256250e9eadd28c19b10b88dd61c89a2b5d071"
+  },
+  {
+   "case": "tbpb_v2_2",
+   "gpx": "REF_Notion-extra/Semi-clathrate_Pmma_data.zip",
+   "member": "TPBP_2_57 (38H2O)/v2_original_wavelength_image_virtual_atom/2.gpx",
+   "histogram": null,
+   "local_only": true,
+   "sha256": "caa24dfd355c1c6e4829ac51bc6a5d7c0a175d96561ac628e654676e49c62c76"
+  },
+  {
+   "case": "etoh60_offcenter",
+   "gpx": "REF_Notion-extra/MD+XRD.zip",
+   "member": "collaboration/1_Center_off_guest_refine/MD_XRD_EtOH60/reference/LC_EtOH_OffCenter.gpx",
+   "histogram": null,
+   "local_only": true,
+   "sha256": "901fe47eb21f5506530597422ecff023260bd4bab52eb6b06533de3f0f66197d"
+  }
+ ],
+ "sha256": {
+  "fixtures/golden/gpx/syn.gpx": "93cf8ff171dbf4deb8042de13866225eca59099743b5af5870bfac3d1718334d",
+  "fixtures/golden/gpx/syn.json": "336f160349da01d675fd6e451515d65527e576732aeb8cab0ebd180d0fa0b0e1",
+  "fixtures/golden/gpx/syn_tof.json": "a2bb4e0992b6c1ec59fbf08ef4e79d83f6105ddab4a7f47a39800b0357095db9",
+  "fixtures/golden/gpx/ra01_initial.json": "94ba96ffb2ac38d680827b39d4a0075f03b1a4d9b1baac1c864445e5eeaeb4b9",
+  "fixtures/golden/gpx/ra01_final.json": "fc761fa12f130a0bc6c0220785d737877abe773cde57150ff16b88f8df92de1d",
+  "fixtures/golden/gpx/tbpb_v2_0.json": "6747fb533309b2b315e5f9c1a125f44c33612f6baf0d875147641ea870d663cf",
+  "fixtures/golden/gpx/tbpb_v2_2.json": "f341a4b8675fbc0464cd6a779b3d483207d5dd57b9dd1a13913605e790d2b132",
+  "fixtures/golden/gpx/etoh60_offcenter.json": "e4a915e06de1be3116c4077367970d5fb503830369021582cd0c6a15a909f09c"
+ }
+}
