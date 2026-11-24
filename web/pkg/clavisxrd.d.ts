@@ -1,6 +1,26 @@
 /* tslint:disable */
 /* eslint-disable */
 
+export function fit_cancel(handle: number): void;
+
+/**
+ * Keep a fit for a project JSON whose `histogram.data.points` holds the pattern.
+ */
+export function fit_create(project_json: string): number;
+
+export function fit_result(handle: number): any;
+
+/**
+ * Run a recipe (JSON) and return its result. `progress` is called with every cycle, scan point and
+ * stage, and may call `fit_cancel`; the call blocks until the run ends.
+ */
+export function fit_run(handle: number, recipe_json: string, progress?: Function | null): any;
+
+/**
+ * Recipes `fit_run` can take, as objects.
+ */
+export function list_recipes(): any;
+
 export function list_references(): any;
 
 export function parse_experimental(text: string): any;
@@ -23,6 +43,11 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly fit_cancel: (a: number) => [number, number];
+    readonly fit_create: (a: number, b: number) => [number, number, number];
+    readonly fit_result: (a: number) => [number, number, number];
+    readonly fit_run: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly list_recipes: () => [number, number, number];
     readonly list_references: () => [number, number, number];
     readonly parse_experimental: (a: number, b: number) => [number, number, number];
     readonly parse_md: (a: number, b: number) => [number, number, number];

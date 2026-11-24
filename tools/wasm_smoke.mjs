@@ -90,3 +90,41 @@ try {
 }
 check(missing.includes("_cell_length_b"), "malformed CIF names the missing tag");
 check(refs.length === 7 && refs.some((r) => r.id === "TBAB-P-4"), "list_references includes the semiclathrates and dry ice");
+
+const fitDir = new URL("../fixtures/golden/refine/syn_si_ch4/", import.meta.url);
+const fitText = (n) => readFileSync(fileURLToPath(new URL(n, fitDir)), "utf8");
+const project = JSON.parse(fitText("start.json"));
+project.histogram.data.points = mod.parse_experimental(fitText("data.csv"));
+const recipe = JSON.stringify(mod.list_recipes().find((r) => r.name === "hydrate_default"));
+const handle = mod.fit_create(JSON.stringify(project));
+const events = [];
+const fit = mod.fit_run(handle, recipe, (e) => events.push(e.kind));
+const golden = JSON.parse(fitText("final.json"));
+check(
+  fit.converged && Math.abs(fit.rwp - golden.Rwp) < 0.3 && ["cycle", "scan", "stage"].every((k) => events.includes(k)),
+  `fit: syn_si_ch4 Rwp ${fit.rwp.toFixed(4)} (GSAS-II ${golden.Rwp.toFixed(4)})`,
+);
+const { y_calc, y_bkg, y_obs, diff } = fit.curves;
+check(
+  [y_calc, y_bkg, y_obs, diff].every((c) => c.length === fit.nobs) && fit.ticks[0].ticks.length > 50 && fit.occupancy.cages.length === 2,
+  "fit: curves, ticks and occupancy",
+);
+check(Math.abs(mod.fit_result(handle).rwp - fit.rwp) < 1e-12, "fit: fit_result returns the finished run");
+const stopped = mod.fit_run(handle, recipe, (e) => e.kind === "stage" && mod.fit_cancel(handle));
+check(stopped.cancelled && stopped.stages.length === 1, "fit: fit_cancel stops the run");
+const fails = (f) => {
+  try {
+    f();
+  } catch (e) {
+    return String(e.message ?? e);
+  }
+  return "";
+};
+const broken = structuredClone(project);
+broken.histogram.scale = "one";
+check(fails(() => mod.fit_create(JSON.stringify(broken))).includes('"scale"'), "fit: malformed project names the field");
+delete broken.histogram.scale;
+check(fails(() => mod.fit_create(JSON.stringify(broken))).includes("`scale`"), "fit: missing field is named");
+check(fails(() => mod.fit_run(handle, "{}")).includes("`name`"), "fit: malformed recipe names the field");
+check(fails(() => mod.fit_run(handle, recipe, () => { throw new Error("stop here"); })).includes("stop here"), "fit: callback error is returned");
+check(fails(() => mod.fit_result(4242)).includes("4242"), "fit: unknown handle");

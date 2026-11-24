@@ -1,6 +1,11 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const fit_cancel: (a: number) => [number, number];
+export const fit_create: (a: number, b: number) => [number, number, number];
+export const fit_result: (a: number) => [number, number, number];
+export const fit_run: (a: number, b: number, c: number, d: number) => [number, number, number];
+export const list_recipes: () => [number, number, number];
 export const list_references: () => [number, number, number];
 export const parse_experimental: (a: number, b: number) => [number, number, number];
 export const parse_md: (a: number, b: number) => [number, number, number];

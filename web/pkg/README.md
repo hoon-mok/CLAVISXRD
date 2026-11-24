@@ -55,6 +55,36 @@ The instrument profile is a fixed synthetic one (U, V, W = 2, −2, 5; X, Y, Z =
 
 Removing the CH4 guests from sI makes the |F|² comparison fail by a factor of about 20, so the guests really are part of the check. Single FCJ peaks agree with GSAS-II's Fortran routine to about 1e-4 of peak height. The remaining difference comes from GSAS-II's single-precision quadrature.
 
+## Refinement
+
+The engine can also refine a structure against a measured pattern (Rietveld). The functions are in the Rust crate and in the WebAssembly build; the page does not use them yet.
+
+**Recipe:** `hydrate_default` is one fixed list of stages, the same for every sample: background and histogram scale, phase scales, a scan of each lattice by ±2 %, Zero, the peak widths, cells, guest occupancy, guest Uiso, host oxygen positions and Uiso, then everything together until Rwp moves by less than 0.002 percentage points twice. Guest atoms of one molecule share one occupancy and hydrogens ride on their heavy atom. The report gives the cage occupancy θ ± σ, the hydration number and the weight fractions.
+
+**Agreement with GSAS-II:** `tools/golden/make_golden_refine.py` runs GSAS-II 5.10.3 through the same stages from the same start model (`fixtures/golden/refine/`). The limits are 0.3 percentage points in Rwp, max(2σ, 0.02) in θ and 3σ in the cell, the same for every case.
+
+| case | Rwp GSAS-II (%) | Rwp CLAVISXRD (%) | θ GSAS-II | θ CLAVISXRD |
+|---|---|---|---|---|
+| syn_si_ch4 (synthetic) | 4.7338 | 4.7338 | SC 0.8061 ± 0.0178, LC 0.9331 ± 0.0108 | SC 0.8060 ± 0.0178, LC 0.9331 ± 0.0108 |
+| syn_two_phase (synthetic) | 5.3472 | 5.3455 | SC 0.8232 ± 0.0159, LC 0.9807 ± 0.0107 | SC 0.8231 ± 0.0159, LC 0.9805 ± 0.0106 |
+| ra01_ch4 | 5.1732 | 5.1725 | SC 0.8820 ± 0.0090, LC 0.9960 ± 0.0071 | SC 0.8820 ± 0.0090, LC 0.9959 ± 0.0071 |
+| ra02_thf | 6.1174 | 6.1158 | LC 1.0390 ± 0.0034 | LC 1.0391 ± 0.0034 |
+| ra05_xe_nh_sh | 5.1182 | 5.0704 | SC 0.8878 ± 0.0084, MC 0.8936 ± 0.0093, LC 1.1026 ± 0.0190 | SC 0.8889 ± 0.0083, MC 0.8931 ± 0.0092, LC 1.1074 ± 0.0191 |
+| tbpb_v1 | 3.0271 | 3.0272 | cation 0.9567 ± 0.0037 | cation 0.9567 ± 0.0037 |
+
+Three further Rietveld_Automation cases have no usable golden with this recipe. ra06_ch4_mcp diverges in GSAS-II. In ra03_r22n2_si and ra04_r22n2_sii GSAS-II stops early at unphysical values (water Uiso below −1 Å², θ up to 404), where our fit ends elsewhere (Rwp 14.30 against 16.19, and 7.57 against 5.87). Their tests are ignored with that reason. In ra05_xe_nh_sh the GSAS-II run reaches the loop limit without settling. θ above 1 is a result of the fixed recipe, not a physical occupancy.
+
+**Pseudo atoms:** `refine::pseudo` swaps CH4, H2O and CHn groups for the ACELAB pseudo atoms and fits both models. On ra01_ch4 the pseudo-atom model has θ lower by 0.050 (SC) and 0.064 (LC), and Rwp lower by 0.07 percentage points.
+
+**WebAssembly:** `fit_create(project_json)` keeps a project whose `histogram.data.points` holds the pattern (`two_theta`, `intensity` and, if known, `sigma`) and returns a handle. `fit_run(handle, recipe_json, progress)` blocks until the run ends; `progress` may call `fit_cancel(handle)`. `fit_result(handle)` and `list_recipes()` complete the set. Measured with `tools/fit_bench.mjs` (release build, Node):
+
+| case | points | `hydrate_default` |
+|---|---|---|
+| syn_si_ch4 | 3 251 | 4.6 to 6.0 s |
+| ra01_ch4 | 2 489 | 5.5 to 6.7 s |
+
+The measured patterns stay outside the repository. Tests that need one print `skipped: <path> not present` and pass; the synthetic cases always run.
+
 ## MD structures (.gro)
 
 You can also drop one frame of a GROMACS `.gro` file, for example a hydrate box from an MD run. The page computes that structure's PXRD pattern and adds it as an extra curve, so you can check by diffraction whether the simulated crystal is sI, sII or something else.
@@ -99,8 +129,9 @@ You need Rust with the `wasm32-unknown-unknown` target, wasm-pack and Node.js 20
 ```sh
 cargo test                                   # engine + golden tests
 wasm-pack build --target web --release --out-dir web/pkg
-node tools/wasm_smoke.mjs                    # prints "OK 4 references" and "OK md"
+node tools/wasm_smoke.mjs                    # prints "OK 7 references", "OK md" and PASS lines
 node tools/md_bench.mjs                      # MD timing table
+node tools/fit_bench.mjs                     # refinement timing
 cd web && npm ci && npm test && npm run build
 npx vite preview --host 127.0.0.1 --port 4317
 ```
@@ -124,7 +155,11 @@ python tools/golden/make_golden.py
 python tools/golden/make_fcj_fixture.py
 python tools/golden/gen_tables.py               # needs the local ACELAB plugin installer for pseudo atoms
 python tools/golden/make_golden_md.py
-python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 11"
+python tools/golden/make_golden_aniso.py       # anisotropic Uij (synthetic Pmma, P21/c)
+python tools/golden/make_golden_neutron.py     # constant-wavelength neutron (Ih, sI-CH4)
+python tools/golden/make_golden_refs.py        # TBAB, TBPB, dry ice
+python tools/golden/make_golden_refine.py      # refinements (real cases need the local patterns)
+python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 19"
 ```
 
 ## References

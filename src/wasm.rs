@@ -13,6 +13,8 @@ use crate::md::{MdModel, MAX_UISO};
 use crate::pattern::{
     d_min, effective_polariz, profile_sum, simulate as simulate_pattern, structure_factors, validate, Instrument, Radiation, Sample,
 };
+use crate::refine::recipe::hydrate_default;
+use crate::refine::session;
 use crate::reflections::generate;
 use crate::sf::UnitCell;
 
@@ -505,6 +507,40 @@ pub fn simulate_structure(handle: u32, request: JsValue) -> Result<JsValue, JsEr
 pub fn parse_experimental(text: &str) -> Result<JsValue, JsError> {
     let d: ExpData = expdata::parse(text).map_err(|e| JsError::new(&e))?;
     to_js(&d)
+}
+
+/// Recipes `fit_run` can take, as objects.
+#[wasm_bindgen]
+pub fn list_recipes() -> Result<JsValue, JsError> {
+    to_js(&[hydrate_default()])
+}
+
+/// Keep a fit for a project JSON whose `histogram.data.points` holds the pattern.
+#[wasm_bindgen]
+pub fn fit_create(project_json: &str) -> Result<u32, JsError> {
+    session::create(project_json).map_err(|e| JsError::new(&e))
+}
+
+/// Run a recipe (JSON) and return its result. `progress` is called with every cycle, scan point and
+/// stage, and may call `fit_cancel`; the call blocks until the run ends.
+#[wasm_bindgen]
+pub fn fit_run(handle: u32, recipe_json: &str, progress: Option<js_sys::Function>) -> Result<JsValue, JsError> {
+    let mut on_event = |e: session::Event| -> Result<(), String> {
+        let Some(f) = &progress else { return Ok(()) };
+        let event = serde_wasm_bindgen::to_value(&e).map_err(|e| e.to_string())?;
+        f.call1(&JsValue::NULL, &event).map(drop).map_err(|e| format!("progress callback: {e:?}"))
+    };
+    to_js(&session::start(handle, recipe_json, &mut on_event).map_err(|e| JsError::new(&e))?)
+}
+
+#[wasm_bindgen]
+pub fn fit_cancel(handle: u32) -> Result<(), JsError> {
+    session::cancel(handle).map_err(|e| JsError::new(&e))
+}
+
+#[wasm_bindgen]
+pub fn fit_result(handle: u32) -> Result<JsValue, JsError> {
+    to_js(&session::result(handle).map_err(|e| JsError::new(&e))?)
 }
 
 #[cfg(test)]

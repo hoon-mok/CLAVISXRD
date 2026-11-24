@@ -1,6 +1,74 @@
 /* @ts-self-types="./clavisxrd.d.ts" */
 
 /**
+ * @param {number} handle
+ */
+export function fit_cancel(handle) {
+    const ret = wasm.fit_cancel(handle);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
+ * Keep a fit for a project JSON whose `histogram.data.points` holds the pattern.
+ * @param {string} project_json
+ * @returns {number}
+ */
+export function fit_create(project_json) {
+    const ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.fit_create(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] >>> 0;
+}
+
+/**
+ * @param {number} handle
+ * @returns {any}
+ */
+export function fit_result(handle) {
+    const ret = wasm.fit_result(handle);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Run a recipe (JSON) and return its result. `progress` is called with every cycle, scan point and
+ * stage, and may call `fit_cancel`; the call blocks until the run ends.
+ * @param {number} handle
+ * @param {string} recipe_json
+ * @param {Function | null} [progress]
+ * @returns {any}
+ */
+export function fit_run(handle, recipe_json, progress) {
+    const val2 = +handle;
+    const ptr0 = passStringToWasm0(recipe_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.fit_run(val2, ptr0, len0, isLikeNone(progress) ? 0 : addToExternrefTable0(progress));
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Recipes `fit_run` can take, as objects.
+ * @returns {any}
+ */
+export function list_recipes() {
+    const ret = wasm.list_recipes();
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * @returns {any}
  */
 export function list_references() {
@@ -211,6 +279,10 @@ function __wbg_get_imports() {
         },
         __wbg_call_40b008ba32f73991: function() { return handleError(function (arg0, arg1) {
             const ret = arg0.call(arg1);
+            return ret;
+        }, arguments); },
+        __wbg_call_a410eb4b59ed5965: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = arg0.call(arg1, arg2);
             return ret;
         }, arguments); },
         __wbg_done_57e08d0be6e30c02: function(arg0) {
