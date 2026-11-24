@@ -10,6 +10,7 @@ pub mod jacobian;
 pub mod lsq;
 pub mod model;
 pub mod params;
+pub mod pseudo;
 pub mod quant;
 pub mod recipe;
 pub mod rigid;
