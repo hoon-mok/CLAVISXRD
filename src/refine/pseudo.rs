@@ -121,7 +121,7 @@ fn renumber(id: ParamId, p: usize, gone: &[usize]) -> Option<ParamId> {
 pub fn to_pseudo(project: &Project, which: Which) -> Result<Project, String> {
     check_groups(project)?;
     let h = &project.histogram;
-    let s_max = (h.limits[1] / 2.0).to_radians().sin() / h.instrument.lam;
+    let s_max = 1.0 / (2.0 * h.d_min());
     let mut out = project.clone();
     if s_max > PSEUDO_S_MAX {
         out.warnings.push(format!("pseudo atoms are valid up to sin θ/λ = {PSEUDO_S_MAX:.2} Å⁻¹; this pattern reaches {s_max:.2}"));

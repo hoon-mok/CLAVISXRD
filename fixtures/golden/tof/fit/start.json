@@ -1,0 +1,338 @@
+{
+ "schema": "clavisxrd.project/v1",
+ "name": "tof_fit",
+ "histogram": {
+  "data": {
+   "path": "fixtures/golden/tof/fit/data.csv",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    3000.750188,
+    31988.04758
+   ],
+   "local_only": false
+  },
+  "limits": [
+   3000.750188,
+   31988.04758
+  ],
+  "scale": 3200.0,
+  "instrument": {
+   "type": "PNT",
+   "azimuth": 0.0,
+   "tof": {
+    "fltPath": 10.0,
+    "2-theta": 90.0,
+    "Zero": -2.0,
+    "difC": 3502.0,
+    "difA": 0.0,
+    "difB": 0.0,
+    "alpha": 0.4,
+    "beta-0": 0.035,
+    "beta-1": 0.004,
+    "beta-q": 0.0,
+    "sig-0": 0.0,
+    "sig-1": 90.0,
+    "sig-2": 0.0,
+    "sig-q": 0.0,
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.0
+   }
+  },
+  "geometry": "Debye-Scherrer",
+  "gonio_radius": 200.0,
+  "absorption": {
+   "Absorption": 0.0
+  },
+  "background": {
+   "type": "chebyschev-1",
+   "coeffs": [
+    250.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "phases": [
+  {
+   "name": "sI-CH4",
+   "space_group": "P m -3 n",
+   "cell": [
+    11.8857,
+    11.8857,
+    11.8857,
+    90.0,
+    90.0,
+    90.0
+   ],
+   "framework": null,
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.18381,
+      0.18381,
+      0.18381
+     ],
+     "occ": 1.0,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.0219
+    },
+    {
+     "label": "H11",
+     "type": "H",
+     "xyz": [
+      0.23141,
+      0.23141,
+      0.23141
+     ],
+     "occ": 0.5,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "H12",
+     "type": "H",
+     "xyz": [
+      0.11855,
+      0.22826,
+      0.16008
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "O4",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.30902,
+      0.11698
+     ],
+     "occ": 1.0,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.0219
+    },
+    {
+     "label": "H41",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.37668,
+      0.16411
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "H42",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.30902,
+      0.03453
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "H43",
+     "type": "H",
+     "xyz": [
+      0.06526,
+      0.26456,
+      0.14071
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "O8",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.5,
+      0.25
+     ],
+     "occ": 1.0,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.0219
+    },
+    {
+     "label": "H81",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.43234,
+      0.20288
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "SMC",
+     "type": "C",
+     "xyz": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "occ": 0.9455,
+     "mult": 2,
+     "adp": "I",
+     "uiso": 0.0627
+    },
+    {
+     "label": "SMH1",
+     "type": "H",
+     "xyz": [
+      0.57905,
+      0.48989,
+      0.45135
+     ],
+     "occ": 0.0394,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0627
+    },
+    {
+     "label": "SMH2",
+     "type": "H",
+     "xyz": [
+      0.49815,
+      0.43796,
+      0.5697
+     ],
+     "occ": 0.0394,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0627
+    },
+    {
+     "label": "SMH3",
+     "type": "H",
+     "xyz": [
+      0.49588,
+      0.58645,
+      0.53519
+     ],
+     "occ": 0.0394,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0627
+    },
+    {
+     "label": "SMH4",
+     "type": "H",
+     "xyz": [
+      0.42685,
+      0.48577,
+      0.44377
+     ],
+     "occ": 0.0394,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0627
+    },
+    {
+     "label": "LMC",
+     "type": "C",
+     "xyz": [
+      1.0,
+      0.25,
+      0.5
+     ],
+     "occ": 0.7325,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.0883
+    },
+    {
+     "label": "LMH1",
+     "type": "H",
+     "xyz": [
+      1.07905,
+      0.23989,
+      0.45135
+     ],
+     "occ": 0.1221,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0883
+    },
+    {
+     "label": "LMH2",
+     "type": "H",
+     "xyz": [
+      0.99815,
+      0.18796,
+      0.5697
+     ],
+     "occ": 0.1221,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0883
+    },
+    {
+     "label": "LMH3",
+     "type": "H",
+     "xyz": [
+      0.99588,
+      0.33645,
+      0.53519
+     ],
+     "occ": 0.1221,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0883
+    },
+    {
+     "label": "LMH4",
+     "type": "H",
+     "xyz": [
+      0.92685,
+      0.23577,
+      0.44377
+     ],
+     "occ": 0.1221,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0883
+    }
+   ]
+  }
+ ],
+ "cages": [],
+ "constraints": []
+}

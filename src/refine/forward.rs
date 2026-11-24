@@ -12,6 +12,7 @@ use crate::pattern::{add_peak, structure_factors, Instrument, Placed, Radiation}
 use crate::reflections::generate;
 use crate::refine::model::{cell_to_a, Histogram, Phase, Project};
 use crate::sf::UnitCell;
+use crate::tof;
 
 /// Floor of phase and histogram scales (GSAS-II `GetIntensityCorr`).
 pub const SCALE_FLOOR: f64 = 1e-12;
@@ -26,13 +27,13 @@ pub struct RunReflection {
 }
 
 /// Per-phase reflection lists, fixed for one refinement run as in GSAS-II: every allowed hkl
-/// with d ≥ λ/(2 sin(lim₁/2)) whose start position 2 asin(min(0.995, λ/2d)) + Zero lies
-/// strictly inside the limits. Positions and intensities are recomputed at every evaluation.
+/// with d ≥ d_min whose start position (2 asin(min(0.995, λ/2d)) + Zero, or its time of flight)
+/// lies strictly inside the limits. Positions and intensities are recomputed at every evaluation.
 pub fn run_reflections(project: &Project) -> Result<Vec<Vec<RunReflection>>, String> {
     let h = &project.histogram;
     let lam = h.instrument.lam;
     let [lo, hi] = h.limits;
-    let d_min = lam / (2.0 * (hi / 2.0).to_radians().sin());
+    let d_min = h.d_min();
     project
         .phases
         .iter()
@@ -41,7 +42,10 @@ pub fn run_reflections(project: &Project) -> Result<Vec<Vec<RunReflection>>, Str
             Ok(generate(&s, d_min, f64::INFINITY)?
                 .into_iter()
                 .filter(|r| {
-                    let pos = 2.0 * (lam / (2.0 * r.d)).min(0.995).asin().to_degrees() + h.instrument.zero;
+                    let pos = match &h.instrument.tof {
+                        Some(t) => t.tof(r.d),
+                        None => 2.0 * (lam / (2.0 * r.d)).min(0.995).asin().to_degrees() + h.instrument.zero,
+                    };
                     lo < pos && pos < hi
                 })
                 .map(|r| RunReflection { hkl: r.hkl, mult: r.multiplicity as f64 })
@@ -50,7 +54,7 @@ pub fn run_reflections(project: &Project) -> Result<Vec<Vec<RunReflection>>, Str
         .collect()
 }
 
-/// Chebyshev-1 background on the fitted points `x` (degrees): Σ cₙ Tₙ(ξ), ξ = −1 + 2(x − x₀)/(x_N − x₀).
+/// Chebyshev-1 background on the fitted points `x`: Σ cₙ Tₙ(ξ), ξ = −1 + 2(x − x₀)/(x_N − x₀).
 pub fn background(coeffs: &[f64], x: &[f64]) -> Vec<f64> {
     let (x0, dt) = (x[0], x[x.len() - 1] - x[0]);
     x.iter()
@@ -61,8 +65,12 @@ pub fn background(coeffs: &[f64], x: &[f64]) -> Vec<f64> {
         .collect()
 }
 
-/// Peak position (degrees) of spacing `d`: Bragg angle, then sample displacement, then Zero.
+/// Peak position of spacing `d`: Bragg angle (degrees), then sample displacement, then Zero; or the
+/// time of flight (µs).
 pub fn peak_position(h: &Histogram, d: f64) -> f64 {
+    if let Some(t) = &h.instrument.tof {
+        return t.tof(d);
+    }
     let pos = 2.0 * (h.instrument.lam / (2.0 * d)).asin().to_degrees();
     let c = 9.0e-2 / (std::f64::consts::PI * h.gonio_radius);
     let dsp = &h.displacement;
@@ -124,7 +132,7 @@ pub fn sig_gam(h: &Histogram, ph: &Phase, pos: f64) -> (f64, f64) {
 pub fn instrument(h: &Histogram) -> Instrument {
     let i = &h.instrument;
     Instrument {
-        radiation: if i.kind == "PNC" { Radiation::Neutron } else { Radiation::XRay },
+        radiation: if i.kind == "PXC" { Radiation::XRay } else { Radiation::Neutron },
         lam1: i.lam,
         lam2: i.lam2.zip(i.i2_i1),
         polariz: i.polariz,
@@ -154,7 +162,7 @@ struct PhaseCache {
     f2: Vec<f64>,
 }
 
-/// Forward model for one refinement run: the fitted 2θ points, the run reflection lists and
+/// Forward model for one refinement run: the fitted points, the run reflection lists and
 /// the structure-factor cache.
 pub struct Forward {
     pub x: Vec<f64>,
@@ -174,10 +182,10 @@ fn structural_key(ph: &Phase) -> Vec<f64> {
 }
 
 impl Forward {
-    /// `x` is the observed 2θ grid inside the histogram limits (ascending, degrees).
+    /// `x` is the observed grid inside the histogram limits (ascending, degrees 2θ or µs).
     pub fn new(project: &Project, x: Vec<f64>) -> Result<Self, String> {
         if x.len() < 2 || !x.windows(2).all(|w| w[1] > w[0]) {
-            return Err("2θ grid must be ascending with at least two points".to_string());
+            return Err("the data grid must be ascending with at least two points".to_string());
         }
         let reflections = run_reflections(project)?;
         let cache = project.phases.iter().map(|_| None).collect();
@@ -231,7 +239,7 @@ impl Forward {
                     continue;
                 }
                 let strength = f2 * r.mult;
-                match ctx.place(&self.x, &mut y, pos, strength) {
+                match ctx.place(&self.x, &mut y, pos, d, strength) {
                     Placed::Below => continue,
                     Placed::Beyond => break,
                     Placed::Added => {}
@@ -239,13 +247,14 @@ impl Forward {
                 if shift_cols.is_empty() {
                     continue;
                 }
+                let step = if h.instrument.tof.is_some() { TOF_STEP } else { POS_STEP };
                 let bragg = 2.0 * (h.instrument.lam / (2.0 * d)).asin().to_degrees();
                 for (p, col) in shift_cols.iter_mut() {
                     let dpos = p.dpos(h, bragg);
                     if dpos != 0.0 {
-                        let w = strength * dpos / (2.0 * POS_STEP);
-                        ctx.place(&self.x, col, pos + POS_STEP, w);
-                        ctx.place(&self.x, col, pos - POS_STEP, -w);
+                        let w = strength * dpos / (2.0 * step);
+                        ctx.place(&self.x, col, pos + step, d, w);
+                        ctx.place(&self.x, col, pos - step, d, -w);
                     }
                 }
             }
@@ -255,8 +264,9 @@ impl Forward {
     }
 }
 
-/// Step (degrees) of the central difference of one reflection in its own position.
+/// Step of the central difference of one reflection in its own position, degrees and µs.
 const POS_STEP: f64 = 1e-5;
+const TOF_STEP: f64 = 1e-3;
 
 /// Parameters that only move peak positions.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -270,6 +280,9 @@ pub(crate) enum PosParam {
 impl PosParam {
     /// ∂pos/∂p at Bragg angle `bragg` (GSAS-II `GetReflPos` and its derivatives `GetReflPosDerv`).
     fn dpos(self, h: &Histogram, bragg: f64) -> f64 {
+        if h.instrument.tof.is_some() {
+            return if self == PosParam::Zero { 1.0 } else { 0.0 };
+        }
         let c = 9.0e-2 / (std::f64::consts::PI * h.gonio_radius);
         let bb = h.bragg_brentano();
         match self {
@@ -297,10 +310,18 @@ struct PeakCtx<'a> {
 }
 
 impl PeakCtx<'_> {
-    /// Add `strength` (|F|²·mult) × corrections × profile of a reflection centred at `pos`,
-    /// with its Kα2 partner.
-    fn place(&self, x: &[f64], y: &mut [f64], pos: f64, strength: f64) -> Placed {
+    /// Add `strength` (|F|²·mult) × corrections × profile of a reflection of spacing `d` centred at
+    /// `pos`, with its Kα2 partner. Time-of-flight peaks come in order of falling position, so none
+    /// of them ends the list.
+    fn place(&self, x: &[f64], y: &mut [f64], pos: f64, d: f64, strength: f64) -> Placed {
         let h = self.h;
+        if let Some(t) = &h.instrument.tof {
+            let mu_r = h.absorption.mu_r * t.wavelength(d);
+            let area = strength * self.scale * t.lorentz(d) * absorb_cylinder(mu_r, t.two_theta.abs());
+            let (size, strain) = (&self.ph.size, &self.ph.mustrain);
+            tof::add_peak(x, y, pos, &t.shape(d, (size.value, size.mix), (strain.value, strain.mix)), area);
+            return Placed::Added;
+        }
         let mut area = strength * self.scale * lorentz(pos) * absorption(h, pos);
         if let Some(p) = self.pol {
             area *= polarization(p, pos);

@@ -6,9 +6,9 @@
 //! Named refinable parameters of a [`Project`] and their get/set.
 
 use crate::refine::forward::SCALE_FLOOR;
-use crate::refine::model::{a_to_cell, cell_to_a, laue_ties, Project};
+use crate::refine::model::{a_to_cell, cell_to_a, laue_ties, InstrumentParams, Project};
 
-/// Instrument profile and position terms.
+/// Instrument profile and position terms, the last eleven of time-of-flight instruments only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Inst {
     Zero,
@@ -19,9 +19,20 @@ pub enum Inst {
     Y,
     Z,
     ShL,
+    DifC,
+    DifA,
+    DifB,
+    Alpha,
+    Beta0,
+    Beta1,
+    BetaQ,
+    Sig0,
+    Sig1,
+    Sig2,
+    SigQ,
 }
 
-const INST: [(Inst, &str); 8] = [
+const INST: [(Inst, &str); 19] = [
     (Inst::Zero, "Zero"),
     (Inst::U, "U"),
     (Inst::V, "V"),
@@ -30,7 +41,54 @@ const INST: [(Inst, &str); 8] = [
     (Inst::Y, "Y"),
     (Inst::Z, "Z"),
     (Inst::ShL, "SH/L"),
+    (Inst::DifC, "difC"),
+    (Inst::DifA, "difA"),
+    (Inst::DifB, "difB"),
+    (Inst::Alpha, "alpha"),
+    (Inst::Beta0, "beta-0"),
+    (Inst::Beta1, "beta-1"),
+    (Inst::BetaQ, "beta-q"),
+    (Inst::Sig0, "sig-0"),
+    (Inst::Sig1, "sig-1"),
+    (Inst::Sig2, "sig-2"),
+    (Inst::SigQ, "sig-q"),
 ];
+
+impl Inst {
+    pub fn from_key(key: &str) -> Option<Self> {
+        INST.iter().find(|(_, s)| *s == key).map(|(i, _)| *i)
+    }
+
+    /// The value it names, if the instrument has it.
+    fn of(self, i: &mut InstrumentParams) -> Option<&mut f64> {
+        Some(match (&mut i.tof, self) {
+            (Some(t), Inst::Zero) => &mut t.zero,
+            (Some(t), Inst::X) => &mut t.x,
+            (Some(t), Inst::Y) => &mut t.y,
+            (Some(t), Inst::Z) => &mut t.z,
+            (Some(t), Inst::DifC) => &mut t.dif_c,
+            (Some(t), Inst::DifA) => &mut t.dif_a,
+            (Some(t), Inst::DifB) => &mut t.dif_b,
+            (Some(t), Inst::Alpha) => &mut t.alpha,
+            (Some(t), Inst::Beta0) => &mut t.beta_0,
+            (Some(t), Inst::Beta1) => &mut t.beta_1,
+            (Some(t), Inst::BetaQ) => &mut t.beta_q,
+            (Some(t), Inst::Sig0) => &mut t.sig_0,
+            (Some(t), Inst::Sig1) => &mut t.sig_1,
+            (Some(t), Inst::Sig2) => &mut t.sig_2,
+            (Some(t), Inst::SigQ) => &mut t.sig_q,
+            (None, Inst::Zero) => &mut i.zero,
+            (None, Inst::U) => &mut i.u,
+            (None, Inst::V) => &mut i.v,
+            (None, Inst::W) => &mut i.w,
+            (None, Inst::X) => &mut i.x,
+            (None, Inst::Y) => &mut i.y,
+            (None, Inst::Z) => &mut i.z,
+            (None, Inst::ShL) => &mut i.shl,
+            _ => return None,
+        })
+    }
+}
 
 /// One refinable parameter. `p` is the phase index, `a` the atom index in that phase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -108,7 +166,7 @@ impl ParamId {
                     "Shift" => Ok(ParamId::Shift),
                     "DisplaceX" => Ok(ParamId::DisplaceX),
                     "DisplaceY" => Ok(ParamId::DisplaceY),
-                    k => INST.iter().find(|(_, s)| *s == k).map(|(i, _)| ParamId::Inst(*i)).ok_or_else(bad),
+                    k => Inst::from_key(k).map(ParamId::Inst).ok_or_else(bad),
                 }
             }
             [p, "0", key] => {
@@ -153,6 +211,10 @@ impl ParamId {
     }
 }
 
+fn no_inst(id: ParamId, i: &InstrumentParams) -> String {
+    format!("{}: not a parameter of a {} instrument", id.name(), i.kind)
+}
+
 impl Project {
     pub fn get(&self, id: ParamId) -> Result<f64, String> {
         let h = &self.histogram;
@@ -166,19 +228,7 @@ impl Project {
         Ok(match id {
             ParamId::HistScale => h.scale,
             ParamId::Back(n) => *h.background.coeffs.get(n).ok_or_else(|| format!("{}: no such term", id.name()))?,
-            ParamId::Inst(k) => {
-                let i = &h.instrument;
-                match k {
-                    Inst::Zero => i.zero,
-                    Inst::U => i.u,
-                    Inst::V => i.v,
-                    Inst::W => i.w,
-                    Inst::X => i.x,
-                    Inst::Y => i.y,
-                    Inst::Z => i.z,
-                    Inst::ShL => i.shl,
-                }
-            }
+            ParamId::Inst(k) => *k.of(&mut h.instrument.clone()).ok_or_else(|| no_inst(id, &h.instrument))?,
             ParamId::Shift => h.displacement.shift,
             ParamId::DisplaceX => h.displacement.displace_x,
             ParamId::DisplaceY => h.displacement.displace_y,
@@ -213,17 +263,8 @@ impl Project {
             ParamId::HistScale => h.scale = v.max(SCALE_FLOOR),
             ParamId::Back(n) => *h.background.coeffs.get_mut(n).ok_or_else(missing)? = v,
             ParamId::Inst(k) => {
-                let i = &mut h.instrument;
-                *match k {
-                    Inst::Zero => &mut i.zero,
-                    Inst::U => &mut i.u,
-                    Inst::V => &mut i.v,
-                    Inst::W => &mut i.w,
-                    Inst::X => &mut i.x,
-                    Inst::Y => &mut i.y,
-                    Inst::Z => &mut i.z,
-                    Inst::ShL => &mut i.shl,
-                } = v
+                let e = no_inst(id, &h.instrument);
+                *k.of(&mut h.instrument).ok_or(e)? = v
             }
             ParamId::Shift => h.displacement.shift = v,
             ParamId::DisplaceX => h.displacement.displace_x = v,
@@ -295,7 +336,7 @@ impl Project {
 /// the directions left unchanged by the operators that map `x` onto itself (mod 1). The first
 /// coordinate of a tied set is the free one, as GSAS-II `GetCSxinel`: (x, 2x, z) gives x with
 /// (1, 2, 0) and z with (0, 0, 1).
-fn site_basis(ops: &[crate::symmetry::SymOp], x: [f64; 3]) -> Vec<(usize, [f64; 3])> {
+pub(crate) fn site_basis(ops: &[crate::symmetry::SymOp], x: [f64; 3]) -> Vec<(usize, [f64; 3])> {
     // Rows are the images of the axes under the mean rotation, which projects onto the directions.
     let mut rows = [[0.0; 3]; 3];
     let mut n = 0.0;

@@ -113,15 +113,10 @@ pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, S
                     }
                 }
             }
-            "Zero" => v.push(ParamId::Inst(Inst::Zero)),
-            "U" => v.push(ParamId::Inst(Inst::U)),
-            "V" => v.push(ParamId::Inst(Inst::V)),
-            "W" => v.push(ParamId::Inst(Inst::W)),
-            "X" => v.push(ParamId::Inst(Inst::X)),
-            "Y" => v.push(ParamId::Inst(Inst::Y)),
-            "Z" => v.push(ParamId::Inst(Inst::Z)),
-            "SH/L" => v.push(ParamId::Inst(Inst::ShL)),
-            other => return Err(format!("unknown block {other:?}")),
+            other => match Inst::from_key(other) {
+                Some(k) => v.push(ParamId::Inst(k)),
+                None => return Err(format!("unknown block {other:?}")),
+            },
         }
     }
     Ok(v)

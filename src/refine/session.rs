@@ -11,7 +11,7 @@ use serde::Serialize;
 use crate::refine::cages::Occupancy;
 use crate::refine::forward::{background, d_from_a, peak_position, run_reflections, Forward};
 use crate::refine::lsq::{agreement, Observed};
-use crate::refine::model::{cell_to_a, Histogram, Project};
+use crate::refine::model::{cell_to_a, Histogram, LastFit, Project, RefinedValue};
 use crate::refine::quant::WeightRow;
 use crate::refine::recipe::{run, Progress, Recipe, Run, StageRow};
 
@@ -62,7 +62,7 @@ fn named(text: &str, e: &serde_json::Error) -> String {
 
 /// The points of `histogram.data.points` inside the limits. Without σ the weights are Poisson,
 /// σ = sqrt(max(I, 1)).
-fn observed(h: &Histogram) -> Result<Observed, String> {
+pub(crate) fn observed(h: &Histogram) -> Result<Observed, String> {
     let p = h.data.points.as_ref().ok_or("histogram.data.points is missing: the fit needs two_theta and intensity")?;
     let n = p.two_theta.len();
     if p.intensity.len() != n || p.sigma.as_ref().is_some_and(|s| s.len() != n) {
@@ -92,14 +92,14 @@ pub fn create(project_json: &str) -> Result<u32, String> {
     }
     let project = Project::from_json(project_json)?;
     let h = &project.histogram;
-    let lam = h.instrument.lam;
-    if !(0.1..5.0).contains(&lam) {
+    let (lam, tof) = (h.instrument.lam, h.instrument.tof.is_some());
+    if !tof && !(0.1..5.0).contains(&lam) {
         return Err(format!("histogram.instrument.lam {lam} Å is out of range"));
     }
-    if !(0.0 < h.limits[0] && h.limits[0] < h.limits[1] && h.limits[1] < 180.0) {
-        return Err("histogram.limits must satisfy 0 < low < high < 180".into());
+    if !(0.0 < h.limits[0] && h.limits[0] < h.limits[1] && (tof || h.limits[1] < 180.0)) {
+        return Err(format!("histogram.limits must satisfy 0 < low < high{}", if tof { "" } else { " < 180" }));
     }
-    let d_min = lam / (2.0 * (h.limits[1] / 2.0).to_radians().sin());
+    let d_min = h.d_min();
     for ph in &project.phases {
         let n = 4.0 / 3.0 * std::f64::consts::PI * ph.structure()?.cell.volume() / d_min.powi(3);
         if n > MAX_REFL {
@@ -216,7 +216,7 @@ pub struct PhaseTicks {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FitResult {
-    /// The refined project without its observed points.
+    /// The refined project without its observed points, with the last stage as `refine` and `last_fit`.
     pub project: Project,
     /// Values of the last stage.
     pub parameters: Vec<Parameter>,
@@ -250,6 +250,16 @@ pub fn result(handle: u32) -> Result<FitResult, String> {
         refined: true,
     });
     let tied = fit.dependent.iter().map(|d| Parameter { name: d.name.clone(), value: d.value, sigma: d.sigma, refined: false });
+    let parameters: Vec<Parameter> = refined.chain(tied).collect();
+    project.refine = run.stages.last().map(|s| s.vary.clone()).unwrap_or_default();
+    project.last_fit = Some(LastFit {
+        rwp: fit.rwp,
+        gof: Some(fit.gof),
+        chisq: Some(fit.chisq),
+        nobs: Some(fit.nobs),
+        converged: run.converged,
+        parameters: parameters.iter().map(|p| RefinedValue { name: p.name.clone(), value: p.value, sigma: p.sigma }).collect(),
+    });
     let h = &project.histogram;
     let mut ticks = Vec::new();
     for (ph, list) in project.phases.iter().zip(run_reflections(&project)?) {
@@ -261,7 +271,7 @@ pub fn result(handle: u32) -> Result<FitResult, String> {
         ticks.push(PhaseTicks { phase: ph.name.clone(), ticks: ticks_of.collect() });
     }
     Ok(FitResult {
-        parameters: refined.chain(tied).collect(),
+        parameters,
         rwp: fit.rwp,
         rp: fit.rp,
         gof: fit.gof,

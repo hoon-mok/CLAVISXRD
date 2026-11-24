@@ -95,7 +95,10 @@ impl RigidBody {
         if n < 1e-12 {
             return Err(format!("rigid body {}: zero orientation quaternion", self.name));
         }
-        self.orient = self.orient.map(|q| q / n);
+        // A unit quaternion stays as it is, so that a project read twice is the same.
+        if (n - 1.0).abs() > 1e-12 {
+            self.orient = self.orient.map(|q| q / n);
+        }
         Ok(((n - 1.0).abs() > 1e-6).then(|| format!("rigid body {}: orientation quaternion of length {n} normalised", self.name)))
     }
 

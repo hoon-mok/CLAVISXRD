@@ -1,0 +1,44 @@
+{
+ "bank": "10m TOF 90deg bank",
+ "cases": [
+  {
+   "max_ycalc": 0.05434169775073038,
+   "pattern_csv": "Ih_pnt_pattern.csv",
+   "points": 4734,
+   "reference": "Ih",
+   "refl_csv": "Ih_pnt_refl.csv",
+   "reflections": 56
+  },
+  {
+   "max_ycalc": 0.6375210074837002,
+   "pattern_csv": "sI-CH4_pnt_pattern.csv",
+   "points": 4734,
+   "reference": "sI-CH4",
+   "refl_csv": "sI-CH4_pnt_refl.csv",
+   "reflections": 273
+  }
+ ],
+ "fit": {
+  "Rwp": 4.916340148692595,
+  "max_yobs": 2909.0
+ },
+ "generator": "tools/golden/make_golden_tof.py",
+ "gsas2": {
+  "version": 5848
+ },
+ "range_ms": [
+  3.0,
+  32.0,
+  0.0005
+ ],
+ "sha256": {
+  "fixtures/golden/tof/Ih_pnt_pattern.csv": "84cd41d67e449a58ae25fd542c4ee4b4ed0dca310d0a24108d7c019936ea18f0",
+  "fixtures/golden/tof/Ih_pnt_refl.csv": "7325c2e7233cb083efc59895b28fea180ffd35ee61ac5ff2750519e14a89dd97",
+  "fixtures/golden/tof/fit/data.csv": "efe8cf32bb894ecdad2e387793799bf1cdaf1b5e9429a3168284826852979b3f",
+  "fixtures/golden/tof/fit/fit.json": "5f3241d3775f8f3c2d3b35e5c99a6a2691ad73054951f822747266ee616daa32",
+  "fixtures/golden/tof/fit/start.json": "697088c9aefe6875612610843fd1b27f484eba068c638cbfa4f73d9352c5bb99",
+  "fixtures/golden/tof/instrument_pnt.instprm": "2d1dfa29daf96d331be580e3b0c2d06a6db86624a612e07e71df5560929ac31f",
+  "fixtures/golden/tof/sI-CH4_pnt_pattern.csv": "a8fb044348ef1dd2da2cde9aefb077da8f25a0e98e78b083681734d71f839680",
+  "fixtures/golden/tof/sI-CH4_pnt_refl.csv": "fc5b53266efaabd7f6104738bc5ff7905a1f6615cc51168648629ccc8bd773c4"
+ }
+}

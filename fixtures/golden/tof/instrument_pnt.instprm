@@ -1,0 +1,21 @@
+#GSAS-II instrument parameter file; GSAS-II default '10m TOF 90deg bank'
+Type:PNT
+Bank:1
+fltPath:10.0
+2-theta:90.0
+Azimuth:0.0
+Zero:0.0
+difC:3500.
+difA:0.0
+difB:0.0
+alpha:5.0
+beta-0:0.03
+beta-1:0.004
+beta-q:0.0
+sig-0:0.0
+sig-1:80.0
+sig-2:0.0
+sig-q:0.0
+X:0.0
+Y:0.0
+Z:0.0

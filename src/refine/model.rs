@@ -12,10 +12,12 @@ use crate::cell::Cell;
 use crate::cif::{Site, Structure};
 use crate::refine::rigid::RigidBody;
 use crate::symmetry::space_group;
+use crate::tof::TofInstrument;
 
 pub const SCHEMA: &str = "clavisxrd.project/v1";
 
-/// An observed pattern; without σ the weights are Poisson.
+/// An observed pattern; without σ the weights are Poisson. `two_theta` holds degrees, or µs for a
+/// time-of-flight histogram.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Points {
     pub two_theta: Vec<f64>,
@@ -42,36 +44,93 @@ pub struct DataRef {
     pub points: Option<Points>,
 }
 
-/// Constant-wavelength instrument parameters, GSAS-II `.instprm` keys.
+/// Instrument parameters, GSAS-II `.instprm` keys. A constant-wavelength instrument has every field
+/// from `lam` to `shl`; a time-of-flight one has `tof` instead, and these are NaN.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InstrumentParams {
-    /// `PXC` (X-ray) or `PNC` (neutron).
+    /// `PXC` (X-ray), `PNC` (neutron) or `PNT` (time-of-flight neutron).
     #[serde(rename = "type")]
     pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tof: Option<TofInstrument>,
+    #[serde(default = "absent", skip_serializing_if = "f64_is_nan")]
     pub lam: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lam2: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub i2_i1: Option<f64>,
+    #[serde(default = "absent", skip_serializing_if = "f64_is_nan")]
     pub polariz: f64,
     #[serde(default)]
     pub azimuth: f64,
-    #[serde(rename = "Zero")]
+    #[serde(rename = "Zero", default = "absent", skip_serializing_if = "f64_is_nan")]
     pub zero: f64,
-    #[serde(rename = "U")]
+    #[serde(rename = "U", default = "absent", skip_serializing_if = "f64_is_nan")]
     pub u: f64,
-    #[serde(rename = "V")]
+    #[serde(rename = "V", default = "absent", skip_serializing_if = "f64_is_nan")]
     pub v: f64,
-    #[serde(rename = "W")]
+    #[serde(rename = "W", default = "absent", skip_serializing_if = "f64_is_nan")]
     pub w: f64,
-    #[serde(rename = "X")]
+    #[serde(rename = "X", default = "absent", skip_serializing_if = "f64_is_nan")]
     pub x: f64,
-    #[serde(rename = "Y")]
+    #[serde(rename = "Y", default = "absent", skip_serializing_if = "f64_is_nan")]
     pub y: f64,
-    #[serde(rename = "Z")]
+    #[serde(rename = "Z", default = "absent", skip_serializing_if = "f64_is_nan")]
     pub z: f64,
-    #[serde(rename = "SH/L")]
+    #[serde(rename = "SH/L", default = "absent", skip_serializing_if = "f64_is_nan")]
     pub shl: f64,
+}
+
+fn absent() -> f64 {
+    f64::NAN
+}
+
+fn f64_is_nan(v: &f64) -> bool {
+    v.is_nan()
+}
+
+impl InstrumentParams {
+    /// No values yet.
+    pub(crate) fn empty(kind: &str) -> Self {
+        let nan = f64::NAN;
+        InstrumentParams {
+            kind: kind.into(),
+            tof: None,
+            lam: nan,
+            lam2: None,
+            i2_i1: None,
+            polariz: nan,
+            azimuth: 0.0,
+            zero: nan,
+            u: nan,
+            v: nan,
+            w: nan,
+            x: nan,
+            y: nan,
+            z: nan,
+            shl: nan,
+        }
+    }
+
+    fn check(&self, bragg_brentano: bool) -> Result<(), String> {
+        match (self.kind.as_str(), &self.tof) {
+            ("PXC" | "PNC", None) => {
+                let fields = [
+                    ("lam", self.lam), ("polariz", self.polariz), ("Zero", self.zero), ("U", self.u), ("V", self.v),
+                    ("W", self.w), ("X", self.x), ("Y", self.y), ("Z", self.z), ("SH/L", self.shl),
+                ];
+                match fields.iter().find(|f| f.1.is_nan()) {
+                    Some((name, _)) => Err(format!("instrument: missing field `{name}`")),
+                    None => Ok(()),
+                }
+            }
+            ("PNT", Some(_)) if bragg_brentano => Err("time-of-flight data need the Debye-Scherrer geometry".into()),
+            ("PNT", Some(t)) => t.validate().map_err(|e| format!("instrument.tof: {e}")),
+            ("PNT", None) => Err("instrument: missing field `tof`".into()),
+            ("PXC" | "PNC", Some(_)) => Err(format!("instrument type {:?} does not take `tof`", self.kind)),
+            _ => Err(format!("instrument type {:?} not supported (PXC, PNC or PNT)", self.kind)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -110,7 +169,7 @@ pub struct Background {
 pub struct Histogram {
     #[serde(default)]
     pub data: DataRef,
-    /// 2θ range used in the fit, degrees.
+    /// Range used in the fit: 2θ (degrees) or time of flight (µs).
     pub limits: [f64; 2],
     pub scale: f64,
     pub instrument: InstrumentParams,
@@ -130,8 +189,31 @@ fn default_gonio() -> f64 {
 }
 
 impl Histogram {
+    /// No data and no instrument yet.
+    pub(crate) fn empty() -> Self {
+        Histogram {
+            data: DataRef::default(),
+            limits: [0.0; 2],
+            scale: 1.0,
+            instrument: InstrumentParams::empty("PXC"),
+            geometry: "Debye-Scherrer".into(),
+            gonio_radius: default_gonio(),
+            displacement: Displacement::default(),
+            absorption: Absorption::default(),
+            background: Background { kind: "chebyschev-1".into(), coeffs: Vec::new() },
+        }
+    }
+
     pub fn bragg_brentano(&self) -> bool {
         self.geometry.contains("Bragg")
+    }
+
+    /// Smallest spacing (Å) inside the limits.
+    pub fn d_min(&self) -> f64 {
+        match &self.instrument.tof {
+            Some(t) => self.limits[0] / t.dif_c,
+            None => self.instrument.lam / (2.0 * (self.limits[1] / 2.0).to_radians().sin()),
+        }
     }
 }
 
@@ -202,6 +284,29 @@ pub struct CageGroup {
     pub cages_per_cell: f64,
 }
 
+/// A value of the last refinement, by its GSAS-II name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RefinedValue {
+    pub name: String,
+    pub value: f64,
+    pub sigma: f64,
+}
+
+/// The last refinement of the project, as reported by the program that ran it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LastFit {
+    /// Percent.
+    pub rwp: f64,
+    #[serde(default)]
+    pub gof: Option<f64>,
+    #[serde(default)]
+    pub chisq: Option<f64>,
+    #[serde(default)]
+    pub nobs: Option<usize>,
+    pub converged: bool,
+    pub parameters: Vec<RefinedValue>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Project {
     pub schema: String,
@@ -212,6 +317,11 @@ pub struct Project {
     pub cages: Vec<CageGroup>,
     #[serde(default)]
     pub constraints: Vec<Constraint>,
+    /// Names of the parameters marked for refinement.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refine: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_fit: Option<LastFit>,
     /// What `from_json` changed on reading.
     #[serde(skip)]
     pub warnings: Vec<String>,
@@ -226,9 +336,7 @@ impl Project {
         if p.histogram.background.kind != "chebyschev-1" {
             return Err(format!("background {:?} not supported (only chebyschev-1)", p.histogram.background.kind));
         }
-        if p.histogram.instrument.kind != "PXC" && p.histogram.instrument.kind != "PNC" {
-            return Err(format!("instrument type {:?} not supported (PXC or PNC)", p.histogram.instrument.kind));
-        }
+        p.histogram.instrument.check(p.histogram.bragg_brentano()).map_err(|e| format!("project JSON: {e}"))?;
         for ph in &mut p.phases {
             p.warnings.extend(ph.prepare_bodies()?);
             ph.structure()?;
