@@ -9,7 +9,10 @@ import { textOf } from "../ui/vdom";
 import { parseProject } from "../project";
 import type { Settings } from "../settings";
 import { agentView } from "../views/agent";
-import { readReply } from "./providers";
+import page from "../../index.html?raw";
+import cimd from "../../public/.well-known/oauth-cimd?raw";
+import { HF_CLIENT, type SignInWindow } from "./oauth";
+import { BASE, CHECK, KEY_PROVIDERS, readReply } from "./providers";
 
 const settings: Settings = { theme: "system", lang: "en", motion: "auto", ticks: true, scene: true, lens: true, toured: true };
 const KEY = "sk-test-0123456789";
@@ -24,6 +27,7 @@ let app: App;
 let reg: ReturnType<typeof createCommands>["reg"];
 let asked: string[];
 let answer: boolean;
+let win: SignInWindow | null;
 let sent: Sent[];
 /** Replies in order; a function sees the request. */
 let replies: (unknown | ((s: Sent) => unknown))[];
@@ -36,7 +40,8 @@ beforeEach(() => {
   answer = true;
   sent = [];
   replies = [];
-  reg = createCommands(app, { reducedScreen: () => false } as Host).reg;
+  win = null;
+  reg = createCommands(app, { reducedScreen: () => false, signIn: () => win } as Host).reg;
   reg.confirm = async (c) => {
     asked.push(c.id);
     return answer;
@@ -44,11 +49,11 @@ beforeEach(() => {
   app.engine = {} as Engine;
   app.store.replace("open", parseProject(start));
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
-    const s: Sent = { url, headers: { ...(init.headers as Record<string, string>) }, body: init.body ? JSON.parse(init.body as string) : {}, init };
+    const s: Sent = { url, headers: { ...(init.headers as Record<string, string>) }, body: typeof init.body !== "string" ? {} : init.body.startsWith("{") ? JSON.parse(init.body) : Object.fromEntries(new URLSearchParams(init.body)), init };
     sent.push(s);
     if (!replies.length) throw new TypeError("no reply scripted");
     const r = replies.shift();
-    const v = typeof r === "function" ? r(s) : r;
+    const v = typeof r === "function" ? await r(s) : r;
     return v instanceof Response ? v : json(v);
   });
 });
@@ -191,12 +196,17 @@ describe("keys", () => {
   });
 });
 
-describe("OpenAI and xAI", () => {
-  for (const [id, base] of [["openai", "https://api.openai.com/v1"], ["xai", "https://api.x.ai/v1"]]) {
+describe("the chat completions providers", () => {
+  for (const id of KEY_PROVIDERS.filter((k) => k !== "anthropic")) {
+    const base = BASE[id];
     it(`${id}: needs a model, then runs the loop`, async () => {
       await ok("agent_provider", { provider: id });
-      replies.push({ data: [{ id: "m1" }, { id: "m2" }] });
+      const before = CHECK[id] ? 1 : 0;
+      if (before) replies.push({});
+      replies.push({ data: [{ id: "m1" }, { id: "models/m2" }] });
       await ok("agent_key", { key: KEY });
+      if (before) expect(sent.shift()!.url).toBe(CHECK[id]);
+      expect(sent[0].url).toBe(`${base}/models`);
       expect(reg.available("agent_send")).toBe("whyNoModel");
       await ok("agent_model", { model: "m2" });
       const call = (cid: string, name: string, args: string) => ({ choices: [{ message: { role: "assistant", content: null, tool_calls: [{ id: cid, type: "function", function: { name, arguments: args } }] } }] });
@@ -210,6 +220,154 @@ describe("OpenAI and xAI", () => {
       expect(said()[said().length - 1]).toBe("agent: Done.");
     });
   }
+});
+
+describe("providers on other hosts", () => {
+  it("are all allowed by the page, and no other host is", () => {
+    const allowed = /connect-src ([^;]*);/.exec(page)![1].split(" ").filter((x) => x.startsWith("https:")).sort();
+    const used = [...Object.values(BASE), ...Object.values(CHECK)].map((u) => new URL(u!).origin);
+    expect(allowed).toEqual([...new Set(used)].sort());
+  });
+
+  it("show the reason in each of their error forms", async () => {
+    for (const [body, text] of [[[{ error: { message: "bad key" } }], "400 bad key"], [{ detail: "Invalid API Key" }, "400 Invalid API Key"], [{ error: "nope" }, "400 nope"]] as const) {
+      replies.push(json(body, 400));
+      expect(await reg.run("agent_key", { key: KEY })).toMatchObject({ ok: false, error: { message: text } });
+    }
+  });
+
+  it("get the reasoning of a call back with its result", async () => {
+    await ok("agent_provider", { provider: "deepseek" });
+    replies.push([{ id: "m" }]);
+    await ok("agent_key", { key: KEY });
+    await ok("agent_model", { model: "m" });
+    replies.push({ choices: [{ message: { content: null, reasoning_content: "hm", tool_calls: [{ id: "1", type: "function", extra_content: { s: 1 }, function: { name: "get_project", arguments: "" } }] } }] }, { choices: [{ message: { content: "ok", reasoning_content: "x" } }] }, { choices: [{ message: { content: "again" } }] });
+    await send("a");
+    expect(sent[2].body.messages[2]).toMatchObject({ reasoning_content: "hm", tool_calls: [{ extra_content: { s: 1 } }] });
+    await send("b");
+    expect(sent[3].body.messages[4]).toEqual({ role: "assistant", content: "ok" });
+  });
+});
+
+describe("signing in with a provider", () => {
+  const REDIRECT = "https://clavisxrd.vercel.app/oauth/callback.html";
+  /** A window in which the user agrees, or not. */
+  function agree(params: Record<string, string>) {
+    const w = { url: null as URL | null, win: null as unknown as SignInWindow };
+    w.win = { redirect: REDIRECT, go: (u) => void (w.url = new URL(u)), answer: async (state) => (await Promise.resolve(), new URLSearchParams({ ...params, state })) };
+    return w;
+  }
+  const hash = async (s: string) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+  it("gets an OpenRouter key with PKCE that ends by itself", async () => {
+    await ok("agent_provider", { provider: "openrouter" });
+    const w = agree({ code: "c0de" });
+    win = w.win;
+    replies.push({ key: KEY }, {}, { data: [{ id: "a/b" }] });
+    await ok("agent_sign_in");
+    const q = Object.fromEntries(w.url!.searchParams);
+    expect(w.url!.origin + w.url!.pathname).toBe("https://openrouter.ai/auth");
+    expect(q).toMatchObject({ callback_url: REDIRECT, code_challenge_method: "S256", expiration: "1-day" });
+    expect(sent[0]).toMatchObject({ url: "https://openrouter.ai/api/v1/auth/keys", body: { code: "c0de", code_challenge_method: "S256" } });
+    expect(await hash(sent[0].body.code_verifier)).toBe(q.code_challenge);
+    expect(q.state.length).toBeGreaterThan(30);
+    expect(sent[1].headers.authorization).toBe(`Bearer ${KEY}`);
+    expect(app.agent).toMatchObject({ connected: true, signing: null });
+    expect(app.agent.isKept("openrouter")).toBe(false);
+    expect(textOf(agentView({ app, reg }))).not.toContain(KEY);
+  });
+
+  it("gets a Hugging Face token as the app of its own document", async () => {
+    const doc = JSON.parse(cimd);
+    expect(doc).toMatchObject({ client_id: HF_CLIENT, token_endpoint_auth_method: "none" });
+    expect(doc.redirect_uris).toContain(REDIRECT);
+    await ok("agent_provider", { provider: "huggingface" });
+    const w = agree({ code: "c0de" });
+    win = w.win;
+    replies.push({ access_token: KEY, token_type: "bearer" }, {}, { data: [{ id: "a/b" }] });
+    await ok("agent_sign_in");
+    expect(Object.fromEntries(w.url!.searchParams)).toMatchObject({ client_id: HF_CLIENT, redirect_uri: REDIRECT, response_type: "code", scope: "openid inference-api" });
+    expect(sent[0]).toMatchObject({ url: "https://huggingface.co/oauth/token", body: { grant_type: "authorization_code", client_id: HF_CLIENT, code: "c0de", redirect_uri: REDIRECT } });
+    expect(app.agent.connected).toBe(true);
+  });
+
+  it("says when the user declines, the window is blocked, or the code is refused", async () => {
+    await ok("agent_provider", { provider: "openrouter" });
+    expect(await reg.run("agent_sign_in")).toMatchObject({ ok: false, error: { message: expect.stringContaining("blocked") } });
+    win = agree({ error: "access_denied" }).win;
+    expect(await reg.run("agent_sign_in")).toMatchObject({ ok: false, error: { message: "the sign-in ended without a code: access_denied" } });
+    win = agree({ code: "x" }).win;
+    replies.push(json({ error: "bad" }, 403));
+    expect(await reg.run("agent_sign_in")).toMatchObject({ ok: false, error: { message: "the sign-in was refused (403)" } });
+    expect(app.agent).toMatchObject({ connected: false, signing: null });
+    await ok("agent_provider", { provider: "openai" });
+    expect(reg.available("agent_sign_in")).toBe("whyNoSignIn");
+  });
+
+  it("can be cancelled", async () => {
+    await ok("agent_provider", { provider: "openrouter" });
+    win = { redirect: REDIRECT, go: () => {}, answer: (_s, signal) => new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason))) };
+    const run = reg.run("agent_sign_in");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(app.agent.signing).toBe("openrouter");
+    await ok("agent_sign_in_cancel");
+    expect(await run).toMatchObject({ ok: false, error: { message: "the sign-in was cancelled" } });
+    expect(app.agent.signing).toBeNull();
+    expect(sent).toHaveLength(0);
+  });
+
+  it("keeps its key out of the storage, and each key by its own choice", async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    replies.push(anthropicModels);
+    await ok("agent_key", { key: "kept-key-1", keep: true });
+    await ok("agent_provider", { provider: "openrouter" });
+    win = agree({ code: "c" }).win;
+    replies.push({ key: "granted-key" }, {}, { data: [] });
+    await ok("agent_sign_in");
+    await ok("agent_provider", { provider: "mistral" });
+    replies.push({ data: [] });
+    await ok("agent_key", { key: "memory-key" });
+    await ok("agent_provider", { provider: "groq" });
+    replies.push({ data: [] });
+    await ok("agent_key", { key: "kept-key-2", keep: true });
+    expect(JSON.parse([...kept.values()].join())).toEqual({ anthropic: "kept-key-1", groq: "kept-key-2" });
+  });
+
+  it("connects nothing when it is cancelled after the key came", async () => {
+    await ok("agent_provider", { provider: "openrouter" });
+    win = agree({ code: "c" }).win;
+    let end!: (r: Response) => void;
+    replies.push({ key: KEY }, {}, () => new Promise((r) => (end = r as never)));
+    const run = reg.run("agent_sign_in");
+    await new Promise((r) => setTimeout(r, 10));
+    await ok("agent_sign_in_cancel");
+    end(json({ data: [] }));
+    expect(await run).toMatchObject({ ok: false, error: { message: "the sign-in was cancelled" } });
+    expect(app.agent.connected).toBe(false);
+  });
+
+  it("is not a tool of the agent", () => {
+    expect(reg.tools().filter((x) => /agent|sign|login/.test(x.name))).toEqual([]);
+  });
+});
+
+describe("a model server on this computer", () => {
+  it("is reached on this computer only, with or without a key", async () => {
+    await ok("agent_provider", { provider: "local" });
+    for (const url of ["https://evil.example/v1", "http://192.168.0.2:11434/v1"]) expect((await reg.run("agent_local", { url, key: "" })).ok).toBe(false);
+    expect(sent).toHaveLength(0);
+    replies.push({ data: [{ id: "qwen3" }] });
+    await ok("agent_local", { url: "http://localhost:11434/v1/", key: "" });
+    expect(sent[0]).toMatchObject({ url: "http://127.0.0.1:11434/v1/models", init: { targetAddressSpace: "loopback" } });
+    expect(sent[0].headers.authorization).toBeUndefined();
+    expect(reg.available("agent_send")).toBe("whyNoModel");
+    await ok("agent_model", { model: "qwen3" });
+    replies.push({ choices: [{ message: { content: "Hi." } }] });
+    await send("x");
+    expect(sent[1].url).toBe("http://127.0.0.1:11434/v1/chat/completions");
+    expect(said()).toEqual(["user: x", "agent: Hi."]);
+  });
 });
 
 describe("the local bridge", () => {
@@ -257,7 +415,7 @@ describe("opencode", () => {
 
   it("runs the loop over JSON replies with its own tools off", async () => {
     await ok("agent_provider", { provider: "opencode" });
-    replies.push({ healthy: true, version: "1" }, { providers: [{ id: "p", models: { "a/b": {} } }] });
+    replies.push({ healthy: true, version: "1" }, { providers: [{ id: "p", models: { "a/b": {} } }] }, json({}, 404));
     await ok("agent_opencode", { url: "http://localhost:4096/", password: "pä" });
     expect(sent[0].url).toBe("http://127.0.0.1:4096/global/health");
     expect(sent[0].headers.authorization).toBe(`Basic ${btoa(String.fromCharCode(...new TextEncoder().encode("opencode:pä")))}`);
@@ -266,13 +424,58 @@ describe("opencode", () => {
     replies.push({ id: "ses_1" }, part('Sure:\n```json\n{"text":"","calls":[{"name":"set_parameter","args":{"name":":0:Zero","value":0.04}}]}\n```'), part('{"text":"Set.","calls":[]}'));
     await send("Zero 0.04");
     expect(app.store.project.histogram.instrument.Zero).toBe(0.04);
-    expect(sent[3].url).toBe("http://127.0.0.1:4096/session/ses_1/message");
-    expect(sent[3].body).toMatchObject({ tools: { "*": false }, model: { providerID: "p", modelID: "a/b" } });
-    expect(sent[4].body.parts[0].text).toContain("set_parameter");
+    expect(sent[4].url).toBe("http://127.0.0.1:4096/session/ses_1/message");
+    expect(sent[4].body).toMatchObject({ tools: { "*": false }, model: { providerID: "p", modelID: "a/b" } });
+    expect(sent[5].body.parts[0].text).toContain("set_parameter");
     expect(said()[said().length - 1]).toBe("agent: Set.");
     replies.push({ info: { error: { name: "ProviderAuthError", data: { message: "no key" } } }, parts: [] });
     await send("x");
     expect(said()[said().length - 1]).toBe("error: no key");
+  });
+
+  const auth = {
+    openai: [{ type: "oauth", label: "ChatGPT (browser)" }, { type: "api", label: "key" }],
+    "github-copilot": [{ type: "oauth", label: "Copilot", prompts: [{ type: "select", key: "deploymentType", message: "Type", options: [{ label: "GitHub.com", value: "github.com" }] }, { type: "text", key: "enterpriseUrl", message: "URL", when: { key: "deploymentType", op: "eq", value: "enterprise" } }] }],
+  };
+  async function connected() {
+    await ok("agent_provider", { provider: "opencode" });
+    replies.push({ healthy: true }, { providers: [] }, auth);
+    await ok("agent_opencode", { url: "http://127.0.0.1:4096", password: "p" });
+  }
+
+  it("opens its sign-ins, waits, and lists the new models", async () => {
+    await connected();
+    expect(app.agent.opencode!.logins.map((m) => [m.provider, m.method])).toEqual([["openai", 0], ["github-copilot", 0]]);
+    await ok("agent_login_choice", { login: "github-copilot:0" });
+    expect(textOf(agentView({ app, reg }))).toContain("GitHub.com");
+    let end!: (r: Response) => void;
+    replies.push({ url: "https://github.com/login/device", instructions: "Enter ABCD", method: "auto" }, () => new Promise((r) => (end = r as never)), true, { healthy: true }, { providers: [{ id: "github-copilot", models: { m: {} } }] });
+    const run = reg.run("agent_login", { inputs: [{ key: "deploymentType", value: "github.com" }, { key: "enterpriseUrl", value: "evil.example" }] });
+    await new Promise((r) => setTimeout(r, 5));
+    expect(sent[3]).toMatchObject({ url: "http://127.0.0.1:4096/provider/github-copilot/oauth/authorize", body: { method: 0, inputs: { deploymentType: "github.com" } } });
+    expect(sent[3].body.inputs).not.toHaveProperty("enterpriseUrl");
+    expect(textOf(agentView({ app, reg }))).toContain("Enter ABCD");
+    end(json(true));
+    expect(await run).toMatchObject({ ok: true });
+    expect(sent.slice(4).map((s) => s.url.slice(21))).toEqual(["/provider/github-copilot/oauth/callback", "/instance/dispose", "/global/health", "/config/providers"]);
+    expect(app.agent.models.opencode).toEqual(["github-copilot/m"]);
+    expect(app.agent.login.at).toBeNull();
+  });
+
+  it("takes a code, and refuses a sign-in page that is not https", async () => {
+    await connected();
+    await ok("agent_login_choice", { login: "openai:0" });
+    replies.push({ url: "https://auth.example/x", instructions: "", method: "code" });
+    await ok("agent_login", { inputs: [] });
+    expect(app.agent.login.at).toMatchObject({ code: true });
+    replies.push(true, true, { healthy: true }, { providers: [] });
+    await ok("agent_login_code", { code: " abc " });
+    expect(sent[4].body).toEqual({ method: 0, code: "abc" });
+    for (const url of ["javascript:alert(1)", "http://evil.example/"]) {
+      replies.push({ url, instructions: "", method: "auto" });
+      expect((await reg.run("agent_login", { inputs: [] })).ok, url).toBe(false);
+      expect(app.agent.login.at).toBeNull();
+    }
   });
 
   it("reads replies with words around the object, and plain words as an answer", () => {

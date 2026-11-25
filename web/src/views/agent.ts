@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // The agent panel: how it is connected, the conversation, and the message field.
-import { DEFAULT_OPENCODE, DEFAULT_PORT, isKeyProvider } from "../agent/agent";
+import { DEFAULT_LOCAL, DEFAULT_OPENCODE, DEFAULT_PORT, isKeyProvider, takesSignIn } from "../agent/agent";
 import { PROVIDERS, type ProviderId } from "../agent/providers";
 import { t, type Key } from "../i18n";
 import { h, type VNode } from "../ui/vdom";
 import { block, btn, field, select, type Ctx } from "./common";
 
-const NAMES: Record<ProviderId, Key> = { anthropic: "agAnthropic", openai: "agOpenai", xai: "agXai", bridge: "agBridge", opencode: "agOpencode" };
+const NAMES: Record<ProviderId, Key> = { anthropic: "agAnthropic", openai: "agOpenai", google: "agGoogle", xai: "agXai", openrouter: "agOpenrouter", huggingface: "agHuggingface", mistral: "agMistral", deepseek: "agDeepseek", groq: "agGroq", together: "agTogether", fireworks: "agFireworks", moonshot: "agMoonshot", local: "agLocal", bridge: "agBridge", opencode: "agOpencode" };
 
 const secret = (name: string) => h("input", { class: "ui-input", type: "password", name, autocomplete: "off", spellcheck: "false", required: name === "key" });
 const submit = (label: string, disabled = false) => h("button", { class: "ui-btn ui-btn--sm ui-btn--primary", type: "submit", disabled }, label);
@@ -18,13 +18,41 @@ function form(id: string, args: (v: never) => Record<string, unknown>, ...kids: 
 function connect(c: Ctx): VNode {
   const a = c.app.agent;
   const id = a.provider;
-  if (isKeyProvider(id))
-    return form(
+  if (isKeyProvider(id)) {
+    const key = form(
       "agent_key",
       (v: { key: string; keep?: string }) => ({ key: v.key, keep: v.keep === "on" }),
       field(t("agKey"), secret("key"), t("agKeyHint")),
       h("label", { class: "ui-check" }, h("input", { type: "checkbox", name: "keep" }), h("span", null, t("agKeep"))),
       submit(t("agConnect")),
+    );
+    if (!takesSignIn(id)) return key;
+    return h(
+      "div",
+      { class: "xrd-form", key: id },
+      h(
+        "div",
+        { class: "xrd-row" },
+        a.signing === id ? btn(c, "agent_sign_in_cancel") : btn(c, "agent_sign_in", {}, t("agSignIn"), "ui-btn--primary"),
+      ),
+      h("p", { class: "ui-meta", role: "status" }, t(a.signing === id ? "agSigning" : id === "openrouter" ? "agSignOpenrouter" : "agSignHuggingface")),
+      h("p", { class: "ui-field__label" }, t("agOrKey")),
+      key,
+    );
+  }
+  if (id === "local")
+    return h(
+      "div",
+      { class: "xrd-form", key: "local" },
+      h("p", null, t("agLocalHow")),
+      h("pre", { class: "xrd-code" }, `OLLAMA_ORIGINS=${typeof location === "undefined" ? "" : location.origin} ollama serve`),
+      form(
+        "agent_local",
+        (v: { url: string; key: string }) => ({ url: v.url || DEFAULT_LOCAL, key: v.key }),
+        field(t("agAddress"), h("input", { class: "ui-input", name: "url", placeholder: DEFAULT_LOCAL, spellcheck: "false" }), t("agLocalHint")),
+        field(t("agLocalKey"), h("input", { class: "ui-input", type: "password", name: "key", autocomplete: "off", spellcheck: "false" })),
+        submit(t("agConnect")),
+      ),
     );
   if (id === "bridge")
     return h(
@@ -60,11 +88,51 @@ function connect(c: Ctx): VNode {
   );
 }
 
+/** Sign-ins that opencode offers: ChatGPT, GitHub Copilot and others. It opens them and keeps what they grant. */
+function logins(c: Ctx): VNode | null {
+  const a = c.app.agent;
+  const list = a.opencode?.logins ?? [];
+  if (a.provider !== "opencode" || !list.length) return null;
+  const m = a.login.method;
+  const at = a.login.at;
+  return h(
+    "details",
+    { key: "logins" },
+    h("summary", null, t("agLogins")),
+    h(
+      "div",
+      { class: "xrd-form" },
+      h("p", { class: "ui-meta" }, t("agLoginsHow")),
+      field(t("agLogin"), select(m ? `${m.provider}:${m.method}` : "", [["", t("agLoginChoose")], ...list.map((x): [string, string] => [`${x.provider}:${x.method}`, `${x.provider}: ${x.label}`])], { id: "agent_login_choice", args: (v: string) => ({ login: v }) })),
+      m && !at
+        ? form(
+            "agent_login",
+            (v: Record<string, string>) => ({ inputs: Object.entries(v).map(([key, value]) => ({ key, value })) }),
+            ...m.prompts.map((p) => field(p.message, p.options ? h("select", { class: "ui-select", name: p.key }, p.options.map((o) => h("option", { value: o.value }, o.label))) : h("input", { class: "ui-input", name: p.key, placeholder: p.placeholder ?? "", spellcheck: "false" }))),
+            submit(t("agSignIn")),
+          )
+        : null,
+      at &&
+        h(
+          "div",
+          { class: "xrd-form", key: "at" },
+          at.instructions && h("p", null, at.instructions),
+          h("a", { class: "ui-btn ui-btn--sm ui-btn--primary", href: at.url, target: "_blank", rel: "noopener noreferrer" }, t("agLoginOpen")),
+          at.code
+            ? form("agent_login_code", (v: { code: string }) => ({ code: v.code }), field(t("agLoginCode"), secret("code")), submit(t("agConnect")))
+            : h("p", { class: "ui-meta", role: "status" }, t("agSigning")),
+          h("div", { class: "xrd-row" }, btn(c, "agent_sign_in_cancel", {}, undefined, "ui-btn--quiet")),
+        ),
+    ),
+  );
+}
+
 function status(c: Ctx): string {
   const a = c.app.agent;
   if (a.provider === "bridge") return a.bridge?.claude ? t("agBridgeOk", { version: a.bridge.claude }) : t("agBridgeNoClaude");
   if (a.provider === "opencode") return t("agOpencodeOk", { url: a.opencode?.url ?? "" });
-  return t(a.keep ? "agKeyKept" : "agKeyMemory");
+  if (a.provider === "local") return t("agLocalOk", { url: a.local?.url ?? "" });
+  return t(a.isKept(a.provider) ? "agKeyKept" : "agKeyMemory");
 }
 
 function model(c: Ctx): VNode | null {
@@ -86,7 +154,7 @@ export function agentView(c: Ctx): VNode {
     { class: "xrd-agent" },
     field(t("agProvider"), select(a.provider, PROVIDERS.map((p) => [p, t(NAMES[p])]), { id: "agent_provider", args: (v: string) => ({ provider: v }) }, { disabled: !!a.running })),
     a.connected
-      ? h("div", { class: "xrd-form", key: "on" }, h("p", { class: "xrd-agent__status" }, status(c)), model(c), h("div", { class: "xrd-row" }, btn(c, "agent_reset", {}, undefined, "ui-btn--quiet"), btn(c, "agent_disconnect", {}, undefined, "ui-btn--quiet")))
+      ? h("div", { class: "xrd-form", key: "on" }, h("p", { class: "xrd-agent__status" }, status(c)), model(c), logins(c), h("div", { class: "xrd-row" }, btn(c, "agent_reset", {}, undefined, "ui-btn--quiet"), btn(c, "agent_disconnect", {}, undefined, "ui-btn--quiet")))
       : h("div", { key: "off" }, connect(c)),
     a.connected &&
       block(

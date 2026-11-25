@@ -3,10 +3,10 @@
 // through `Io.call` to the commands of the page.
 import type { Tool } from "../commands/registry";
 
-export const PROVIDERS = ["anthropic", "openai", "xai", "bridge", "opencode"] as const;
+export const KEY_PROVIDERS = ["anthropic", "openai", "google", "xai", "openrouter", "huggingface", "mistral", "deepseek", "groq", "together", "fireworks", "moonshot"] as const;
+export type KeyProvider = (typeof KEY_PROVIDERS)[number];
+export const PROVIDERS = [...KEY_PROVIDERS, "bridge", "opencode", "local"] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
-export type KeyProvider = "anthropic" | "openai" | "xai";
-export const KEY_PROVIDERS: KeyProvider[] = ["anthropic", "openai", "xai"];
 
 export interface ToolCall {
   name: string;
@@ -37,8 +37,9 @@ type Json = Record<string, unknown>;
 
 /** The reason an API gives, without the rest of its reply. */
 function reason(body: unknown, status: number): string {
-  const e = (body as { error?: unknown } | null)?.error;
-  const text = typeof e === "string" ? e : ((e as { message?: unknown } | undefined)?.message ?? (body as { message?: unknown } | null)?.message);
+  const b = (Array.isArray(body) ? body[0] : body) as { error?: unknown; message?: unknown; detail?: unknown } | null;
+  const e = b?.error;
+  const text = typeof e === "string" ? e : ((e as { message?: unknown } | undefined)?.message ?? b?.message ?? b?.detail);
   return `${status}${typeof text === "string" ? ` ${text.slice(0, 400)}` : ""}`;
 }
 
@@ -71,13 +72,37 @@ async function loop<C extends ToolCall>(io: Io, ask: () => Promise<{ text: strin
 /* ---------- Own API key ---------- */
 
 const anthropicHeaders = (key: string) => ({ "x-api-key": key, "anthropic-version": "2026-10-21", "anthropic-dangerous-direct-browser-access": "true" });
-const BASE: Record<KeyProvider, string> = { anthropic: "https://api.anthropic.com/v1", openai: "https://api.openai.com/v1", xai: "https://api.x.ai/v1" };
+/** Where each API is; all but Anthropic's speak the chat completions format and answer pages of any origin. */
+export const BASE: Record<KeyProvider, string> = {
+  anthropic: "https://api.anthropic.com/v1",
+  openai: "https://api.openai.com/v1",
+  google: "https://generativelanguage.googleapis.com/v1beta/openai",
+  xai: "https://api.x.ai/v1",
+  openrouter: "https://openrouter.ai/api/v1",
+  huggingface: "https://router.huggingface.co/v1",
+  mistral: "https://api.mistral.ai/v1",
+  deepseek: "https://api.deepseek.com",
+  groq: "https://api.groq.com/openai/v1",
+  together: "https://api.together.xyz/v1",
+  fireworks: "https://api.fireworks.ai/inference/v1",
+  moonshot: "https://api.moonshot.ai/v1",
+};
+/** These list their models to anyone, so the key is checked elsewhere. */
+export const CHECK: Partial<Record<KeyProvider, string>> = { openrouter: "https://openrouter.ai/api/v1/key", huggingface: "https://huggingface.co/api/whoami-v2" };
+
+/** A list of models, as `{data: [...]}` or a bare list. */
+function modelIds(body: unknown): string[] {
+  const list = (Array.isArray(body) ? body : (body as { data?: unknown } | null)?.data) as { id?: unknown }[] | undefined;
+  return (Array.isArray(list) ? list : []).flatMap((m) => (typeof m?.id === "string" ? [m.id.replace(/^models\//, "")] : []));
+}
+
+const bearer = (key: string): Record<string, string> => (key ? { authorization: `Bearer ${key}` } : {});
 
 /** Ids of the models that a key can use. */
 export async function listModels(id: KeyProvider, key: string): Promise<string[]> {
   const headers: Record<string, string> = id === "anthropic" ? anthropicHeaders(key) : { authorization: `Bearer ${key}` };
-  const body = (await getJson(`${BASE[id]}/models${id === "anthropic" ? "?limit=100" : ""}`, { headers })) as { data?: { id?: unknown }[] };
-  return (body.data ?? []).flatMap((m) => (typeof m.id === "string" ? [m.id] : []));
+  if (CHECK[id]) await getJson(CHECK[id], { headers });
+  return modelIds(await getJson(`${BASE[id]}/models${id === "anthropic" ? "?limit=100" : ""}`, { headers }));
 }
 
 interface Block {
@@ -114,8 +139,8 @@ export function anthropic(key: string, model: () => string): Provider {
   };
 }
 
-/** OpenAI and xAI: the chat completions format. */
-export function chatCompletions(id: "openai" | "xai", key: string, model: () => string): Provider {
+/** The chat completions format of OpenAI, which most APIs and local servers speak. */
+export function chatCompletions(base: string, key: string, model: () => string, send: (url: string, init: RequestInit) => Promise<never> = getJson): Provider {
   let messages: Json[] = [];
   return {
     reset: async () => void (messages = []),
@@ -126,12 +151,14 @@ export function chatCompletions(id: "openai" | "xai", key: string, model: () => 
         io,
         async () => {
           const body = { model: model(), messages: [{ role: "system", content: io.system }, ...draft], tools };
-          const r = (await getJson(`${BASE[id]}/chat/completions`, post(body, { authorization: `Bearer ${key}` }, io.signal))) as {
+          const r = (await send(`${base}/chat/completions`, post(body, bearer(key), io.signal))) as {
             choices?: { message?: Json & { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[];
           };
           const m = r.choices?.[0]?.message;
           if (!m) throw new Error("the reply has no message");
-          draft.push({ role: "assistant", content: m.content ?? null, ...(m.tool_calls?.length ? { tool_calls: m.tool_calls } : {}) });
+          // Models that reason want their reasoning back with the results of the calls.
+          const { reasoning_content, reasoning_details } = m;
+          draft.push({ role: "assistant", content: m.content ?? null, ...(m.tool_calls?.length ? { tool_calls: m.tool_calls, ...(reasoning_content ? { reasoning_content } : {}), ...(reasoning_details ? { reasoning_details } : {}) } : {}) });
           return { text: m.content ?? "", calls: (m.tool_calls ?? []).map((c) => ({ id: c.id, name: c.function.name, args: parse(c.function.arguments || "{}") })) };
         },
         (results) => draft.push(...results.map(({ call, result }) => ({ role: "tool", tool_call_id: call.id, content: result.text }))),
@@ -170,6 +197,10 @@ async function localJson(url: string, init: RequestInit): Promise<never> {
   if (!res.ok) throw new Error(reason(body, res.status));
   return body as never;
 }
+
+/** A model server on this computer, such as Ollama or LM Studio. */
+export const localServer = (url: string, key: string, model: () => string): Provider => chatCompletions(url, key, model, localJson);
+export const localModels = async (url: string, key: string): Promise<string[]> => modelIds(await localJson(`${url}/models`, { headers: bearer(key) }));
 
 export async function pairBridge(port: number, code: string): Promise<{ token: string; claude: string | null }> {
   const r = (await localJson(`http://127.0.0.1:${port}/pair`, post({ code }, {}))) as { token?: unknown; claude?: unknown };
@@ -227,6 +258,42 @@ export async function opencodeModels(url: string, password: string): Promise<str
   if (health.healthy !== true) throw new Error("the opencode server is not healthy");
   const r = (await localJson(`${url}/config/providers`, { headers })) as { providers?: { id: string; models?: Record<string, unknown> }[] };
   return (r.providers ?? []).flatMap((p) => Object.keys(p.models ?? {}).map((m) => `${p.id}/${m}`));
+}
+
+export interface LoginPrompt {
+  key: string;
+  message: string;
+  placeholder?: string;
+  options?: { label: string; value: string }[];
+  when?: { key: string; op: "eq" | "neq"; value: string };
+}
+/** A sign-in that opencode offers. */
+export interface LoginMethod {
+  provider: string;
+  method: number;
+  label: string;
+  prompts: LoginPrompt[];
+}
+
+export async function opencodeLogins(url: string, password: string): Promise<LoginMethod[]> {
+  const r = (await localJson(`${url}/provider/auth`, { headers: opencodeHeaders(password) })) as Record<string, { type?: string; label?: string; prompts?: LoginPrompt[] }[]>;
+  return Object.entries(r ?? {}).flatMap(([provider, list]) => list.flatMap((m, method) => (m.type === "oauth" ? [{ provider, method, label: m.label ?? provider, prompts: m.prompts ?? [] }] : [])));
+}
+
+/** Starts a sign-in; the user finishes it on the page at `url`, and opencode keeps what it grants. */
+export async function opencodeLogin(base: string, password: string, m: LoginMethod, inputs: Record<string, string>, signal: AbortSignal): Promise<{ url: string; instructions: string; code: boolean }> {
+  const body = { method: m.method, ...(Object.keys(inputs).length ? { inputs } : {}) };
+  const r = (await localJson(`${base}/provider/${encodeURIComponent(m.provider)}/oauth/authorize`, post(body, opencodeHeaders(password), signal))) as { url?: unknown; method?: unknown; instructions?: unknown } | null;
+  const url = new URL(String(r?.url));
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname))) throw new Error("opencode gave an address that is not https");
+  return { url: url.href, instructions: typeof r?.instructions === "string" ? r.instructions.slice(0, 400) : "", code: r?.method === "code" };
+}
+
+/** Waits for the sign-in, or ends it with a code, and lets opencode read its sign-ins again. */
+export async function opencodeLoginEnd(base: string, password: string, m: LoginMethod, code: string | null, signal: AbortSignal) {
+  const headers = opencodeHeaders(password);
+  if ((await localJson(`${base}/provider/${encodeURIComponent(m.provider)}/oauth/callback`, post({ method: m.method, ...(code ? { code } : {}) }, headers, signal))) !== (true as never)) throw new Error("the sign-in did not finish");
+  await localJson(`${base}/instance/dispose`, post({}, headers, signal));
 }
 
 /** The object in a reply that may have words or a code fence around it. */

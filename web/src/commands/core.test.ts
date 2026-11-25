@@ -83,6 +83,7 @@ beforeEach(() => {
     figure: async (format) => ({ blob: new Blob(["x"]), name: `plot.${format}` }),
     hasPlot: () => true,
     reducedScreen: () => small,
+    signIn: () => null,
   };
   cmds = createCommands(app, host);
   cmds.reg.confirm = async (c) => {

@@ -19,6 +19,7 @@ import { points } from "./project";
 import { fetchSample, SAMPLES } from "./samples";
 import { startScene } from "./scene";
 import { defaults as defaultSettings, load as loadSettings, motionReduced, onSystemMotion, save as saveSettings } from "./settings";
+import { openSignIn } from "./signin";
 import { startTour, type Step } from "./tour";
 import { moveWithKeys, splitter } from "./ui/keys";
 import { delegate, h, render, type VNode } from "./ui/vdom";
@@ -69,6 +70,7 @@ const host: Host = {
   },
   hasPlot: () => !plot.empty,
   reducedScreen: () => phone.matches,
+  signIn: openSignIn,
 };
 
 const { reg, pattern, requestMd, scenePeaks } = createCommands(app, host);

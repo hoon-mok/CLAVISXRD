@@ -1,0 +1,7 @@
+{
+  "client_id": "https://clavisxrd.vercel.app/.well-known/oauth-cimd",
+  "client_name": "CLAVISXRD",
+  "client_uri": "https://clavisxrd.vercel.app",
+  "redirect_uris": ["https://clavisxrd.vercel.app/oauth/callback.html", "http://127.0.0.1/oauth/callback.html"],
+  "token_endpoint_auth_method": "none"
+}
