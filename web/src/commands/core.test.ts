@@ -1,0 +1,491 @@
+// SPDX-License-Identifier: Apache-2.0
+// The commands on the built WASM, with a page that records what it is asked for.
+// @ts-expect-error the page code has no Node types
+import { readFileSync } from "node:fs";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import init, * as wasm from "../../pkg/clavisxrd.js";
+import start from "../../../fixtures/golden/refine/syn_si_ch4/start.json?raw";
+import tofStart from "../../../fixtures/golden/tof/fit/start.json?raw";
+import tofData from "../../../fixtures/golden/tof/fit/data.csv?raw";
+import data from "../../../fixtures/golden/refine/syn_si_ch4/data.csv?raw";
+import cif from "../../../fixtures/structures/sI-CH4.cif?raw";
+import cu1 from "../../../fixtures/golden/instrument_cu1.instprm?raw";
+import pnt from "../../../fixtures/golden/tof/instrument_pnt.instprm?raw";
+import { App } from "../app";
+import type { Engine, FitEvent, FitResult, SimResult } from "../engine";
+import { serve, type FitReply } from "../fit-worker";
+import { en, ko } from "../i18n";
+import { engineNames, flaggedRecipe, parameters, setParameter, type Recipe } from "../params";
+import { parseProject, type Project } from "../project";
+import type { Settings } from "../settings";
+import { createCommands, paletteEntries, referenceOverlays, type Host } from "./core";
+
+const engine = (): Engine => ({
+  version: wasm.version(),
+  references: () => wasm.list_references(),
+  referenceCif: async (id) => (id === "sI-CH4" ? cif : Promise.reject(new Error(`no structure for ${id}`))),
+  simulateReference: (id, req) => wasm.simulate(id, req) as SimResult,
+  parseStructure: (c, block) => wasm.parse_structure(c, block),
+  simulateStructure: (handle, req) => wasm.simulate_structure(handle, req) as SimResult,
+  parseExperimental: (text) => wasm.parse_experimental(text),
+  recipes: () => wasm.list_recipes() as Recipe[],
+  parseImage: (d) => wasm.parse_image(d),
+  parseImctrl: (text) => wasm.parse_imctrl(text),
+  integrateImage: (tif, mask, controls) => wasm.integrate_image(tif, mask, controls),
+  parseGpx: (d, h) => wasm.parse_gpx(d, h),
+  normalize: (json) => JSON.parse(wasm.project_to_json(wasm.project_from_json(json))) as Project,
+  toPseudo: (json, which) => JSON.parse(wasm.to_pseudo(json, which)) as Project,
+  exportCif: wasm.export_cif,
+  exportCsv: wasm.export_csv,
+  exportBundle: wasm.export_bundle,
+  loadMd: async () => ({ frames: 1, atoms: 1, elements: {}, cell: [], dropped_virtual: 0 }),
+  simulateMd: async () => ({ two_theta: [], y: [], ticks: [] }),
+  fit: (project, recipe, on) => ({
+    cancel() {},
+    done: new Promise<FitResult>((resolve, reject) => {
+      void serve((r: FitReply) => {
+        if ("event" in r) on(r.event);
+        else if (r.ok) resolve(r.value);
+        else reject(new Error(r.error));
+      })({ kind: "fit", id: 1, project, recipe });
+    }),
+  }),
+  trajectory: () => ({ cancel() {}, done: Promise.reject(new Error("not here")) }),
+});
+
+const bytes = (path: string): Uint8Array => readFileSync(new URL(`../../../fixtures/${path}`, import.meta.url));
+const settings: Settings = { theme: "system", lang: "en", motion: "auto", ticks: true, scene: true, lens: true, toured: true };
+
+let app: App;
+let cmds: ReturnType<typeof createCommands>;
+let asked: string[];
+let saved: string[];
+let answer: boolean;
+let small: boolean;
+
+beforeAll(async () => {
+  await init({ module_or_path: bytes("../web/pkg/clavisxrd_bg.wasm") });
+});
+
+beforeEach(() => {
+  app = new App({ ...settings });
+  asked = [];
+  saved = [];
+  answer = true;
+  small = false;
+  const host: Host = {
+    pick: async () => null,
+    download: (_b, name) => saved.push(name),
+    sample: async (name) => new File([readFileSync(new URL(`../../public/samples/${name}`, import.meta.url))], name),
+    applySettings: (p) => void (app.settings = { ...app.settings, ...p }),
+    resetSettings: () => void (app.settings = { ...settings }),
+    startTour: () => {},
+    figure: async (format) => ({ blob: new Blob(["x"]), name: `plot.${format}` }),
+    hasPlot: () => true,
+    reducedScreen: () => small,
+  };
+  cmds = createCommands(app, host);
+  cmds.reg.confirm = async (c) => {
+    asked.push(c.id);
+    return answer;
+  };
+  app.engine = engine();
+  app.refs = referenceOverlays(app.engine);
+});
+
+const file = (name: string, body: BlobPart) => app.shelf.set(name, new File([body], name));
+async function ok(id: string, args = {}, source: "ui" | "agent" = "ui") {
+  const r = await cmds.reg.run(id, args, source);
+  if (!r.ok) throw new Error(`${id}: ${r.error.code} ${r.error.message}`);
+  return r.value as Record<string, never>;
+}
+async function openSynthetic() {
+  const p = JSON.parse(start);
+  p.histogram.data.points = wasm.parse_experimental(data);
+  file("syn.json", JSON.stringify(p));
+  await ok("open_project", { file: "syn.json" });
+}
+
+describe("every command", () => {
+  it("has a title in both languages, a description and an object schema", () => {
+    expect(cmds.reg.list().length).toBeGreaterThan(50);
+    for (const c of cmds.reg.list()) {
+      expect(en[c.title], c.id).toBeTruthy();
+      expect(ko[c.title], c.id).toBeTruthy();
+      expect(c.description.length, c.id).toBeGreaterThan(10);
+      expect(c.args, c.id).toMatchObject({ type: "object", additionalProperties: false });
+    }
+  });
+
+  it("refuses an unknown argument and a missing one with a structured error", async () => {
+    for (const c of cmds.reg.list()) {
+      const r = await cmds.reg.run(c.id, { no_such_argument: 1 });
+      expect(r, c.id).toMatchObject({ ok: false, error: { code: "invalid_args" } });
+      expect(!r.ok && r.error.details?.some((d) => d.path === "no_such_argument"), c.id).toBe(true);
+      for (const name of c.args.required ?? []) {
+        const miss = await cmds.reg.run(c.id, {});
+        expect(!miss.ok && miss.error.details?.some((d) => d.path === name), `${c.id} ${name}`).toBe(true);
+      }
+    }
+  });
+
+  it("refuses a value of the wrong kind", async () => {
+    expect(await cmds.reg.run("set_parameter", { name: ":0:Zero", value: "0.1" })).toMatchObject({ ok: false, error: { code: "invalid_args", details: [{ path: "value", message: "must be a finite number" }] } });
+    expect(await cmds.reg.run("set_histogram", { limits: [1] })).toMatchObject({ ok: false, error: { code: "invalid_args", details: [{ path: "limits" }] } });
+    expect(await cmds.reg.run("set_axis", { axis: "x" })).toMatchObject({ ok: false, error: { code: "invalid_args" } });
+    expect(await cmds.reg.run("nothing")).toMatchObject({ ok: false, error: { code: "unknown_command" } });
+  });
+
+  it("asks before it runs when it is destructive, for agents too, and only then", async () => {
+    const destructive = cmds.reg.list().filter((c) => c.destructive).map((c) => c.id);
+    expect(destructive).toEqual(["reset_settings", "clear"]);
+    await openSynthetic();
+    answer = false;
+    expect(await cmds.reg.run("clear", {}, "agent")).toMatchObject({ ok: false, error: { code: "declined" } });
+    expect(app.store.project.phases).toHaveLength(1);
+    answer = true;
+    await ok("clear", {}, "agent");
+    expect(app.store.project.phases).toHaveLength(0);
+    expect(asked).toEqual(["clear", "clear"]);
+    asked = [];
+    await ok("set_axis", { axis: "q" });
+    expect(asked).toEqual([]);
+  });
+
+  it("is in the palette when it can run, with valid arguments", async () => {
+    await openSynthetic();
+    const entries = paletteEntries(cmds.reg, app);
+    expect(entries.length).toBeGreaterThan(50);
+    expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
+    const { validate } = await import("./schema");
+    for (const e of entries) expect(validate(cmds.reg.get(e.command)!.args, e.args), e.id).toEqual([]);
+    expect(entries.some((e) => e.command === "stop_fit")).toBe(false);
+  });
+});
+
+describe("the project", () => {
+  it("round-trips through its JSON and through the engine", async () => {
+    await openSynthetic();
+    const again = parseProject(app.store.toJson());
+    expect(again).toEqual(app.store.project);
+    const engineForm = app.engine!.normalize(app.store.toJson());
+    expect(app.engine!.normalize(JSON.stringify(engineForm))).toEqual(engineForm);
+    expect(engineForm.phases[0].atoms.map((a) => a.label)).toEqual(app.store.project.phases[0].atoms.map((a) => a.label));
+    await ok("export_project");
+    await ok("export_bundle");
+    await ok("export_cif", { phase: 0 });
+    await ok("export_csv");
+    expect(saved).toHaveLength(4);
+  });
+
+  it("undoes and redoes", async () => {
+    await openSynthetic();
+    const before = app.store.project;
+    await ok("set_parameter", { name: ":0:Zero", value: 0.02 });
+    expect(app.store.project.histogram.instrument.Zero).toBe(0.02);
+    expect(before.histogram.instrument.Zero).not.toBe(0.02);
+    await ok("undo");
+    expect(app.store.project).toBe(before);
+    await ok("redo");
+    expect(app.store.project.histogram.instrument.Zero).toBe(0.02);
+    expect(await cmds.reg.run("redo")).toMatchObject({ ok: false, error: { code: "unavailable" } });
+  });
+
+  it("is refused when it is not a project", () => {
+    expect(() => parseProject("{}")).toThrow("clavisxrd.project/v1");
+    expect(() => parseProject("null")).toThrow("clavisxrd.project/v1");
+  });
+
+  it("sets every listed parameter to its own value without a change", async () => {
+    await openSynthetic();
+    const p = app.store.project;
+    const draft = structuredClone(p);
+    for (const q of parameters(p)) setParameter(draft, q.name, q.value);
+    expect(parameters(draft)).toEqual(parameters(p));
+    expect(() => setParameter(draft, "0::Afrac:99", 1)).toThrow("no parameter");
+    expect(() => setParameter(draft, ":0:Nope", 1)).toThrow("no parameter");
+    setParameter(draft, "0::a", 12);
+    expect(draft.phases[0].cell.slice(0, 3)).toEqual([12, 12, 12]);
+  });
+
+  it("names its parameters as the engine does", async () => {
+    await openSynthetic();
+    const p = app.store.project;
+    const known = new Set(parameters(p).flatMap((q) => [q.name, ...engineNames(q.name)]));
+    for (const v of p.constraints.flatMap((c) => c.vars)) expect(known.has(v), v).toBe(true);
+    for (const v of JSON.parse(start).refine ?? []) expect(known.has(v), v).toBe(true);
+  });
+});
+
+describe("starting over", () => {
+  /** A job that answers late: after it was cancelled, as a worker may. */
+  function late<T>() {
+    let finish!: (v: T) => void;
+    const done = new Promise<T>((ok) => (finish = ok));
+    return { job: { done, cancel: () => {} }, finish };
+  }
+
+  it("keeps a late fit out of the cleared project", async () => {
+    await openSynthetic();
+    const result = { project: structuredClone(app.store.project), rwp: 5, warnings: [], occupancy: { cages: [], hydration: [], warnings: [] }, curves: { two_theta: [1], y_obs: [1], y_calc: [1], y_bkg: [0], diff: [0] }, ticks: [] } as unknown as FitResult;
+    const l = late<FitResult>();
+    let send!: (e: FitEvent) => void;
+    app.engine = { ...engine(), fit: (_p, _r, on) => ((send = on), l.job) };
+    const run = cmds.reg.run("run_fit");
+    await ok("clear");
+    const empty = app.store.project;
+    send({ kind: "curves", result } as FitEvent);
+    expect(app.calculated).toBeNull();
+    l.finish(result);
+    expect(await run).toMatchObject({ ok: true, value: { cancelled: true } });
+    expect(app.store.project).toBe(empty);
+    expect(app.store.canUndo).toBe(false);
+    expect(app.fit.result).toBeNull();
+  });
+
+  it("keeps late MD results out of the cleared project", async () => {
+    await openSynthetic();
+    const l = late<unknown>();
+    app.engine = { ...engine(), trajectory: () => l.job };
+    app.uiso = { table: { rows: [], warnings: [] }, cuts: [], runs: [] } as unknown as typeof app.uiso;
+    const run = cmds.reg.run("apply_md_uiso");
+    const project = structuredClone(app.store.project);
+    await ok("clear");
+    const empty = app.store.project;
+    l.finish({ project, applied: { phase: "", sites: [], followers: [], warnings: [] } });
+    expect(await run).toMatchObject({ ok: false });
+    expect(app.store.project).toBe(empty);
+
+    file("a.gro", "");
+    file("a.xtc", "");
+    app.trajectories.push({ id: "t1", file: new File([""], "a.xtc"), topology: new File([""], "a.gro"), index: null } as unknown as (typeof app.trajectories)[number]);
+    await openSynthetic();
+    const m = late<unknown>();
+    app.engine = { ...engine(), trajectory: () => m.job };
+    const uiso = cmds.reg.run("md_uiso", { trajectories: ["t1"] });
+    await ok("clear");
+    m.finish({ table: { rows: [], frames: 0, warnings: [] }, replicates: [], cuts: [] });
+    expect(await uiso).toMatchObject({ ok: false });
+    expect(app.uiso).toBeNull();
+    expect(app.mdRun).toBeNull();
+
+    const i = late<unknown>();
+    app.engine = { ...engine(), trajectory: () => i.job };
+    file("b.xtc", "");
+    const load = cmds.reg.run("load_trajectory", { file: "b.xtc" });
+    await new Promise((r) => setTimeout(r));
+    expect(app.mdRun).not.toBeNull();
+    await ok("clear");
+    i.finish([{ frames: [], cut: null }]);
+    expect(await load).toMatchObject({ ok: false });
+    expect(app.trajectories).toEqual([]);
+  });
+});
+
+describe("pseudo atoms", () => {
+  it("replace the guests, keep the pattern, drop flags of renumbered atoms, and undo", async () => {
+    app.engine = engine();
+    app.store.replace("open", parseProject(start));
+    const was = app.store.project;
+    Object.defineProperty(app, "fresh", { value: true });
+    app.fit.result = { rwp: 5, occupancy: { cages: [{ phase: "sI-CH4", cage: "SC", theta: 0.8, sigma: 0.01 }] } } as unknown as FitResult;
+    await ok("set_refine", { name: "0::a", on: true });
+    await ok("set_refine", { name: "0::AUiso:0", on: true });
+    await ok("use_pseudo_atoms", { which: "guests" });
+    const now = app.store.project;
+    expect(now.phases[0].atoms.filter((a) => a.type === "Me")).toHaveLength(2);
+    expect(now.phases[0].atoms.length).toBeLessThan(was.phases[0].atoms.length);
+    expect(now.histogram.data).toEqual(was.histogram.data);
+    expect(now.refine).toEqual(["0::a"]);
+    expect(now.constraints.length).toBeGreaterThan(0);
+    expect(app.baseline).toMatchObject({ rwp: 5 });
+    expect(await cmds.reg.run("use_pseudo_atoms", { which: "guests" })).toMatchObject({ ok: false });
+    await ok("undo");
+    expect(app.store.project.phases[0].atoms).toEqual(was.phases[0].atoms);
+  });
+});
+
+describe("a phone", () => {
+  it("shows and compares, and refuses fits and the agent", async () => {
+    small = true;
+    app.engine = engine();
+    app.store.replace("open", parseProject(start));
+    expect(cmds.reg.available("run_fit")).toBe("phoneNotice");
+    expect(await cmds.reg.run("run_fit", {})).toMatchObject({ ok: false, error: { code: "unavailable" } });
+    expect(cmds.reg.available("agent_send")).toBe("phoneNotice");
+    expect(cmds.reg.available("set_overlay")).toBeNull();
+  });
+});
+
+describe("a fit", () => {
+  it("needs data and a phase, and says which", async () => {
+    expect(await cmds.reg.run("run_fit")).toMatchObject({ ok: false, error: { code: "unavailable", message: en.whyNoData } });
+    file("syn.csv", data);
+    await ok("load_data", { file: "syn.csv" });
+    expect(await cmds.reg.run("run_fit")).toMatchObject({ ok: false, error: { code: "unavailable", message: en.whyNoPhase } });
+  });
+
+  it("recovers the occupancies of the synthetic pattern and keeps the pattern", async () => {
+    await openSynthetic();
+    const pts = app.store.project.histogram.data.points;
+    const r = (await ok("run_fit", {}, "agent")) as unknown as { rwp: number; converged: boolean };
+    expect(r.converged).toBe(true);
+    expect(r.rwp).toBeLessThan(5);
+    const theta = app.fit.result!.occupancy.cages.map((c) => [c.cage, c.theta]);
+    expect(theta[0][1]).toBeCloseTo(0.8, 1);
+    expect(theta[1][1]).toBeCloseTo(0.95, 1);
+    expect(app.store.project.histogram.data.points).toBe(pts);
+    expect(app.store.project.last_fit?.rwp).toBe(r.rwp);
+    expect(app.fresh).toBe(true);
+    expect(app.calculated!.x.length).toBeGreaterThan(100);
+    expect((app.store.project.refine ?? []).length).toBeGreaterThan(0);
+    const sigmas = (await ok("get_parameters", { filter: "0::a" }) as unknown as { name: string; sigma: number }[]).find((q) => q.name === "0::a");
+    expect(sigmas!.sigma).toBeGreaterThan(0);
+    await ok("set_parameter", { name: ":0:Scale", value: 2 });
+    expect(app.fresh).toBe(false);
+  }, 60_000);
+
+  it("varies only the flagged parameters", async () => {
+    await openSynthetic();
+    const start = structuredClone(app.store.project);
+    app.store.edit("no flags", (p) => void (p.refine = []));
+    expect(await cmds.reg.run("run_fit", { recipe: "flagged" })).toMatchObject({ ok: false, error: { code: "failed", message: "no parameter is flagged for refinement" } });
+    await ok("set_refine", { name: ":0:Back;0", on: true });
+    await ok("set_refine", { name: ":0:Back;1", on: true });
+    await ok("set_refine", { name: "0::a", on: true });
+    expect(flaggedRecipe(app.store.project, 5).hold).toContain(":0:Back;2");
+    await ok("run_fit", { recipe: "flagged" });
+    const p = app.store.project;
+    expect(p.histogram.background.coeffs[0]).not.toBe(start.histogram.background.coeffs[0]);
+    expect(p.histogram.background.coeffs[2]).toBe(start.histogram.background.coeffs[2]);
+    expect(p.phases[0].cell[0]).not.toBe(start.phases[0].cell[0]);
+    expect(p.constraints).toEqual(start.constraints);
+    expect(p.refine).toEqual([":0:Back;0", ":0:Back;1", "0::a"]);
+    expect(await cmds.reg.run("set_refine", { name: "0:0:Size;i", on: true })).toMatchObject({ ok: false, error: { code: "failed" } });
+  }, 60_000);
+
+  it("runs the staged recipe on a time-of-flight pattern", async () => {
+    const p = JSON.parse(tofStart);
+    const rows = tofData.trim().split("\n").slice(1).map((l) => l.split(",").map(Number)).filter((r) => r[0] > 6000 && r[0] < 9000);
+    p.histogram.data.points = { two_theta: rows.map((r) => r[0]), intensity: rows.map((r) => r[1]), sigma: rows.map((r) => r[2]) };
+    p.histogram.limits = [6000, 9000];
+    file("tof.json", JSON.stringify(p));
+    await ok("open_project", { file: "tof.json" });
+    await ok("run_fit");
+    expect(app.fit.result!.stages.map((s) => s.stage)).toEqual(expect.arrayContaining(["lattice_scan", "sig-1", "final"]));
+    expect(app.fit.result!.gof).toBeLessThan(1.5);
+  }, 120_000);
+
+  it("calculates without fitting", async () => {
+    await openSynthetic();
+    const r = (await ok("calculate")) as unknown as { rwp: number; points: number };
+    expect(r.rwp).toBeGreaterThan(5);
+    expect(app.calculated!.ticks[0].ticks.length).toBeGreaterThan(20);
+  });
+
+  it("starts from a pattern and a reference with its cages and constraints", async () => {
+    file("syn.csv", data);
+    await ok("load_data", { file: "syn.csv" });
+    await ok("add_phase", { structure: "sI-CH4" });
+    const p = app.store.project;
+    expect(p.cages.map((g) => [g.cage, g.cages_per_cell, g.atoms.length])).toEqual([["SC", 2, 5], ["LC", 6, 5]]);
+    expect(p.constraints.length).toBeGreaterThan(8);
+    const r = (await ok("run_fit")) as unknown as { rwp: number };
+    expect(r.rwp).toBeLessThan(30);
+    expect(app.fit.result!.occupancy.cages.map((c) => c.cage)).toEqual(["SC", "LC"]);
+    await ok("remove_phase", { phase: 0 });
+    expect(app.store.project.constraints).toEqual([]);
+    expect(app.store.project.cages).toEqual([]);
+  }, 60_000);
+});
+
+describe("files", () => {
+  it("are named by agents, not chosen", async () => {
+    expect(await cmds.reg.run("load_data", {}, "agent")).toMatchObject({ ok: false, error: { code: "failed" } });
+    expect(await cmds.reg.run("load_data", { file: "none.xy" }, "agent")).toMatchObject({ ok: false, error: { message: expect.stringContaining("none.xy") } });
+    expect(await ok("load_data")).toEqual({ loaded: null });
+  });
+
+  it("open by what their names end with", async () => {
+    file("a.cif", cif);
+    await ok("open_file", { file: "a.cif" });
+    expect(app.cifs).toHaveLength(1);
+    expect(cmds.pattern("cif:0")!.two_theta.length).toBeGreaterThan(100);
+    file("a.instprm", cu1);
+    await ok("open_file", { file: "a.instprm" });
+    expect(app.store.project.histogram.instrument.type).toBe("PXC");
+    file("t.instprm", pnt);
+    await ok("open_file", { file: "t.instprm" });
+    expect(app.store.project.histogram.instrument.tof!.difC).toBeGreaterThan(0);
+    file("syn.gpx", bytes("golden/gpx/syn.gpx") as BlobPart);
+    await ok("open_file", { file: "syn.gpx" });
+    expect(app.store.project.phases).toHaveLength(2);
+    file("x.docx", "");
+    expect(await cmds.reg.run("open_file", { file: "x.docx" })).toMatchObject({ ok: false, error: { message: expect.stringContaining("x.docx") } });
+  });
+
+  it("a detector image is integrated into the project", async () => {
+    file("syn.tif", bytes("golden/image/syn.tif") as BlobPart);
+    await ok("open_file", { file: "syn.tif" });
+    expect(app.images[0].preview).toMatchObject({ width: 512, height: 512 });
+    expect(await cmds.reg.run("integrate_image")).toMatchObject({ ok: false, error: { code: "unavailable", message: en.whyNoGeometry } });
+    const cases = JSON.parse(readFileSync(new URL("../../../fixtures/golden/image/cases.json", import.meta.url), "utf8"));
+    app.images[0].controls = cases.cases.syn_tilt.controls;
+    await ok("set_image_controls", { outChannels: 1000 });
+    const r = (await ok("integrate_image")) as unknown as { points: number };
+    expect(r.points).toBeGreaterThan(500);
+    const p = app.store.project.histogram;
+    const top = p.data.points!.intensity.indexOf(Math.max(...p.data.points!.intensity));
+    expect(p.data.points!.two_theta[top]).toBeCloseTo(9.5, 1);
+    expect(p.instrument.lam).toBe(0.65);
+    expect(app.store.project.histogram.data.points!.two_theta).toHaveLength(r.points);
+  });
+
+  it("samples open", async () => {
+    await ok("load_sample", { name: "pure_THF_0026.dat" });
+    expect(app.store.project.histogram.data.points!.two_theta.length).toBeGreaterThan(1000);
+  });
+});
+
+describe("the views", () => {
+  const sources = import.meta.glob(["../main.ts", "../views/*.ts", "../ui/*.ts", "../palette.ts", "../agent/*.ts"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+  it("reach the engine through commands only", () => {
+    expect(Object.keys(sources).length).toBeGreaterThan(8);
+    const calls = Object.keys(wasm).filter((k) => k !== "default" && typeof (wasm as Record<string, unknown>)[k] === "function");
+    for (const [path, text] of Object.entries(sources)) {
+      expect(text, path).not.toMatch(/pkg\/clavisxrd/);
+      expect(text, path).not.toMatch(/engine\??\.\w+\(/);
+      for (const name of calls.filter((k) => k.includes("_"))) expect(text.includes(`${name}(`), `${path} ${name}`).toBe(false);
+      for (const m of text.matchAll(/addEventListener\([^\n]*/g)) expect(m[0], path).not.toMatch(/simulate|parseStructure|integrate|\.fit\(/);
+    }
+  });
+
+  it("name commands that exist, with arguments that fit", async () => {
+    await openSynthetic();
+    file("a.cif", cif);
+    await ok("load_cif", { file: "a.cif" });
+    file("syn.tif", bytes("golden/image/syn.tif") as BlobPart);
+    await ok("load_image", { file: "syn.tif" });
+    const { commandsIn } = await import("../ui/vdom");
+    const { validate } = await import("./schema");
+    const { treeView } = await import("../views/tree");
+    const { inspectView, settingsView } = await import("../views/inspect");
+    const { fitView, paramsView, resultsView } = await import("../views/fit");
+    const { imageView, logView, mdView, structureView } = await import("../views/data");
+    const { agentView } = await import("../views/agent");
+    const ctx = { app, reg: cmds.reg };
+    const seen = new Set<string>();
+    for (const select of ["project", "histogram", "phase:0", "sI-CH4", "cif:0", "image:1", "results"]) {
+      app.selected = select;
+      for (const view of [treeView, inspectView, settingsView, fitView, paramsView, resultsView, imageView, logView, mdView, structureView, agentView])
+        for (const cmd of commandsIn(view(ctx))) {
+          const c = cmds.reg.get(cmd.id);
+          expect(c, cmd.id).toBeTruthy();
+          seen.add(cmd.id);
+          if (typeof cmd.args !== "function") expect(validate(c!.args, cmd.args ?? {}), JSON.stringify(cmd)).toEqual([]);
+        }
+    }
+    expect(seen.size).toBeGreaterThan(25);
+  });
+});

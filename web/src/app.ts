@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: Apache-2.0
+// Everything the page shows that is not in the project: overlays, files, jobs, results and the view.
+import { Agent } from "./agent/agent";
+import type { Engine, FitEvent, FitResult, HostAverage, ImageInfo, Integrated, Job, MdInfo, Progress, SimResult, StructureInfo, Tick, UisoTable } from "./engine";
+import { ProjectStore } from "./project";
+import type { Settings } from "./settings";
+import type { TrajIndex } from "./traj-worker";
+import type { TiffPreview } from "./tiff";
+
+export const VIEWS = ["plot", "structure", "image", "settings"] as const;
+export const SIDES = ["inspect", "params", "fit", "agent"] as const;
+export const BOTTOMS = ["results", "md", "log"] as const;
+export type View = (typeof VIEWS)[number];
+export type Side = (typeof SIDES)[number];
+export type Bottom = (typeof BOTTOMS)[number];
+
+export interface RefOverlay {
+  id: string;
+  label: string;
+  cell: number[];
+  on: boolean;
+  scale: number;
+  color: string;
+  dash: number[];
+}
+export interface CifOverlay {
+  id: string;
+  name: string;
+  text: string;
+  info: StructureInfo;
+  on: boolean;
+  scale: number;
+  color: string;
+  dash: number[];
+}
+export interface MdState {
+  name: string;
+  info: MdInfo;
+  load: number;
+  frame: number;
+  includeH: boolean;
+  uiso: number;
+  scale: number;
+  on: boolean;
+}
+export interface ImageState {
+  id: string;
+  name: string;
+  data: Uint8Array;
+  info: ImageInfo;
+  preview: TiffPreview | null;
+  controls: Record<string, unknown>;
+  controlsFrom: string | null;
+  mask: { name: string; data: Uint8Array } | null;
+  result: Integrated | null;
+}
+export interface TrajState {
+  id: string;
+  file: File;
+  topology: File | null;
+  index: TrajIndex | null;
+}
+/** The calculated pattern of the project: of the last fit, of a fit in progress, or of `calculate`. */
+export interface Calculated {
+  x: number[];
+  calc: number[];
+  bkg: number[];
+  diff: number[];
+  ticks: { phase: string; ticks: Tick[] }[];
+  /** Project revision that it belongs to. */
+  revision: number;
+}
+export interface Running {
+  job: Job<unknown>;
+  what: string;
+  progress: Progress | null;
+}
+export interface LogLine {
+  time: string;
+  level: "info" | "warn" | "error";
+  text: string;
+}
+
+export class App {
+  store = new ProjectStore();
+  /** Files the user handed over, by name. */
+  shelf = new Map<string, File>();
+  refs: RefOverlay[] = [];
+  cifs: CifOverlay[] = [];
+  md: MdState | null = null;
+  mdSim: SimResult | null = null;
+  mdError: string | null = null;
+  mdBusy = false;
+  images: ImageState[] = [];
+  trajectories: TrajState[] = [];
+  calculated: Calculated | null = null;
+  fit: { running: Job<FitResult> | null; events: FitEvent[]; result: FitResult | null; error: string | null } = { running: null, events: [], result: null, error: null };
+  /** The fit before guests or water became pseudo atoms, to compare with. */
+  baseline: { rwp: number; cages: { phase: string; cage: string; theta: number; sigma: number | null }[] } | null = null;
+  mdRun: Running | null = null;
+  uiso: { table: UisoTable; cuts: string[]; runs: unknown[] } | null = null;
+  average: HostAverage | null = null;
+  boxPattern: { name: string; sim: SimResult; frames: number } | null = null;
+  recipe: "hydrate_default" | "flagged" = "hydrate_default";
+  maxCycles = 20;
+  axis: "tth" | "q" | "d" = "tth";
+  view: View = "plot";
+  side: Side = "inspect";
+  bottom: Bottom = "results";
+  /** Tree node the inspector shows. */
+  selected = "project";
+  log: LogLine[] = [];
+  engine: Engine | null = null;
+  engineError: string | null = null;
+  /** Tree groups that are folded. */
+  folded = new Set<string>();
+  /** Text filter of the parameter table. */
+  filter = "";
+  /** Bumped to draw the plot at its full range again. */
+  zoomReset = 0;
+  private listeners = new Set<() => void>();
+  private queued = false;
+
+  agent = new Agent(() => this.changed());
+
+  constructor(public settings: Settings) {
+    this.store.onChange(() => this.changed());
+  }
+
+  onChange(f: () => void) {
+    this.listeners.add(f);
+  }
+
+  /** Tell the views, once per turn. */
+  changed() {
+    if (this.queued) return;
+    this.queued = true;
+    queueMicrotask(() => {
+      this.queued = false;
+      for (const f of this.listeners) f();
+    });
+  }
+
+  say(level: LogLine["level"], text: string) {
+    this.log.push({ time: new Date().toTimeString().slice(0, 8), level, text });
+    if (this.log.length > 500) this.log.shift();
+    this.changed();
+  }
+
+  image(id?: string): ImageState | null {
+    if (id) return this.images.find((i) => i.id === id) ?? null;
+    return this.images.find((i) => this.selected === i.id) ?? this.images[0] ?? null;
+  }
+
+  /** Whether the calculated pattern belongs to the project as it is now. */
+  get fresh() {
+    return !!this.calculated && this.calculated.revision === this.store.revision;
+  }
+}

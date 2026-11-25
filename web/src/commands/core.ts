@@ -1,0 +1,1288 @@
+// SPDX-License-Identifier: Apache-2.0
+// Every action of the page as a command on the app state and the engine. No DOM here.
+import { isKeyProvider } from "../agent/agent";
+import { PROVIDERS, type ProviderId } from "../agent/providers";
+import { App, BOTTOMS, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type Side, type View } from "../app";
+import { Cancelled, type Engine, type FitResult, type HostAverage, type SimResult, type StructureInfo, type UisoTable } from "../engine";
+import { getLang, t, type Key } from "../i18n";
+import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
+import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
+import { emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Phase, type Project } from "../project";
+import type { Settings } from "../settings";
+import { tiffPreview } from "../tiff";
+import type { Replicate, TrajIndex } from "../traj-worker";
+import { Registry, type Args, type Command, type Entry, type RunContext } from "./registry";
+import type { ObjectSchema, Schema } from "./schema";
+
+/** What commands need from the page around them. */
+export interface Host {
+  /** Let the user choose a file; null when they close the chooser. */
+  pick(accept: string): Promise<File | null>;
+  download(data: Blob, name: string): void;
+  sample(name: string): Promise<File>;
+  applySettings(patch: Partial<Settings>): void;
+  resetSettings(): void;
+  startTour(): void;
+  /** The plot as a file. */
+  figure(format: string, width: string, layout: string, style: string): Promise<{ blob: Blob; name: string }>;
+  hasPlot(): boolean;
+  reducedScreen(): boolean;
+}
+
+const COLORS = ["--c-chart-2", "--c-chart-3", "--c-chart-4", "--c-chart-5"];
+const DASHES = [[], [6, 3], [2, 2], [8, 3, 2, 3]];
+export const ACCEPT: Record<string, string> = {
+  load_data: ".xy,.xye,.dat,.txt,.csv",
+  load_instrument: ".instprm,.prm",
+  load_cif: ".cif",
+  load_image: ".tif,.tiff",
+  load_image_controls: ".imctrl",
+  load_mask: ".bmp",
+  load_gpx: ".gpx",
+  open_project: ".json",
+  load_gro: ".gro",
+  load_trajectory: ".trr,.xtc,.gro",
+  load_topology: ".gro,.tpr",
+};
+const SAMPLE_FILES = ["pure_THF_0026.dat", "sII_222.gro"];
+/** The detector itself (pixel, distance, centre, wavelength) has no default: a guess would give a wrong pattern. */
+const IMAGE_DEFAULTS: Record<string, unknown> = {
+  type: "PWDR", tilt: 0, rotation: 0, IOtth: [2, 30], LRazimuth: [0, 360],
+  outChannels: 2500, outAzimuths: 1, fullIntegrate: true, DetDepth: 0, det2theta: 0, azmthOff: 0, PolaVal: [0.99, false], Oblique: [0.5, false], "Flat Bkg": 0, SampleAbs: [0, false],
+};
+
+const str = (description: string, more: object = {}): Schema => ({ type: "string", description, ...more }) as Schema;
+const num = (description: string, more: object = {}): Schema => ({ type: "number", description, ...more }) as Schema;
+const int = (description: string, more: object = {}): Schema => ({ type: "integer", description, ...more }) as Schema;
+const bool = (description: string): Schema => ({ type: "boolean", description });
+const list = (items: Schema, description: string, more: object = {}): Schema => ({ type: "array", items, description, ...more }) as Schema;
+const obj = (properties: Record<string, Schema> = {}, required: string[] = []): ObjectSchema => ({ type: "object", properties, required, additionalProperties: false });
+
+export function createCommands(app: App, host: Host) {
+  const reg = new Registry<App>(() => app);
+  reg.text = (key) => t(key);
+  let loads = 0;
+  let ids = 0;
+
+  const engine = (): Engine => {
+    if (!app.engine) throw new Error(t("whyEngine"));
+    return app.engine;
+  };
+  const project = () => app.store.project;
+  const json = () => JSON.stringify(project());
+  const errText = (e: unknown) => String((e as Error)?.message ?? e);
+  const readBytes = async (f: File) => new Uint8Array(await f.arrayBuffer());
+
+  const always = () => null;
+  const ready = (a: App): Key | null => (a.engine ? null : "whyEngine");
+  const needs = (test: (a: App) => boolean, why: Key) => (a: App): Key | null => ready(a) ?? (test(a) ? null : why);
+  const hasData = needs((a) => !!points(a.store.project), "whyNoData");
+  const hasPhase = needs((a) => a.store.project.phases.length > 0, "whyNoPhase");
+  const wideOnly = (): Key | null => (host.reducedScreen() ? "phoneNotice" : null);
+  const fitReady = (a: App): Key | null => hasData(a) ?? hasPhase(a) ?? (a.fit.running ? "whyFitRunning" : null);
+
+  type Def = Partial<Pick<Command<App>, "keywords" | "entries" | "noAgent" | "destructive" | "available" | "args">>;
+  const define = <A>(id: string, group: Key, description: string, def: Def, run: (a: A, ctx: RunContext) => unknown) =>
+    reg.define({
+      id,
+      title: `c_${id}` as Key,
+      group,
+      description,
+      args: def.args ?? obj(),
+      destructive: def.destructive ?? false,
+      keywords: def.keywords,
+      entries: def.entries,
+      noAgent: def.noAgent,
+      available: def.available ?? always,
+      run: async (a: never, ctx) => run(a as A, ctx),
+    });
+
+  /* ---------- Files ---------- */
+
+  /** The file an argument names, or one the user chooses. */
+  async function file(id: string, name: string | undefined, ctx: RunContext): Promise<File | null> {
+    if (name !== undefined) {
+      const f = app.shelf.get(name);
+      if (!f) throw new Error(`no file ${name}; the files are ${[...app.shelf.keys()].join(", ") || "none yet"}`);
+      return f;
+    }
+    if (ctx.source === "agent") throw new Error("name one of the files of list_files; the user adds files by dropping them on the page");
+    const f = await host.pick(ACCEPT[id]);
+    if (f) app.shelf.set(f.name, f);
+    return f;
+  }
+  const fileArgs = (more: Record<string, Schema> = {}) => obj({ file: str("Name of a file of list_files. Left out, the user chooses one."), ...more });
+
+  type FileRun<A> = (f: File, a: A, ctx: RunContext) => Promise<unknown>;
+  function loader<A extends { file?: string }>(id: string, description: string, keywords: string, run: FileRun<A>, def: Def = {}) {
+    define<A>(id, "gFiles", description, { args: fileArgs(), available: ready, keywords: `open load file 열기 불러오기 파일 ${keywords}`, ...def }, async (a, ctx) => {
+      const f = await file(id, a.file, ctx);
+      if (!f) return { loaded: null };
+      let out: unknown;
+      try {
+        out = await run(f, a, ctx);
+      } catch (e) {
+        throw new Error(t("readFail", { name: f.name, err: errText(e) }));
+      }
+      app.say("info", t("logLoaded", { name: f.name }));
+      return out;
+    });
+  }
+
+  /** Put a pattern into the project. */
+  function usePattern(name: string, d: { two_theta: number[]; intensity: number[]; sigma?: number[] | null }, tof: boolean) {
+    const x = d.two_theta;
+    if (x.length < 2) throw new Error("fewer than two points");
+    app.store.edit(`pattern ${name}`, (p) => {
+      p.histogram.data = { path: name, points: { two_theta: x, intensity: d.intensity, sigma: d.sigma ?? null } };
+      if (p.name === "untitled") p.name = name.replace(/\.[^.]+$/, "");
+      const lo = Math.max(x[0], tof ? 1 : 0.5);
+      p.histogram.limits = [lo, tof ? x[x.length - 1] : Math.min(x[x.length - 1], 179)];
+      const c = p.histogram.background.coeffs;
+      if (!c.some(Boolean)) c[0] = [...d.intensity].sort((a, b) => a - b)[Math.floor(d.intensity.length / 10)];
+      delete p.last_fit;
+    });
+    app.calculated = null;
+    app.fit.result = null;
+    app.view = "plot";
+    app.selected = "histogram";
+    app.zoomReset++;
+    return { name, points: x.length, first: x[0], last: x[x.length - 1], sigma: !!d.sigma };
+  }
+
+  loader("load_data", "Load a measured powder pattern (.xy, .xye, .dat: 2θ or TOF, intensity, optional σ) into the project.", "xy xye dat measured pattern 측정 패턴", async (f) =>
+    usePattern(f.name, engine().parseExperimental(await f.text()), isTof(project())),
+  );
+
+  loader("load_instrument", "Load a GSAS-II instrument parameter file (.instprm; PXC, PNC or PNT). PNT switches the axis to time of flight.", "instprm instrument tof neutron 장비 중성자", async (f) => {
+    const inst = parseInstprm(await f.text());
+    app.store.edit(`instrument ${f.name}`, (p) => {
+      p.histogram.instrument = inst;
+      if (inst.tof) {
+        p.histogram.geometry = "Debye-Scherrer";
+        const x = points(p)?.two_theta;
+        p.histogram.limits = x ? [Math.max(x[0], 1), x[x.length - 1]] : [2000, 20000];
+      } else if (p.histogram.limits[1] >= 180) p.histogram.limits = [5, 60];
+    });
+    app.selected = "histogram";
+    return { type: inst.type };
+  });
+
+  loader("load_cif", "Load a crystal structure (.cif) as an overlay on the plot.", "cif structure crystal 구조 결정", async (f) => {
+    const text = await f.text();
+    const info = engine().parseStructure(text);
+    const cif = addCif(f.name, text, info);
+    for (const w of info.warnings) app.say("warn", `${f.name}: ${w}`);
+    app.selected = cif.id;
+    return { id: cif.id, cell: info.cell, space_group: info.space_group, atoms: info.atoms.length, warnings: info.warnings };
+  });
+
+  function addCif(name: string, text: string, info: StructureInfo): CifOverlay {
+    const n = ids++;
+    const cif = { id: `cif:${n}`, name, text, info, on: true, scale: 1, color: COLORS[(n + 2) % COLORS.length], dash: DASHES[(n + 1) % DASHES.length] };
+    app.cifs.push(cif);
+    return cif;
+  }
+
+  loader("load_image", "Load a 2D detector image (.tif).", "tif tiff image detector 이미지 검출기", async (f) => {
+    const data = await readBytes(f);
+    const info = engine().parseImage(data);
+    const image: ImageState = { id: `image:${ids++}`, name: f.name, data, info, preview: tiffPreview(data), controls: structuredClone(IMAGE_DEFAULTS), controlsFrom: null, mask: null, result: null };
+    app.images.push(image);
+    app.selected = image.id;
+    app.view = "image";
+    return { id: image.id, width: info.width, height: info.height, max: info.max };
+  });
+
+  const imageArg = str("Image id of list_files; the selected or first image when left out.");
+  function image(id?: string): ImageState {
+    const i = app.image(id);
+    if (!i) throw new Error(id ? `no image ${id}` : t("whyNoImage"));
+    return i;
+  }
+  const hasImage = needs((a) => a.images.length > 0, "whyNoImage");
+  const missing = (i: ImageState) => ["pixelSize", "distance", "center", "wavelength"].some((k) => i.controls[k] === undefined);
+
+  loader<{ file?: string; image?: string }>("load_image_controls", "Load GSAS-II image controls (.imctrl) for an image.", "imctrl calibration 보정", async (f, a) => {
+    const i = image(a.image);
+    i.controls = { ...i.controls, ...engine().parseImctrl(await f.text()) };
+    i.controlsFrom = f.name;
+    i.result = null;
+    return { controls: i.controls };
+  }, { args: fileArgs({ image: imageArg }), available: hasImage });
+
+  loader<{ file?: string; image?: string }>("load_mask", "Load a .bmp mask for an image; black pixels are left out.", "bmp mask 마스크", async (f, a) => {
+    const i = image(a.image);
+    i.mask = { name: f.name, data: await readBytes(f) };
+    i.result = null;
+    return { mask: f.name };
+  }, { args: fileArgs({ image: imageArg }), available: hasImage });
+
+  function adopt(p: Project, what: string) {
+    app.store.replace(what, p);
+    app.calculated = null;
+    app.fit.result = null;
+    app.fit.error = null;
+    app.selected = "project";
+    app.zoomReset++;
+  }
+
+  loader<{ file?: string; histogram?: string }>("load_gpx", "Open a GSAS-II project (.gpx); it replaces the project (undo brings the old one back).", "gsas gpx", async (f, a) => {
+    const r = engine().parseGpx(await readBytes(f), a.histogram);
+    adopt(r.project, `open ${f.name}`);
+    for (const w of r.warnings) app.say("warn", `${f.name}: ${w}`);
+    await recalculate();
+    return { name: r.project.name, histograms: r.histograms, phases: r.project.phases.map((p) => p.name), warnings: r.warnings };
+  }, { args: fileArgs({ histogram: str("Histogram of the file; the first when left out.") }) });
+
+  loader("open_project", "Open a clavisxrd.project/v1 JSON file; it replaces the project (undo brings the old one back).", "json project 프로젝트", async (f) => {
+    const text = await f.text();
+    const p = parseProject(text);
+    engine().normalize(text);
+    adopt(p, `open ${f.name}`);
+    await recalculate();
+    return { name: p.name, phases: p.phases.map((x) => x.name) };
+  });
+
+  loader("load_gro", "Load a GROMACS .gro frame as an overlay: the pattern of that box.", "gro gromacs md", async (f) => {
+    const info = await engine().loadMd(await f.text());
+    app.md = { name: f.name, info, load: ++loads, frame: 0, includeH: true, uiso: 0, scale: 1, on: true };
+    app.mdSim = null;
+    app.mdError = null;
+    app.selected = "md";
+    app.view = "plot";
+    return { name: f.name, ...info };
+  });
+
+  loader("load_trajectory", "Load a GROMACS trajectory (.trr, .xtc or multi-frame .gro) and index its frames.", "trr xtc trajectory md 궤적", async (f) => {
+    const tr = { id: `traj:${ids++}`, file: f, topology: null as File | null, index: null as TrajIndex | null };
+    const job = engine().trajectory({ kind: "index", files: [f] }, (p) => {
+      if (app.mdRun === run) run.progress = p;
+      app.changed();
+    });
+    const run: NonNullable<typeof app.mdRun> = { job, what: t("mdIndexing", { name: f.name }), progress: null };
+    app.mdRun = run;
+    app.changed();
+    try {
+      tr.index = ((await job.done) as TrajIndex[])[0];
+      if (app.mdRun !== run) throw new Cancelled();
+    } finally {
+      if (app.mdRun === run) app.mdRun = null;
+      app.changed();
+    }
+    if (f.name.toLowerCase().endsWith(".gro")) tr.topology = f;
+    else tr.topology = app.trajectories.find((x) => x.topology)?.topology ?? null;
+    app.trajectories.push(tr);
+    app.selected = tr.id;
+    app.bottom = "md";
+    if (tr.index.cut) app.say("warn", `${f.name}: ${tr.index.cut}`);
+    return { id: tr.id, frames: tr.index.frames.length, atoms: tr.index.frames[0]?.atoms ?? 0, topology: tr.topology?.name ?? null };
+  });
+
+  loader<{ file?: string; trajectory?: string }>("load_topology", "Give trajectories their topology (.gro or .tpr).", "topology tpr gro 토폴로지", async (f, a) => {
+    const of = app.trajectories.filter((x) => (a.trajectory ? x.id === a.trajectory : !x.topology || x.id === app.selected));
+    if (!of.length) throw new Error("no trajectory takes a topology");
+    for (const x of of) x.topology = f;
+    app.changed();
+    return { topology: f.name, trajectories: of.map((x) => x.id) };
+  }, { args: fileArgs({ trajectory: str("Trajectory id; those without a topology when left out.") }), available: needs((a) => a.trajectories.length > 0, "whyNoTraj") });
+
+  const BY_EXT: Record<string, string> = {
+    xy: "load_data", xye: "load_data", dat: "load_data", txt: "load_data", csv: "load_data", instprm: "load_instrument", prm: "load_instrument", cif: "load_cif",
+    tif: "load_image", tiff: "load_image", imctrl: "load_image_controls", bmp: "load_mask", gpx: "load_gpx", json: "open_project", gro: "load_gro",
+    trr: "load_trajectory", xtc: "load_trajectory", tpr: "load_topology",
+  };
+  define<{ file: string }>("open_file", "gFiles", "Open a file of list_files by what its name ends with.", { args: obj({ file: str("File name") }, ["file"]), available: ready, entries: () => [] }, async (a, ctx) => {
+    const ext = a.file.split(".").pop()?.toLowerCase() ?? "";
+    const id = ext === "gro" && app.trajectories.some((x) => !x.topology) ? "load_topology" : BY_EXT[ext];
+    if (!id) throw new Error(t("unknownFile", { name: a.file }));
+    const r = await reg.run(id, { file: a.file }, ctx.source);
+    if (!r.ok) throw new Error(r.error.message);
+    return r.value;
+  });
+
+  define<{ name: string }>("load_sample", "gFiles", "Load a sample file that comes with the page: a measured sII THF pattern or a GenIce sII box.", {
+    args: obj({ name: str("Sample file", { enum: SAMPLE_FILES }) }, ["name"]),
+    available: ready,
+    keywords: "sample example 샘플 예제",
+    entries: () => [
+      { title: t("sampleThf"), args: { name: SAMPLE_FILES[0] } },
+      { title: t("sampleGro"), args: { name: SAMPLE_FILES[1] } },
+    ],
+  }, async (a, ctx) => {
+    const f = await host.sample(a.name);
+    app.shelf.set(f.name, f);
+    const r = await reg.run("open_file", { file: f.name }, ctx.source);
+    if (!r.ok) throw new Error(r.error.message);
+    return r.value;
+  });
+
+  define("list_files", "gFiles", "The files the user handed over, and the images, trajectories and overlays loaded from them.", { entries: () => [] }, () => ({
+    files: [...app.shelf.keys()],
+    overlays: overlays(),
+    images: app.images.map((i) => ({ id: i.id, name: i.name, width: i.info.width, height: i.info.height, controls: i.controlsFrom, mask: i.mask?.name ?? null })),
+    trajectories: app.trajectories.map((x) => ({ id: x.id, name: x.file.name, frames: x.index?.frames.length ?? 0, topology: x.topology?.name ?? null })),
+  }));
+
+  /* ---------- Reading ---------- */
+
+  define<{ points?: boolean }>("get_project", "gProject", "The project (clavisxrd.project/v1). Without its measured points unless asked.", { args: obj({ points: bool("Include the measured points") }), entries: () => [] }, (a) =>
+    a.points ? project() : withoutPoints(project()),
+  );
+
+  define<{ filter?: string }>("get_parameters", "gProject", "Parameters of the project with their GSAS-II names, values, σ of the last fit, refine flags and the recipe block that can refine them.", {
+    args: obj({ filter: str("Only names or labels that contain this text") }), entries: () => [],
+  }, (a) => {
+    const sigma = sigmas(project());
+    const flags = new Set(project().refine ?? []);
+    return parameters(project())
+      .filter((p) => !a.filter || p.name.includes(a.filter) || p.label.includes(a.filter))
+      .map((p) => ({ name: p.name, label: p.label, value: p.value, sigma: sigma.get(p.name) ?? null, refine: flags.has(p.name), block: p.block }));
+  });
+
+  define("get_results", "gProject", "Results of the last fit (Rwp, stages, cage occupancy, hydration number, weight fractions, warnings) and of the MD analysis.", { entries: () => [] }, () => {
+    const r = app.fit.result;
+    return {
+      running: !!app.fit.running,
+      fit: r && { rwp: r.rwp, rp: r.rp, gof: r.gof, nobs: r.nobs, converged: r.converged, cancelled: r.cancelled, warnings: r.warnings, occupancy: r.occupancy, weight_fractions: r.weight_fractions, stages: r.stages.map((s) => ({ stage: s.stage, rwp: s.rwp, gof: s.gof, cycles: s.cycles, converged: s.converged })) },
+      last_fit: r ? null : (project().last_fit ?? null),
+      error: app.fit.error,
+      md_uiso: app.uiso?.table ?? null,
+      md_average: app.average && { frames: app.average.factors.frames, rwp: app.average.pattern?.rwp ?? null, warnings: app.average.warnings },
+    };
+  });
+
+  /* ---------- Overlays ---------- */
+
+  function overlays() {
+    const row = (o: { id: string; on: boolean; scale: number }, label: string) => ({ id: o.id, label, on: o.on, scale: o.scale });
+    const out = [...app.refs.map((r) => row(r, r.label)), ...app.cifs.map((c) => row(c, c.name))];
+    if (app.md) out.push({ id: "md", label: app.md.name, on: app.md.on, scale: app.md.scale });
+    return out;
+  }
+  function overlay(id: string) {
+    const o = id === "md" ? app.md : (app.refs.find((r) => r.id === id) ?? app.cifs.find((c) => c.id === id));
+    if (!o) throw new Error(`no overlay ${id}; there are ${overlays().map((x) => x.id).join(", ")}`);
+    return o;
+  }
+  const overlayId = str("Overlay id of list_files: a reference such as sI-CH4, a cif:N, or md");
+
+  define<{ id: string; on?: boolean; scale?: number }>("set_overlay", "gOverlay", "Show or hide a calculated overlay, or scale its lattice (±3 %).", {
+    args: obj({ id: overlayId, on: bool("Shown on the plot"), scale: num("Lattice scale", { minimum: 0.97, maximum: 1.03 }) }, ["id"]),
+    available: ready,
+    keywords: "reference overlay toggle 기준 겹치기 켜기 끄기",
+    entries: (a) => [...a.refs, ...a.cifs].map((o) => ({ title: t("cmdRef", { name: "label" in o ? o.label : o.name }), hint: t(o.on ? "on" : "off"), args: { id: o.id, on: !o.on } })),
+  }, (a) => {
+    const o = overlay(a.id);
+    if (a.on !== undefined) o.on = a.on;
+    if (a.scale !== undefined) o.scale = a.scale;
+    app.changed();
+    return { id: a.id, on: o.on, scale: o.scale };
+  });
+
+  define<{ frame?: number; include_h?: boolean; uiso?: number }>("set_md_frame", "gOverlay", "Frame, hydrogens and Uiso of the .gro overlay.", {
+    args: obj({ frame: int("Frame number", { minimum: 0 }), include_h: bool("Include hydrogens"), uiso: num("Uiso of every atom (Å²)", { minimum: 0, maximum: 0.1 }) }),
+    available: needs((a) => !!a.md, "whyNoGro"),
+    entries: () => [],
+  }, (a) => {
+    const md = app.md!;
+    if (a.frame !== undefined) {
+      if (a.frame >= md.info.frames) throw new Error(`the file has ${md.info.frames} frames`);
+      md.frame = a.frame;
+    }
+    if (a.include_h !== undefined) md.includeH = a.include_h;
+    if (a.uiso !== undefined) md.uiso = clampUiso(a.uiso);
+    app.changed();
+    return { frame: md.frame, include_h: md.includeH, uiso: md.uiso };
+  });
+
+  define<{ id: string }>("remove_overlay", "gOverlay", "Remove a loaded structure (cif:N), the .gro overlay (md), an image or a trajectory. The file can be loaded again.", {
+    args: obj({ id: str("cif:N, md, image:N or traj:N") }, ["id"]),
+    available: needs((a) => a.cifs.length + a.images.length + a.trajectories.length > 0 || !!a.md, "whyNothing"),
+    keywords: "remove delete 지우기 삭제",
+    entries: (a) => [
+      ...a.cifs.map((c) => ({ title: t("cmdRemove", { name: c.name }), args: { id: c.id } })),
+      ...(a.md ? [{ title: t("cmdRemove", { name: a.md.name }), args: { id: "md" } }] : []),
+      ...a.images.map((i) => ({ title: t("cmdRemove", { name: i.name }), args: { id: i.id } })),
+      ...a.trajectories.map((x) => ({ title: t("cmdRemove", { name: x.file.name }), args: { id: x.id } })),
+    ],
+  }, (a) => {
+    const before = app.cifs.length + app.images.length + app.trajectories.length + (app.md ? 1 : 0);
+    app.cifs = app.cifs.filter((c) => c.id !== a.id);
+    app.images = app.images.filter((i) => i.id !== a.id);
+    app.trajectories = app.trajectories.filter((x) => x.id !== a.id);
+    if (a.id === "md") {
+      app.md = app.mdSim = null;
+      app.mdError = null;
+    }
+    if (before === app.cifs.length + app.images.length + app.trajectories.length + (app.md ? 1 : 0)) throw new Error(`nothing is loaded as ${a.id}`);
+    if (app.selected === a.id) app.selected = "project";
+    app.changed();
+    return { removed: a.id };
+  });
+
+  /** Request of the overlays at the project's wavelength, zero and range. */
+  function simRequest(scale: number): SimRequest {
+    const h = project().histogram;
+    const r = rangeFor(points(project())?.two_theta ?? null);
+    const lam = h.instrument.lam ?? CU_KA1;
+    return {
+      wavelengths: h.instrument.lam2 ? [[lam, 1], [h.instrument.lam2, h.instrument.i2_i1 ?? KA2_RATIO]] : [[lam, 1]],
+      two_theta_min: r.min,
+      two_theta_max: r.max,
+      step: r.step,
+      lattice_scale: scale,
+      zero_shift: (h.instrument.Zero as number | undefined) ?? 0,
+    };
+  }
+
+  /* ---------- Phases, parameters, constraints ---------- */
+
+  async function structureOf(id: string): Promise<{ info: StructureInfo; name: string; cage?: (typeof REFERENCE_CAGES)[string] }> {
+    const cif = app.cifs.find((c) => c.id === id);
+    if (cif) return { info: cif.info, name: cif.info.block || cif.name.replace(/\.cif$/i, "") };
+    const ref = app.refs.find((r) => r.id === id);
+    if (!ref) throw new Error(`no structure ${id}; there are ${[...app.refs, ...app.cifs].map((x) => x.id).join(", ")}`);
+    return { info: engine().parseStructure(await engine().referenceCif(id)), name: id, cage: REFERENCE_CAGES[id] };
+  }
+
+  const frameworkNames = [...Object.keys(FRAMEWORKS), ...Object.keys(SEMI)];
+  define<{ structure: string; name?: string; framework?: string }>("add_phase", "gProject", "Add a structure as a phase of the fit. The sI, sII and sH references bring their cages and hydrate constraints.", {
+    args: obj({ structure: str("Overlay id: a reference such as sI-CH4, or cif:N"), name: str("Phase name", { minLength: 1, maxLength: 60 }), framework: str("Cage framework", { enum: frameworkNames }) }, ["structure"]),
+    available: ready,
+    keywords: "phase add 상 추가",
+    entries: (a) => [...a.refs, ...a.cifs].map((o) => ({ title: t("cmdAddPhase", { name: "label" in o ? o.label : o.name }), args: { structure: o.id } })),
+  }, async (a) => {
+    const { info, name, cage } = await structureOf(a.structure);
+    if (!info.space_group) throw new Error("the structure has no space group symbol");
+    const scale = overlay(a.structure).scale;
+    const taken = new Set(project().phases.map((p) => p.name));
+    let unique = a.name ?? name;
+    for (let n = 2; taken.has(unique); n++) unique = `${a.name ?? name} ${n}`;
+    const phase: Phase = {
+      name: unique,
+      space_group: info.space_group,
+      cell: info.cell.map((v, k) => (k < 3 ? v * scale : v)) as Phase["cell"],
+      framework: a.framework ?? cage?.framework,
+      scale: 1,
+      size: { model: "isotropic", value: 1, mix: 1 },
+      mustrain: { model: "isotropic", value: 1000, mix: 1 },
+      atoms: info.atoms.map((s) => ({ label: s.label, type: s.species, xyz: s.xyz, occ: s.occ, mult: s.mult, adp: s.uij ? "A" : "I", ...(s.uij ? { uij: s.uij } : { uiso: s.uiso }) })),
+    };
+    if (!phase.framework) delete phase.framework;
+    app.store.edit(`add phase ${unique}`, (p) => {
+      p.phases.push(phase);
+      for (const [c, label] of Object.entries(cage?.cages ?? {}))
+        p.cages.push({ phase: unique, cage: c, atoms: phase.atoms.filter((x) => label.test(x.label)).map((x) => x.label), cages_per_cell: cagesPerCell(phase, c) });
+      if (cage) p.constraints.push(...newRows(p));
+    });
+    app.selected = `phase:${project().phases.length - 1}`;
+    return { phase: project().phases.length - 1, name: unique, atoms: phase.atoms.length, cages: project().cages.filter((g) => g.phase === unique).map((g) => g.cage) };
+  });
+
+  /** Hydrate rows that the project does not have yet. */
+  function newRows(p: Project): Constraint[] {
+    const have = new Set(p.constraints.map((c) => c.vars.join("|")));
+    return hydrateConstraints(p).filter((c) => !have.has(c.vars.join("|")));
+  }
+
+  const phaseArg = int("Phase number, from 0", { minimum: 0 });
+  function phaseAt(p: Project, i: number): Phase {
+    if (!p.phases[i]) throw new Error(`no phase ${i}; the project has ${p.phases.length}`);
+    return p.phases[i];
+  }
+
+  define<{ phase: number }>("remove_phase", "gProject", "Remove a phase with its cages and constraints (undo brings it back).", {
+    args: obj({ phase: phaseArg }, ["phase"]),
+    available: hasPhase,
+    keywords: "phase remove 상 지우기",
+    entries: (a) => a.store.project.phases.map((p, i) => ({ title: t("cmdRemove", { name: p.name }), args: { phase: i } })),
+  }, (a) => {
+    const name = phaseAt(project(), a.phase).name;
+    app.store.edit(`remove phase ${name}`, (p) => {
+      p.phases.splice(a.phase, 1);
+      p.cages = p.cages.filter((g) => g.phase !== name);
+      // Names carry the phase number, so those of later phases move down by one.
+      const move = (v: string): string | null => {
+        const m = /^(\d+):(.*)$/.exec(v);
+        if (!m || Number(m[1]) < a.phase) return v;
+        return Number(m[1]) === a.phase ? null : `${Number(m[1]) - 1}:${m[2]}`;
+      };
+      p.constraints = p.constraints.flatMap((c) => {
+        const vars = c.vars.map(move);
+        return vars.includes(null) ? [] : [{ ...c, vars: vars as string[] }];
+      });
+      p.refine = (p.refine ?? []).map(move).filter((v): v is string => v !== null);
+      delete p.last_fit;
+    });
+    app.fit.result = null;
+    app.selected = "project";
+    return { removed: name };
+  });
+
+  define<{ phase: number; name?: string; framework?: string }>("set_phase", "gProject", "Rename a phase or set its cage framework.", {
+    args: obj({ phase: phaseArg, name: str("Name", { minLength: 1, maxLength: 60 }), framework: str("Cage framework", { enum: frameworkNames }) }, ["phase"]),
+    available: hasPhase,
+    entries: () => [],
+  }, (a) => {
+    const old = phaseAt(project(), a.phase).name;
+    if (a.name && a.name !== old && project().phases.some((p) => p.name === a.name)) throw new Error(`a phase ${a.name} exists`);
+    app.store.edit(`phase ${old}`, (p) => {
+      const ph = p.phases[a.phase];
+      if (a.framework) ph.framework = a.framework;
+      if (a.name) {
+        for (const g of p.cages) if (g.phase === old) g.phase = a.name;
+        ph.name = a.name;
+      }
+    });
+    return { phase: a.phase, name: a.name ?? old };
+  });
+
+  define<{ name: string; value: number }>("set_parameter", "gProject", "Set a parameter by its GSAS-II name (get_parameters), for example :0:Zero, 0::a or 0::AUiso:9.", {
+    args: obj({ name: str("Parameter name"), value: num("Value") }, ["name", "value"]),
+    entries: () => [],
+  }, (a) => {
+    app.store.edit(`${a.name} = ${a.value}`, (p) => setParameter(p, a.name, a.value));
+    return { name: a.name, value: a.value };
+  });
+
+  define<{ name: string; on: boolean }>("set_refine", "gProject", "Flag a parameter for the fit of flagged parameters, or take the flag away.", {
+    args: obj({ name: str("Parameter name of get_parameters"), on: bool("Refined") }, ["name", "on"]),
+    entries: () => [],
+  }, (a) => {
+    const q = parameters(project()).find((x) => x.name === a.name);
+    if (!q) throw new Error(`no parameter ${a.name} in this project`);
+    if (!q.block) throw new Error(`${a.name} is only set by hand`);
+    app.store.edit(`refine ${a.name}`, (p) => {
+      const rest = (p.refine ?? []).filter((n) => n !== a.name);
+      p.refine = a.on ? [...rest, a.name] : rest;
+    });
+    return { name: a.name, refine: a.on };
+  });
+
+  define<{ kind: string; vars: string[]; mults?: number[]; total?: number }>("add_constraint", "gProject", "Add a constraint: equation (Σ mults·vars = total), equiv (all vars change together) or hold (vars stay).", {
+    args: obj({
+      kind: str("Kind", { enum: ["equation", "equiv", "hold"] }),
+      vars: list(str("Parameter name"), "Parameter names", { minItems: 1, maxItems: 64 }),
+      mults: list(num("Multiplier"), "One per name; 1 when left out", { maxItems: 64 }),
+      total: num("Right-hand side of an equation; 0 when left out"),
+    }, ["kind", "vars"]),
+    entries: () => [],
+  }, (a) => {
+    const mults = a.mults ?? a.vars.map(() => 1);
+    if (mults.length !== a.vars.length) throw new Error("mults and vars differ in length");
+    const known = new Set(parameters(project()).flatMap((p) => [p.name, ...engineNames(p.name)]));
+    for (const v of a.vars) if (!known.has(v)) throw new Error(`no parameter ${v} in this project`);
+    if (a.kind !== "hold" && a.vars.length < 2) throw new Error(`${a.kind} needs two names or more`);
+    const vars = a.vars.flatMap(engineNames);
+    const row: Constraint = { kind: a.kind, vars, mults: vars.length === mults.length ? mults : vars.map(() => 1) };
+    if (a.kind === "equation") row.total = a.total ?? 0;
+    app.store.edit("add constraint", (p) => p.constraints.push(row));
+    return { index: project().constraints.length - 1 };
+  });
+
+  define<{ index: number }>("remove_constraint", "gProject", "Remove a constraint by its number (undo brings it back).", {
+    args: obj({ index: int("Number in the project's list", { minimum: 0 }) }, ["index"]), entries: () => [],
+  }, (a) => {
+    if (!project().constraints[a.index]) throw new Error(`no constraint ${a.index}`);
+    app.store.edit("remove constraint", (p) => p.constraints.splice(a.index, 1));
+    return { left: project().constraints.length };
+  });
+
+  define("add_hydrate_constraints", "gProject", "Add the equations of a hydrate model: one occupancy per guest molecule, shared Uiso, riding hydrogens.", {
+    available: needs((a) => a.store.project.cages.length > 0, "whyNoCage"), keywords: "constraint hydrate 구속 하이드레이트",
+  }, () => {
+    const rows = newRows(project());
+    if (rows.length) app.store.edit("hydrate constraints", (p) => p.constraints.push(...rows));
+    return { added: rows.length };
+  });
+
+  define<{ which: "guests" | "water" | "both" }>("use_pseudo_atoms", "gProject", "Swap full-atom guests and/or water of the cages for ACELAB pseudo atoms (Me, Wa, Xc, …) in every phase with cages. The last fit is kept, so that the next one is compared with it.", {
+    args: obj({ which: str("What becomes pseudo atoms", { enum: ["guests", "water", "both"] }) }, ["which"]),
+    available: needs((a) => a.store.project.cages.length > 0, "whyNoCage"),
+    entries: () => (["guests", "water", "both"] as const).map((which) => ({ title: t("cmdPseudo", { name: t(`pseudo_${which}` as Key) }), args: { which } })),
+    keywords: "pseudo virtual atom molecule united 가상 원자 분자",
+  }, (a) => {
+    const before = project();
+    const next = engine().toPseudo(JSON.stringify({ ...before, histogram: { ...before.histogram, data: {} } }), a.which);
+    const r = app.fit.result;
+    if (r && app.fresh && !hasPseudo(before)) app.baseline = { rwp: r.rwp, cages: r.occupancy.cages.map((x) => ({ phase: x.phase, cage: x.cage, theta: x.theta, sigma: x.sigma ?? null })) };
+    next.histogram.data = before.histogram.data;
+    // Atoms were renumbered: flags and uncertainties under their old names no longer fit.
+    next.refine = (before.refine ?? []).filter((n) => !/::[A-Za-z]+\d*:\d+$/.test(n));
+    delete next.last_fit;
+    const known = new Set((before.warnings as string[] | undefined) ?? []);
+    for (const w of (next.warnings as string[] | undefined) ?? []) if (!known.has(w)) app.say("warn", w);
+    app.store.replace("pseudo atoms", next);
+    return { phases: next.phases.map((p) => ({ name: p.name, atoms: p.atoms.map((x) => `${x.label} ${x.type}`) })) };
+  });
+
+  define<{ phase: number; cage: string; atoms: string[] }>("add_cage", "gProject", "Make atoms of a phase the guest molecule of a cage (SC, MC, LC or cation); the phase needs a framework.", {
+    args: obj({ phase: phaseArg, cage: str("Cage", { enum: ["SC", "MC", "LC", "cation"] }), atoms: list(str("Atom label"), "Labels, the reference atom first", { minItems: 1, maxItems: 100 }) }, ["phase", "cage", "atoms"]),
+    available: hasPhase,
+    entries: () => [],
+  }, (a) => {
+    const ph = phaseAt(project(), a.phase);
+    const n = cagesPerCell(ph, a.cage);
+    for (const l of a.atoms) if (ph.atoms.filter((x) => x.label === l).length !== 1) throw new Error(`phase ${ph.name} has no single atom ${l}`);
+    app.store.edit(`cage ${a.cage}`, (p) => {
+      p.cages = p.cages.filter((g) => g.phase !== ph.name || g.cage !== a.cage);
+      p.cages.push({ phase: ph.name, cage: a.cage, atoms: a.atoms, cages_per_cell: n });
+    });
+    return { cage: a.cage, cages_per_cell: n };
+  });
+
+  define<{ index: number }>("remove_cage", "gProject", "Remove a cage group by its number.", { args: obj({ index: int("Number", { minimum: 0 }) }, ["index"]), entries: () => [] }, (a) => {
+    if (!project().cages[a.index]) throw new Error(`no cage ${a.index}`);
+    app.store.edit("remove cage", (p) => p.cages.splice(a.index, 1));
+    return { left: project().cages.length };
+  });
+
+  const LAMBDAS: Record<string, [number, number?]> = { cuka1: [CU_KA1], cuka12: [CU_KA1, CU_KA2] };
+  define<{ radiation?: string; wavelength?: number; preset?: string; polarization?: number }>("set_instrument", "gProject", "Radiation and wavelength of the histogram.", {
+    args: obj({
+      radiation: str("X-ray or constant-wavelength neutron", { enum: ["xray", "neutron"] }),
+      preset: str("Cu Kα1 alone, or Kα1 with Kα2", { enum: ["cuka1", "cuka12"] }),
+      wavelength: num("λ (Å)", { minimum: 0.1001, maximum: 4.9999 }),
+      polarization: num("Polarization fraction", { minimum: 0, maximum: 1 }),
+    }),
+    keywords: "wavelength lambda copper neutron 파장 구리 중성자",
+    entries: (a) => [
+      { title: t("cmdPreset", { name: "Cu Kα1" }), hint: !a.store.project.histogram.instrument.lam2 && a.store.project.histogram.instrument.lam === CU_KA1 ? t("current") : undefined, args: { preset: "cuka1" } },
+      { title: t("cmdPreset", { name: "Cu Kα1 + Kα2" }), hint: a.store.project.histogram.instrument.lam2 ? t("current") : undefined, args: { preset: "cuka12" } },
+    ],
+  }, (a) => {
+    app.store.edit("instrument", (p) => {
+      let i = p.histogram.instrument;
+      if (i.tof) {
+        p.histogram.instrument = i = emptyProject().histogram.instrument;
+        p.histogram.limits = points(p) ? p.histogram.limits : [5, 60];
+      }
+      if (a.radiation) i.type = a.radiation === "neutron" ? "PNC" : "PXC";
+      if (a.preset) {
+        [i.lam, i.lam2] = LAMBDAS[a.preset];
+        i.i2_i1 = i.lam2 ? KA2_RATIO : undefined;
+      }
+      if (a.wavelength !== undefined) {
+        i.lam = a.wavelength;
+        i.lam2 = i.i2_i1 = undefined;
+      }
+      if (a.polarization !== undefined) i.polariz = a.polarization;
+      if (i.lam2 === undefined) {
+        delete i.lam2;
+        delete i.i2_i1;
+      }
+    });
+    const i = project().histogram.instrument;
+    return { type: i.type, lam: i.lam, lam2: i.lam2 ?? null };
+  });
+
+  define<{ limits?: number[]; geometry?: "Bragg-Brentano" | "Debye-Scherrer"; background_terms?: number; name?: string }>("set_histogram", "gProject", "Fit limits, geometry, number of background terms, project name.", {
+    args: obj({
+      limits: list(num("2θ (°) or TOF (µs)"), "Low and high limit", { minItems: 2, maxItems: 2 }),
+      geometry: str("Geometry", { enum: ["Bragg-Brentano", "Debye-Scherrer"] }),
+      background_terms: int("Chebyshev terms", { minimum: 1, maximum: 36 }),
+      name: str("Project name", { minLength: 1, maxLength: 80 }),
+    }),
+    entries: () => [],
+  }, (a) => {
+    if (a.limits && !(a.limits[0] > 0 && a.limits[0] < a.limits[1] && (isTof(project()) || a.limits[1] < 180))) throw new Error("limits must satisfy 0 < low < high < 180");
+    if (a.geometry === "Bragg-Brentano" && isTof(project())) throw new Error("time of flight needs Debye-Scherrer");
+    app.store.edit("histogram", (p) => {
+      const h = p.histogram;
+      if (a.limits) h.limits = [a.limits[0], a.limits[1]];
+      if (a.geometry) h.geometry = a.geometry;
+      if (a.background_terms) h.background.coeffs = Array.from({ length: a.background_terms }, (_, k) => h.background.coeffs[k] ?? 0);
+      if (a.name) p.name = a.name;
+    });
+    return { limits: project().histogram.limits, geometry: project().histogram.geometry, terms: project().histogram.background.coeffs.length, name: project().name };
+  });
+
+  /* ---------- Fit ---------- */
+
+  function showResult(r: FitResult) {
+    const tick = (x: FitResult["ticks"][number]["ticks"][number]) => ({ hkl: x.hkl, two_theta: x.two_theta, d: x.d, i: x.mult });
+    app.calculated = {
+      x: r.curves.two_theta, calc: r.curves.y_calc, bkg: r.curves.y_bkg, diff: r.curves.diff,
+      ticks: r.ticks.map((p) => ({ phase: p.phase, ticks: p.ticks.map(tick) })),
+      revision: app.store.revision,
+    };
+  }
+
+  define<{ recipe?: "hydrate_default" | "flagged"; max_cycles?: number }>("set_recipe", "gFit", "Which fit run_fit runs: the staged hydrate recipe or one stage of the flagged parameters.", {
+    available: wideOnly,
+    args: obj({ recipe: str("Recipe", { enum: ["hydrate_default", "flagged"] }), max_cycles: int("Cycles per stage", { minimum: 1, maximum: 100 }) }),
+    entries: (a) => (["hydrate_default", "flagged"] as const).map((r) => ({ title: t("cmdRecipe", { name: t(r === "flagged" ? "recipeFlagged" : "recipeHydrate") }), hint: a.recipe === r ? t("current") : undefined, args: { recipe: r } })),
+  }, (a) => {
+    if (a.recipe) app.recipe = a.recipe;
+    if (a.max_cycles) app.maxCycles = a.max_cycles;
+    app.changed();
+    return { recipe: app.recipe, max_cycles: app.maxCycles };
+  });
+
+  define<{ recipe?: "hydrate_default" | "flagged" }>("run_fit", "gFit", "Run the Rietveld fit and wait for it. Needs a measured pattern and at least one phase.", {
+    args: obj({ recipe: str("Recipe; the chosen one when left out", { enum: ["hydrate_default", "flagged"] }) }),
+    available: (a) => wideOnly() ?? fitReady(a),
+    keywords: "fit refine rietveld 피팅 정련 실행",
+  }, async (a) => {
+    const start = project();
+    const kind = a.recipe ?? app.recipe;
+    let input = start;
+    let recipe = engine().recipes().find((r) => r.name === "hydrate_default");
+    if (kind === "flagged") {
+      const f = flaggedRecipe(start, app.maxCycles);
+      recipe = f.recipe;
+      if (f.hold.length) input = { ...start, constraints: [...start.constraints, { kind: "hold", vars: f.hold, mults: f.hold.map(() => 1) }] };
+    }
+    if (!recipe) throw new Error("the engine has no hydrate recipe");
+    recipe = { ...stagedRecipe(start, recipe), max_cycles: app.maxCycles };
+    // Starting over puts another state here; what this fit still sends is then dropped.
+    const state = (app.fit = { running: null, events: [], result: null, error: null } as typeof app.fit);
+    let last: FitResult | null = null;
+    const job = engine().fit(JSON.stringify(input), recipe, (e) => {
+      if (app.fit !== state) return;
+      if (e.kind === "curves") {
+        last = e.result;
+        showResult(e.result);
+      } else {
+        app.fit.events.push(e);
+        if (app.fit.events.length > 2000) app.fit.events.splice(0, 500);
+      }
+      app.changed();
+    });
+    app.fit.running = job;
+    app.bottom = "results";
+    app.view = "plot";
+    app.say("info", t("logFitStart", { name: t(kind === "flagged" ? "recipeFlagged" : "recipeHydrate") }));
+    let result: FitResult;
+    try {
+      result = await job.done;
+    } catch (e) {
+      if (app.fit !== state) return { cancelled: true, rwp: null };
+      app.fit.running = null;
+      if (!(e instanceof Cancelled)) {
+        app.fit.error = errText(e);
+        app.calculated = null;
+        app.say("error", t("logFitFail", { err: errText(e) }));
+        throw e;
+      }
+      // Stopped inside a stage: the values of the last finished stage are the result.
+      if (!last) {
+        app.calculated = null;
+        app.say("warn", t("logFitStop"));
+        return { cancelled: true, rwp: null };
+      }
+      result = { ...(last as FitResult), cancelled: true, converged: false };
+    }
+    if (app.fit !== state) return { cancelled: true, rwp: null };
+    app.fit.running = null;
+    const refined = structuredClone(result.project);
+    refined.histogram.data = start.histogram.data;
+    refined.constraints = start.constraints;
+    refined.refine = kind === "flagged" ? start.refine : tableNames(refined, refined.refine ?? []);
+    if (project() !== start) app.say("warn", t("logFitEdited"));
+    app.store.replace("fit", refined);
+    app.fit.result = result;
+    showResult(result);
+    for (const w of [...result.warnings, ...result.occupancy.warnings]) app.say("warn", w);
+    app.say("info", t(result.cancelled ? "logFitStopAt" : "logFitDone", { rwp: result.rwp.toFixed(3) }));
+    return { rwp: result.rwp, gof: result.gof, converged: result.converged, cancelled: result.cancelled, occupancy: result.occupancy, warnings: result.warnings };
+  });
+
+  /** The flags of a recipe's last stage as names of the parameter table. */
+  function tableNames(p: Project, names: string[]): string[] {
+    const set = new Set(names);
+    return parameters(p).filter((q) => set.has(q.name) || (q.group === "cell" && engineNames(q.name).some((n) => set.has(n)))).map((q) => q.name);
+  }
+
+  define("stop_fit", "gFit", "Stop the running fit; the values of the last finished stage stay.", { available: (a) => (a.fit.running ? null : "whyNoFit"), keywords: "stop cancel 멈추기 취소" }, () => {
+    app.fit.running?.cancel();
+    return { stopping: true };
+  });
+
+  /** The calculated pattern of the project as it is, without a fit. */
+  function calculate(): Calculated {
+    const p = project();
+    const rows = engine().exportCsv(json()).trim().split("\n").slice(1).map((l) => l.split(",").map(Number));
+    const ticks = p.phases.map((ph, k) => {
+      try {
+        const info = engine().parseStructure(engine().exportCif(json(), k));
+        return { phase: ph.name, ticks: simulateInfo(info.handle, 1).ticks };
+      } catch {
+        return { phase: ph.name, ticks: [] };
+      }
+    });
+    return { x: rows.map((r) => r[0]), calc: rows.map((r) => r[2]), bkg: rows.map((r) => r[3]), diff: rows.map((r) => r[4]), ticks, revision: app.store.revision };
+  }
+
+  async function recalculate() {
+    if (!points(project()) || !project().phases.length) return;
+    try {
+      app.calculated = calculate();
+    } catch (e) {
+      app.say("warn", errText(e));
+    }
+    app.changed();
+  }
+
+  define("calculate", "gFit", "Calculate the pattern of the project as it is, without fitting.", { available: fitReady, keywords: "calculate simulate 계산" }, () => {
+    app.calculated = calculate();
+    app.view = "plot";
+    app.changed();
+    const c = app.calculated;
+    const y = points(project())!;
+    return { points: c.x.length, rwp: weightedR(c, y) };
+  });
+
+  function weightedR(c: Calculated, p: { two_theta: number[]; intensity: number[]; sigma?: number[] | null }) {
+    const [lo, hi] = project().histogram.limits;
+    const keep = p.two_theta.flatMap((x, i) => (x >= lo && x <= hi ? [i] : []));
+    if (keep.length !== c.x.length) return null;
+    let top = 0;
+    let all = 0;
+    keep.forEach((i, k) => {
+      const w = 1 / (p.sigma ? p.sigma[i] ** 2 : Math.max(p.intensity[i], 1));
+      top += w * c.diff[k] ** 2;
+      all += w * p.intensity[i] ** 2;
+    });
+    return 100 * Math.sqrt(top / all);
+  }
+
+  function simulateInfo(handle: number, scale: number): SimResult {
+    const h = project().histogram;
+    if (h.instrument.tof) {
+      const x = points(project())?.two_theta;
+      const lo = x ? Math.max(x[0], 1) : h.limits[0];
+      const hi = x ? x[x.length - 1] : h.limits[1];
+      return engine().simulateStructure(handle, { radiation: "tof", instprm: tofInstprm(h.instrument.tof), tof_min: lo, tof_max: hi, step: 0.0005, lattice_scale: scale });
+    }
+    const i = h.instrument;
+    const n = (k: string) => i[k] as number;
+    return engine().simulateStructure(handle, { ...simRequest(scale), radiation: i.type === "PNC" ? "neutron" : "xray", polariz: i.polariz, uvw: [n("U"), n("V"), n("W")], xy: [n("X"), n("Y")], shl: n("SH/L") });
+  }
+
+  /* ---------- Image ---------- */
+
+  const controlSchema = obj({
+    image: imageArg,
+    center: list(num("mm"), "Beam centre x, y (mm)", { minItems: 2, maxItems: 2 }),
+    distance: num("Sample to detector (mm)", { minimum: 1 }),
+    tilt: num("Tilt (°)"),
+    rotation: num("Tilt direction (°)"),
+    wavelength: num("λ (Å)", { minimum: 0.01, maximum: 10 }),
+    pixelSize: list(num("µm"), "Pixel size x, y (µm)", { minItems: 2, maxItems: 2 }),
+    IOtth: list(num("°"), "2θ range (°)", { minItems: 2, maxItems: 2 }),
+    outChannels: int("Points of the pattern", { minimum: 10, maximum: 20000 }),
+    PolaVal: num("Polarization", { minimum: 0, maximum: 1 }),
+  });
+  define<Args & { image?: string }>("set_image_controls", "gImage", "Geometry of an image for its integration.", { args: controlSchema, available: hasImage, entries: () => [] }, (a) => {
+    const { image: id, ...c } = a;
+    const i = image(id);
+    if (c.PolaVal !== undefined) c.PolaVal = [c.PolaVal, false];
+    i.controls = { ...i.controls, ...c };
+    i.result = null;
+    app.changed();
+    return { controls: i.controls };
+  });
+
+  define<{ image?: string; use?: boolean }>("integrate_image", "gImage", "Integrate an image to a pattern and, unless use is false, make it the measured pattern of the project.", {
+    args: obj({ image: imageArg, use: bool("Make it the measured pattern") }),
+    available: (a) => (!a.images.length ? "whyNoImage" : a.images.every(missing) ? "whyNoGeometry" : null),
+    keywords: "integrate 2d image 적분 이미지",
+  }, (a) => {
+    const i = image(a.image);
+    if (missing(i)) throw new Error(t("whyNoGeometry"));
+    const r = engine().integrateImage(i.data, i.mask?.data, JSON.stringify(i.controls));
+    const p = r.patterns[0];
+    if (!p) throw new Error("the integration gave no pattern");
+    i.result = r;
+    app.say("info", t("logIntegrated", { name: i.name, n: r.two_theta.length }));
+    if (a.use === false) {
+      app.changed();
+      return { points: r.two_theta.length, pixels: r.pixels_used };
+    }
+    const keep = p.sigma.flatMap((s, k) => (s > 0 ? [k] : []));
+    const used = usePattern(i.name.replace(/\.tiff?$/i, ".xye"), { two_theta: keep.map((k) => r.two_theta[k]), intensity: keep.map((k) => p.intensity[k]), sigma: keep.map((k) => p.sigma[k]) }, false);
+    const lam = i.controls.wavelength as number;
+    app.store.edit("wavelength of the image", (q) => {
+      const inst = q.histogram.instrument.tof ? (q.histogram.instrument = emptyProject().histogram.instrument) : q.histogram.instrument;
+      inst.lam = lam;
+      delete inst.lam2;
+      delete inst.i2_i1;
+    });
+    return { ...used, pixels: r.pixels_used };
+  });
+
+  /* ---------- MD ---------- */
+
+  const hasTraj = needs((a) => a.trajectories.some((x) => x.topology), "whyNoTraj");
+  const mdFree = (a: App): Key | null => (a.mdRun ? "whyMdRunning" : null);
+  const mdOptions = {
+    phase: int("Phase whose guests are analysed; 0 when left out", { minimum: 0 }),
+    trajectories: list(str("Trajectory id"), "Runs; all with a topology when left out", { minItems: 1, maxItems: 32 }),
+    start: num("First time (ps)"),
+    end: num("Last time (ps)"),
+    stride: int("Every n-th frame", { minimum: 1 }),
+  };
+  type MdArgs = { phase?: number; trajectories?: string[]; start?: number; end?: number; stride?: number };
+
+  function replicates(which?: string[]): Replicate[] {
+    const used = app.trajectories.filter((x) => (which ? which.includes(x.id) : x.topology));
+    if (!used.length) throw new Error(t("whyNoTraj"));
+    return used.map((x) => {
+      if (!x.topology) throw new Error(t("mdNoTopology", { name: x.file.name }));
+      const gro = x.topology.name.toLowerCase().endsWith(".gro") ? undefined : [...app.shelf.values()].find((f) => f.name.toLowerCase().endsWith(".gro"));
+      return { trajectory: x.file, topology: x.topology, align: gro };
+    });
+  }
+  const frameOptions = (a: MdArgs) => ({ ...(a.start !== undefined && { start: a.start }), ...(a.end !== undefined && { end: a.end }), ...(a.stride !== undefined && { stride: a.stride }) });
+
+  async function mdJob<T>(what: string, make: () => Parameters<Engine["trajectory"]>[0]): Promise<T> {
+    const job = engine().trajectory(make(), (p) => {
+      if (app.mdRun === run) run.progress = p;
+      app.changed();
+    });
+    const run: NonNullable<typeof app.mdRun> = { job, what, progress: null };
+    app.mdRun = run;
+    app.bottom = "md";
+    app.changed();
+    try {
+      const out = (await job.done) as T;
+      // Started over meanwhile.
+      if (app.mdRun !== run) throw new Cancelled();
+      return out;
+    } catch (e) {
+      if (app.mdRun === run) app.say(e instanceof Cancelled ? "warn" : "error", `${what}: ${errText(e)}`);
+      throw e;
+    } finally {
+      if (app.mdRun === run) app.mdRun = null;
+      app.changed();
+    }
+  }
+
+  define<MdArgs>("md_uiso", "gMd", "Displacement parameters of the guests of a phase from the loaded trajectories (method A).", {
+    args: obj(mdOptions), available: (a) => hasTraj(a) ?? hasPhase(a) ?? mdFree(a), keywords: "uiso thermal md 열진동",
+  }, async (a) => {
+    const runs = replicates(a.trajectories);
+    const r = await mdJob<{ table: UisoTable; replicates: unknown[]; cuts: string[] }>(t("mdUisoRun"), () => ({ kind: "uiso", project: json(), phase: a.phase ?? 0, options: frameOptions(a), replicates: runs }));
+    app.uiso = { table: r.table, cuts: r.cuts, runs: r.replicates };
+    for (const w of [...r.table.warnings, ...r.cuts]) app.say("warn", w);
+    app.changed();
+    return { rows: r.table.rows, frames: r.table.frames, warnings: r.table.warnings };
+  });
+
+  define("apply_md_uiso", "gMd", "Hold the Uiso of the MD table in the project (undo takes it back).", { available: needs((a) => !!a.uiso, "whyNoUiso"), keywords: "apply fix uiso md 고정" }, async () => {
+    const before = project();
+    const r = (await engine().trajectory({ kind: "apply", project: json(), table: app.uiso!.table }, () => {}).done) as { project: Project; applied: { phase: string; sites: string[]; followers: string[]; warnings: string[] } };
+    if (project() !== before) throw new Cancelled();
+    r.project.histogram.data = before.histogram.data;
+    app.store.replace("Uiso from MD", r.project);
+    for (const w of r.applied.warnings) app.say("warn", w);
+    app.say("info", t("logUisoApplied", { sites: r.applied.sites.join(", ") }));
+    return r.applied;
+  });
+
+  define<MdArgs>("md_average", "gMd", "Frame-averaged structure factors of the guests on the fixed host of a phase (method B).", {
+    args: obj(mdOptions), available: (a) => hasTraj(a) ?? hasPhase(a) ?? mdFree(a), keywords: "structure factor average 구조 인자 평균",
+  }, async (a) => {
+    const runs = replicates(a.trajectories);
+    const r = await mdJob<{ average: HostAverage; cuts: string[] }>(t("mdAverageRun"), () => ({ kind: "average", project: json(), phase: a.phase ?? 0, options: frameOptions(a), replicates: runs }));
+    app.average = r.average;
+    for (const w of [...r.average.warnings, ...r.cuts]) app.say("warn", w);
+    app.changed();
+    return { frames: r.average.factors.frames, rwp: r.average.pattern?.rwp ?? null, warnings: r.average.warnings };
+  });
+
+  define<MdArgs>("md_box_pattern", "gMd", "Frame-averaged pattern of the whole box of one trajectory, as an overlay.", {
+    args: obj({ trajectories: mdOptions.trajectories, start: mdOptions.start, end: mdOptions.end, stride: mdOptions.stride }),
+    available: (a) => hasTraj(a) ?? (isTof(a.store.project) ? "whyTof" : mdFree(a)), keywords: "box pattern average 상자 평균",
+  }, async (a) => {
+    const run = replicates(a.trajectories)[0];
+    const r = simRequest(1);
+    const request = { ...r, include_h: true, uiso: 0 };
+    const out = await mdJob<{ average: SimResult & { frames: number } }>(t("mdBoxRun"), () => ({ kind: "average", phase: 0, options: { request, ...frameOptions(a) }, replicates: [run] }));
+    app.boxPattern = { name: run.trajectory.name, sim: out.average, frames: out.average.frames };
+    app.view = "plot";
+    app.changed();
+    return { frames: out.average.frames };
+  });
+
+  define("stop_md", "gMd", "Stop the running trajectory analysis.", { available: (a) => (a.mdRun ? null : "whyNoMdRun"), keywords: "stop cancel 멈추기" }, () => {
+    app.mdRun?.job.cancel();
+    return { stopping: true };
+  });
+
+  /* ---------- Export ---------- */
+
+  const base = () => project().name.replace(/[^\w.-]+/g, "_") || "clavisxrd";
+  const save = (data: BlobPart, type: string, name: string) => {
+    host.download(new Blob([data], { type }), name);
+    app.say("info", t("logSaved", { name }));
+    return { file: name };
+  };
+  define("export_project", "gExport", "Save the project as clavisxrd.project/v1 JSON.", { keywords: "save project json 저장 프로젝트" }, () => save(app.store.toJson(), "application/json", `${base()}.clavisxrd.json`));
+  define("export_bundle", "gExport", "Save a bundle (.zip) with CIF, data, instrument file and a script that rebuilds the GSAS-II project.", { available: (a) => hasData(a) ?? hasPhase(a), keywords: "gsas bundle zip 번들" }, () =>
+    save(engine().exportBundle(json()) as BlobPart, "application/zip", `${base()}_bundle.zip`),
+  );
+  define<{ phase?: number }>("export_cif", "gExport", "Save a phase as CIF.", {
+    args: obj({ phase: phaseArg }), available: hasPhase, keywords: "cif save 저장",
+    entries: (a) => a.store.project.phases.map((p, i) => ({ title: t("cmdExportCif", { name: p.name }), args: { phase: i } })),
+  }, (a) => {
+    const ph = phaseAt(project(), a.phase ?? 0);
+    return save(engine().exportCif(json(), a.phase ?? 0), "chemical/x-cif", `${base()}_${ph.name.replace(/[^\w.-]+/g, "_")}.cif`);
+  });
+  define("export_csv", "gExport", "Save observed, calculated, background and difference as CSV.", { available: (a) => hasData(a) ?? hasPhase(a), keywords: "csv save 저장" }, () => save(engine().exportCsv(json()), "text/csv", `${base()}_fit.csv`));
+  define<{ format?: string; width?: string; layout?: string; style?: string }>("export_figure", "gExport", "Save the plot as PNG (300 dpi), SVG or CSV.", {
+    args: obj({ format: str("Format", { enum: ["png", "svg", "csv"] }), width: str("One or two columns", { enum: ["single", "double"] }), layout: str("Layout", { enum: ["overlay", "stack"] }), style: str("Style", { enum: ["journal", "theme"] }) }),
+    available: () => (host.hasPlot() ? null : "exEmpty"),
+    keywords: "figure png svg 그림 저장",
+    entries: () => ["png", "svg", "csv"].map((f) => ({ title: t("cmdExportFigure", { name: f.toUpperCase() }), args: { format: f } })),
+  }, async (a) => {
+    const f = await host.figure(a.format ?? "png", a.width ?? "single", a.layout ?? "overlay", a.style ?? "journal");
+    host.download(f.blob, f.name);
+    app.say("info", t("logSaved", { name: f.name }));
+    return { file: f.name };
+  });
+
+  /* ---------- View and settings ---------- */
+
+  define<{ view?: View; side?: Side; bottom?: Bottom; select?: string; fold?: string; filter?: string }>("show_view", "gView", "Switch the centre view, the side panel, the bottom panel or the selected item of the tree.", {
+    args: obj({ view: str("Centre", { enum: [...VIEWS] }), side: str("Side panel", { enum: [...SIDES] }), bottom: str("Bottom panel", { enum: [...BOTTOMS] }), select: str("Tree item: project, histogram, phase:N, a reference id, cif:N, md, image:N, traj:N, results"), fold: str("Tree group to fold or unfold"), filter: str("Text that the parameter table shows only") }),
+    keywords: "view panel 보기 패널",
+    entries: () => [
+      ...VIEWS.map((v) => ({ title: t("cmdShow", { name: t(`view_${v}`) }), args: { view: v } })),
+      ...SIDES.map((v) => ({ title: t("cmdShow", { name: t(`side_${v}`) }), args: { side: v } })),
+      ...BOTTOMS.map((v) => ({ title: t("cmdShow", { name: t(`bottom_${v}`) }), args: { bottom: v } })),
+    ],
+  }, (a) => {
+    if (a.view) app.view = a.view;
+    if (a.side) app.side = a.side;
+    if (a.bottom) app.bottom = a.bottom;
+    if (a.filter !== undefined) app.filter = a.filter;
+    if (a.fold && !app.folded.delete(a.fold)) app.folded.add(a.fold);
+    if (a.select) {
+      app.selected = a.select;
+      if (!a.side) app.side = "inspect";
+      if (!a.view && a.select.startsWith("image:")) app.view = "image";
+      if (!a.view && (a.select.startsWith("phase:") || a.select.startsWith("cif:")) && app.view === "image") app.view = "structure";
+      if (a.select === "results") app.bottom = "results";
+    }
+    app.changed();
+    return { view: app.view, side: app.side, bottom: app.bottom, selected: app.selected };
+  });
+
+  define<{ axis: "tth" | "q" | "d" }>("set_axis", "gView", "x axis of the plot: 2θ (or TOF), Q or d.", {
+    args: obj({ axis: str("Axis", { enum: ["tth", "q", "d"] }) }, ["axis"]),
+    keywords: "axis 축",
+    entries: (a) => (["tth", "q", "d"] as const).map((x) => ({ title: t("cmdAxis", { name: x === "tth" ? (isTof(a.store.project) ? "TOF" : "2θ") : x === "q" ? "Q" : "d" }), hint: a.axis === x ? t("current") : undefined, args: { axis: x } })),
+  }, (a) => {
+    app.axis = a.axis;
+    app.changed();
+    return { axis: a.axis };
+  });
+
+  define("reset_zoom", "gView", "Show the whole range of the plot.", { keywords: "zoom 확대" }, () => {
+    app.zoomReset++;
+    app.changed();
+    return {};
+  });
+
+  define("undo", "gProject", "Take back the last change of the project.", { available: (a) => (a.store.canUndo ? null : "whyNoUndo"), keywords: "undo 되돌리기" }, () => ({ undone: app.store.undo() }));
+  define("redo", "gProject", "Bring back the change undone last.", { available: (a) => (a.store.canRedo ? null : "whyNoUndo"), keywords: "redo 다시" }, () => ({ redone: app.store.redo() }));
+
+  const VALUES: Record<string, (string | boolean)[]> = { theme: ["system", "dark", "light"], lang: ["en", "ko"], motion: ["auto", "on", "off"], ticks: [true, false], scene: [true, false], lens: [true, false], toured: [true, false] };
+  define<{ key: string; value: string }>("set_setting", "gSettings", "Change a display setting: theme (system, dark, light), lang (en, ko), motion (auto, on, off), ticks, scene, lens or toured (true, false).", {
+    args: obj({ key: str("Setting", { enum: Object.keys(VALUES) }), value: str("Value") }, ["key", "value"]),
+    keywords: "theme language motion setting 테마 언어 움직임 설정",
+    entries: (a) => {
+      const cur = (k: keyof Settings, v: string): Pick<Entry, "hint"> => ({ hint: String(a.settings[k]) === v ? t("current") : undefined });
+      const themes = [["system", "themeAuto"], ["dark", "themeNight"], ["light", "themeDay"]] as const;
+      const motions = [["auto", "motionAuto"], ["on", "motionOn"], ["off", "motionOff"]] as const;
+      return [
+        ...themes.map(([v, k]) => ({ title: t("cmdTheme", { name: t(k) }), ...cur("theme", v), args: { key: "theme", value: v } })),
+        { title: t("cmdLang", { name: "한국어" }), ...cur("lang", "ko"), args: { key: "lang", value: "ko" } },
+        { title: t("cmdLang", { name: "English" }), ...cur("lang", "en"), args: { key: "lang", value: "en" } },
+        ...motions.map(([v, k]) => ({ title: t("cmdMotion", { name: t(k) }), ...cur("motion", v), args: { key: "motion", value: v } })),
+        ...(["ticks", "scene", "lens"] as const).map((k) => ({ title: t(k), hint: t(a.settings[k] ? "on" : "off"), args: { key: k, value: String(!a.settings[k]) } })),
+      ];
+    },
+  }, (a) => {
+    const value = VALUES[a.key].find((v) => String(v) === a.value);
+    if (value === undefined) throw new Error(`${a.key} takes ${VALUES[a.key].join(", ")}`);
+    host.applySettings({ [a.key]: value } as Partial<Settings>);
+    return { [a.key]: value };
+  });
+  define("reset_settings", "gSettings", "Put the display settings back to their defaults.", { destructive: true, keywords: "reset 초기화" }, () => {
+    host.resetSettings();
+    return {};
+  });
+  /* ---------- Agent ---------- */
+
+  const agent = app.agent;
+  const idle = (a: App): Key | null => (a.agent.running ? "whyAgentRunning" : null);
+  const linked = (a: App): Key | null => (a.agent.connected ? null : "whyNoAgent");
+  const connection: Def = { noAgent: true, available: idle, entries: () => [] };
+  define<{ provider: ProviderId }>("agent_provider", "gAgent", "Choose what the agent runs on.", { ...connection, args: obj({ provider: str("Provider", { enum: [...PROVIDERS] }) }, ["provider"]) }, (a) => {
+    agent.provider = a.provider;
+    app.changed();
+  });
+  define<{ key: string; keep?: boolean }>("agent_key", "gAgent", "Connect the chosen provider with the user's own API key.", { ...connection, args: obj({ key: str("API key", { minLength: 8, maxLength: 400 }), keep: bool("Keep the keys until the tab is closed") }, ["key"]) }, async (a) => {
+    if (!isKeyProvider(agent.provider)) throw new Error("this provider takes no key");
+    await agent.setKey(agent.provider, a.key, a.keep ?? false);
+    return { connected: true };
+  });
+  define<{ port: number; code: string }>("agent_pair", "gAgent", "Pair with the local bridge.", { ...connection, args: obj({ port: int("Port", { minimum: 1, maximum: 65535 }), code: str("Pairing code", { minLength: 1, maxLength: 40 }) }, ["port", "code"]) }, async (a) => {
+    await agent.pair(a.port, a.code);
+    return { connected: true };
+  });
+  define<{ url: string; password: string }>("agent_opencode", "gAgent", "Connect to an opencode server on this computer.", { ...connection, args: obj({ url: str("Address", { maxLength: 200 }), password: str("Password", { maxLength: 400 }) }, ["url", "password"]) }, async (a) => {
+    await agent.useOpencode(a.url, a.password);
+    return { connected: true };
+  });
+  define<{ model: string }>("agent_model", "gAgent", "Model of the chosen provider.", { ...connection, args: obj({ model: str("Model", { maxLength: 200 }) }, ["model"]) }, (a) => {
+    if (a.model) agent.model[agent.provider] = a.model;
+    else delete agent.model[agent.provider];
+    app.changed();
+  });
+  define<{ text: string }>("agent_send", "gAgent", "Send the agent a message.", { noAgent: true, entries: () => [], available: (a) => wideOnly() ?? linked(a) ?? idle(a) ?? (a.agent.needsModel ? "whyNoModel" : null), args: obj({ text: str("Message", { minLength: 1, maxLength: 20_000 }) }, ["text"]) }, (a) => {
+    agent.send(a.text, reg, t("agStopped"));
+    return { started: true };
+  });
+  define("agent_stop", "gAgent", "Stop the agent; what it already changed stays and can be undone.", { noAgent: true, available: (a) => (a.agent.running ? null : "whyNoAgentRun"), keywords: "stop cancel 멈추기" }, () => agent.stop());
+  define("agent_reset", "gAgent", "Start a new conversation.", { noAgent: true, available: (a) => linked(a), keywords: "new conversation chat 대화" }, () => agent.reset());
+  define("agent_disconnect", "gAgent", "Forget the key or the connection of the chosen provider.", { noAgent: true, available: (a) => linked(a), keywords: "forget key disconnect 키 연결 끊기" }, () => agent.disconnect());
+
+  define("start_tour", "gHelp", "Start the guided tour of the page.", { keywords: "tutorial guide help 둘러보기 도움말", noAgent: true }, () => {
+    host.startTour();
+    return {};
+  });
+
+  define("clear", "gProject", "Start over: forget the project, its history, the overlays, images, trajectories and results.", { destructive: true, keywords: "clear new reset 새로 비우기 지우기" }, () => {
+    app.fit.running?.cancel();
+    app.mdRun?.job.cancel();
+    app.mdRun = null;
+    app.shelf.clear();
+    app.cifs = [];
+    app.md = app.mdSim = app.calculated = app.uiso = app.average = app.boxPattern = app.baseline = null;
+    app.mdError = null;
+    app.images = [];
+    app.trajectories = [];
+    app.fit = { running: null, events: [], result: null, error: null };
+    for (const r of app.refs) {
+      r.on = false;
+      r.scale = 1;
+    }
+    app.axis = "tth";
+    app.selected = "project";
+    app.view = "plot";
+    app.store.reset();
+    app.say("info", t("logCleared"));
+    return {};
+  });
+
+  /* ---------- Overlay patterns, for the views ---------- */
+
+  const cache = new Map<string, SimResult | null>();
+  let wanted = "";
+  let have = "";
+  /** The pattern of an overlay at the project's instrument, or null; cached, so drawing again costs nothing. */
+  const pattern = (id: string): SimResult | null => {
+    const ref = app.refs.find((r) => r.id === id);
+    const cif = app.cifs.find((c) => c.id === id);
+    const h = project().histogram;
+    if (ref && (h.instrument.tof || h.instrument.type === "PNC")) return null;
+    const scale = (ref ?? cif)?.scale ?? 1;
+    const key = JSON.stringify([id, scale, h.instrument, rangeFor(points(project())?.two_theta ?? null), h.instrument.tof ? h.limits : 0]);
+    let sim = cache.get(key);
+    if (sim === undefined) {
+      try {
+        sim = ref ? engine().simulateReference(id, simRequest(scale)) : cif ? simulateCif(cif, scale) : null;
+      } catch (e) {
+        app.say("error", `${ref?.label ?? cif?.name}: ${errText(e)}`);
+        sim = null;
+      }
+      if (cache.size > 64) cache.clear();
+      cache.set(key, sim);
+    }
+    return sim;
+  };
+
+  /** The engine keeps the last 16 structures; one that left is read again. */
+  function simulateCif(cif: CifOverlay, scale: number): SimResult {
+    try {
+      return simulateInfo(cif.info.handle, scale);
+    } catch {
+      cif.info = engine().parseStructure(cif.text);
+      return simulateInfo(cif.info.handle, scale);
+    }
+  }
+
+  /** Ask for the pattern of the .gro overlay; only the newest request runs next. */
+  const requestMd = () => {
+    const md = app.md;
+    if (!md || !md.on || isTof(project())) return;
+    const r = simRequest(md.scale);
+    const req = { ...buildMdRequest("cuka1", 0, { min: r.two_theta_min, max: r.two_theta_max, step: r.step }, md.scale, 0, md.includeH, md.uiso), ...r };
+    const key = JSON.stringify([md.load, md.frame, req]);
+    if (key === wanted) return;
+    wanted = key;
+    if (app.mdBusy) return;
+    app.mdBusy = true;
+    void (async () => {
+      while (have !== wanted) {
+        const now = wanted;
+        const [load, frame, body] = JSON.parse(now) as [number, number, typeof req];
+        try {
+          const sim = await engine().simulateMd(frame, body);
+          if (app.md?.load === load) {
+            app.mdSim = sim;
+            app.mdError = null;
+          }
+        } catch (e) {
+          if (app.md?.load === load) {
+            app.mdSim = null;
+            app.mdError = errText(e);
+          }
+        }
+        have = now;
+      }
+      app.mdBusy = false;
+      app.changed();
+    })();
+  };
+
+  let peaks: { two_theta: number; i: number }[] | null = null;
+  /** The sI methane peaks that the empty plot's animation draws. */
+  const scenePeaks = () => {
+    if (!peaks) {
+      const { ticks } = engine().simulateReference("sI-CH4", { wavelengths: [[CU_KA1, 1]], two_theta_min: 5, two_theta_max: 60, step: 0.02, lattice_scale: 1, zero_shift: 0 });
+      const top = Math.max(...ticks.map((k) => k.i));
+      peaks = ticks.filter((k) => k.i >= 0.01 * top).map((k) => ({ two_theta: k.two_theta, i: k.i }));
+    }
+    return peaks;
+  };
+
+  return { reg, pattern, requestMd, scenePeaks };
+}
+
+/** Reference overlays of an engine, all off. */
+export function referenceOverlays(engine: Engine): App["refs"] {
+  return engine.references().map((info, i) => ({
+    id: info.id,
+    label: info.label,
+    cell: info.cell,
+    on: false,
+    scale: 1,
+    color: COLORS[i % COLORS.length],
+    dash: DASHES[(i + Math.floor(i / COLORS.length)) % DASHES.length],
+  }));
+}
+
+/** Palette lines of the commands that can run now. */
+export function paletteEntries(reg: Registry<App>, app: App) {
+  return reg.list().flatMap((c) => {
+    if (c.available(app)) return [];
+    const lines: Entry[] = c.entries ? c.entries(app) : [{ title: t(c.title), args: {} }];
+    return lines.map((e, i) => ({ id: `${c.id}-${i}`, command: c.id, args: e.args, group: t(c.group), title: e.title, hint: e.hint, keywords: `${c.keywords ?? ""} ${t(c.title)} ${getLang()}` }));
+  });
+}
