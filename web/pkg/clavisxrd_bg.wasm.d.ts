@@ -36,6 +36,7 @@ export const simulate: (a: number, b: number, c: any) => [number, number, number
 export const simulate_md: (a: number, b: number, c: number, d: any) => [number, number, number];
 export const simulate_structure: (a: number, b: any) => [number, number, number];
 export const start: () => void;
+export const to_pseudo: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const traj_frames: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const traj_index: (a: number, b: number, c: number) => [number, number, number];
 export const traj_topology: (a: number, b: number, c: number, d: number) => [number, number, number];

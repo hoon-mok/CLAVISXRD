@@ -1,16 +1,39 @@
 # CLAVISXRD
 
-CLAVISXRD shows simulated powder X-ray diffraction (PXRD) patterns of clathrate hydrates in the browser, overlaid on your own measured pattern. It is the PXRD companion to ClavisCage.
+CLAVISXRD is a powder X-ray and neutron diffraction (PXRD) workspace for clathrate hydrates that runs in the browser. It simulates, refines (Rietveld) and compares patterns with an engine checked against GSAS-II 5.10.3, and links them to molecular dynamics. It is the PXRD companion to ClavisCage. Changes are in `CHANGELOG.md`.
 
-You load a `.xy`, `.xye` or `.dat` file and switch on the sI-CH4, sII-THF, sH-Xe+neohexane or ice Ih reference patterns. You can then adjust each reference's lattice parameter and a global zero shift to see whether, and where, the phases are present. The page does no fitting. Each reference is scaled to your pattern's maximum for display only.
+**Privacy:** the page runs in your browser and files are read with the File API; there is no server of ours. The page's Content-Security-Policy allows requests to the page itself, to 127.0.0.1 and to the three API hosts of the agent panel. If you connect an agent, your messages and what its commands return (names, parameters, results, the pattern when it asks) go to the provider you chose.
 
-Other details of the page:
-- The x axis switches between 2θ and Q. For Kα1+Kα2, Q and the tick marks use Kα1.
-- A σ band is drawn when the file has a third column.
-- For hexagonal references, the lattice slider scales a and c together.
-- Plain `.txt` and `.csv` files with the same columns are also accepted.
+## The workspace
 
-**Privacy:** the page runs entirely in your browser. Your file is read with the File API and is never uploaded. The page's Content-Security-Policy allows no third-party requests.
+| Panel | What it does |
+|---|---|
+| Project tree (left) | measured pattern, phases, references, CIF overlays, MD files, images and results; a tick draws an overlay; arrow keys move |
+| Plot, Structure, Image, Settings (centre) | observed, calculated, background and difference with one row of reflection ticks per phase; 2θ, Q, d or time of flight; the atoms of a phase or overlay; detector image with integration |
+| Inspector, Parameters, Fit, Agent (right) | properties of the selected item, instrument, constraints and cages; every parameter by its GSAS-II name with value, σ and refine flag; recipe, progress and stop |
+| Results, MD, Log (bottom) | Rwp and GOF of every stage, θ ± σ, hydration number; trajectory tools; every command that ran |
+
+Open or drop files anywhere: `.xy`, `.xye`, `.dat`, `.csv` and `.txt` patterns, `.cif`, `.instprm`, `.gpx`, `.tif` with `.imctrl` and `.bmp`, GROMACS `.gro`, `.trr`, `.xtc` and `.tpr`, and saved projects (`.json`). Ctrl+K (⌘K) finds any command. Edits can be undone; commands that lose work ask first.
+
+**A fit:** load a pattern and an instrument file, add a phase (a reference or a CIF), then Run fit. The fit runs in a worker: the curves update after every stage and it can be stopped. A fit needs up to some seconds for the cases below; a full-range synthetic time-of-flight pattern took about 6 minutes, so narrow the range first. Screens under 768 px show and compare patterns; fits and the agent need a wider screen.
+
+**References:** each overlay is scaled to your pattern for display and has a lattice slider. For Kα1+Kα2, Q and the tick marks use Kα1. For hexagonal references the slider scales a and c together.
+
+## The agent panel
+
+An agent runs the same commands as the buttons. Every call is in the log, and commands that lose work ask you first.
+
+| Provider | How to connect |
+|---|---|
+| Claude Agent, OpenAI or xAI with your own API key | paste the key; it stays in the tab's memory, or in its session storage if you tick the box, and goes to that provider only |
+| Claude Agent through the local bridge | `node bridge/bin/clavisxrd-bridge.mjs`, then type the pairing code; see `bridge/README.md` |
+| opencode | `opencode serve --cors https://clavisxrd.vercel.app` with a password (`OPENCODE_SERVER_PASSWORD`), then give address, password and model |
+
+The bridge runs the `claude` command you installed and signed in to. It offers no sign-in, and it reads, stores and sends no credential; `claude` is your own tool under your own terms with Anthropic. Anthropic's public pages do not name this use of a subscription, and an API key is the route they document for products.
+
+Left out, as of November 2026:
+- **Sign in with ChatGPT:** OpenAI documents a flow for open-source and locally hosted apps, but not for a static page with a helper on the user's computer, nor the tool format for its tokens.
+- **xAI device-code sign-in:** no xAI page lets third-party apps register for it.
 
 ## How the patterns are calculated
 
@@ -57,7 +80,7 @@ Removing the CH4 guests from sI makes the |F|² comparison fail by a factor of a
 
 ## Refinement
 
-The engine can also refine a structure against a measured pattern (Rietveld). The functions are in the Rust crate and in the WebAssembly build; the page does not use them yet.
+The engine refines a structure against a measured pattern (Rietveld). The Fit panel runs it in a worker; the functions are in the Rust crate and the WebAssembly build.
 
 **Recipe:** `hydrate_default` is one fixed list of stages, the same for every sample: background and histogram scale, phase scales, a scan of each lattice by ±2 %, Zero, the peak widths, cells, guest occupancy, guest Uiso, host oxygen positions and Uiso, then everything together until Rwp moves by less than 0.002 percentage points twice. Guest atoms of one molecule share one occupancy and hydrogens ride on their heavy atom. The report gives the cage occupancy θ ± σ, the hydration number and the weight fractions.
 
@@ -75,7 +98,7 @@ The engine can also refine a structure against a measured pattern (Rietveld). Th
 
 Three further Rietveld_Automation cases have no usable golden with this recipe. ra06_ch4_mcp diverges in GSAS-II. In ra03_r22n2_si and ra04_r22n2_sii GSAS-II stops early at unphysical values (water Uiso below −1 Å², θ up to 404), where our fit ends elsewhere (Rwp 14.30 against 16.19, and 7.57 against 5.87). Their tests are ignored with that reason. In ra05_xe_nh_sh the GSAS-II run reaches the loop limit without settling. θ above 1 is a result of the fixed recipe, not a physical occupancy.
 
-**Pseudo atoms:** `refine::pseudo` swaps CH4, H2O and CHn groups for the ACELAB pseudo atoms and fits both models. On ra01_ch4 the pseudo-atom model has θ lower by 0.050 (SC) and 0.064 (LC), and Rwp lower by 0.07 percentage points.
+**Pseudo atoms:** `refine::pseudo` swaps CH4, H2O and CHn groups for the ACELAB pseudo atoms and fits both models. On the page, the inspector of a phase with cages swaps its guests, water or both, and the next fit is shown beside the one before. On ra01_ch4 the pseudo-atom model has θ lower by 0.050 (SC) and 0.064 (LC), and Rwp lower by 0.07 percentage points.
 
 **WebAssembly:** `fit_create(project_json)` keeps a project whose `histogram.data.points` holds the pattern (`two_theta`, `intensity` and, if known, `sigma`) and returns a handle. `fit_run(handle, recipe_json, progress)` blocks until the run ends; `progress` may call `fit_cancel(handle)`. `fit_result(handle)` and `list_recipes()` complete the set. Measured with `tools/fit_bench.mjs` (release build, Node):
 
@@ -84,11 +107,11 @@ Three further Rietveld_Automation cases have no usable golden with this recipe. 
 | syn_si_ch4 | 3 251 | 4.6 to 6.0 s |
 | ra01_ch4 | 2 489 | 5.5 to 6.7 s |
 
-The measured patterns stay outside the repository. Tests that need one print `skipped: <path> not present` and pass; the synthetic cases always run.
+The measured patterns of these cases stay outside the repository (the one measured pattern in it is the tour's sample, `web/public/samples/pure_THF_0026.dat`). Tests that need one print `skipped: <path> not present` and pass; the synthetic cases always run.
 
 ## Data in and out
 
-These functions are in the Rust crate and the WebAssembly build. The page does not use them yet.
+These functions are in the Rust crate and the WebAssembly build, and behind the page's commands.
 
 ### Detector images
 
@@ -159,13 +182,13 @@ A box is refused with a message if it holds more than 50 000 atoms, needs more t
 
 As a further check, the symmetric sI-CH4 reference expanded into a 2×2×2 P1 supercell gives exactly 8 times the symmetric pattern (Rwp 4e-12 %), so treating a box as P1 loses nothing.
 
-**Not included on the page:** Debye-equation scattering (amorphous or interface systems), trajectories and fitting. The engine reads trajectories; see the next section.
+**Not included:** Debye-equation scattering (amorphous or interface systems). Trajectories are in the next section.
 
 The test structures in `fixtures/md/` come from ClavisCage (same authors) and from GenIce2; see `fixtures/md/PROVENANCE.md`.
 
 ## MD thermal link
 
-The engine turns the thermal motion in an MD run into quantities a powder pattern can be compared with. These functions are in the Rust crate and the WebAssembly build. The page does not use them yet.
+The engine turns the thermal motion in an MD run into quantities a powder pattern can be compared with. The MD tab at the bottom of the page runs these functions of the engine.
 
 **Input:** GROMACS `.trr`, `.xtc` or multi-frame `.gro` trajectories with a `.gro` or `.tpr` topology. Files stay on disk: `web/src/traj-worker.ts` reads an index from the frame headers, then the frames in slices of at most 8 MB. Several replicate files go into one result, with progress messages and cancel.
 
@@ -216,6 +239,7 @@ node tools/image_bench.mjs                   # image integration timing
 node tools/traj_bench.mjs <project> <job.json> <run.trr> <topology.gro> [align.gro]  # trajectory timing
 cd web && npm ci && npm test && npm run build
 npx vite preview --host 127.0.0.1 --port 4317
+cd ../bridge && node --test                  # bridge tests, no packages needed
 ```
 
 `web/pkg/` (the built engine) is checked in so that a host without Rust can build the page. After changing the Rust code, run `cd web && npm run wasm` and commit `web/pkg/` with it.
@@ -224,11 +248,11 @@ There is no `npm run dev`. The page's Content-Security-Policy blocks the `<style
 
 `expdata::tests::reads_ra_examples` reads three measured patterns from the local Rietveld_Automation examples in the git-ignored `2026-11-08_PXRD-GSAS-EXPANSION/` folder. On a fresh clone that folder is absent and the test prints a skip line.
 
-`bash scripts/check.sh` runs every check in order: the Rust tests, the fixture check, the WASM smoke test and the web tests and build.
+`bash scripts/check.sh` runs every check in order: the Rust tests, the fixture check, the WASM smoke test, the web tests and build, and the bridge tests.
 
 ### Deploy on Vercel
 
-Import the repository in Vercel and keep the project root at the repository root. `vercel.json` installs and builds inside `web/` and serves `web/dist`; no framework preset or extra setting is needed. The site is static: patterns are computed in the visitor's browser and no file leaves it.
+Import the repository in Vercel and keep the project root at the repository root. `vercel.json` installs and builds inside `web/` and serves `web/dist`; no framework preset or extra setting is needed. The site is static: patterns and fits are computed in the visitor's browser.
 
 The golden fixtures are checked in. To regenerate them, you need a GSAS-II 5.10.3 build (see `tools/golden/env.md`) and these commands:
 

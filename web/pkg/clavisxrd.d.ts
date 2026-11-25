@@ -162,6 +162,11 @@ export function simulate_structure(handle: number, request: any): any;
 export function start(): void;
 
 /**
+ * Project JSON with "guests", "water" or "both" as pseudo atoms.
+ */
+export function to_pseudo(project_json: string, which: string): string;
+
+/**
  * Decode the frames in `bytes` (whole frames of one file): `[{step, time, cell, x}]` in nm, `x` a
  * Float32Array of 3 × atoms.
  */
@@ -219,6 +224,7 @@ export interface InitOutput {
     readonly simulate_md: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly simulate_structure: (a: number, b: any) => [number, number, number];
     readonly start: () => void;
+    readonly to_pseudo: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly traj_frames: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly traj_index: (a: number, b: number, c: number) => [number, number, number];
     readonly traj_topology: (a: number, b: number, c: number, d: number) => [number, number, number];

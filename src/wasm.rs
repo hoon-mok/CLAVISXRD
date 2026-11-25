@@ -723,6 +723,20 @@ pub fn project_from_json(json: &str) -> Result<JsValue, JsError> {
     project_to_js(&read_project(json)?)
 }
 
+/// Project JSON with "guests", "water" or "both" as pseudo atoms.
+#[wasm_bindgen]
+pub fn to_pseudo(project_json: &str, which: &str) -> Result<String, JsError> {
+    use crate::refine::pseudo::{to_pseudo, Which};
+    let which = match which {
+        "guests" => Which::Guests,
+        "water" => Which::Water,
+        "both" => Which::Both,
+        other => return Err(JsError::new(&format!("{other}: not guests, water or both"))),
+    };
+    let out = to_pseudo(&read_project(project_json)?, which).map_err(|e| JsError::new(&e))?;
+    export::to_json(&out).map_err(|e| JsError::new(&e))
+}
+
 /// CIF of one phase of a project JSON.
 #[wasm_bindgen]
 pub fn export_cif(project_json: &str, phase: usize) -> Result<String, JsError> {
