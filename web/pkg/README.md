@@ -2,7 +2,7 @@
 
 CLAVISXRD is a powder X-ray and neutron diffraction (PXRD) workspace for clathrate hydrates that runs in the browser. It simulates, refines (Rietveld) and compares patterns with an engine checked against GSAS-II 5.10.3, and links them to molecular dynamics. It is the PXRD companion to ClavisCage. Changes are in `CHANGELOG.md`.
 
-**Privacy:** the page runs in your browser and files are read with the File API; there is no server of ours. The page's Content-Security-Policy allows requests to the page itself, to 127.0.0.1 and to the three API hosts of the agent panel. If you connect an agent, your messages and what its commands return (names, parameters, results, the pattern when it asks) go to the provider you chose.
+**Privacy:** the page runs in your browser and files are read with the File API; there is no server of ours. The page's Content-Security-Policy allows requests to the page itself, to 127.0.0.1 and to the API hosts of the providers listed under "The agent panel". If you connect an agent, your messages and what its commands return (names, parameters, results, the pattern when it asks) go to the provider you chose.
 
 ## The workspace
 
@@ -25,15 +25,21 @@ An agent runs the same commands as the buttons. Every call is in the log, and co
 
 | Provider | How to connect |
 |---|---|
-| Claude Agent, OpenAI or xAI with your own API key | paste the key; it stays in the tab's memory, or in its session storage if you tick the box, and goes to that provider only |
+| Claude Agent, OpenAI, Google Gemini, xAI, OpenRouter, Hugging Face, Mistral, DeepSeek, Groq, Together AI, Fireworks AI or Moonshot with your own API key | paste the key; it stays in the tab's memory, or in its session storage if you tick the box, and goes to that provider only |
+| OpenRouter or Hugging Face by signing in | press Sign in; the provider's page opens and gives this tab a key or token, kept in memory only. The OpenRouter key ends after one day |
 | Claude Agent through the local bridge | `node bridge/bin/clavisxrd-bridge.mjs`, then type the pairing code; see `bridge/README.md` |
-| opencode | `opencode serve --cors https://clavisxrd.vercel.app` with a password (`OPENCODE_SERVER_PASSWORD`), then give address, password and model |
+| opencode | `opencode serve --cors https://clavisxrd.vercel.app` with a password (`OPENCODE_SERVER_PASSWORD`), then give address, password and model. "Sign in to more providers" lists the sign-ins your opencode offers (ChatGPT, GitHub Copilot, xAI and others); opencode keeps what they grant and the page sees no token |
+| A model server on this computer (Ollama, LM Studio) | start it with this page's address allowed (`OLLAMA_ORIGINS=https://clavisxrd.vercel.app ollama serve`), then give its address |
 
 The bridge runs the `claude` command you installed and signed in to. It offers no sign-in, and it reads, stores and sends no credential; `claude` is your own tool under your own terms with Anthropic. Anthropic's public pages do not name this use of a subscription, and an API key is the route they document for products.
 
-Left out, as of November 2026:
-- **Sign in with ChatGPT:** OpenAI documents a flow for open-source and locally hosted apps, but not for a static page with a helper on the user's computer, nor the tool format for its tokens.
-- **xAI device-code sign-in:** no xAI page lets third-party apps register for it.
+Left out of the page itself, as of November 2026:
+- **Sign in with ChatGPT:** OpenAI documents a flow for open-source and locally hosted apps, but not for a static page with a helper on the user's computer. The opencode row has it.
+- **xAI sign-in:** no xAI page lets third-party apps register for it. The opencode row has it.
+- **GitHub Copilot sign-in:** it needs a registered GitHub app with a secret, which a static page cannot keep. The opencode row has it.
+- **Google sign-in for Gemini:** it needs a Google Cloud project and a review; a key does the same.
+- **Claude.ai sign-in:** Anthropic does not allow it in other apps; the bridge runs your own `claude`.
+- **Z.ai, GitHub Models, Cerebras and Vercel AI Gateway keys:** their replies could not be read by this page when checked (no CORS header).
 
 ## How the patterns are calculated
 

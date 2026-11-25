@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Agent panel: nine more APIs with your own key (Google Gemini, OpenRouter, Hugging Face, Mistral, DeepSeek, Groq,
+  Together AI, Fireworks AI, Moonshot), sign-in with OpenRouter or Hugging Face, the sign-ins of your own `opencode`
+  (ChatGPT, GitHub Copilot, xAI and others), and a model server on your computer.
+- Keeping a key until the tab is closed is now a choice per provider.
+
 ## 0.1.0 (2026-11-26)
 
 First release: a powder-diffraction engine matched to GSAS-II 5.10.3, and a browser workspace around it.
