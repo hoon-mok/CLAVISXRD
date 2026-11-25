@@ -1,0 +1,21 @@
+{
+  "name": "clavisxrd-bridge",
+  "version": "0.1.0",
+  "description": "Lets the CLAVISXRD page talk to the claude command on your own computer",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "clavisxrd-bridge": "bin/clavisxrd-bridge.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  }
+}
