@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0
+// Parameter table, fit panel and results.
+import { t } from "../i18n";
+import { hasPseudo, parameters, sigmas, type Param } from "../params";
+import { points } from "../project";
+import { h, type Child, type VNode } from "../ui/vdom";
+import { block, btn, empty, field, fmt, num, number, pm, row, segmented, table, type Ctx } from "./common";
+
+/** Rows of the parameter table that are drawn at once. */
+const MAX_ROWS = 400;
+
+export function paramsView(c: Ctx): VNode {
+  const p = c.app.store.project;
+  if (!points(p) && !p.phases.length) return empty(t("paEmpty"));
+  const flags = new Set(p.refine ?? []);
+  const sigma = sigmas(p);
+  const tied = new Map<string, number>();
+  for (const x of p.constraints) for (const v of x.vars) tied.set(v, (tied.get(v) ?? 0) + 1);
+  const words = c.app.filter.toLowerCase().split(/\s+/).filter(Boolean);
+  const all = parameters(p).filter((q) => words.every((w) => `${q.name} ${q.label}`.toLowerCase().includes(w)));
+  const shown = all.slice(0, MAX_ROWS);
+  const line = (q: Param): VNode => {
+    const n = tied.get(q.name) ?? 0;
+    const name = q.phase < 0 ? q.label : `${p.phases[q.phase].name} ${q.label}`;
+    return h(
+      "tr",
+      { key: q.name },
+      h("td", null, h("input", { type: "checkbox", checked: flags.has(q.name), disabled: !q.block, title: q.block ? null : t("paHand"), "aria-label": t("paRefineOf", { name }), cmd: { id: "set_refine", args: (on: boolean) => ({ name: q.name, on }) } })),
+      h("th", { scope: "row" }, q.label, h("small", null, q.name), n > 0 && h("span", { class: "xrd-tied", title: t("paTied", { n }) }, `⛓ ${n}`)),
+      num(number(q.value, { id: "set_parameter", args: (value: number) => ({ name: q.name, value }) }, { "aria-label": t("paValueOf", { name }) })),
+      num(fmt(sigma.get(q.name) ?? null, 2)),
+    );
+  };
+  const groups = [...new Set(shown.map((q) => q.phase))];
+  return h(
+    "div",
+    { key: "params" },
+    h("div", { class: "xrd-filter" }, field(t("paFilter"), h("input", { class: "ui-input", type: "search", value: c.app.filter, cmd: { id: "show_view", args: (filter: string) => ({ filter }) } }))),
+    groups.map((g) => table(g < 0 ? t("paHistogram") : p.phases[g].name, [t("paRefine"), t("paName"), t("paValue"), t("paSigma")], shown.filter((q) => q.phase === g).map(line))),
+    all.length > shown.length && h("p", { class: "ui-meta" }, t("paMore", { n: all.length - shown.length })),
+  );
+}
+
+export function fitView(c: Ctx): VNode {
+  const { app } = c;
+  const why = c.reg.available("run_fit");
+  const last = app.fit.events[app.fit.events.length - 1];
+  const stages = app.fit.events.filter((e) => e.kind === "stage");
+  const cycles = app.fit.events.flatMap((e) => (e.kind === "cycle" ? [e.rwp] : []));
+  return h(
+    "div",
+    { key: "fit" },
+    block(
+      t("fiRecipe"),
+      segmented("recipe", t("fiRecipe"), app.recipe, [["hydrate_default", t("recipeHydrate")], ["flagged", t("recipeFlagged")]], (recipe) => ({ id: "set_recipe", args: { recipe } })),
+      h("p", { class: "ui-meta" }, app.recipe === "flagged" ? t("fiFlaggedNote", { n: app.store.project.refine?.length ?? 0 }) : t("fiHydrateNote")),
+      field(t("fiCycles"), number(app.maxCycles, { id: "set_recipe", args: (v: number) => ({ max_cycles: v }) }, { min: 1, max: 100, step: 1 })),
+      h("div", { class: "xrd-row" }, btn(c, "run_fit", {}, t("runFit"), "ui-btn--primary"), btn(c, "stop_fit", {}, t("stopFit")), btn(c, "calculate", {}, t("fiCalc"))),
+      why && !app.fit.running && h("p", { class: "ui-callout", role: "status" }, t(why)),
+      app.fit.error && h("p", { class: "ui-callout ui-callout--negative", role: "alert" }, t("logFitFail", { err: app.fit.error })),
+    ),
+    block(
+      t("fiProgress"),
+      app.fit.running && last
+        ? h("p", { role: "status", class: "xrd-busy" }, last.kind === "cycle" ? `${t("fiRunning", { stage: last.stage, cycle: last.cycle })}, Rwp ${last.rwp.toFixed(3)} %` : last.kind === "scan" ? t("fiScan", { phase: last.phase, factor: last.factor.toFixed(4) }) : last.kind === "stage" ? `${last.stage}: Rwp ${last.rwp.toFixed(3)} %` : "")
+        : !app.fit.events.length && h("p", { class: "ui-meta" }, t("fiIdle")),
+      spark(cycles),
+      stages.length > 0 && table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reCycles")], stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.cycles)))),
+    ),
+  );
+}
+
+/** Rwp of every cycle on a log scale. */
+function spark(y: number[]): Child {
+  if (y.length < 2) return null;
+  const lo = Math.log(Math.min(...y));
+  const hi = Math.log(Math.max(...y));
+  const at = (v: number, i: number) => `${((i / (y.length - 1)) * 300).toFixed(1)},${(52 - ((Math.log(v) - lo) / (hi - lo || 1)) * 46).toFixed(1)}`;
+  return h("svg", { class: "xrd-spark", viewBox: "0 0 300 56", role: "img", "aria-label": `Rwp ${y[0].toFixed(2)} → ${y[y.length - 1].toFixed(2)} %` }, h("polyline", { points: y.map(at).join(" ") }));
+}
+
+export function resultsView(c: Ctx): VNode {
+  const { app } = c;
+  const r = app.fit.result;
+  const last = app.store.project.last_fit;
+  if (!r) {
+    if (!last) return empty(app.fit.running ? t("fiProgress") : t("reEmpty"));
+    return h("div", { key: "results" }, block(t("reFile"), readouts([[t("reRwp"), `${last.rwp.toFixed(3)} %`], ...(last.gof ? [[t("reGof"), last.gof.toFixed(3)] as [string, string]] : []), [t("reState"), last.converged ? t("reConverged") : t("reNotConverged")]])));
+  }
+  const warnings = [...r.warnings, ...r.occupancy.warnings];
+  return h(
+    "div",
+    { key: "results", class: "xrd-results" },
+    h(
+      "div",
+      { class: "xrd-results__top" },
+      readouts([
+        [t("reRwp"), `${r.rwp.toFixed(3)} %`],
+        [t("reGof"), r.gof.toFixed(3)],
+        ...r.occupancy.cages.map((x) => [`${t("reTheta")} ${x.cage}`, pm(x.theta, x.sigma)] as [string, string]),
+        ...r.occupancy.hydration.map((x) => [t("reHydration"), pm(x.number, x.sigma)] as [string, string]),
+        [t("reState"), r.cancelled ? t("reStopped") : r.converged ? t("reConverged") : t("reNotConverged")],
+      ]),
+      !app.fresh && h("p", { class: "ui-meta" }, t("reStale")),
+    ),
+    h(
+      "div",
+      { class: "xrd-results__grid" },
+      table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reGof"), t("reCycles"), t("reState")], r.stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.gof.toFixed(3)), num(s.cycles), s.converged ? t("reConverged") : t("reNotConverged")))),
+      r.occupancy.cages.length > 0 &&
+        table(t("reOccupancy"), [t("rePhase"), t("inCage"), t("reTheta"), t("rePopulation")], r.occupancy.cages.map((x) => row(x.phase, x.cage, num(pm(x.theta, x.sigma)), num(`${fmt(x.population, 4)} / ${x.cages_per_cell}`)))),
+      app.baseline &&
+        hasPseudo(app.store.project) &&
+        table(t("reCompare"), ["", t("reFull"), t("rePseudo")], [
+          row(`${t("reRwp")} (%)`, num(app.baseline.rwp.toFixed(3)), num(r.rwp.toFixed(3))),
+          ...r.occupancy.cages.flatMap((x) => {
+            const b = app.baseline!.cages.find((y) => y.phase === x.phase && y.cage === x.cage);
+            return b ? [row(`${t("reTheta")} ${x.cage}`, num(pm(b.theta, b.sigma)), num(pm(x.theta, x.sigma)))] : [];
+          }),
+        ]),
+      r.occupancy.hydration.length > 0 &&
+        table(t("reHydration"), [t("rePhase"), t("reHydration"), t("reWater")], r.occupancy.hydration.map((x) => row(x.phase, num(pm(x.number, x.sigma)), num(`${fmt(x.waters_per_cell, 4)} / ${fmt(x.guests_per_cell, 4)}`)))),
+      r.weight_fractions.length > 1 && table(t("reFractions"), [t("rePhase"), t("reFraction")], r.weight_fractions.map((x) => row(x.phase, num(pm(x.fraction, x.sigma))))),
+      warnings.length > 0 && block(t("inWarnings"), h("ul", { class: "xrd-list" }, warnings.map((w) => h("li", null, w)))),
+    ),
+  );
+}
+
+export function readouts(rows: [string, string][]): VNode {
+  return h("dl", { class: "xrd-readouts" }, rows.map(([k, v]) => h("div", null, h("dt", null, k), h("dd", null, v))));
+}

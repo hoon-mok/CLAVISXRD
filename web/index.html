@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.anthropic.com https://api.openai.com https://api.x.ai http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <meta name="description" content="Overlay a measured powder pattern or a GROMACS frame on calculated sI, sII, sH and ice Ih patterns, in the browser." />
+    <meta name="description" content="Rietveld refinement, cage occupancy and MD thermal vibration of clathrate hydrates from powder diffraction, in the browser." />
     <link rel="icon" href="data:," />
     <title>CLAVISXRD</title>
   </head>
   <body>
-    <a class="ui-skip" href="#plot-panel" data-i18n="skip">Skip to the plot</a>
+    <a class="ui-skip" href="#view" data-i18n="skip">Skip to the plot</a>
 
     <header class="ui-sitebar">
       <div class="ui-container ui-container--wide ui-sitebar__inner">
@@ -29,133 +29,49 @@
       <div class="tc-status">
         <div class="ui-container ui-container--wide tc-status__inner">
           <span><span class="tc-status__dot" id="engine-dot"></span> <span id="engine">LOADING ENGINE</span></span>
-          <span data-i18n="filesLocal">FILES STAY IN THIS BROWSER</span>
+          <span id="local" data-i18n="filesLocal">FILES STAY IN THIS BROWSER</span>
           <span class="tc-status__time" id="clock">--:--:--</span>
         </div>
       </div>
     </header>
 
-    <main id="top" class="ui-container ui-container--wide xrd">
-      <div class="xrd-intro">
-        <p class="ui-label">clavisxrd · hydrate pxrd</p>
-        <h1 class="ui-display xrd-title" data-i18n="title">Hydrate PXRD, overlaid.</h1>
-        <p class="ui-lead xrd-lead" data-i18n="lead">
-          Load a measured pattern or a GROMACS frame and compare it with sI, sII, sH and ice Ih. Patterns follow GSAS-II 5.10.3 and are computed here; no fitting is done.
-        </p>
-        <div class="xrd-welcome" id="welcome" hidden>
-          <p data-i18n="welcome">A one-minute tour shows each control and loads a sample pattern on the way.</p>
-          <div class="xrd-welcome__actions">
-            <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="welcome-start" data-i18n="welcomeStart">Start tour</button>
-            <button type="button" class="ui-btn ui-btn--sm ui-btn--quiet" id="welcome-dismiss" data-i18n="welcomeDismiss">Dismiss</button>
-          </div>
+    <main id="top" class="xrd">
+      <div class="xrd-bar">
+        <h1 class="xrd-title" data-i18n="heading">Hydrate PXRD workspace</h1>
+        <label class="ui-btn ui-btn--sm xrd-open" id="open-files">
+          <input id="files" type="file" multiple accept=".xy,.xye,.dat,.txt,.csv,.instprm,.prm,.cif,.tif,.tiff,.imctrl,.bmp,.gpx,.json,.gro,.trr,.xtc,.tpr" />
+          <span data-i18n="openFile">Open files</span>
+        </label>
+        <span class="ui-meta xrd-open__hint" data-i18n="openFileHint">or drop them anywhere</span>
+        <div class="xrd-tools" id="toolbar" role="toolbar" data-i18n-aria="toolbarAria" aria-label="Project tools"></div>
+      </div>
+      <p class="xrd-phone ui-callout" data-i18n="phoneNotice">Fits run on a wider screen.</p>
+      <div class="xrd-welcome" id="welcome" hidden>
+        <p data-i18n="welcome">A short tour shows each panel and loads a sample on the way.</p>
+        <div class="xrd-welcome__actions">
+          <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="welcome-start" data-i18n="welcomeStart">Start tour</button>
+          <button type="button" class="ui-btn ui-btn--sm ui-btn--quiet" id="welcome-dismiss" data-i18n="welcomeDismiss">Dismiss</button>
         </div>
       </div>
-
-      <div class="ui-tabs xrd-tabs" role="tablist" data-i18n-aria="tabsAria" aria-label="Page sections">
-        <button type="button" role="tab" id="tab-work" aria-controls="panel-work" aria-selected="true" data-i18n="tabWork">Workbench</button>
-        <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-i18n="tabSettings">Settings</button>
+      <div id="status" class="ui-callout ui-callout--negative xrd-status" role="alert" hidden>
+        <span id="status-text"></span>
+        <button type="button" class="ui-btn ui-btn--sm ui-btn--quiet" id="status-close" data-i18n="welcomeDismiss">Dismiss</button>
       </div>
 
-      <div class="xrd-work" id="panel-work" role="tabpanel" aria-labelledby="tab-work">
-        <aside class="xrd-controls" data-i18n-aria="controlsAria" aria-label="Controls">
-          <section class="ui-panel xrd-panel" id="exp-panel" aria-labelledby="exp-title">
-            <div class="ui-panel__head">
-              <h2 class="ui-panel__title" id="exp-title" data-i18n="expTitle">Measured pattern</h2>
-              <span class="ui-coord" id="exp-coord">no file</span>
-            </div>
-            <label class="xrd-drop">
-              <input id="file" type="file" accept=".xy,.xye,.dat,.txt,.csv" />
-              <span data-i18n="expDrop">Choose or drop a .xy, .xye or .dat file</span>
-            </label>
-            <p id="file-info" class="ui-meta">No file loaded.</p>
-          </section>
+      <div class="xrd-space" id="workspace">
+        <nav class="xrd-pane xrd-pane--tree" id="tree" data-i18n-aria="treeAria" aria-label="Project tree"></nav>
+        <div class="xrd-split xrd-split--v" id="split-tree" role="separator" tabindex="0" aria-orientation="vertical" data-i18n-aria="splitTree" aria-label="Resize the tree"></div>
 
-          <section class="ui-panel xrd-panel" id="md-panel" aria-labelledby="md-title">
-            <div class="ui-panel__head">
-              <h2 class="ui-panel__title" id="md-title" data-i18n="mdTitle">MD structure</h2>
-              <span class="ui-coord" id="md-coord">no frame</span>
-            </div>
-            <label class="xrd-drop">
-              <input id="md-file" type="file" accept=".gro" />
-              <span data-i18n="mdDrop">Choose or drop a GROMACS .gro frame</span>
-            </label>
-            <p id="md-info" class="ui-meta">No structure loaded.</p>
-            <div id="md-controls" class="ui-stack ui-stack--tight xrd-md" hidden>
-              <label class="ui-field">
-                <span class="ui-field__label" data-i18n="mdFrame">Frame</span>
-                <select id="md-frame" class="ui-select"></select>
-              </label>
-              <label class="ui-check">
-                <input id="md-h" type="checkbox" checked />
-                <span data-i18n="mdH">Include hydrogens</span>
-              </label>
-              <label class="ui-field">
-                <span class="ui-field__label" data-i18n="mdUiso">Uiso (Å²), 0 to 0.1</span>
-                <input id="md-uiso" class="ui-input" type="number" min="0" max="0.1" step="0.001" value="0" />
-              </label>
-              <div class="ui-field">
-                <label class="ui-field__label" for="md-scale" data-i18n="mdScale">Lattice scale</label>
-                <input id="md-scale" class="xrd-range" type="range" min="0.97" max="1.03" step="0.0001" value="1" />
-                <div class="xrd-cell"><span id="md-cell"></span><span id="md-scale-out">×1.0000</span></div>
+        <section class="xrd-pane xrd-pane--view" id="view" data-i18n-aria="viewsAria" aria-label="Views">
+          <div id="view-tabs"></div>
+          <div class="xrd-panel" id="view-panel" role="tabpanel" tabindex="0">
+            <div class="xrd-plot" id="plot-view">
+              <div class="xrd-plot__head">
+                <span class="ui-coord" id="plot-coord">empty</span>
+                <div class="xrd-tools" id="plot-tools" hidden></div>
+                <button type="button" class="ui-btn ui-btn--sm" id="open-export" hidden data-i18n-aria="exportAria" aria-label="Export the plot as a figure or data"><span data-i18n="plFigure">Figure…</span></button>
               </div>
-              <p id="md-busy" class="ui-meta xrd-busy" hidden data-i18n="mdBusy">Computing the MD pattern</p>
-              <button id="md-clear" class="ui-btn ui-btn--sm" type="button" data-i18n="mdClear">Remove structure</button>
-            </div>
-          </section>
-
-          <section class="ui-panel xrd-panel" id="inst-panel" aria-labelledby="inst-title">
-            <div class="ui-panel__head">
-              <h2 class="ui-panel__title" id="inst-title" data-i18n="instTitle">Instrument</h2>
-              <span class="ui-coord" id="inst-coord">cu kα1</span>
-            </div>
-            <div class="ui-stack ui-stack--tight">
-              <label class="ui-field">
-                <span class="ui-field__label" data-i18n="wavelength">Wavelength</span>
-                <select id="preset" class="ui-select">
-                  <option value="cuka1">Cu Kα1 (1.540598 Å)</option>
-                  <option value="cuka12">Cu Kα1 + Kα2</option>
-                  <option value="custom" data-i18n="presetCustom">Custom λ</option>
-                </select>
-              </label>
-              <label class="ui-field" id="custom-row" hidden>
-                <span class="ui-field__label" data-i18n="lambda">λ (Å)</span>
-                <input id="custom" class="ui-input" type="number" min="0.10001" max="4.99999" step="0.00001" value="0.65303" />
-              </label>
-              <fieldset class="ui-field xrd-axis">
-                <legend class="ui-field__label" data-i18n="xAxis">x axis</legend>
-                <div class="xrd-seg">
-                  <label><input type="radio" name="axis" value="tth" checked /><span>2θ (°)</span></label>
-                  <label><input type="radio" name="axis" value="q" /><span>Q (Å⁻¹)</span></label>
-                </div>
-              </fieldset>
-              <div class="ui-field">
-                <label class="ui-field__label xrd-field-row" for="zero"><span data-i18n="zero">Zero shift</span> <output id="zero-out" for="zero">0.000°</output></label>
-                <input id="zero" class="xrd-range" type="range" min="-0.5" max="0.5" step="0.001" value="0" />
-              </div>
-            </div>
-          </section>
-
-          <section class="ui-panel xrd-panel" id="refs-panel" aria-labelledby="refs-title">
-            <div class="ui-panel__head">
-              <h2 class="ui-panel__title" id="refs-title" data-i18n="refsTitle">References</h2>
-              <span class="ui-coord" id="refs-coord">0 on</span>
-            </div>
-            <div id="refs" class="xrd-refs"></div>
-            <p class="ui-meta" data-i18n="refsNote">Calculated patterns are scaled to the measured maximum for display only.</p>
-          </section>
-        </aside>
-
-        <section class="ui-panel ui-panel--flush xrd-plot" id="plot-panel" aria-labelledby="plot-title">
-          <div class="ui-panel__head">
-            <h2 class="ui-panel__title" id="plot-title" data-i18n="plotTitle">Plot</h2>
-            <div class="xrd-head-tools">
-              <span class="ui-coord" id="plot-coord">empty</span>
-              <button type="button" class="ui-btn ui-btn--sm xrd-export" id="open-export" disabled data-i18n-aria="exportAria" aria-label="Export the plot as a figure or data"><span data-i18n="exportBtn">Export</span></button>
-            </div>
-          </div>
-          <div id="status" class="ui-callout ui-callout--negative xrd-status" role="alert" hidden></div>
-          <div id="plot" role="img" aria-label="PXRD plot" hidden></div>
-
+              <div id="plot" role="img" aria-label="PXRD plot" hidden></div>
           <section class="tc-scene xrd-scene" id="scene" data-tc-scene data-drive="loop" data-frames="48" data-hold="36" aria-labelledby="scene-title">
             <div class="tc-scene__pin">
               <div class="tc-scene__head">
@@ -180,74 +96,24 @@
             </div>
           </section>
           <p class="ui-meta xrd-empty" id="empty-hint" data-i18n="emptyHint">Load a pattern, a .gro frame or a reference to plot.</p>
+            </div>
+            <div class="xrd-other" id="other-view" hidden></div>
+          </div>
         </section>
+        <div class="xrd-split xrd-split--h" id="split-bottom" role="separator" tabindex="0" aria-orientation="horizontal" data-i18n-aria="splitBottom" aria-label="Resize the bottom panel"></div>
+        <section class="xrd-pane xrd-pane--bottom" id="bottom" data-i18n-aria="bottomAria" aria-label="Bottom panel">
+          <div id="bottom-tabs"></div>
+          <div class="xrd-panel" id="bottom-panel" role="tabpanel" tabindex="0"></div>
+        </section>
+
+        <div class="xrd-split xrd-split--v xrd-split--side" id="split-side" role="separator" tabindex="0" aria-orientation="vertical" data-i18n-aria="splitSide" aria-label="Resize the side panel"></div>
+        <aside class="xrd-pane xrd-pane--side" id="side" data-i18n-aria="sideAria" aria-label="Side panel">
+          <div id="side-tabs"></div>
+          <div class="xrd-panel" id="side-panel" role="tabpanel" tabindex="0"></div>
+        </aside>
       </div>
-
-      <div class="xrd-settings" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
-        <section class="ui-panel xrd-panel" aria-labelledby="set-look">
-          <div class="ui-panel__head">
-            <h2 class="ui-panel__title" id="set-look" data-i18n="setLook">Display</h2>
-            <span class="ui-coord" data-i18n="setCoord">saved in this browser</span>
-          </div>
-          <fieldset class="xrd-set-row">
-            <legend class="ui-field__label" data-i18n="theme">Theme</legend>
-            <div class="xrd-seg xrd-seg--3">
-              <label><input type="radio" name="set-theme" value="system" /><span data-i18n="themeAuto">Auto</span></label>
-              <label><input type="radio" name="set-theme" value="dark" /><span data-i18n="themeNight">Night</span></label>
-              <label><input type="radio" name="set-theme" value="light" /><span data-i18n="themeDay">Day</span></label>
-            </div>
-          </fieldset>
-          <fieldset class="xrd-set-row">
-            <legend class="ui-field__label" data-i18n="language">Language</legend>
-            <div class="xrd-seg">
-              <label><input type="radio" name="set-lang" value="ko" /><span lang="ko">한국어</span></label>
-              <label><input type="radio" name="set-lang" value="en" /><span lang="en">English</span></label>
-            </div>
-          </fieldset>
-          <fieldset class="xrd-set-row">
-            <legend class="ui-field__label" data-i18n="motion">Motion</legend>
-            <div class="xrd-seg xrd-seg--3" aria-describedby="motion-hint">
-              <label><input type="radio" name="set-motion" value="auto" /><span data-i18n="motionAuto">Auto</span></label>
-              <label><input type="radio" name="set-motion" value="on" /><span data-i18n="motionOn">On</span></label>
-              <label><input type="radio" name="set-motion" value="off" /><span data-i18n="motionOff">Off</span></label>
-            </div>
-            <p class="ui-meta" id="motion-hint" data-i18n="motionHint">Auto follows the system's reduce-motion setting.</p>
-          </fieldset>
-          <label class="xrd-switch">
-            <span class="xrd-switch__text"><span data-i18n="lens">Pointer grid lens</span><small class="ui-meta" data-i18n="lensHint">Bends the background grid near the pointer.</small></span>
-            <input type="checkbox" role="switch" id="set-lens" />
-          </label>
-        </section>
-
-        <section class="ui-panel xrd-panel" aria-labelledby="set-plot">
-          <div class="ui-panel__head">
-            <h2 class="ui-panel__title" id="set-plot" data-i18n="setPlot">Plot</h2>
-          </div>
-          <label class="xrd-switch">
-            <span class="xrd-switch__text"><span data-i18n="ticks">Reflection tick rows</span><small class="ui-meta" data-i18n="ticksHint">Marks each calculated reflection.</small></span>
-            <input type="checkbox" role="switch" id="set-ticks" />
-          </label>
-          <label class="xrd-switch">
-            <span class="xrd-switch__text"><span data-i18n="scene">Empty-plot animation</span><small class="ui-meta" data-i18n="sceneHint">Plays the box-to-pattern loop.</small></span>
-            <input type="checkbox" role="switch" id="set-scene" />
-          </label>
-        </section>
-
-        <section class="ui-panel xrd-panel" aria-labelledby="set-help">
-          <div class="ui-panel__head">
-            <h2 class="ui-panel__title" id="set-help" data-i18n="setHelp">Help</h2>
-          </div>
-          <div class="xrd-set-actions">
-            <button type="button" class="ui-btn ui-btn--primary" id="set-tour" data-i18n="tourStart">Start the tour</button>
-            <button type="button" class="ui-btn" id="set-reset" data-i18n="reset">Reset settings</button>
-          </div>
-          <h3 class="ui-field__label" data-i18n="shortcuts">Shortcuts</h3>
-          <dl class="xrd-keys">
-            <dt><kbd class="xrd-kbd" id="kbd-hint-2">Ctrl K</kbd></dt><dd data-i18n="scPalette">Command palette</dd>
-            <dt><kbd class="xrd-kbd">→</kbd> <kbd class="xrd-kbd">←</kbd> <kbd class="xrd-kbd">Esc</kbd></dt><dd data-i18n="scTour">Tutorial: next, back, close</dd>
-          </dl>
-        </section>
-      </div>
+      <input id="picker" type="file" hidden />
+      <div class="xrd-drophere" aria-hidden="true"><span data-i18n="dropHere">Drop to open</span></div>
     </main>
 
     <footer class="ui-footer">
@@ -333,6 +199,17 @@
         <div class="ui-dialog__actions">
           <button type="button" class="ui-btn" id="export-cancel" data-i18n="exCancel">Cancel</button>
           <button type="button" class="ui-btn ui-btn--primary" id="export-go" data-i18n="exDownload">Download</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="ui-dialog xrd-confirm" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <form method="dialog" class="xrd-confirm__form">
+        <h2 class="ui-panel__title" id="confirm-title">Please confirm</h2>
+        <p><strong id="confirm-what"></strong></p>
+        <p id="confirm-text"></p>
+        <div class="ui-dialog__actions">
+          <button type="submit" class="ui-btn" value="no" autofocus data-i18n="confirmNo">Cancel</button>
+          <button type="submit" class="ui-btn ui-btn--danger" value="yes" data-i18n="confirmYes">Yes, continue</button>
         </div>
       </form>
     </dialog>

@@ -15,7 +15,7 @@ export interface Command {
 
 /**
  * Every query word must match: as a prefix (3 points), a substring (2) or, for words of four or more
- * letters, an in-order subsequence (1). Short words match loosely by accident, so they need a substring.
+ * letters, an in-order subsequence (0.5). Short words match loosely by accident, so they need a substring.
  */
 function score(text: string, words: string[]) {
   let total = 0;
@@ -28,7 +28,7 @@ function score(text: string, words: string[]) {
     let i = 0;
     for (const ch of text) if (ch === w[i]) i++;
     if (i < w.length) return 0;
-    total += 1;
+    total += 0.5;
   }
   return total;
 }

@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0
+// What the views share. A view reads the app and offers commands; it never calls the engine.
+import type { App } from "../app";
+import type { Args, Registry } from "../commands/registry";
+import { t, type Key } from "../i18n";
+import { h, type Child, type Cmd, type Props, type VNode } from "../ui/vdom";
+
+export interface Ctx {
+  app: App;
+  reg: Registry<App>;
+}
+
+/** Short decimal text of a value. */
+export function fmt(v: number | null | undefined, digits = 6): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "";
+  const a = Math.abs(v);
+  return a !== 0 && (a < 1e-4 || a >= 1e7) ? v.toExponential(Math.max(0, digits - 3)) : String(Number(v.toPrecision(digits)));
+}
+
+/** `0.801 ± 0.004`, with two digits of σ. */
+export function pm(v: number, sigma: number | null | undefined): string {
+  if (sigma === null || sigma === undefined || !(sigma > 0)) return fmt(v, 5);
+  const places = Math.min(8, Math.max(0, 1 - Math.floor(Math.log10(sigma))));
+  return `${v.toFixed(places)} ± ${sigma.toFixed(places)}`;
+}
+
+/** A button of a command; disabled with the reason while the command cannot run. */
+export function btn(c: Ctx, id: string, args: Cmd["args"] = {}, label?: string, cls = "", props: Props = {}): VNode {
+  const why = c.reg.available(id);
+  return h("button", { class: `ui-btn ui-btn--sm ${cls}`.trim(), cmd: { id, args }, disabled: !!why, title: why ? t(why) : null, ...props }, label ?? t(c.reg.get(id)!.title));
+}
+
+export function field(label: string, control: VNode, hint?: Child): VNode {
+  return h("label", { class: "ui-field" }, h("span", { class: "ui-field__label" }, label), control, hint && h("span", { class: "ui-meta" }, hint));
+}
+
+export function number(value: number | null, cmd: Cmd, props: Props = {}): VNode {
+  return h("input", { class: "ui-input xrd-num", type: "number", step: "any", value: fmt(value), cmd, ...props });
+}
+
+export function select(value: string, options: [string, string][], cmd: Cmd, props: Props = {}): VNode {
+  return h("select", { class: "ui-select", value, cmd, ...props }, options.map(([v, label]) => h("option", { value: v }, label)));
+}
+
+export function check(label: Child, checked: boolean, cmd: Cmd, props: Props = {}): VNode {
+  return h("label", { class: "ui-check" }, h("input", { type: "checkbox", checked, cmd, ...props }), h("span", null, label));
+}
+
+/** Choices side by side. */
+export function segmented(name: string, legend: string, value: string, options: [string, string][], cmd: (v: string) => Cmd, cls = ""): VNode {
+  return h(
+    "fieldset",
+    { class: "xrd-set-row" },
+    h("legend", { class: "ui-field__label" }, legend),
+    h("div", { class: `xrd-seg ${cls || (options.length > 2 ? "xrd-seg--3" : "")}` }, options.map(([v, label]) => h("label", null, h("input", { type: "radio", name, value: v, checked: v === value, cmd: cmd(v) }), h("span", null, label)))),
+  );
+}
+
+export function block(title: string, ...kids: Child[]): VNode {
+  return h("section", { class: "xrd-block", key: title }, h("h3", { class: "xrd-block__title" }, title), kids);
+}
+
+export function empty(text: string, ...more: Child[]): VNode {
+  return h("div", { class: "xrd-none" }, h("p", null, text), more);
+}
+
+export function facts(rows: [string, Child][]): VNode {
+  return h("dl", { class: "xrd-facts" }, rows.map(([k, v]) => [h("dt", null, k), h("dd", null, v)]));
+}
+
+export function table(caption: string, head: Child[], rows: VNode[]): VNode {
+  return h(
+    "div",
+    { class: "ui-table-wrap", tabindex: "0", role: "region", "aria-label": caption },
+    h("table", { class: "ui-table ui-table--compact" }, h("caption", { class: "xrd-caption" }, caption), h("thead", null, h("tr", null, head.map((x) => h("th", { scope: "col" }, x)))), h("tbody", null, rows)),
+  );
+}
+
+export const row = (...cells: Child[]): VNode => h("tr", null, cells.map((x) => (typeof x === "object" && x && "tag" in x && (x.tag === "td" || x.tag === "th") ? x : h("td", null, x))));
+export const num = (v: Child, props: Props = {}): VNode => h("td", { class: "is-num", ...props }, v);
+
+export function tabs<T extends string>(label: string, ids: readonly T[], value: T, prefix: string, panel: string, arg: string): VNode {
+  return h(
+    "div",
+    { class: "ui-tabs xrd-tabs", role: "tablist", "aria-label": label },
+    ids.map((id) =>
+      h("button", { role: "tab", id: `${prefix}-${id}`, "aria-controls": panel, "aria-selected": String(id === value), tabindex: id === value ? "0" : "-1", cmd: { id: "show_view", args: { [arg]: id } as Args } }, t(`${prefix}_${id}` as Key)),
+    ),
+  );
+}

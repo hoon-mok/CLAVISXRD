@@ -20,8 +20,16 @@ export interface FigSeries {
   /** Factor the calculated curve was multiplied by for display. */
   scale?: number;
 }
+export type Axis = "tth" | "q" | "d" | "tof";
+export const AXES: Record<Axis, { label: string; csv: string; unit: string }> = {
+  tth: { label: "2θ (°)", csv: "2theta", unit: "deg" },
+  q: { label: "Q (Å⁻¹)", csv: "Q", unit: "1/Angstrom" },
+  d: { label: "d (Å)", csv: "d", unit: "Angstrom" },
+  tof: { label: "TOF (µs)", csv: "TOF", unit: "us" },
+};
+
 export interface FigData {
-  axis: "tth" | "q";
+  axis: Axis;
   lambda: number;
   x: number[];
   series: FigSeries[];
@@ -164,7 +172,7 @@ export function figureSvg(d: FigData, o: FigOpts, theme: FigTheme) {
   }
   out.push(`<path d="${ticks}" stroke="${ink}" stroke-width="${f(lw * 0.8)}"/>`);
   out.push(`<g fill="${ink}" font-size="${SMALL}">${labels}</g>`);
-  const xLabel = d.axis === "q" ? "Q (Å⁻¹)" : "2θ (°)";
+  const xLabel = AXES[d.axis].label;
   out.push(`<text x="${f(m.l + pw / 2)}" y="${f(H - 5)}" text-anchor="middle" fill="${ink}">${xLabel}</text>`);
   out.push(
     `<text transform="translate(${f(m.l - 5)} ${f(m.t + ph / 2)}) rotate(-90)" text-anchor="middle" fill="${ink}">Intensity (a.u.)</text>`,
@@ -196,12 +204,12 @@ export function figureCsv(d: FigData) {
   const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   const lines = [
     "# CLAVISXRD export",
-    `# x axis: ${d.axis === "q" ? "Q (1/Angstrom)" : "2theta (deg)"}; wavelength ${d.lambda.toFixed(6)} Angstrom`,
+    `# x axis: ${AXES[d.axis].csv} (${AXES[d.axis].unit})${Number.isFinite(d.lambda) ? `; wavelength ${d.lambda.toFixed(6)} Angstrom` : ""}`,
     ...d.series.filter((s) => s.scale != null).map((s) => `# ${s.label}: calculated intensity multiplied by ${s.scale!.toPrecision(6)} for display`),
-    [d.axis === "q" ? "Q" : "2theta", ...d.series.map((s) => q(s.label))].join(","),
+    [AXES[d.axis].csv, ...d.series.map((s) => q(s.label))].join(","),
   ];
   d.x.forEach((x, k) => lines.push([x.toPrecision(8), ...d.series.map((s) => (s.y[k] == null ? "" : (s.y[k] as number).toPrecision(8)))].join(",")));
-  lines.push("", "# reflections", `curve,${d.axis === "q" ? "Q" : "2theta"},h,k,l,d (Angstrom),intensity`);
+  lines.push("", "# reflections", `curve,${AXES[d.axis].csv},h,k,l,d (Angstrom),intensity`);
   for (const s of d.series)
     for (const t of s.ticks) lines.push([q(s.label), t.x.toPrecision(8), ...t.hkl.slice(0, 3), t.d.toPrecision(8), t.i.toPrecision(6)].join(","));
   return lines.join("\n") + "\n";
