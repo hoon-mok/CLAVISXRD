@@ -79,6 +79,38 @@ src/io/bmpmask.rs uses the pixel-mask convention (black = excluded) of the ACELA
 GSAS-II add-on bmp_mask.py from the Rietveld_Automation package; none of its
 code is copied.
 
+The built page (web/dist) contains:
+- web/src/brand/: the Woojin Go Terminalcore brand kit, by Woojin Go.
+- Pretendard (web/src/brand/fonts and css/fonts, SIL Open Font License 1.1, Pretendard-OFL.txt),
+  Meslo LG as the Nerd Fonts build MesloLGS NF, subset (Apache-2.0 and the Nerd Fonts licences,
+  Meslo-Apache-2.0.txt and NerdFonts-LICENSE.txt in the same folder).
+- uPlot 1.6.31 (https://github.com/leeoniya/uPlot), under this licence:
+
+  The MIT License (MIT)
+
+  Copyright (c) 2022 Leon Sorokin
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+  THE SOFTWARE.
+
+bridge/ has no third-party code. It starts the claude command of the user, which is not part of
+this product.
+
 This product includes software produced by UChicago Argonne, LLC
 under Contract No. DE-AC02-06CH11357 with the Department of Energy.
 

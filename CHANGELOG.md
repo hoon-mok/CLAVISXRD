@@ -1,0 +1,32 @@
+# Changelog
+
+## 0.1.0 (2026-11-26)
+
+First release: a powder-diffraction engine matched to GSAS-II 5.10.3, and a browser workspace around it.
+
+### Engine (Rust and WebAssembly)
+
+- Patterns of clathrate hydrates and any CIF: X-ray (Cu Kα1, Kα1+Kα2, any wavelength), constant-wavelength and
+  time-of-flight neutrons, isotropic and anisotropic displacement parameters.
+- Seven references: sI CH4, sII THF, sH Xe + neohexane, ice Ih, TBAB and TBPB semiclathrates, dry ice.
+- Rietveld refinement: GSAS-II least squares, constraints, rigid bodies, pseudo atoms, the staged `hydrate_default`
+  recipe, cage occupancy θ ± σ, hydration number and weight fractions.
+- Detector images: TIFF, `.imctrl`, `.bmp` masks, integration by azimuth sector.
+- GSAS-II projects: a safe `.gpx` reader, and an export bundle that rebuilds a `.gpx` with GSAS-II.
+- Exports: CIF with uncertainties, CSV, project JSON (`clavisxrd.project/v1`).
+- MD: `.gro` boxes as P1 supercells, `.trr`, `.xtc` and `.gro` trajectories, Uiso and U<sub>ij</sub> per site,
+  frame-averaged structure factors, MD Uiso held in a fit.
+
+### Workspace (web)
+
+- Project tree, plot with difference and reflection rows, inspector, parameter table, fit panel, results and log.
+- One typed command list behind the buttons, the Ctrl+K palette and the agent; undo and redo; a question before
+  anything is lost.
+- Fits run in a worker with live curves and cancel; full-atom and pseudo-atom models are compared side by side.
+- Agent panel: Anthropic, OpenAI or xAI with your own key, your own `claude` through the local bridge, or
+  `opencode serve`.
+- English and Korean, day and night, phone view for looking and comparing, guided tour, figure export.
+
+### Bridge (`bridge/`)
+
+- `clavisxrd-bridge`: pairing code, Origin and Host checks, 127.0.0.1 only, no dependencies. Not published to npm yet.

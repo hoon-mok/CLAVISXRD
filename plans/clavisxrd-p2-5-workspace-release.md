@@ -129,7 +129,7 @@ Owner decisions:
 > Implementation + Test = ONE todo. Never separate them.
 > Rows start at column zero as `- [ ] N. <title>`; start-work cannot see an indented row.
 <!-- APPEND TASK BATCHES BELOW THIS LINE — never rewrite the headers above. -->
-- [ ] 1. Verify agent protocols and provider policies
+- [x] 1. Verify agent protocols and provider policies
   What to do / Must NOT do:
   - Run `claude --help` locally to confirm the stream-json input/output flags, `--mcp-config`, `--allowedTools` and `--verbose` requirements.
   - Read the official docs (WebFetch, public pages only) for:
@@ -147,7 +147,7 @@ Owner decisions:
   QA scenarios: happy = the file exists with all rows; failure = a provider with no official source is marked OMIT. Evidence task-1.txt.
   Commit: Y | docs: agent protocol and provider policy notes
 
-- [ ] 2. Command registry and project store
+- [x] 2. Command registry and project store
   What to do / Must NOT do:
   - `web/src/commands/{registry,schema,core}.ts` and `web/src/project.ts` hold every action in Must have 1: load data/CIF/image/gpx/trajectory, overlay, set parameter, set refine flag, add constraint, run/stop fit, integrate, MD Uiso, apply MD Uiso, export, settings, and clear (destructive).
   - The palette consumes the registry.
@@ -158,7 +158,7 @@ Owner decisions:
   QA scenarios: happy vitest; failure = an invalid arg returns a structured error. Evidence task-2.txt.
   Commit: Y | feat(web): command registry and project store
 
-- [ ] 3. Three-panel workspace and views
+- [x] 3. Three-panel workspace and views
   What to do / Must NOT do:
   - Load `Skill(design:frontend-ui-ux)`, brownfield lane, and keep the Terminalcore brand.
   - Build Must have 2 with the kit's `ui-*` classes and tokens: `.ui-app`, `.ui-panel`, `.ui-table`, `.ui-tabs`, plus new tree and splitter components in the same style. Wire every view to the commands.
@@ -169,7 +169,7 @@ Owner decisions:
   QA scenarios: happy = the browser workflows; failure = a fit started with no data shows the empty-state message, not an error. Evidence task-3.txt.
   Commit: Y | feat(web): three-panel engineering workspace
 
-- [ ] 4. Fit worker
+- [x] 4. Fit worker
   What to do / Must NOT do: `web/src/fit-worker.ts` handles fit create/run/cancel with progress events. The UI shows stage progress and stays responsive.
   Parallelization: Wave 2 | Blocked by: 2 | Blocks: 7
   References: `web/src/md-worker.ts`, P2-2 WASM fit API.
@@ -177,7 +177,7 @@ Owner decisions:
   QA scenarios: happy = browser; failure = cancel. Evidence task-4.txt.
   Commit: Y | feat(web): fit worker with progress and cancel
 
-- [ ] 5. Local bridge package
+- [x] 5. Local bridge package
   What to do / Must NOT do:
   - Build `bridge/` per Must have 5, with `node --test` covering:
     - pairing;
@@ -194,7 +194,7 @@ Owner decisions:
   QA scenarios: happy tests + curl; failure = the Origin and token cases. Cleanup: the bridge process is killed and the port is free (`lsof -i :<port>` empty), recorded. Evidence task-5.txt.
   Commit: Y | feat(bridge): local agent bridge with pairing and Origin allowlist
 
-- [ ] 6. Agent panel, providers and CSP
+- [x] 6. Agent panel, providers and CSP
   What to do / Must NOT do:
   - The agent panel with the tool loop from Must have 4, the providers marked SHIP, and the CSP update.
   - Every tool call is shown in the log.
@@ -208,7 +208,7 @@ Owner decisions:
   QA scenarios: happy = browser + bridge; failure = a wrong pairing code is refused. Evidence task-6.txt.
   Commit: Y | feat(web): agent panel with key, bridge and opencode providers
 
-- [ ] 7. Phone mode, tour, i18n, interface probe and brand lint
+- [x] 7. Phone mode, tour, i18n, interface probe and brand lint
   What to do / Must NOT do:
   - Phone view-only behaviour.
   - The tour is updated to the new layout.
@@ -221,7 +221,7 @@ Owner decisions:
   QA scenarios: happy = probe + lint; failure = a missing ko string fails the i18n test. Evidence task-7.txt plus the probe output folder.
   Commit: Y | feat(web): phone view mode, tour and i18n completeness
 
-- [ ] 8. Release preparation for v0.1.0
+- [x] 8. Release preparation for v0.1.0
   What to do / Must NOT do:
   - Must have 7.
   - Extend `scripts/check.sh` with `cd bridge && node --test`.
@@ -236,18 +236,18 @@ Owner decisions:
 
 ## Final verification wave
 > Runs in parallel after ALL todos. ALL must APPROVE. Surface the results, then complete the work; a commit and push still ask first.
-- [ ] F1. Plan compliance audit
+- [x] F1. Plan compliance audit
   - Every Must-have item maps to evidence.
   - Provider SHIP/OMIT decisions are honoured.
   - The spec's F1–F8 are all reachable in the UI: a checklist with a screenshot per feature.
-- [ ] F2. Code quality review
+- [x] F2. Code quality review
   - A `code-reviewer` subagent reviews `web/src` and `bridge/`.
   - A `security-reviewer` subagent reviews the CSP, bridge and key handling.
   - Both approve, or their findings are fixed.
-- [ ] F3. Real Manual-QA
+- [x] F3. Real Manual-QA
   - Fresh browser run of all workflows on the preview, plus bridge curl checks, saved to `final.txt` with screenshots.
   - The preview server and bridge are stopped and the ports are free.
-- [ ] F4. Scope fidelity
+- [x] F4. Scope fidelity
   - No hosted proxy, no impersonated client ids, no "Claude Code" product label (`rg -n "Claude Code" web/src bridge` shows only allowed mentions, such as docs saying "your own claude CLI").
   - No phone fit controls, and no push or tag happened.
 
@@ -261,13 +261,13 @@ Owner decisions:
   - P2-4 must be committed; otherwise STOP with `BLOCKED: P2-4 not complete`.
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: web vitest (commands, store, registry coverage) | scenario: every action is a validated command; destructive ones confirm
-- [ ] C002 | channel: browser | test: preview workflows | scenario: fit, CIF overlay, image, TOF, gpx, MD, export all work in the workspace
-- [ ] C003 | channel: browser | test: fit-worker vitest + preview | scenario: responsive fit with progress and cancel
-- [ ] C004 | channel: http | test: bridge node --test + curl | scenario: pairing, Origin 403, token 401, loopback only, MCP relay
-- [ ] C005 | channel: browser | test: agent vitest + preview with bridge | scenario: agent runs commands; destructive needs confirm
-- [ ] C006 | channel: browser | test: interface probe + brand lint + i18n test | scenario: 0 HIGH, lint clean, en/ko complete, phone view-only
-- [ ] C007 | channel: cli | test: scripts/check.sh | scenario: green in repo and clean copy; versions 0.1.0
+- [x] C001 | channel: cli | test: web vitest (commands, store, registry coverage) | scenario: every action is a validated command; destructive ones confirm
+- [x] C002 | channel: browser | test: preview workflows | scenario: fit, CIF overlay, image, TOF, gpx, MD, export all work in the workspace
+- [x] C003 | channel: browser | test: fit-worker vitest + preview | scenario: responsive fit with progress and cancel
+- [x] C004 | channel: http | test: bridge node --test + curl | scenario: pairing, Origin 403, token 401, loopback only, MCP relay
+- [x] C005 | channel: browser | test: agent vitest + preview with bridge | scenario: agent runs commands; destructive needs confirm
+- [x] C006 | channel: browser | test: interface probe + brand lint + i18n test | scenario: 0 HIGH, lint clean, en/ko complete, phone view-only
+- [x] C007 | channel: cli | test: scripts/check.sh | scenario: green in repo and clean copy; versions 0.1.0
 
 ## Done when
 

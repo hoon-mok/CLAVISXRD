@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Every automated check of the repository: Rust tests, fixture integrity, the WASM smoke test
-# and the web tests and build. Exits non-zero at the first failing step.
+# the web tests and build, and the bridge tests. Exits non-zero at the first failing step.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,4 +17,6 @@ else
 fi
 echo "== web test + build"
 (cd web && npm test && npm run build)
+echo "== bridge test"
+(cd bridge && node --test)
 echo "CHECK_OK"
