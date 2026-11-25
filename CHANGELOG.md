@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-11-26)
 
 - Agent panel: nine more APIs with your own key (Google Gemini, OpenRouter, Hugging Face, Mistral, DeepSeek, Groq,
   Together AI, Fireworks AI, Moonshot), sign-in with OpenRouter or Hugging Face, the sign-ins of your own `opencode`
