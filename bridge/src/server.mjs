@@ -2,7 +2,9 @@
 // The HTTP side: who may talk to the bridge, and the routes of the page and of the MCP relay.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
-import { Conversation, claudeVersion } from "./claude.mjs";
+import { resolve } from "node:path";
+import { Conversation, commandVersion } from "./claude.mjs";
+import { CodexConversation } from "./codex.mjs";
 
 export const DEFAULT_PORT = 43117;
 export const ORIGINS = ["https://clavisxrd.vercel.app", "http://127.0.0.1:4317"];
@@ -11,6 +13,8 @@ const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_MISSES = 5;
 const MAX_BODY = 4 << 20;
 const MAX_TOOLS = 200;
+/** The commands the bridge can run, each signed in by the user in its own way. */
+export const AGENTS = { claude: Conversation, codex: CodexConversation };
 
 const hash = (s) => createHash("sha256").update(String(s)).digest();
 const same = (a, b) => typeof a === "string" && typeof b === "string" && timingSafeEqual(hash(a), hash(b));
@@ -67,12 +71,15 @@ function chatBody(b) {
   return { text: b.text, system: b.system, tools: b.tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })) };
 }
 
-export function createBridge({ origins = ORIGINS, claude = "claude", onCode = () => {}, onPaired = () => {} } = {}) {
+export function createBridge({ origins = ORIGINS, agent = "claude", command = agent, onCode = () => {}, onPaired = () => {} } = {}) {
   let code = null;
   let misses = 0;
   let token = null;
   let relayToken = null;
-  /** @type {Conversation | null} */
+  if (!Object.hasOwn(AGENTS, agent)) throw new Error(`unknown agent ${agent}`);
+  // The command runs in an empty folder, so a path is made absolute here; a bare name is looked up in PATH.
+  if (command.includes("/")) command = resolve(command);
+  /** @type {import("./talk.mjs").Talk | null} */
   let talk = null;
 
   function newCode() {
@@ -103,9 +110,9 @@ export function createBridge({ origins = ORIGINS, claude = "claude", onCode = ()
     // A new pairing replaces the last one, so a reloaded page can come back.
     await endTalk();
     token = secret();
-    const version = await claudeVersion(claude);
+    const version = await commandVersion(command);
     onPaired(origin);
-    reply(res, 200, { token, claude: version });
+    reply(res, 200, { token, agent, version, ...(agent === "claude" ? { claude: version } : {}) });
     newCode();
   }
 
@@ -115,7 +122,7 @@ export function createBridge({ origins = ORIGINS, claude = "claude", onCode = ()
     if (talk?.busy) throw new HttpError(409, "a reply is still running");
     if (!talk) {
       relayToken = secret();
-      talk = new Conversation({ claude, system: b.system, relayUrl: `http://${HOST}:${server.address().port}`, relayToken });
+      talk = new AGENTS[agent]({ command, system: b.system, relayUrl: `http://${HOST}:${server.address().port}`, relayToken });
     }
     const t = talk;
     res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-content-type-options": "nosniff" });
@@ -160,7 +167,7 @@ export function createBridge({ origins = ORIGINS, claude = "claude", onCode = ()
     throw new HttpError(404, "no such route");
   }
 
-  /** The MCP server that claude started; it has no Origin and its own secret. */
+  /** The MCP server that the command started; it has no Origin and its own secret. */
   async function fromRelay(req, res, path) {
     if (req.method !== "POST") throw new HttpError(405, "POST only");
     if (!relayToken || !same(bearer(req), relayToken)) throw new HttpError(401, "unauthorized");

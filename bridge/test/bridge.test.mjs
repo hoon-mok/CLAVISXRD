@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { ORIGINS, allowedOrigin, createBridge } from "../src/server.mjs";
 
 const FAKE = fileURLToPath(new URL("../fixtures/fake-claude.mjs", import.meta.url));
+const FAKE_CODEX = fileURLToPath(new URL("../fixtures/fake-codex.mjs", import.meta.url));
 const BIN = fileURLToPath(new URL("../bin/clavisxrd-bridge.mjs", import.meta.url));
 chmodSync(FAKE, 0o755);
 const PAGE = "http://127.0.0.1:4317";
@@ -19,7 +20,7 @@ const TOOLS = [{ name: "get_project", description: "The project", inputSchema: {
 let bridge, port, codes;
 beforeEach(async () => {
   codes = [];
-  bridge = createBridge({ claude: FAKE, onCode: (c) => codes.push(c) });
+  bridge = createBridge({ command: FAKE, onCode: (c) => codes.push(c) });
   port = await bridge.listen(0);
   bridge.newCode();
 });
@@ -200,7 +201,7 @@ test("errors of claude reach the page", async () => {
 
 test("a missing claude command is said plainly", async () => {
   await bridge.close();
-  bridge = createBridge({ claude: "/no/such/claude", onCode: (c) => codes.push(c) });
+  bridge = createBridge({ command: "/no/such/claude", onCode: (c) => codes.push(c) });
   port = await bridge.listen(0);
   bridge.newCode();
   const r = (await call("/pair", { body: { code: codes.at(-1) } })).json();
@@ -224,6 +225,72 @@ test("closing the stream stops claude and removes its folder; a second message w
   assert.deepEqual((await chat(token, "about")).at(-1), { type: "done" });
 });
 
+async function codex(command = FAKE_CODEX) {
+  await bridge.close();
+  bridge = createBridge({ agent: "codex", command, onCode: (c) => codes.push(c) });
+  port = await bridge.listen(0);
+  bridge.newCode();
+  return (await call("/pair", { body: { code: codes.at(-1) } })).json();
+}
+
+test("codex: pairs with its name, and runs without its own tools, settings, sessions or the secret in its arguments", async () => {
+  const r = await codex();
+  assert.deepEqual({ agent: r.agent, version: r.version, claude: r.claude }, { agent: "codex", version: "codex-cli 0.0.0 (fake)", claude: undefined });
+  const events = await chat(r.token, "about", undefined, { system: "You help." });
+  const about = JSON.parse(events[0].text);
+  for (const a of ["exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--sandbox=read-only", "--disable=shell_tool", "--disable=unified_exec", "--disable=browser_use", "--disable=computer_use", '--config=approval_policy="never"', '--config=web_search="disabled"', '--config=developer_instructions="You help."', "-"])
+    assert.ok(about.args.includes(a), a);
+  assert.ok(!about.args.join(" ").includes(r.token));
+  assert.ok(!/RELAY_TOKEN=|[A-Za-z0-9_-]{43}/.test(about.args.join(" ")), "no relay secret in the arguments");
+  assert.deepEqual(about.env.sort(), ["CLAVISXRD_RELAY_TOKEN", "CLAVISXRD_RELAY_URL"]);
+  assert.deepEqual(about.cwd, []);
+  assert.equal(about.prompt, "about");
+  assert.deepEqual(events.at(-1), { type: "done" });
+});
+
+test("codex: tool calls reach the page, and the next message carries the conversation", async () => {
+  const { token } = await codex();
+  const events = await chat(token, 'tool get_project {"part":"phases"}', (e) => {
+    assert.deepEqual([e.name, e.args], ["get_project", { part: "phases" }]);
+    return { text: '{"name":"sI"}' };
+  });
+  assert.deepEqual(events.map((e) => e.type), ["tool", "text", "done"]);
+  assert.deepEqual(JSON.parse(events[1].text).result.content, [{ type: "text", text: '{"name":"sI"}' }]);
+  const next = JSON.parse((await chat(token, "about"))[0].text);
+  assert.match(next.prompt, /^The conversation so far:\n\nUser: tool get_project/);
+  assert.match(next.prompt, /Assistant: \{"tools":\["get_project"\]/);
+  assert.match(next.prompt, /The user's new message:\n\nabout$/);
+});
+
+test("codex: its errors reach the page, a stop ends it, and a missing command is said plainly", async () => {
+  const { token } = await codex();
+  assert.deepEqual(await chat(token, "fail"), [{ type: "error", message: "not signed in" }]);
+  assert.deepEqual(await chat(token, "exit"), [{ type: "error", message: "the codex command ended (3) going away" }]);
+  const folders = () => readdirSync(tmpdir()).filter((f) => f.startsWith("clavisxrd-bridge-"));
+  const abort = new AbortController();
+  const run = chat(token, "wait", undefined, { signal: abort.signal }).catch((e) => e.name);
+  await sleep(400);
+  const during = folders().length;
+  abort.abort();
+  assert.equal(await run, "AbortError");
+  for (let i = 0; i < 60 && folders().length >= during; i++) await sleep(50);
+  assert.equal(folders().length, during - 1);
+  const missing = await codex("/no/such/codex");
+  assert.equal(missing.version, null);
+  assert.deepEqual(await chat(missing.token, "hello"), [{ type: "error", message: "the codex command was not found" }]);
+});
+
+test("a command given by a relative path still starts in the empty folder", async () => {
+  const back = process.cwd();
+  process.chdir(fileURLToPath(new URL("..", import.meta.url)));
+  try {
+    const r = await codex("fixtures/fake-codex.mjs");
+    assert.deepEqual((await chat(r.token, "about")).at(-1), { type: "done" });
+  } finally {
+    process.chdir(back);
+  }
+});
+
 test("origins that can be allowed", () => {
   for (const o of [...ORIGINS, "http://localhost:5173"]) assert.ok(allowedOrigin(o), o);
   for (const o of ["*", "null", "http://example.com", "https://example.com/", "file:///x", "https://example.com/a", "javascript:1"]) assert.ok(!allowedOrigin(o), o);
@@ -233,7 +300,8 @@ test("the command line: help, bad options, no secrets in the output", async () =
   const run = (...a) => spawnSync(process.execPath, [BIN, ...a], { encoding: "utf8", timeout: 5000 });
   assert.equal(run("--version").stdout.trim(), "0.1.0");
   assert.match(run("--help").stdout, /127\.0\.0\.1 only/);
-  for (const a of [["--port", "0"], ["--port", "x"], ["--allow-origin", "http://example.com"], ["--nope"]]) assert.equal(run(...a).status, 2, a.join(" "));
+  assert.match(run("--help").stdout, /--agent <name> +claude \(default\) or codex/);
+  for (const a of [["--port", "0"], ["--port", "x"], ["--allow-origin", "http://example.com"], ["--nope"], ["--agent", "grok"], ["--agent", "__proto__"]]) assert.equal(run(...a).status, 2, a.join(" "));
   assert.match(run("--port", String(port)).stderr, /in use/);
   assert.ok(existsSync(BIN));
 });

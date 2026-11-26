@@ -2,17 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 import { parseArgs } from "node:util";
 import { readFileSync } from "node:fs";
-import { DEFAULT_PORT, ORIGINS, allowedOrigin, createBridge } from "../src/server.mjs";
+import { AGENTS, DEFAULT_PORT, ORIGINS, allowedOrigin, createBridge } from "../src/server.mjs";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const HELP = `clavisxrd-bridge ${version}
 
-Lets the CLAVISXRD page talk to the claude command installed on this computer.
+Lets the CLAVISXRD page talk to an agent command installed and signed in on this computer.
 It listens on 127.0.0.1 only and stops with Ctrl+C.
 
+  --agent <name>         claude (default) or codex
+  --command <path>       The command to run, the agent's name by default
+  --claude <path>        Same as --command, for claude
   --port <n>             Port, ${DEFAULT_PORT} by default
   --allow-origin <url>   One more page that may connect (repeatable)
-  --claude <path>        The claude command, "claude" by default
   --help, --version
 
 Pages that may connect: ${ORIGINS.join(", ")}`;
@@ -28,7 +30,9 @@ try {
     options: {
       port: { type: "string", default: String(DEFAULT_PORT) },
       "allow-origin": { type: "string", multiple: true, default: [] },
-      claude: { type: "string", default: "claude" },
+      agent: { type: "string", default: "claude" },
+      command: { type: "string" },
+      claude: { type: "string" },
       help: { type: "boolean" },
       version: { type: "boolean" },
     },
@@ -46,11 +50,13 @@ if (args.version) {
 }
 const port = Number(args.port);
 if (!Number.isInteger(port) || port < 1 || port > 65535) fail(`--port ${args.port}: a number from 1 to 65535`);
+if (!Object.hasOwn(AGENTS, args.agent)) fail(`--agent ${args.agent}: ${Object.keys(AGENTS).join(" or ")}`);
 for (const o of args["allow-origin"]) if (!allowedOrigin(o)) fail(`--allow-origin ${o}: an https origin or an http origin on this computer, such as http://127.0.0.1:4317`);
 
 const bridge = createBridge({
   origins: [...ORIGINS, ...args["allow-origin"]],
-  claude: args.claude,
+  agent: args.agent,
+  command: args.command ?? args.claude ?? args.agent,
   onCode: (code) => console.log(code ? `Pairing code: ${code}` : "Too many wrong codes. Restart the bridge for a new one."),
   onPaired: (origin) => console.log(`Paired with ${origin}`),
 });
@@ -59,7 +65,7 @@ try {
 } catch (e) {
   fail(e.code === "EADDRINUSE" ? `port ${port} is in use; choose another with --port` : e.message);
 }
-console.log(`clavisxrd-bridge ${version} on http://127.0.0.1:${port}`);
+console.log(`clavisxrd-bridge ${version} on http://127.0.0.1:${port}, running ${args.agent}`);
 bridge.newCode();
 
 let closing = false;

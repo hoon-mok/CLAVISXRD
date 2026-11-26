@@ -7,11 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { Talk } from "./talk.mjs";
 
 const MCP = fileURLToPath(new URL("./mcp.mjs", import.meta.url));
 
-/** The version of the claude command, or null when it does not start. */
-export function claudeVersion(command) {
+/** The version of a command, or null when it does not start. */
+export function commandVersion(command) {
   return new Promise((ok) => {
     const p = spawn(command, ["--version"], { stdio: ["ignore", "pipe", "ignore"], timeout: 10_000 });
     let out = "";
@@ -21,17 +22,11 @@ export function claudeVersion(command) {
   });
 }
 
-export class Conversation {
-  busy = false;
-  ended = false;
-  tools = [];
-  #pending = new Map();
-  #calls = 0;
-  #emit = null;
-  #finish = null;
+export class Conversation extends Talk {
   #stderr = "";
 
-  constructor({ claude, system, relayUrl, relayToken }) {
+  constructor({ command: claude, system, relayUrl, relayToken }) {
+    super();
     this.system = system;
     this.dir = mkdtempSync(join(tmpdir(), "clavisxrd-bridge-"));
     // The relay secret goes into a private file: arguments can be read by other users of the computer.
@@ -63,7 +58,7 @@ export class Conversation {
       const end = (message) => {
         if (this.ended) return ok();
         this.ended = true;
-        this.#done({ type: "error", message });
+        this.done({ type: "error", message });
         rmSync(this.dir, { recursive: true, force: true });
         ok();
       };
@@ -72,25 +67,8 @@ export class Conversation {
     });
   }
 
-  /** Sends one message; resolves with the last event, `done` or `error`. */
-  send(text, tools, emit) {
-    if (this.ended) return Promise.resolve({ type: "error", message: "the conversation has ended" });
-    this.tools = tools;
-    this.busy = true;
-    this.#emit = emit;
-    return new Promise((ok) => {
-      this.#finish = ok;
-      this.child.stdin.write(JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text }] } }) + "\n");
-    });
-  }
-
-  #done(event) {
-    this.busy = false;
-    this.#emit = null;
-    for (const p of this.#pending.values()) p({ text: "the run was stopped", isError: true });
-    this.#pending.clear();
-    this.#finish?.(event);
-    this.#finish = null;
+  deliver(text) {
+    this.child.stdin.write(JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text }] } }) + "\n");
   }
 
   #line(line) {
@@ -101,27 +79,8 @@ export class Conversation {
       return;
     }
     if (m.type === "assistant")
-      for (const c of m.message?.content ?? []) if (c.type === "text" && c.text) this.#emit?.({ type: "text", text: c.text });
-    if (m.type === "result") this.#done(m.is_error ? { type: "error", message: String(m.result ?? m.subtype) } : { type: "done" });
-  }
-
-  /** A tool call from claude; resolves with what the page answers. */
-  call(name, args) {
-    if (!this.#emit) return Promise.resolve({ text: "the page is not waiting for a reply", isError: true });
-    if (!this.tools.some((t) => t.name === name)) return Promise.resolve({ text: `unknown tool ${name}`, isError: true });
-    const id = String(++this.#calls);
-    return new Promise((ok) => {
-      this.#pending.set(id, ok);
-      this.#emit({ type: "tool", id, name, args });
-    });
-  }
-
-  answer(id, text, isError) {
-    const p = this.#pending.get(id);
-    if (!p) return false;
-    this.#pending.delete(id);
-    p({ text, isError });
-    return true;
+      for (const c of m.message?.content ?? []) if (c.type === "text") this.say(c.text);
+    if (m.type === "result") this.done(m.is_error ? { type: "error", message: String(m.result ?? m.subtype) } : { type: "done" });
   }
 
   async stop() {
