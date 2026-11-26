@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 (2026-11-26)
+
+- A B (Å²) column, B = 8π²·Uiso, beside Uiso in the parameter, structure and MD tables; with σ after a fit.
+
 ## 0.1.2 (2026-11-26)
 
 - Agent panel: ChatGPT through the local bridge, which runs your own `codex` (signed in with `codex login`) with
