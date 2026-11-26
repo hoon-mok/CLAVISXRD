@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 (2026-11-26)
+
+- Agent panel: ChatGPT through the local bridge, which runs your own `codex` (signed in with `codex login`) with
+  only the page's commands: `clavisxrd-bridge --agent codex`.
+- Bridge: `--agent` and `--command`; a command given by a relative path now starts.
+- A smaller footer, and no "files stay in this browser" line in the status bar or the tour.
+
 ## 0.1.1 (2026-11-26)
 
 - Agent panel: nine more APIs with your own key (Google Gemini, OpenRouter, Hugging Face, Mistral, DeepSeek, Groq,

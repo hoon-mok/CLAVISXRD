@@ -28,14 +28,15 @@ An agent runs the same commands as the buttons. Every call is in the log, and co
 | Claude Agent, OpenAI, Google Gemini, xAI, OpenRouter, Hugging Face, Mistral, DeepSeek, Groq, Together AI, Fireworks AI or Moonshot with your own API key | paste the key; it stays in the tab's memory, or in its session storage if you tick the box, and goes to that provider only |
 | OpenRouter or Hugging Face by signing in | press Sign in; the provider's page opens and gives this tab a key or token, kept in memory only. The OpenRouter key ends after one day |
 | Claude Agent through the local bridge | `node bridge/bin/clavisxrd-bridge.mjs`, then type the pairing code; see `bridge/README.md` |
+| ChatGPT (Codex sign-in) through the local bridge | sign in once with `codex login`, start `node bridge/bin/clavisxrd-bridge.mjs --agent codex`, then type the pairing code |
 | opencode | `opencode serve --cors https://clavisxrd.vercel.app` with a password (`OPENCODE_SERVER_PASSWORD`), then give address, password and model. "Sign in to more providers" lists the sign-ins your opencode offers (ChatGPT, GitHub Copilot, xAI and others); opencode keeps what they grant and the page sees no token |
 | A model server on this computer (Ollama, LM Studio) | start it with this page's address allowed (`OLLAMA_ORIGINS=https://clavisxrd.vercel.app ollama serve`), then give its address |
 
-The bridge runs the `claude` command you installed and signed in to. It offers no sign-in, and it reads, stores and sends no credential; `claude` is your own tool under your own terms with Anthropic. Anthropic's public pages do not name this use of a subscription, and an API key is the route they document for products.
+The bridge runs the `claude` or `codex` command you installed and signed in to. It offers no sign-in, and it reads, stores and sends no credential; `codex` keeps its ChatGPT sign-in to itself and runs here without its shell, files, browser or web search. `claude` is your own tool under your own terms with Anthropic. Anthropic's public pages do not name this use of a subscription, and an API key is the route they document for products.
 
 Left out of the page itself, as of November 2026:
-- **Sign in with ChatGPT:** OpenAI documents a flow for open-source and locally hosted apps, but not for a static page with a helper on the user's computer. The opencode row has it.
-- **xAI sign-in:** no xAI page lets third-party apps register for it. The opencode row has it.
+- **Sign in with ChatGPT in the page:** OpenAI documents a flow for open-source and locally hosted apps, but not for a static page. The Codex bridge row and the opencode row have it.
+- **xAI sign-in:** no xAI page lets third-party apps register for it. The opencode row has it (SuperGrok). The `grok` command is not offered through the bridge: in a test it kept its own file and terminal tools and the user's other MCP servers, so the page could not limit it to its commands.
 - **GitHub Copilot sign-in:** it needs a registered GitHub app with a secret, which a static page cannot keep. The opencode row has it.
 - **Google sign-in for Gemini:** it needs a Google Cloud project and a review; a key does the same.
 - **Claude.ai sign-in:** Anthropic does not allow it in other apps; the bridge runs your own `claude`.
