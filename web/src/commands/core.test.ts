@@ -462,6 +462,30 @@ describe("the views", () => {
     }
   });
 
+  it("show B = 8π²·Uiso beside every Uiso, with its σ", async () => {
+    await openSynthetic();
+    const { textOf } = await import("../ui/vdom");
+    const { paramsView } = await import("../views/fit");
+    const { structureView, mdView } = await import("../views/data");
+    const ctx = { app, reg: cmds.reg };
+    const ph = app.store.project.phases[0];
+    const i = ph.atoms.findIndex((a) => a.adp === "I");
+    ph.atoms[i].uiso = 0.025;
+    app.selected = "phase:0";
+    app.filter = `AUiso:${i}`;
+    const B = (u: number) => String(Number((8 * Math.PI ** 2 * u).toPrecision(6)));
+    expect(textOf(paramsView(ctx))).toContain("B (Å²)");
+    expect(textOf(paramsView(ctx))).toContain(B(0.025));
+    expect(textOf(structureView(ctx))).toMatch(/Uiso \(Å²\)\s+B \(Å²\)/);
+    expect(textOf(structureView(ctx))).toContain(B(0.025).slice(0, 5));
+    app.uiso = { table: { rows: [{ site: "SMC", cage: "S", element: "C", uiso: 0.0238, biso: 0, n: 4, replicates: [0.02] }], warnings: [], notes: [] }, cuts: [], runs: [] } as unknown as typeof app.uiso;
+    app.trajectories = [{ id: "t1", file: new File([], "run.trr"), topology: null, index: null }] as unknown as typeof app.trajectories;
+    expect(textOf(mdView(ctx))).toContain((8 * Math.PI ** 2 * 0.0238).toFixed(3));
+    app.filter = "";
+    app.uiso = null;
+    app.trajectories = [];
+  });
+
   it("name commands that exist, with arguments that fit", async () => {
     await openSynthetic();
     file("a.cif", cif);

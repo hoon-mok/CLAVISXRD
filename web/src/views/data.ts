@@ -4,7 +4,7 @@ import type { HostAverage } from "../engine";
 import { t } from "../i18n";
 import type { TiffPreview } from "../tiff";
 import { h, type Child, type VNode } from "../ui/vdom";
-import { block, btn, empty, facts, field, fmt, num, row, table, type Ctx } from "./common";
+import { block, bOf, btn, empty, facts, field, fmt, num, row, table, type Ctx } from "./common";
 
 interface AtomRow {
   label: string;
@@ -38,7 +38,7 @@ export function structureView(c: Ctx): VNode {
       [t("inSpaceGroup"), (ph ? ph.space_group : first!.info.space_group) ?? t("inNone")],
       [t("inCell"), cell.map((v) => fmt(v, 6)).join(" ")],
     ]),
-    table(t("inAtoms"), [t("stLabel"), t("stType"), "x", "y", "z", t("stOcc"), t("stMult"), t("stUiso")], atoms.map((a) => row(a.label, a.type, ...a.xyz.map((v) => num(v.toFixed(5))), num(fmt(a.occ, 4)), num(a.mult), num(fmt(a.u, 4))))),
+    table(t("inAtoms"), [t("stLabel"), t("stType"), "x", "y", "z", t("stOcc"), t("stMult"), t("stUiso"), t("stB")], atoms.map((a) => row(a.label, a.type, ...a.xyz.map((v) => num(v.toFixed(5))), num(fmt(a.occ, 4)), num(a.mult), num(fmt(a.u, 4)), num(fmt(bOf(a.u), 5))))),
   );
 }
 
@@ -119,8 +119,8 @@ export function mdView(c: Ctx): VNode {
         t("mdTable"),
         table(
           t("mdTable"),
-          [t("mdSite"), t("mdCage"), t("mdElement"), t("stUiso"), t("mdSamples"), t("mdSpread")],
-          app.uiso.table.rows.map((x) => row(x.site, x.cage, x.element, num(fmt(x.uiso, 4)), num(x.n), num(x.replicates.map((v) => (v === null ? t("inNone") : fmt(v, 3))).join(" · ")))),
+          [t("mdSite"), t("mdCage"), t("mdElement"), t("stUiso"), t("stB"), t("mdSamples"), t("mdSpread")],
+          app.uiso.table.rows.map((x) => row(x.site, x.cage, x.element, num(fmt(x.uiso, 4)), num(fmt(bOf(x.uiso), 4)), num(x.n), num(x.replicates.map((v) => (v === null ? t("inNone") : fmt(v, 3))).join(" · ")))),
         ),
         h("div", { class: "xrd-row" }, btn(c, "apply_md_uiso", {}, t("mdFix"), "ui-btn--primary")),
         [...app.uiso.table.warnings, ...app.uiso.table.notes, ...app.uiso.cuts].map((w) => h("p", { class: "ui-meta" }, w)),

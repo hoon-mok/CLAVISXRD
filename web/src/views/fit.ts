@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { hasPseudo, parameters, sigmas, type Param } from "../params";
 import { points } from "../project";
 import { h, type Child, type VNode } from "../ui/vdom";
-import { block, btn, empty, field, fmt, num, number, pm, row, segmented, table, type Ctx } from "./common";
+import { block, bOf, btn, empty, field, fmt, num, number, pm, row, segmented, table, type Ctx } from "./common";
 
 /** Rows of the parameter table that are drawn at once. */
 const MAX_ROWS = 400;
@@ -29,6 +29,7 @@ export function paramsView(c: Ctx): VNode {
       h("th", { scope: "row" }, q.label, h("small", null, q.name), n > 0 && h("span", { class: "xrd-tied", title: t("paTied", { n }) }, `⛓ ${n}`)),
       num(number(q.value, { id: "set_parameter", args: (value: number) => ({ name: q.name, value }) }, { "aria-label": t("paValueOf", { name }) })),
       num(fmt(sigma.get(q.name) ?? null, 2)),
+      num(q.group !== "adp" ? "" : sigma.get(q.name) ? pm(bOf(q.value)!, bOf(sigma.get(q.name))) : fmt(bOf(q.value), 6)),
     );
   };
   const groups = [...new Set(shown.map((q) => q.phase))];
@@ -36,7 +37,7 @@ export function paramsView(c: Ctx): VNode {
     "div",
     { key: "params" },
     h("div", { class: "xrd-filter" }, field(t("paFilter"), h("input", { class: "ui-input", type: "search", value: c.app.filter, cmd: { id: "show_view", args: (filter: string) => ({ filter }) } }))),
-    groups.map((g) => table(g < 0 ? t("paHistogram") : p.phases[g].name, [t("paRefine"), t("paName"), t("paValue"), t("paSigma")], shown.filter((q) => q.phase === g).map(line))),
+    groups.map((g) => table(g < 0 ? t("paHistogram") : p.phases[g].name, [t("paRefine"), t("paName"), t("paValue"), t("paSigma"), t("stB")], shown.filter((q) => q.phase === g).map(line))),
     all.length > shown.length && h("p", { class: "ui-meta" }, t("paMore", { n: all.length - shown.length })),
   );
 }

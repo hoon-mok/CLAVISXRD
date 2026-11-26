@@ -17,6 +17,9 @@ export function fmt(v: number | null | undefined, digits = 6): string {
   return a !== 0 && (a < 1e-4 || a >= 1e7) ? v.toExponential(Math.max(0, digits - 3)) : String(Number(v.toPrecision(digits)));
 }
 
+/** B = 8π²·U, the same displacement in the unit many papers report. */
+export const bOf = (u: number | null | undefined): number | null => (u === null || u === undefined ? null : 8 * Math.PI ** 2 * u);
+
 /** `0.801 ± 0.004`, with two digits of σ. */
 export function pm(v: number, sigma: number | null | undefined): string {
   if (sigma === null || sigma === undefined || !(sigma > 0)) return fmt(v, 5);

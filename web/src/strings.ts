@@ -345,6 +345,7 @@ export const appEn = {
   stOcc: "Occ.",
   stMult: "Mult.",
   stUiso: "Uiso (Å²)",
+  stB: "B (Å²)",
 
   paEmpty: "Parameters appear when the project has a pattern or a phase.",
   paFilter: "Filter",
@@ -770,6 +771,7 @@ export const appKo: Record<keyof typeof appEn, string> = {
   stOcc: "점유율",
   stMult: "중복도",
   stUiso: "Uiso (Å²)",
+  stB: "B (Å²)",
 
   paEmpty: "패턴이나 상을 넣으면 파라미터가 나옵니다.",
   paFilter: "찾기",
