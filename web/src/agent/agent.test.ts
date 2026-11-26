@@ -385,7 +385,7 @@ describe("the local bridge", () => {
     replies.push({ token: "tok", claude: "2.1" });
     await ok("agent_pair", { port: 43117, code: "ABCD2345" });
     expect(sent[0]).toMatchObject({ url: "http://127.0.0.1:43117/pair", body: { code: "ABCD2345" }, init: { targetAddressSpace: "loopback" } });
-    expect(textOf(agentView({ app, reg }))).toContain("Paired. claude 2.1");
+    expect(textOf(agentView({ app, reg }))).toContain("Paired. 2.1");
     replies.push(stream({ type: "tool", id: "1", name: "get_project", args: {} }, { type: "text", text: "One phase." }, { type: "done" }), { ok: true });
     await send("What is loaded?");
     expect(sent[1]).toMatchObject({ url: "http://127.0.0.1:43117/chat", headers: { authorization: "Bearer tok" } });
@@ -398,6 +398,30 @@ describe("the local bridge", () => {
     replies.push(stream());
     await send("x");
     expect(said()[said().length - 1]).toBe("error: the bridge closed the connection");
+  });
+
+  it("pairs with codex for a ChatGPT sign-in, and says when the bridge runs another command", async () => {
+    await ok("agent_provider", { provider: "codex" });
+    expect(textOf(agentView({ app, reg }))).toContain("--agent codex");
+    replies.push({ token: "tok", agent: "claude", version: "2.1", claude: "2.1" });
+    expect(await reg.run("agent_pair", { port: 43117, code: "ABCD2345" })).toMatchObject({ ok: false, error: { message: expect.stringContaining("--agent codex") } });
+    expect(app.agent.connected).toBe(false);
+    replies.push({ token: "tok", agent: "codex", version: "codex-cli 0.172.0" });
+    await ok("agent_pair", { port: 43117, code: "ABCD2345" });
+    expect(textOf(agentView({ app, reg }))).toContain("Paired. codex-cli 0.172.0");
+    expect(reg.available("agent_send")).toBeNull();
+    replies.push(stream({ type: "text", text: "Hi." }, { type: "done" }));
+    await send("x");
+    expect(sent.at(-1)!.url).toBe("http://127.0.0.1:43117/chat");
+    await ok("agent_provider", { provider: "bridge" });
+    expect(app.agent.connected).toBe(false);
+  });
+
+  it("says that a command does not start", async () => {
+    await ok("agent_provider", { provider: "codex" });
+    replies.push({ token: "tok", agent: "codex", version: null });
+    await ok("agent_pair", { port: 43117, code: "ABCD2345" });
+    expect(textOf(agentView({ app, reg }))).toContain("the codex command does not start");
   });
 
   it("says that nothing answers", async () => {

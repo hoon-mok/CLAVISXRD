@@ -5,7 +5,10 @@ import type { Tool } from "../commands/registry";
 
 export const KEY_PROVIDERS = ["anthropic", "openai", "google", "xai", "openrouter", "huggingface", "mistral", "deepseek", "groq", "together", "fireworks", "moonshot"] as const;
 export type KeyProvider = (typeof KEY_PROVIDERS)[number];
-export const PROVIDERS = [...KEY_PROVIDERS, "bridge", "opencode", "local"] as const;
+export const PROVIDERS = [...KEY_PROVIDERS, "bridge", "codex", "opencode", "local"] as const;
+/** Providers reached through the local bridge, and the command each one runs. */
+export const BRIDGES = { bridge: "claude", codex: "codex" } as const;
+export type BridgeId = keyof typeof BRIDGES;
 export type ProviderId = (typeof PROVIDERS)[number];
 
 export interface ToolCall {
@@ -202,10 +205,13 @@ async function localJson(url: string, init: RequestInit): Promise<never> {
 export const localServer = (url: string, key: string, model: () => string): Provider => chatCompletions(url, key, model, localJson);
 export const localModels = async (url: string, key: string): Promise<string[]> => modelIds(await localJson(`${url}/models`, { headers: bearer(key) }));
 
-export async function pairBridge(port: number, code: string): Promise<{ token: string; claude: string | null }> {
-  const r = (await localJson(`http://127.0.0.1:${port}/pair`, post({ code }, {}))) as { token?: unknown; claude?: unknown };
+/** The bridge's token, the command it runs (older bridges run claude only) and that command's version. */
+export async function pairBridge(port: number, code: string): Promise<{ token: string; agent: string; version: string | null }> {
+  const r = (await localJson(`http://127.0.0.1:${port}/pair`, post({ code }, {}))) as { token?: unknown; agent?: unknown; version?: unknown; claude?: unknown };
   if (typeof r.token !== "string") throw new Error("the bridge gave no token");
-  return { token: r.token, claude: typeof r.claude === "string" ? r.claude : null };
+  const agent = typeof r.agent === "string" ? r.agent.slice(0, 40) : "claude";
+  const version = typeof r.version === "string" ? r.version : r.claude;
+  return { token: r.token, agent, version: typeof version === "string" ? version.slice(0, 80) : null };
 }
 
 type BridgeEvent = { type: "text"; text: string } | { type: "tool"; id: string; name: string; args: unknown } | { type: "done" } | { type: "error"; message: string };

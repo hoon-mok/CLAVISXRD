@@ -2,7 +2,7 @@
 // The agent of the page: what it is connected to, what was said, and one run at a time.
 import type { Args, CommandResult, Tool } from "../commands/registry";
 import { signIn, SIGN_IN, type SignInId, type SignInWindow } from "./oauth";
-import { anthropic, BASE, bridge, chatCompletions, KEY_PROVIDERS, listModels, localModels, localServer, opencode, opencodeLogin, opencodeLoginEnd, opencodeLogins, opencodeModels, pairBridge, type Io, type KeyProvider, type LoginMethod, type Provider, type ProviderId, type ToolCall, type ToolResult } from "./providers";
+import { anthropic, BASE, BRIDGES, bridge, type BridgeId, chatCompletions, KEY_PROVIDERS, listModels, localModels, localServer, opencode, opencodeLogin, opencodeLoginEnd, opencodeLogins, opencodeModels, pairBridge, type Io, type KeyProvider, type LoginMethod, type Provider, type ProviderId, type ToolCall, type ToolResult } from "./providers";
 
 export const DEFAULT_PORT = 43117;
 export const DEFAULT_OPENCODE = "http://127.0.0.1:4096";
@@ -35,6 +35,9 @@ export interface Line {
 export function isKeyProvider(id: ProviderId): id is KeyProvider {
   return (KEY_PROVIDERS as readonly string[]).includes(id);
 }
+export function isBridge(id: ProviderId): id is BridgeId {
+  return Object.hasOwn(BRIDGES, id);
+}
 export function takesSignIn(id: ProviderId): id is SignInId {
   return (SIGN_IN as string[]).includes(id);
 }
@@ -65,7 +68,7 @@ export class Agent {
   /** Models to choose from, when the provider listed them. */
   models: Partial<Record<ProviderId, string[]>> = {};
   model: Partial<Record<ProviderId, string>> = { anthropic: "claude-opus-5-5" };
-  bridge: { port: number; claude: string | null } | null = null;
+  bridges: Partial<Record<BridgeId, { port: number; agent: string; version: string | null }>> = {};
   opencode: { url: string; logins: LoginMethod[] } | null = null;
   local: { url: string } | null = null;
   /** A sign-in in the browser that waits for the user. */
@@ -210,9 +213,12 @@ export class Agent {
   }
 
   async pair(port: number, code: string) {
-    const { token, claude } = await pairBridge(port, code);
-    this.bridge = { port, claude };
-    this.#live.bridge = bridge(port, token);
+    const id = this.provider;
+    if (!isBridge(id)) throw new Error("this provider pairs with no bridge");
+    const { token, agent, version } = await pairBridge(port, code);
+    if (agent !== BRIDGES[id]) throw new Error(`this bridge runs ${agent}; start it with --agent ${BRIDGES[id]}`);
+    this.bridges[id] = { port, agent, version };
+    this.#live[id] = bridge(port, token);
     this.changed();
   }
 
@@ -239,7 +245,7 @@ export class Agent {
       delete this.#keys[id];
       this.#kept.delete(id);
       this.#store();
-    } else if (id === "bridge") this.bridge = null;
+    } else if (isBridge(id)) delete this.bridges[id];
     else if (id === "local") this.local = null;
     else {
       this.opencode = null;

@@ -823,26 +823,37 @@
   background: color-mix(in srgb, var(--c-accent) 14%, transparent);
 }
 
+/* A small signature line: the work comes first. */
+.ui-footer:has(.xrd-footer) {
+  padding-block: var(--sp-16);
+}
 .xrd-footer {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--sp-24) var(--sp-48);
+  gap: var(--sp-8) var(--sp-24);
+}
+.xrd-footer > .ui-stack {
+  flex-direction: row;
+  align-items: center;
 }
 .xrd-footer .tc-signature {
-  display: block;
-  width: min(360px, 100%);
   color: var(--c-canvas);
+}
+.xrd-footer .tc-signature svg {
+  height: var(--sp-20);
 }
 .xrd-footer-label {
   color: var(--c-canvas);
+  font-size: var(--fs-xs);
 }
 .xrd-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-8) var(--sp-24);
+  gap: 0 var(--sp-16);
+  font-size: var(--fs-xs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -851,7 +862,18 @@
 .xrd-links a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--sp-24);
+}
+/* Small text, but a full-size target for a finger. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .xrd-links {
+    gap: var(--sp-8) var(--sp-16);
+  }
+  .xrd-links a,
+  .xrd-footer .tc-signature {
+    align-items: center;
+    min-height: 44px;
+  }
 }
 /* The kit hides the site nav on phones; here it only holds the theme switch, so it stays. */
 .xrd-sitenav {

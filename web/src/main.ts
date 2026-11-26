@@ -197,8 +197,9 @@ function drawAll() {
   }
   render($("bottom-panel"), BOTTOM[app.bottom](ctx));
   const local = $("local");
-  local.dataset.i18n = app.agent.anyConnected ? "filesAgent" : "filesLocal";
-  local.textContent = t(local.dataset.i18n as Key);
+  // Said only when it matters: once an agent is connected, what it reads leaves the page.
+  local.hidden = !app.agent.anyConnected;
+  local.textContent = app.agent.anyConnected ? t("filesAgent") : "";
   const isPlot = app.view === "plot";
   $("plot-view").hidden = !isPlot;
   $("other-view").hidden = isPlot;

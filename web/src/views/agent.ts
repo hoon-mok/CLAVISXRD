@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // The agent panel: how it is connected, the conversation, and the message field.
-import { DEFAULT_LOCAL, DEFAULT_OPENCODE, DEFAULT_PORT, isKeyProvider, takesSignIn } from "../agent/agent";
+import { DEFAULT_LOCAL, DEFAULT_OPENCODE, DEFAULT_PORT, isBridge, isKeyProvider, takesSignIn } from "../agent/agent";
 import { PROVIDERS, type ProviderId } from "../agent/providers";
 import { t, type Key } from "../i18n";
 import { h, type VNode } from "../ui/vdom";
 import { block, btn, field, select, type Ctx } from "./common";
 
-const NAMES: Record<ProviderId, Key> = { anthropic: "agAnthropic", openai: "agOpenai", google: "agGoogle", xai: "agXai", openrouter: "agOpenrouter", huggingface: "agHuggingface", mistral: "agMistral", deepseek: "agDeepseek", groq: "agGroq", together: "agTogether", fireworks: "agFireworks", moonshot: "agMoonshot", local: "agLocal", bridge: "agBridge", opencode: "agOpencode" };
+const NAMES: Record<ProviderId, Key> = { anthropic: "agAnthropic", openai: "agOpenai", google: "agGoogle", xai: "agXai", openrouter: "agOpenrouter", huggingface: "agHuggingface", mistral: "agMistral", deepseek: "agDeepseek", groq: "agGroq", together: "agTogether", fireworks: "agFireworks", moonshot: "agMoonshot", local: "agLocal", bridge: "agBridge", codex: "agCodex", opencode: "agOpencode" };
 
 const secret = (name: string) => h("input", { class: "ui-input", type: "password", name, autocomplete: "off", spellcheck: "false", required: name === "key" });
 const submit = (label: string, disabled = false) => h("button", { class: "ui-btn ui-btn--sm ui-btn--primary", type: "submit", disabled }, label);
@@ -54,12 +54,12 @@ function connect(c: Ctx): VNode {
         submit(t("agConnect")),
       ),
     );
-  if (id === "bridge")
+  if (isBridge(id))
     return h(
       "div",
-      { class: "xrd-form", key: "bridge" },
-      h("p", null, t("agBridgeHow")),
-      h("pre", { class: "xrd-code" }, "node bridge/bin/clavisxrd-bridge.mjs"),
+      { class: "xrd-form", key: id },
+      h("p", null, t(id === "codex" ? "agCodexHow" : "agBridgeHow")),
+      h("pre", { class: "xrd-code" }, id === "codex" ? "node bridge/bin/clavisxrd-bridge.mjs --agent codex" : "node bridge/bin/clavisxrd-bridge.mjs"),
       form(
         "agent_pair",
         (v: { port: string; code: string }) => ({ port: Number(v.port || DEFAULT_PORT), code: v.code }),
@@ -71,7 +71,7 @@ function connect(c: Ctx): VNode {
         ),
         submit(t("agPair")),
       ),
-      h("p", { class: "ui-meta" }, t("agBridgeTerms")),
+      h("p", { class: "ui-meta" }, t(id === "codex" ? "agCodexTerms" : "agBridgeTerms")),
     );
   return h(
     "div",
@@ -129,7 +129,10 @@ function logins(c: Ctx): VNode | null {
 
 function status(c: Ctx): string {
   const a = c.app.agent;
-  if (a.provider === "bridge") return a.bridge?.claude ? t("agBridgeOk", { version: a.bridge.claude }) : t("agBridgeNoClaude");
+  if (isBridge(a.provider)) {
+    const b = a.bridges[a.provider];
+    return b?.version ? t("agBridgeOk", { version: b.version }) : t("agBridgeNoCommand", { agent: b?.agent ?? "" });
+  }
   if (a.provider === "opencode") return t("agOpencodeOk", { url: a.opencode?.url ?? "" });
   if (a.provider === "local") return t("agLocalOk", { url: a.local?.url ?? "" });
   return t(a.isKept(a.provider) ? "agKeyKept" : "agKeyMemory");
@@ -137,7 +140,7 @@ function status(c: Ctx): string {
 
 function model(c: Ctx): VNode | null {
   const a = c.app.agent;
-  if (a.provider === "bridge") return null;
+  if (isBridge(a.provider)) return null;
   const list = a.models[a.provider] ?? [];
   const value = a.model[a.provider] ?? "";
   const cmd = { id: "agent_model", args: (v: string) => ({ model: v }) };
