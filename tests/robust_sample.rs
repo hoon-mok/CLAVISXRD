@@ -53,7 +53,7 @@ fn size_and_microstrain_match_gsas() {
 #[test]
 fn recipe_recovers_the_simulated_broadening() {
     let (mut p, obs) = robust_project("sample_start.json");
-    let recipe = Recipe { name: "sample".into(), stages: stages(), max_cycles: 20, stop_drwp: 0.002, max_loops: 6 };
+    let recipe = Recipe { name: "sample".into(), stages: stages(), max_cycles: 20, options: None, stop_drwp: 0.002, max_loops: 6 };
     let r = run(&mut p, &obs, &recipe, &mut |_| true).unwrap();
     for s in &r.stages {
         println!("{:14} Rwp {:.4} cycles {}", s.stage, s.rwp, s.cycles);

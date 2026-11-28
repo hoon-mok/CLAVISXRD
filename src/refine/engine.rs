@@ -110,6 +110,12 @@ impl<'a, 'b> Engine<'a, 'b> {
         self.stages.push(row);
     }
 
+    /// Tell the caller that part `index` of `of` begins.
+    pub fn step(&mut self, name: &str, index: usize, of: usize) {
+        let accepted = self.last.as_ref().map(|fit| crate::refine::recipe::Accepted { project: &self.project, fit, stages: &self.stages });
+        self.cancelled |= !(self.progress)(&Progress::Step { name, index, of, accepted });
+    }
+
     /// Rwp of the model as it stands, in the mode the engine is in.
     pub fn rwp(&mut self) -> Result<f64, String> {
         match &mut self.lebail {

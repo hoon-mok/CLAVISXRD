@@ -126,6 +126,24 @@ check(fails(() => mod.fit_create(JSON.stringify(broken))).includes('"scale"'), "
 delete broken.histogram.scale;
 check(fails(() => mod.fit_create(JSON.stringify(broken))).includes("`scale`"), "fit: missing field is named");
 check(fails(() => mod.fit_run(handle, "{}")).includes("`name`"), "fit: malformed recipe names the field");
+
+// A checked routine on the two-phase synthetic case, with the profile its pattern was simulated with.
+const twoDir = new URL("../fixtures/golden/refine/syn_two_phase/", import.meta.url);
+const two = JSON.parse(readFileSync(fileURLToPath(new URL("start.json", twoDir)), "utf8"));
+Object.assign(two.histogram.instrument, { U: 3, V: -3, W: 5, X: 0.5, Y: 4 });
+two.histogram.data.points = mod.parse_experimental(readFileSync(fileURLToPath(new URL("data.csv", twoDir)), "utf8"));
+check(mod.list_recipes().map((r) => r.name).join() === "hydrate_default,identify,quantify,structure", "list_recipes: the staged recipe and three routines");
+const steps = [];
+const began = Date.now();
+const quant = mod.fit_run(mod.fit_create(JSON.stringify(two)), JSON.stringify(mod.list_recipes().find((r) => r.name === "quantify")), (e) => e.kind === "step" && steps.push(`${e.name} ${e.index}/${e.of}`));
+const wf = quant.weight_fractions.map((w) => `${w.phase} ${w.fraction.toFixed(4)}`);
+check(
+  ["stable_candidate", "needs_review"].includes(quant.checked.status) && wf.length === 2 && Math.abs(quant.weight_fractions[0].fraction - 0.9777) < 0.03 &&
+    Array.isArray(quant.checked.held) && Array.isArray(quant.checked.warnings) && quant.checked.background.initial.length === quant.nobs && steps.join() === "lebail 1/2,scales 2/2",
+  `quantify: status ${quant.checked.status}, ${wf.join(", ")} (simulated 0.9777, 0.0223), Rwp ${quant.rwp.toFixed(3)}, ${quant.stages.length} stages, ${((Date.now() - began) / 1000).toFixed(1)} s`,
+);
+const prm = mod.export_instprm(JSON.stringify(two));
+check(prm.startsWith("#GSAS-II instrument parameter file") && /\nU:3(\.0)?\n/.test(prm) && fails(() => mod.export_instprm("{}")) !== "", "export_instprm");
 check(fails(() => mod.fit_run(handle, recipe, () => { throw new Error("stop here"); })).includes("stop here"), "fit: callback error is returned");
 check(fails(() => mod.fit_result(4242)).includes("4242"), "fit: unknown handle");
 

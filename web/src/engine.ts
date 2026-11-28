@@ -80,6 +80,54 @@ export interface StageRow {
   singular: string[];
   /** Factors and Rwp of the cell scan before the stage. */
   scan?: { phase: string; best: number; factors: number[]; rwp: number[] }[];
+  /** Checked routines: whether the stage was kept, whether it settled, and its calls. */
+  check?: StageCheck;
+}
+export interface StageCheck {
+  accepted: boolean;
+  strict: boolean;
+  attempts: number;
+  error?: { code: string; message: string };
+}
+/** A block a checked routine could not refine inside its limits; `code` names the gate. */
+export interface Held {
+  stage: string;
+  blocks: string[];
+  code: string;
+  reason: string;
+}
+export interface BackgroundDiagnostics {
+  over_subtraction: number;
+  under_subtraction: number;
+  peak_free_points: number;
+  /** Reflections (2θ, bump in σ) whose intensity the background takes. */
+  absorbed: [number, number][];
+  flags: string[];
+}
+/** What a checked routine reports beside the refined values. */
+export interface Checked {
+  purpose: "identify" | "quantify" | "structure";
+  status: "stable_candidate" | "needs_review";
+  held: Held[];
+  warnings: string[];
+  notes: string[];
+  profile_source: "instrument" | "sample_derived";
+  /** Profile values held in the structure stages. */
+  fixed: [string, number][];
+  background: {
+    /** The first estimate on the fitted points. */
+    initial: number[];
+    updates: { pass: number; accepted: boolean; reverted?: string; rwp_before: number | null; rwp_after: number | null; mean_change: number; max_change: number; diagnostics: BackgroundDiagnostics }[];
+    diagnostics: BackgroundDiagnostics;
+  };
+  /** Peaks the fitted phases do not explain. */
+  unexplained: { two_theta: number; weighted_residual: number }[];
+  shares: number[];
+  minor_profile: string[];
+  minor_structure: string[];
+  loops: number;
+  /** `stable`, `plateau`, `limit` or empty. */
+  loop_end: string;
 }
 export interface Curves {
   two_theta: number[];
@@ -108,11 +156,15 @@ export interface FitResult {
   weight_fractions: { phase: string; fraction: number; sigma: number | null }[];
   curves: Curves;
   ticks: { phase: string; ticks: { hkl: number[]; two_theta: number; d: number; mult: number }[] }[];
+  /** Present after a checked routine. */
+  checked?: Checked;
 }
 export type FitEvent =
   | { kind: "cycle"; stage: string; cycle: number; rwp: number; gof: number }
   | { kind: "scan"; phase: string; factor: number; rwp: number }
-  | { kind: "stage"; stage: string; rwp: number; gof: number; cycles: number; converged: boolean }
+  | { kind: "stage"; stage: string; rwp: number; gof: number; cycles: number; converged: boolean; check?: StageCheck }
+  /** A checked routine starts part `index` of `of`; `eta_ms` is the mean time of the finished parts times the parts left. */
+  | { kind: "step"; name: string; index: number; of: number; eta_ms?: number }
   /** The curves after a stage, for the plot. */
   | { kind: "curves"; result: FitResult };
 

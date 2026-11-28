@@ -8,12 +8,13 @@ use std::rc::Rc;
 
 use serde::Serialize;
 
-use crate::refine::cages::Occupancy;
-use crate::refine::forward::{background, d_from_a, peak_position, run_reflections, Forward};
+use crate::refine::cages::{occupancy, Occupancy};
+use crate::refine::forward::{d_from_a, peak_position, run_reflections, Forward};
 use crate::refine::lsq::{agreement, Observed};
 use crate::refine::model::{cell_to_a, Histogram, LastFit, Project, RefinedValue};
-use crate::refine::quant::WeightRow;
-use crate::refine::recipe::{run, Progress, Recipe, Run, StageRow};
+use crate::refine::quant::{weight_fractions, WeightRow};
+use crate::refine::recipe::{run, Accepted, Progress, Recipe, Run, StageCheck, StageRow};
+use crate::refine::routines::{run_routine, Checked, Options, Purpose};
 
 /// Largest number of fits kept; the oldest goes first.
 pub const MAX_FITS: usize = 8;
@@ -25,6 +26,8 @@ struct Job {
     project: RefCell<Project>,
     obs: Observed,
     run: RefCell<Option<Run>>,
+    /// What the last run reported, when it was a checked routine.
+    checked: RefCell<Option<Checked>>,
     running: Cell<bool>,
     cancel: Cell<bool>,
 }
@@ -112,6 +115,7 @@ pub fn create(project_json: &str) -> Result<u32, String> {
         project: RefCell::new(project),
         obs,
         run: RefCell::new(None),
+        checked: RefCell::new(None),
         running: Cell::new(false),
         cancel: Cell::new(false),
     };
@@ -133,7 +137,20 @@ pub fn create(project_json: &str) -> Result<u32, String> {
 pub enum Event {
     Cycle { stage: String, cycle: usize, rwp: f64, gof: f64 },
     Scan { phase: String, factor: f64, rwp: f64 },
-    Stage { stage: String, rwp: f64, gof: f64, cycles: usize, converged: bool },
+    Stage {
+        stage: String,
+        rwp: f64,
+        gof: f64,
+        cycles: usize,
+        converged: bool,
+        /// Checked routines: whether the stage was kept, whether it settled, and its calls.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        check: Option<StageCheck>,
+    },
+    /// A checked routine starts part `index` of `of`.
+    Step { name: String, index: usize, of: usize },
+    /// What a checked routine has accepted so far, as a result; sent after a `step`.
+    Curves { result: Box<FitResult> },
 }
 
 impl From<&Progress<'_>> for Event {
@@ -143,9 +160,15 @@ impl From<&Progress<'_>> for Event {
                 Event::Cycle { stage: stage.into(), cycle: cycle.cycle, rwp: cycle.rwp, gof: cycle.gof }
             }
             Progress::Scan { phase, factor, rwp } => Event::Scan { phase: phase.into(), factor, rwp },
-            Progress::Stage(r) => {
-                Event::Stage { stage: r.stage.clone(), rwp: r.rwp, gof: r.gof, cycles: r.cycles, converged: r.converged }
-            }
+            Progress::Stage(r) => Event::Stage {
+                stage: r.stage.clone(),
+                rwp: r.rwp,
+                gof: r.gof,
+                cycles: r.cycles,
+                converged: r.converged,
+                check: r.check.clone(),
+            },
+            Progress::Step { name, index, of, .. } => Event::Step { name: name.into(), index, of },
         }
     }
 }
@@ -162,17 +185,32 @@ pub fn start(handle: u32, recipe_json: &str, progress: &mut dyn FnMut(Event) -> 
     job.cancel.set(false);
     let mut project = job.project.borrow().clone();
     let mut failed = None;
-    let out = run(&mut project, &job.obs, &recipe, &mut |p| {
+    let mut on_event = |p: &Progress| {
         failed = progress(p.into()).err();
+        if let (None, Progress::Step { accepted: Some(a), .. }) = (&failed, p) {
+            // A snapshot that cannot be built is left out; the run goes on.
+            if let Ok(result) = snapshot(a, &job.obs) {
+                failed = progress(Event::Curves { result: Box::new(result) }).err();
+            }
+        }
         failed.is_none() && !job.cancel.get()
-    });
+    };
+    // A routine name with no stages of its own is a checked routine.
+    let out = match Purpose::from_name(&recipe.name).filter(|_| recipe.stages.is_empty()) {
+        Some(purpose) => {
+            let options = Options { max_cycles: recipe.max_cycles, ..recipe.options.clone().unwrap_or_default() };
+            run_routine(&mut project, &job.obs, purpose, &options, &mut on_event).map(|(run, checked)| (run, Some(checked)))
+        }
+        None => run(&mut project, &job.obs, &recipe, &mut on_event).map(|run| (run, None)),
+    };
     job.running.set(false);
     if let Some(e) = failed {
         return Err(e);
     }
-    let out = out?;
+    let (out, checked) = out?;
     *job.project.borrow_mut() = project;
     *job.run.borrow_mut() = Some(out);
+    *job.checked.borrow_mut() = checked;
     result(handle)
 }
 
@@ -233,6 +271,9 @@ pub struct FitResult {
     pub weight_fractions: Vec<WeightRow>,
     pub curves: Curves,
     pub ticks: Vec<PhaseTicks>,
+    /// Status, held blocks, warnings and the background check of a checked routine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checked: Option<Checked>,
 }
 
 /// The result of the fit's last finished run.
@@ -240,8 +281,27 @@ pub fn result(handle: u32) -> Result<FitResult, String> {
     let job = job(handle)?;
     let run = job.run.borrow();
     let run = run.as_ref().ok_or_else(|| format!("fit {handle} has no finished run"))?;
-    let (fit, obs) = (&run.fit, &job.obs);
-    let mut project = job.project.borrow().clone();
+    let checked = job.checked.borrow().clone();
+    let project = job.project.borrow();
+    build(&project, run, &job.obs, checked)
+}
+
+/// The accepted values of a running routine as a result that is neither converged nor checked.
+fn snapshot(a: &Accepted, obs: &Observed) -> Result<FitResult, String> {
+    let run = Run {
+        stages: a.stages.to_vec(),
+        fit: a.fit.clone(),
+        occupancy: occupancy(a.project, Some(a.fit))?,
+        weight_fractions: weight_fractions(a.project, Some(a.fit)).unwrap_or_default(),
+        converged: false,
+        cancelled: false,
+    };
+    build(a.project, &run, obs, None)
+}
+
+fn build(project: &Project, run: &Run, obs: &Observed, checked: Option<Checked>) -> Result<FitResult, String> {
+    let fit = &run.fit;
+    let mut project = project.clone();
     project.histogram.data.points = None;
     let refined = fit.names.iter().zip(&fit.values).zip(&fit.sigma).map(|((n, &value), &sigma)| Parameter {
         name: n.clone(),
@@ -260,6 +320,8 @@ pub fn result(handle: u32) -> Result<FitResult, String> {
         converged: run.converged,
         parameters: parameters.iter().map(|p| RefinedValue { name: p.name.clone(), value: p.value, sigma: p.sigma }).collect(),
     });
+    // Chebyshev terms and background peaks.
+    let y_bkg = Forward::new(&project, obs.x.clone())?.calc(&project)?.ybkg;
     let h = &project.histogram;
     let mut ticks = Vec::new();
     for (ph, list) in project.phases.iter().zip(run_reflections(&project)?) {
@@ -287,10 +349,11 @@ pub fn result(handle: u32) -> Result<FitResult, String> {
             two_theta: obs.x.clone(),
             y_obs: obs.y.clone(),
             y_calc: fit.ycalc.clone(),
-            y_bkg: background(&h.background.coeffs, &obs.x),
+            y_bkg,
             diff: obs.y.iter().zip(&fit.ycalc).map(|(o, c)| o - c).collect(),
         },
         ticks,
+        checked,
         project,
     })
 }
@@ -337,6 +400,66 @@ mod tests {
         // The stored values are the refined ones.
         let again = start(h, r#"{"name":"scale","stages":[{"name":"s","blocks":["phase_scales"]}],"max_cycles":5}"#, &mut |_| Ok(()));
         assert!((again.unwrap().rwp - r.rwp).abs() < 1e-6);
+    }
+
+    /// A checked routine by name: its result carries the status, the held blocks and the
+    /// background check, the events name its parts, and a cancelled run keeps what was accepted.
+    #[test]
+    fn checked_routine_through_the_session() {
+        let mut v = project_json(2);
+        // The profile the pattern was simulated with: a routine takes a calibrated profile as given.
+        for (k, x) in [("U", 3.0), ("V", -3.0), ("W", 5.0), ("X", 0.5), ("Y", 4.0)] {
+            v["histogram"]["instrument"][k] = json!(x);
+        }
+        let h = create(&v.to_string()).unwrap();
+        let mut steps = Vec::new();
+        let mut checks = 0;
+        let mut snapshots = Vec::new();
+        let r = start(h, r#"{"name":"quantify","max_cycles":30}"#, &mut |e| {
+            match e {
+                Event::Step { name, index, of } => steps.push(format!("{name} {index}/{of}")),
+                Event::Curves { result } => snapshots.push((result.stages.len(), result.curves.y_calc.len(), result.checked.is_some())),
+                Event::Stage { check: Some(_), .. } => checks += 1,
+                _ => {}
+            }
+            Ok(())
+        })
+        .unwrap();
+        let c = r.checked.as_ref().expect("a checked result");
+        println!("{steps:?}, {checks} checked stages, status {:?}, Rwp {:.3}", c.status, r.rwp);
+        assert_eq!(steps, ["lebail 1/2", "scales 2/2"]);
+        // The scale part starts with what the Le Bail part accepted.
+        assert_eq!(snapshots.len(), 1);
+        assert!(snapshots[0].0 > 3 && snapshots[0].1 == r.nobs && !snapshots[0].2);
+        assert!(checks > 5 && checks == r.stages.len());
+        assert_eq!(c.background.initial.len(), r.nobs);
+        assert_eq!(r.project.histogram.background.coeffs.len(), 36);
+        let text = serde_json::to_string(&r).unwrap();
+        assert!(text.contains("\"status\":\"") && text.contains("\"held\":[") && text.contains("\"check\":{\"accepted\":true"));
+        // The staged recipe afterwards has no checked part.
+        let plain = start(h, r#"{"name":"scale","stages":[{"name":"s","blocks":["hist_scale"]}],"max_cycles":5}"#, &mut |_| Ok(())).unwrap();
+        assert!(plain.checked.is_none() && !serde_json::to_string(&plain).unwrap().contains("\"checked\""));
+
+        // Cancelled in the scale part: the Le Bail part's cell and background stay.
+        let h = create(&v.to_string()).unwrap();
+        let before = result_project(h);
+        let r = start(h, r#"{"name":"structure","max_cycles":30}"#, &mut |e| {
+            if matches!(e, Event::Step { index: 2, .. }) {
+                cancel(h).unwrap();
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert!(r.cancelled && !r.converged);
+        assert_eq!(r.checked.as_ref().unwrap().loops, 0);
+        assert_ne!(r.project.phases[0].cell, before.phases[0].cell);
+        assert_eq!(r.project.histogram.background.coeffs.len(), 36);
+        let names: Vec<String> = serde_json::from_value::<Vec<Recipe>>(serde_json::to_value(crate::refine::routines::recipes()).unwrap()).unwrap().into_iter().map(|r| r.name).collect();
+        assert_eq!(names, ["identify", "quantify", "structure"]);
+    }
+
+    fn result_project(h: u32) -> Project {
+        job(h).unwrap().project.borrow().clone()
     }
 
     #[test]

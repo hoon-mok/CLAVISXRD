@@ -81,6 +81,12 @@ export function export_cif(project_json: string, phase: number): string;
  */
 export function export_csv(project_json: string): string;
 
+/**
+ * The instrument of a project as a GSAS-II `.instprm` file. A sample-derived profile says in its
+ * header that it is not a calibrated instrument profile.
+ */
+export function export_instprm(project_json: string): string;
+
 export function fit_cancel(handle: number): void;
 
 /**
@@ -102,7 +108,8 @@ export function fit_run(handle: number, recipe_json: string, progress?: Function
 export function integrate_image(tif: Uint8Array | number[], mask: Uint8Array | number[] | null | undefined, controls_json: string): any;
 
 /**
- * Recipes `fit_run` can take, as objects.
+ * Recipes `fit_run` can take, as objects: the staged default first, then the checked routines
+ * `identify`, `quantify` and `structure`, which have no stage list of their own.
  */
 export function list_recipes(): any;
 
@@ -196,6 +203,7 @@ export interface InitOutput {
     readonly export_bundle: (a: number, b: number) => [number, number, number, number];
     readonly export_cif: (a: number, b: number, c: number) => [number, number, number, number];
     readonly export_csv: (a: number, b: number) => [number, number, number, number];
+    readonly export_instprm: (a: number, b: number) => [number, number, number, number];
     readonly fit_cancel: (a: number) => [number, number];
     readonly fit_create: (a: number, b: number) => [number, number, number];
     readonly fit_result: (a: number) => [number, number, number];

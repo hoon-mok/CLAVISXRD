@@ -57,6 +57,19 @@ impl Purpose {
     }
 }
 
+/// The three routines as recipes `fit_run` takes: a name, no stages, the default settings.
+pub fn recipes() -> Vec<crate::refine::recipe::Recipe> {
+    [Purpose::Identify, Purpose::Quantify, Purpose::Structure]
+        .map(|p| crate::refine::recipe::Recipe {
+            name: p.name().into(),
+            stages: Vec::new(),
+            max_cycles: Options::default().max_cycles,
+            options: Some(Options::default()),
+            ..crate::refine::recipe::hydrate_default()
+        })
+        .to_vec()
+}
+
 /// Settings of the routines; the defaults are those of ClathRiet 0.2.0's recipes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -561,6 +574,10 @@ fn global_loop(e: &mut Engine, s: &mut Structure, o: &Options, rec: &mut Checked
     let names = s.names.clone();
     let guests = s.guests.clone();
     for k in 1..=o.max_loops {
+        e.step("loop", 4, 4);
+        if e.cancelled {
+            return Ok(());
+        }
         rec.loops = k;
         let mut blocks: Vec<(String, usize, &str)> = Vec::new();
         for &g in &guests {
@@ -668,12 +685,23 @@ pub fn run_routine(
         rec.notes.push(format!("{dropped} declared background peak(s) left out: their fitted intensity was not positive"));
     }
     let mut e = Engine::new(&start, obs, o.max_cycles, progress);
+    let parts = match purpose {
+        Purpose::Identify => 1,
+        Purpose::Quantify => 2,
+        Purpose::Structure => 4,
+    };
+    e.step("lebail", 1, parts);
     let minor = sample_lebail(&mut e, o, &declared, &mut rec)?;
     let mut recovery_notes = Vec::new();
     match purpose {
         Purpose::Identify => rec.unexplained = unexplained(&mut e)?,
-        Purpose::Quantify => rietveld_init(&mut e, &mut rec)?,
+        Purpose::Quantify => {
+            e.step("scales", 2, parts);
+            rietveld_init(&mut e, &mut rec)?
+        }
+        Purpose::Structure if e.cancelled => {}
         Purpose::Structure => {
+            e.step("scales", 2, parts);
             rietveld_init(&mut e, &mut rec)?;
             let riding = preflight(&mut e, &mut rec)?;
             let n = e.project.phases.len();
@@ -690,6 +718,7 @@ pub fn run_routine(
             };
             rec.minor_structure = small.iter().map(|&p| s.names[p].clone()).collect();
             let fixed_cells: BTreeSet<usize> = small.union(&minor).copied().collect();
+            e.step("structure", 3, parts);
             structure_blocks(&mut e, &mut s, &fixed_cells)?;
             global_loop(&mut e, &mut s, o, &mut rec)?;
             if !s.tied.is_empty() {

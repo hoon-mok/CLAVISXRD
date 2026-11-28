@@ -603,10 +603,28 @@ pub fn parse_experimental(text: &str) -> Result<JsValue, JsError> {
     to_js(&d)
 }
 
-/// Recipes `fit_run` can take, as objects.
+/// Recipes `fit_run` can take, as objects: the staged default first, then the checked routines
+/// `identify`, `quantify` and `structure`, which have no stage list of their own.
 #[wasm_bindgen]
 pub fn list_recipes() -> Result<JsValue, JsError> {
-    to_js(&[hydrate_default()])
+    let mut all = vec![hydrate_default()];
+    all.extend(crate::refine::routines::recipes());
+    to_js(&all)
+}
+
+/// The instrument of a project as a GSAS-II `.instprm` file. A sample-derived profile says in its
+/// header that it is not a calibrated instrument profile.
+#[wasm_bindgen]
+pub fn export_instprm(project_json: &str) -> Result<String, JsError> {
+    use crate::refine::model::ProfileSource;
+    use crate::refine::profile_source::{instprm, SAMPLE_NOTE};
+    let p = Project::from_json(project_json).map_err(|e| JsError::new(&e))?;
+    let i = &p.histogram.instrument;
+    if i.tof.is_some() {
+        return Err(JsError::new("a time-of-flight instrument is not written as a constant-wavelength file"));
+    }
+    let note = if p.histogram.profile_source == ProfileSource::SampleDerived { SAMPLE_NOTE } else { "written by CLAVISXRD" };
+    Ok(instprm(i, note))
 }
 
 /// Keep a fit for a project JSON whose `histogram.data.points` holds the pattern.

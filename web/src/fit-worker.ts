@@ -2,7 +2,7 @@
 // Refinements run here, off the page thread. The stages of a recipe run one by one on one fit, so the
 // page gets the curves of every stage and a message to stop is seen between them; a stop inside a long
 // stage is the page ending this worker.
-import init, { fit_create, fit_run } from "../pkg/clavisxrd.js";
+import init, { fit_cancel, fit_create, fit_run } from "../pkg/clavisxrd.js";
 import type { FitEvent, FitResult, StageRow } from "./engine";
 import type { Recipe, Stage } from "./params";
 
@@ -30,7 +30,24 @@ export function serve(post: (reply: FitReply) => void): (m: FitMessage) => Promi
   const cancelled = new Set<number>();
   let running: number | null = null;
 
+  /** A checked routine is one call: it has its own order, and sends what it has accepted with every part. */
+  function routine(m: Extract<FitMessage, { kind: "fit" }>): FitResult {
+    const handle = fit_create(m.project);
+    const began = performance.now();
+    let finished = -1;
+    return fit_run(handle, JSON.stringify(m.recipe), (e: FitEvent) => {
+      if (e.kind === "step") {
+        finished += 1;
+        const eta_ms = finished ? ((performance.now() - began) / finished) * (e.of - e.index + 1) : undefined;
+        post({ id: m.id, event: { ...e, eta_ms } });
+      } else post({ id: m.id, event: e });
+      // A stop that arrived through `post` (the page ends the worker instead) is seen here.
+      if (cancelled.has(m.id)) fit_cancel(handle);
+    }) as FitResult;
+  }
+
   async function run(m: Extract<FitMessage, { kind: "fit" }>): Promise<FitResult> {
+    if (!m.recipe.stages.length) return routine(m);
     const handle = fit_create(m.project);
     const rows: StageRow[] = [];
     let last: FitResult | null = null;

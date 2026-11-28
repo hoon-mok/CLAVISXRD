@@ -220,7 +220,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): happy = cli the test; failure = the held-block case. Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-9.txt
   Commit: Y | feat(refine): identify, quantify and structure recipes
 
-- [ ] 10. WASM API and fit worker
+- [x] 10. WASM API and fit worker
   What to do / Must NOT do:
   - Must have 10: result and progress types in `src/wasm.rs`, `src/refine/session.rs`, `web/src/engine.ts`, `web/src/fit-worker.ts`; ETA = mean time of finished stage groups × groups left; rebuild `web/pkg`; extend `tools/wasm_smoke.mjs` to run `quantify` on the synthetic case.
   Parallelization: Wave 5 | Blocked by: 9 | Blocks: 11

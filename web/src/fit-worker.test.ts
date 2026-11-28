@@ -73,6 +73,56 @@ describe("fit worker", () => {
     expect((await send({ kind: "fit", id: 6, project, recipe: short })).last).toMatchObject({ ok: true });
   });
 
+  /** The pattern's own profile and a guest Uiso limit below the simulated value. */
+  function limited(): string {
+    const p = JSON.parse(project);
+    Object.assign(p.histogram.instrument, { U: 3, V: -3, W: 5, X: 0.5, Y: 4 });
+    p.limits = { guest_uiso: { min: 0, max: 0.035 } };
+    return JSON.stringify(p);
+  }
+  const structure = () => (list_recipes() as Recipe[]).find((r) => r.name === "structure")!;
+
+  it("runs a checked routine and reports its status, held blocks and warnings", async () => {
+    expect((list_recipes() as Recipe[]).map((r) => r.name)).toEqual(["hydrate_default", "identify", "quantify", "structure"]);
+    const { last, posted } = await send({ kind: "fit", id: 8, project: limited(), recipe: structure() });
+    if (!("ok" in last) || !last.ok) throw new Error(JSON.stringify(last).slice(0, 300));
+    const c = last.value.checked!;
+    expect(c.status).toBe("needs_review");
+    expect(c.held.map((h) => h.code)).toContain("guest_uiso_max");
+    expect(Array.isArray(c.warnings)).toBe(true);
+    expect(c.background.initial).toHaveLength(last.value.nobs);
+    expect(last.value.curves.y_bkg).toHaveLength(last.value.nobs);
+    const guests = last.value.project.phases[0].atoms.filter((a) => a.type === "C");
+    expect(Math.max(...guests.map((a) => a.uiso ?? 0))).toBeLessThanOrEqual(0.035);
+    const steps = posted.flatMap((r) => ("event" in r && r.event.kind === "step" ? [r.event] : []));
+    expect(steps.slice(0, 4).map((s) => `${s.name} ${s.index}/${s.of}`)).toEqual(["lebail 1/4", "scales 2/4", "structure 3/4", "loop 4/4"]);
+    expect(steps[0].eta_ms).toBeUndefined();
+    expect(steps[1].eta_ms).toBeGreaterThan(0);
+    expect(posted.some((r) => "event" in r && r.event.kind === "stage" && r.event.check?.accepted === false)).toBe(true);
+  }, 240_000);
+
+  it("stops a routine in its loop with the values accepted so far", async () => {
+    let seen: FitResult | null = null;
+    let stopped = false;
+    const { last } = await send({ kind: "fit", id: 9, project: limited(), recipe: structure() }, (r, handle) => {
+      if (!("event" in r)) return;
+      // The snapshot of a part comes after its `step`.
+      if (r.event.kind === "curves") seen = r.event.result;
+      if (r.event.kind === "step" && r.event.name === "loop" && !stopped) {
+        stopped = true;
+        void handle({ kind: "cancel", id: 9 });
+      }
+    });
+    if (!("ok" in last) || !last.ok) throw new Error(JSON.stringify(last).slice(0, 300));
+    expect(last.value.cancelled).toBe(true);
+    expect(last.value.checked!.loops).toBe(0);
+    expect(last.value.checked!.status).toBe("needs_review");
+    // The page ends the worker instead; what it then keeps is the last snapshot, the same values.
+    expect(seen!.stages).toHaveLength(last.value.stages.length);
+    expect(seen!.project.phases[0].cell).toEqual(last.value.project.phases[0].cell);
+    expect(seen!.project.phases[0].atoms).toEqual(last.value.project.phases[0].atoms);
+  }, 240_000);
+
   it("skips stages that have nothing to refine", async () => {
     const p = JSON.parse(project);
     p.cages = [];

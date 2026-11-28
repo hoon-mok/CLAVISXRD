@@ -164,8 +164,11 @@ export interface Stage {
 }
 export interface Recipe {
   name: string;
+  /** Empty for the checked routines `identify`, `quantify` and `structure`. */
   stages: Stage[];
   max_cycles: number;
+  /** Settings of a checked routine. */
+  options?: Record<string, unknown>;
   stop_drwp?: number;
   max_loops?: number;
 }

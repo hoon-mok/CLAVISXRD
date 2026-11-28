@@ -30,8 +30,13 @@ pub struct Stage {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Recipe {
     pub name: String,
+    /// Empty for a checked routine (`identify`, `quantify`, `structure`), which has its own order.
+    #[serde(default)]
     pub stages: Vec<Stage>,
     pub max_cycles: usize,
+    /// Settings of a checked routine; absent takes its defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<crate::refine::routines::Options>,
     /// The last stage repeats until Rwp moves by less than this (percentage points) twice in a row.
     #[serde(default = "stop_drwp")]
     pub stop_drwp: f64,
@@ -77,6 +82,7 @@ pub fn hydrate_default() -> Recipe {
             ),
         ],
         max_cycles: 20,
+        options: None,
         stop_drwp: stop_drwp(),
         max_loops: max_loops(),
     }
@@ -166,6 +172,16 @@ pub enum Progress<'a> {
     /// A point of the lattice scan was fitted.
     Scan { phase: &'a str, factor: f64, rwp: f64 },
     Stage(&'a StageRow),
+    /// A checked routine starts part `index` of `of` (from 1); `accepted` is what it has so far.
+    Step { name: &'a str, index: usize, of: usize, accepted: Option<Accepted<'a>> },
+}
+
+/// The values a checked routine has accepted so far, with the fit of its last accepted call.
+#[derive(Debug, Clone, Copy)]
+pub struct Accepted<'a> {
+    pub project: &'a Project,
+    pub fit: &'a Fit,
+    pub stages: &'a [StageRow],
 }
 
 #[derive(Debug, Clone, Serialize)]
