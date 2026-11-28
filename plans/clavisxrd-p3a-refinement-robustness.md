@@ -255,10 +255,10 @@ The work is done serially in one session by default; all engine todos touch `src
 
 ## Final verification wave
 > Runs in parallel after ALL todos. ALL must APPROVE. Surface the results, then complete the work; a commit and push still ask first.
-- [ ] F1. Plan compliance audit
-- [ ] F2. Code quality review
-- [ ] F3. Real Manual-QA
-- [ ] F4. Scope fidelity
+- [x] F1. Plan compliance audit
+- [x] F2. Code quality review
+- [x] F3. Real Manual-QA
+- [x] F4. Scope fidelity
 
 F1: every Must have maps to a passing test or evidence file; `f1-checklist.md`. F2: `litclaude:quality-reviewer` and `security-reviewer` on the diff since `8015101` (new parsers of gpx fields, worker messages); findings fixed test-first or answered in `f2-reviews.md`. F3: the todo 11 browser scenarios and the todo 12 table rerun on the final build; ports free afterwards. After F1–F4 and the last commit: `{ echo "commit $(git rev-parse HEAD)"; bash scripts/check.sh; } > .litclaude/evidence/clavisxrd-p3a-refinement-robustness/final-check.txt 2>&1` (the full check, several minutes); `bash scripts/p3a_done.sh` then prints `P3A_DONE`. `scripts/p3a_done.sh` exists already (written with the plan, committed with todo 1) and passes only when every row is ticked, that log ends in `CHECK_OK` for the current commit and nothing tracked is uncommitted. F4: `git diff --stat 8015101` shows no file outside `src/`, `tests/`, `tools/`, `fixtures/golden/{robust,clathriet}`, `web/`, docs and `.gitignore`; `hydrate_default` goldens byte-identical; no tag, no push.
 
@@ -268,15 +268,15 @@ One Conventional Commit per todo on `main`, as listed, after that todo's checks 
 Stop rules: stop and reread state on resume or after an interruption; stop on a dirty worktree that this plan did not create, a missing source folder, a golden environment that cannot start GSAS-II, the same failure three times in a row, or any step that would need a push or a write under a `REF_*` folder.
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: tests/robust_lebail.rs | scenario: Le Bail intensities and Rwp agree with GSAS-II after 1 and 10 cycles
-- [ ] C002 | channel: cli | test: tests/robust_sample.rs | scenario: size and microstrain refine to GSAS-II's values within 2σ
-- [ ] C003 | channel: cli | test: tests/robust_bkgpeaks.rs | scenario: a pattern with background peaks matches GSAS-II
-- [ ] C004 | channel: cli | test: src/refine/gates.rs::tests | scenario: a stage that passes a limit is undone and its block is held
-- [ ] C005 | channel: cli | test: src/refine/background.rs::tests | scenario: the background update is kept only when the Le Bail fit improves and never eats peaks
-- [ ] C006 | channel: cli | test: tests/robust_recipes.rs | scenario: structure, quantify and identify give the right answer and status on synthetic data
-- [ ] C007 | channel: browser | test: web/src/commands/core.test.ts (vitest) plus the todo 11 agent-browser scenarios | scenario: a user picks a routine, sets a limit, sees status, held blocks and the background check
-- [ ] C008 | channel: cli | test: tests/robust_clathriet.rs | scenario: lab examples 01, 02, 07 and eight in-situ frames land within the target of ClathRiet 0.2.0, gaps named
-- [ ] C009 | channel: cli | test: tests/refine_synthetic.rs | scenario: the existing default routine and its goldens are unchanged
+- [x] C001 | channel: cli | test: tests/robust_lebail.rs | scenario: Le Bail intensities and Rwp agree with GSAS-II after 1 and 10 cycles
+- [x] C002 | channel: cli | test: tests/robust_sample.rs | scenario: size and microstrain refine to GSAS-II's values within 2σ
+- [x] C003 | channel: cli | test: tests/robust_bkgpeaks.rs | scenario: a pattern with background peaks matches GSAS-II
+- [x] C004 | channel: cli | test: src/refine/gates.rs::tests | scenario: a stage that passes a limit is undone and its block is held
+- [x] C005 | channel: cli | test: src/refine/background.rs::tests | scenario: the background update is kept only when the Le Bail fit improves and never eats peaks
+- [x] C006 | channel: cli | test: tests/robust_recipes.rs | scenario: structure, quantify and identify give the right answer and status on synthetic data
+- [x] C007 | channel: browser | test: web/src/commands/core.test.ts (vitest) plus the todo 11 agent-browser scenarios | scenario: a user picks a routine, sets a limit, sees status, held blocks and the background check
+- [x] C008 | channel: cli | test: tests/robust_clathriet.rs | scenario: lab examples 01, 02, 07 and eight in-situ frames land within the target of ClathRiet 0.2.0, gaps named
+- [x] C009 | channel: cli | test: tests/refine_synthetic.rs | scenario: the existing default routine and its goldens are unchanged
 
 ## Done when
 
