@@ -36,6 +36,8 @@ export interface PlotModel {
   sigma: (number[] | null)[];
   series: PlotSeries[];
   rows: { label: string; color: string; dash: number[]; ticks: number[] }[];
+  /** Lowest and highest intensity shown, when that is not the range of the curves. */
+  yRange?: [number, number];
 }
 
 /** What the plot shows; colours are names of CSS variables. */
@@ -67,6 +69,7 @@ export function plotModel(app: App, pattern: (id: string) => SimResult | null): 
   const add = (s: Omit<PlotSeries, "ticks" | "scale" | "dash" | "width"> & Partial<PlotSeries>) => series.push({ ticks: [], scale: 1, dash: [], width: 1.5, ...s });
   const ticksOf = (list: { hkl: number[]; two_theta: number; d: number; i: number }[]): PlotTick[] => list.map((k) => ({ x: toX(k.two_theta), hkl: k.hkl, d: k.d, i: k.i }));
   const rows: PlotModel["rows"] = [];
+  let yRange: [number, number] | undefined;
 
   if (pts) add({ id: "obs", label: p.histogram.data.path?.split("/").pop() || t("experimental"), kind: "obs", y: pts.intensity, color: "--c-ink" });
   if (calc && base.length && calc.x.length) {
@@ -78,10 +81,23 @@ export function plotModel(app: App, pattern: (id: string) => SimResult | null): 
     const floor = Math.min(...[pts ? arrayMin(pts.intensity) : 0, arrayMin(calc.bkg)]);
     const span = (top ?? arrayMax(calc.calc)) - floor || 1;
     const shift = floor - arrayMax(finite(diff)) - 0.03 * span;
-    add({ id: "calc", label: t("plCalc"), kind: "calc", y: on(calc.calc), color: "--c-accent", width: 2 });
-    add({ id: "bkg", label: t("plBkg"), kind: "bkg", y: on(calc.bkg), color: "--c-ink-3", dash: [4, 4] });
-    add({ id: "diff", label: t("plResidual"), kind: "diff", y: diff.map((v) => (v === null ? null : v + shift)), color: "--c-ink-2" });
+    if (app.plotMode === "background" && pts) {
+      // The background against the pattern: what was taken off, and what is left.
+      const bkg = on(calc.bkg);
+      const left = bkg.map((v, i) => (v === null ? null : pts.intensity[i] - v));
+      if (calc.bkg0?.length === calc.x.length) add({ id: "bkg0", label: t("plBkg0"), kind: "bkg", y: on(calc.bkg0), color: "--c-support-ink", dash: [4, 4], width: 2 });
+      add({ id: "bkg", label: t("plBkgFinal"), kind: "bkg", y: bkg, color: "--c-accent", width: 2 });
+      add({ id: "obs_bkg", label: t("plObsBkg"), kind: "diff", y: left, color: "--c-ink-2" });
+      // The foot of the pattern, where a background is judged; the peaks run off the top.
+      const high = Math.max(arrayMax(calc.bkg), calc.bkg0?.length ? arrayMax(calc.bkg0) : 0);
+      yRange = [Math.min(0, arrayMin(finite(left))), Math.max(3 * high, high + 0.1 * span)];
+    } else {
+      add({ id: "calc", label: t("plCalc"), kind: "calc", y: on(calc.calc), color: "--c-accent", width: 2 });
+      add({ id: "bkg", label: t("plBkg"), kind: "bkg", y: on(calc.bkg), color: "--c-ink-3", dash: [4, 4] });
+      add({ id: "diff", label: t("plResidual"), kind: "diff", y: diff.map((v) => (v === null ? null : v + shift)), color: "--c-ink-2" });
+    }
     calc.ticks.forEach((ph, i) => rows.push({ label: ph.phase, color: i % 2 ? "--c-support-ink" : "--c-accent", dash: [], ticks: ph.ticks.map((k) => toX(k.two_theta)) }));
+    if (calc.unexplained?.length) rows.push({ label: t("plUnexplained"), color: "--c-negative", dash: [], ticks: calc.unexplained.map(toX) });
   }
   for (const o of overlays) {
     const k = displayScale(o.sim.y, top);
@@ -98,7 +114,7 @@ export function plotModel(app: App, pattern: (id: string) => SimResult | null): 
     for (const s of series) s.y = [...s.y].reverse();
     for (const s of sigma) s.reverse();
   }
-  return { axis, lambda, x, sigma, series, rows };
+  return { axis, lambda, x, sigma, series, rows, yRange };
 }
 
 function arrayMin(a: number[]): number {
@@ -194,7 +210,8 @@ export class Plot {
         scales: {
           x: { time: false },
           y: {
-            range: (_u, min, max) => {
+            range: (_u, lo, hi) => {
+              const [min, max] = model.yRange ?? [lo, hi];
               const span = max - min || Math.abs(max) || 1;
               const top = max + span * 0.05;
               return [min - ((top - min) * bandFrac) / (1 - bandFrac), top];

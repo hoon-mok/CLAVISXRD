@@ -668,6 +668,42 @@
   outline-offset: 2px;
 }
 
+/* Choices with a line of explanation each. */
+.xrd-choices {
+  display: grid;
+  gap: var(--sp-8);
+}
+.xrd-choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--sp-8);
+  align-items: start;
+  min-height: 44px;
+  padding: var(--sp-8);
+  border: var(--bw-surface) solid var(--c-control);
+  cursor: pointer;
+}
+.xrd-choice input {
+  margin-top: 3px;
+  accent-color: var(--c-ink);
+}
+.xrd-choice strong {
+  display: block;
+  font-size: var(--fs-md);
+}
+.xrd-choice small {
+  display: block;
+  color: var(--c-ink-2);
+}
+.xrd-choice:has(input:checked) {
+  border-color: var(--c-ink);
+  background: var(--c-sunken);
+}
+.xrd-choice:has(input:focus-visible) {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
 /* Range: a 2px rail and a square thumb (native thumbs are round). */
 .xrd-range {
   -webkit-appearance: none;
@@ -873,6 +909,11 @@
   .xrd-footer .tc-signature {
     align-items: center;
     min-height: 44px;
+  }
+  /* A number in a table: tall enough for a finger, and 16px so a phone does not zoom on focus. */
+  .xrd-panel .ui-table .xrd-num {
+    min-height: 44px;
+    font-size: 16px;
   }
 }
 /* The kit hides the site nav on phones; here it only holds the theme switch, so it stays. */

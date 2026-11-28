@@ -2,9 +2,9 @@
 // The inspector: what the selected tree item is and what can be done with it.
 import { t } from "../i18n";
 import { FRAMEWORKS, SEMI } from "../params";
-import { isTof, points, type Project } from "../project";
+import { DEFAULT_LIMITS, isTof, points, type Limit, type Project } from "../project";
 import { h, type Child, type VNode } from "../ui/vdom";
-import { block, btn, check, empty, facts, field, fmt, number, segmented, select, type Ctx } from "./common";
+import { block, btn, check, empty, facts, field, fmt, number, segmented, select, table, type Ctx } from "./common";
 
 const cellText = (cell: number[], scale = 1) => cell.map((v, k) => fmt(k < 3 ? v * scale : v, k < 3 ? 6 : 5)).join(" ");
 
@@ -33,8 +33,28 @@ function project(c: Ctx): Child[] {
     ),
     block(t("gExport"), h("div", { class: "xrd-row" }, btn(c, "export_project"), btn(c, "export_bundle"), btn(c, "export_csv"))),
     block(t("inFiles"), c.app.shelf.size ? h("ul", { class: "xrd-list" }, [...c.app.shelf.keys()].map((n) => h("li", null, n))) : h("p", { class: "ui-meta" }, t("inNoFiles"))),
+    !c.reg.available("set_limit") && limits(c, p),
     constraints(c, p),
   ];
+}
+
+/** The ranges the checked routines keep their values in. */
+function limits(c: Ctx, p: Project): VNode {
+  const names = ["guest_uiso", "host_o_uiso", "host_h_uiso", "microstrain", "size"] as const;
+  const cell = (name: (typeof names)[number] | "host_shift_max", bound: "min" | "max" | "warn", value: number | undefined) =>
+    h("td", null, number(value ?? null, { id: "set_limit", args: (v: number) => ({ name, [bound]: v }) }, { min: 0, "aria-label": t("limOf", { bound: t(bound === "min" ? "limMin" : bound === "max" ? "limMax" : "limWarn"), name: t(`lim_${name}`) }) }));
+  return wide(
+    t("inLimits"),
+    h("p", { class: "ui-meta" }, t("inLimitsNote")),
+    table(t("inLimits"), [t("inQuantity"), t("limMin"), t("limMax"), t("limWarn")], [
+      ...names.map((name) => {
+        const l: Limit = { ...DEFAULT_LIMITS[name], ...p.limits?.[name] };
+        return h("tr", { key: name }, h("th", { scope: "row" }, t(`lim_${name}`)), cell(name, "min", l.min), cell(name, "max", l.max), cell(name, "warn", l.warn));
+      }),
+      h("tr", { key: "host_shift_max" }, h("th", { scope: "row" }, t("lim_host_shift_max")), h("td", null), cell("host_shift_max", "max", p.limits?.host_shift_max ?? DEFAULT_LIMITS.host_shift_max), h("td", null)),
+    ]),
+    h("div", { class: "xrd-row" }, btn(c, "set_limit", { reset: true }, t("inLimitsReset"))),
+  );
 }
 
 function constraints(c: Ctx, p: Project): VNode {
@@ -104,7 +124,17 @@ function histogram(c: Ctx): Child[] {
             h("div", { class: "xrd-pair" }, field(t("lambda"), number(inst.lam ?? null, { id: "set_instrument", args: (v: number) => ({ wavelength: v }) })), field(t("inPolarization"), number((inst.polariz as number) ?? null, { id: "set_instrument", args: (v: number) => ({ polarization: v }) }))),
             inst.lam2 !== undefined && h("p", { class: "ui-meta" }, `λ2 ${fmt(inst.lam2, 7)} Å, I2/I1 ${fmt(inst.i2_i1, 4)}`),
           ],
-      h("div", { class: "xrd-row" }, btn(c, "set_instrument", { preset: "cuka1" }, "Cu Kα1"), btn(c, "set_instrument", { preset: "cuka12" }, "Cu Kα1 + Kα2"), btn(c, "load_instrument")),
+      h("div", { class: "xrd-row" }, btn(c, "set_instrument", { preset: "cuka1" }, "Cu Kα1"), btn(c, "set_instrument", { preset: "cuka12" }, "Cu Kα1 + Kα2"), btn(c, "load_instrument"), radiation !== "tof" && btn(c, "export_instprm")),
+      !c.reg.available("set_profile_source") &&
+        h(
+          "div",
+          { class: "xrd-wide" },
+          field(
+            t("inProfileSource"),
+            select(hist.profile_source ?? "instrument", [["instrument", t("psInstrument")], ["sample-derived", t("psSample")]], { id: "set_profile_source", args: (v: string) => ({ source: v }) }),
+            hist.profile_source === "sample-derived" && t("psSampleHint"),
+          ),
+        ),
       field(
         t("inGeometry"),
         select(hist.geometry, [["Debye-Scherrer", t("geoDS")], ["Bragg-Brentano", t("geoBB")]], { id: "set_histogram", args: (v: string) => ({ geometry: v }) }, { disabled: radiation === "tof" }),

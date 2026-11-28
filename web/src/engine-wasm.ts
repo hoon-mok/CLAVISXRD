@@ -99,6 +99,7 @@ export async function loadEngine(): Promise<Engine> {
     toPseudo: (json, which) => JSON.parse(wasm.to_pseudo(json, which)) as Project,
     exportCif: wasm.export_cif,
     exportCsv: wasm.export_csv,
+    exportInstprm: wasm.export_instprm,
     exportBundle: wasm.export_bundle,
     loadMd: (text) => md.call<MdInfo>({ kind: "load", text } satisfies MdJob).done,
     simulateMd: (frame, req) => md.call<SimResult>({ kind: "simulate", frame, req } satisfies MdJob).done,

@@ -3,12 +3,12 @@
 import { isKeyProvider, takesSignIn } from "../agent/agent";
 import type { SignInWindow } from "../agent/oauth";
 import { PROVIDERS, type ProviderId } from "../agent/providers";
-import { App, BOTTOMS, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type Side, type View } from "../app";
+import { App, BOTTOMS, PLOT_MODES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotMode, type RecipeKind, type Side, type View } from "../app";
 import { Cancelled, type Engine, type FitResult, type HostAverage, type SimResult, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
 import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
-import { emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Phase, type Project } from "../project";
+import { DEFAULT_LIMITS, emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Limit, type Phase, type ProfileSource, type Project } from "../project";
 import type { Settings } from "../settings";
 import { tiffPreview } from "../tiff";
 import type { Replicate, TrajIndex } from "../traj-worker";
@@ -708,14 +708,18 @@ export function createCommands(app: App, host: Host) {
     app.calculated = {
       x: r.curves.two_theta, calc: r.curves.y_calc, bkg: r.curves.y_bkg, diff: r.curves.diff,
       ticks: r.ticks.map((p) => ({ phase: p.phase, ticks: p.ticks.map(tick) })),
+      bkg0: r.checked?.background.initial,
+      unexplained: r.checked?.unexplained.map((u) => u.two_theta),
       revision: app.store.revision,
     };
   }
 
-  define<{ recipe?: "hydrate_default" | "flagged"; max_cycles?: number }>("set_recipe", "gFit", "Which fit run_fit runs: the staged hydrate recipe or one stage of the flagged parameters.", {
+  const RECIPE_HELP =
+    "hydrate_default: the staged hydrate recipe. flagged: one stage of the flagged parameters. identify, quantify, structure: checked routines (constant wavelength) that fit the background and a Le Bail model first, keep every stage only inside the limits of set_limit, and report a status with the blocks they held; identify lists the peaks the phases do not explain, quantify gives weight fractions, structure also refines guest occupancy, Uiso and host positions.";
+  define<{ recipe?: RecipeKind; max_cycles?: number }>("set_recipe", "gFit", `Which fit run_fit runs. ${RECIPE_HELP}`, {
     available: wideOnly,
-    args: obj({ recipe: str("Recipe", { enum: ["hydrate_default", "flagged"] }), max_cycles: int("Cycles per stage", { minimum: 1, maximum: 100 }) }),
-    entries: (a) => (["hydrate_default", "flagged"] as const).map((r) => ({ title: t("cmdRecipe", { name: t(r === "flagged" ? "recipeFlagged" : "recipeHydrate") }), hint: a.recipe === r ? t("current") : undefined, args: { recipe: r } })),
+    args: obj({ recipe: str("Recipe", { enum: [...RECIPES] }), max_cycles: int("Cycles per stage of hydrate_default and flagged", { minimum: 1, maximum: 100 }) }),
+    entries: (a) => RECIPES.map((r) => ({ title: t("cmdRecipe", { name: t(RECIPE_NAME[r]) }), hint: a.recipe === r ? t("current") : undefined, args: { recipe: r } })),
   }, (a) => {
     if (a.recipe) app.recipe = a.recipe;
     if (a.max_cycles) app.maxCycles = a.max_cycles;
@@ -723,22 +727,67 @@ export function createCommands(app: App, host: Host) {
     return { recipe: app.recipe, max_cycles: app.maxCycles };
   });
 
-  define<{ recipe?: "hydrate_default" | "flagged" }>("run_fit", "gFit", "Run the Rietveld fit and wait for it. Needs a measured pattern and at least one phase.", {
-    args: obj({ recipe: str("Recipe; the chosen one when left out", { enum: ["hydrate_default", "flagged"] }) }),
+  const LIMITS = ["guest_uiso", "host_o_uiso", "host_h_uiso", "microstrain", "size"] as const;
+  define<{ name?: (typeof LIMITS)[number] | "host_shift_max"; min?: number; max?: number; warn?: number; reset?: boolean }>(
+    "set_limit",
+    "gFit",
+    "A limit of the checked routines: a stage whose value leaves [min, max] is undone and its block held; a value above warn gives a warning. guest_uiso, host_o_uiso, host_h_uiso in Å², microstrain (×10⁻⁶), size (µm); host_shift_max (Å) takes max only. reset puts all defaults back.",
+    {
+      available: wideOnly,
+      args: obj({ name: str("Which limit", { enum: [...LIMITS, "host_shift_max"] }), min: num("Lowest value", { minimum: 0 }), max: num("Highest value", { exclusiveMinimum: 0 }), warn: num("Warn above", { exclusiveMinimum: 0 }), reset: bool("Put the defaults back") }),
+      entries: () => [],
+    },
+    (a) => {
+      const given = [a.min, a.max, a.warn].filter((v) => v !== undefined);
+      if (given.some((v) => !Number.isFinite(v))) throw new Error("a limit is a number");
+      if (!a.reset && (!a.name || !given.length)) throw new Error("name a limit and give min, max or warn; or reset");
+      app.store.edit("limits", (p) => {
+        if (a.reset) delete p.limits;
+        if (!a.name || !given.length) return;
+        const limits = (p.limits ??= {});
+        if (a.name === "host_shift_max") {
+          if (a.max === undefined) throw new Error("host_shift_max takes max");
+          limits.host_shift_max = a.max;
+          return;
+        }
+        const next: Limit = { ...DEFAULT_LIMITS[a.name], ...limits[a.name], ...(a.min !== undefined && { min: a.min }), ...(a.max !== undefined && { max: a.max }), ...(a.warn !== undefined && { warn: a.warn }) };
+        if (next.min !== undefined && next.max !== undefined && !(next.min < next.max)) throw new Error(`min ${next.min} must be below max ${next.max}`);
+        limits[a.name] = next;
+      });
+      return { limits: { ...DEFAULT_LIMITS, ...project().limits } };
+    },
+  );
+
+  const notTof = (a: App): Key | null => (isTof(a.store.project) ? "whyCwOnly" : null);
+  define<{ source: ProfileSource }>("set_profile_source", "gFit", "Where the profile widths U, V, W, X, Y come from. instrument: an instrument file (a calibration); the checked routines never refine it. sample-derived: no calibration exists; the routines refine the widths on this sample and then fix them, and the result says that the profile is not transferable.", {
+    available: (a) => wideOnly() ?? notTof(a),
+    args: obj({ source: str("Source", { enum: ["instrument", "sample-derived"] }) }, ["source"]),
+    entries: () => [],
+  }, (a) => {
+    app.store.edit("histogram", (p) => {
+      p.histogram.profile_source = a.source;
+    });
+    return { profile_source: a.source };
+  });
+
+  define<{ recipe?: RecipeKind }>("run_fit", "gFit", `Run the Rietveld fit and wait for it. Needs a measured pattern and at least one phase. ${RECIPE_HELP}`, {
+    args: obj({ recipe: str("Recipe; the chosen one when left out", { enum: [...RECIPES] }) }),
     available: (a) => wideOnly() ?? fitReady(a),
     keywords: "fit refine rietveld 피팅 정련 실행",
   }, async (a) => {
     const start = project();
     const kind = a.recipe ?? app.recipe;
+    const routine = ROUTINES.includes(kind);
     let input = start;
-    let recipe = engine().recipes().find((r) => r.name === "hydrate_default");
+    let recipe = engine().recipes().find((r) => r.name === (routine ? kind : "hydrate_default"));
     if (kind === "flagged") {
       const f = flaggedRecipe(start, app.maxCycles);
       recipe = f.recipe;
       if (f.hold.length) input = { ...start, constraints: [...start.constraints, { kind: "hold", vars: f.hold, mults: f.hold.map(() => 1) }] };
     }
-    if (!recipe) throw new Error("the engine has no hydrate recipe");
-    recipe = { ...stagedRecipe(start, recipe), max_cycles: app.maxCycles };
+    if (!recipe) throw new Error(`the engine has no recipe ${kind}`);
+    // A checked routine has its own order and its own number of cycles.
+    if (!routine) recipe = { ...stagedRecipe(start, recipe), max_cycles: app.maxCycles };
     // Starting over puts another state here; what this fit still sends is then dropped.
     const state = (app.fit = { running: null, events: [], result: null, error: null } as typeof app.fit);
     let last: FitResult | null = null;
@@ -756,7 +805,7 @@ export function createCommands(app: App, host: Host) {
     app.fit.running = job;
     app.bottom = "results";
     app.view = "plot";
-    app.say("info", t("logFitStart", { name: t(kind === "flagged" ? "recipeFlagged" : "recipeHydrate") }));
+    app.say("info", t("logFitStart", { name: t(RECIPE_NAME[kind]) }));
     let result: FitResult;
     try {
       result = await job.done;
@@ -787,9 +836,17 @@ export function createCommands(app: App, host: Host) {
     app.store.replace("fit", refined);
     app.fit.result = result;
     showResult(result);
-    for (const w of [...result.warnings, ...result.occupancy.warnings]) app.say("warn", w);
+    const checked = result.checked;
+    const warnings = [...new Set([...result.warnings, ...result.occupancy.warnings, ...(checked?.warnings ?? [])])];
+    for (const w of warnings) app.say("warn", w);
+    for (const x of checked?.held ?? []) app.say("warn", t("logHeld", { stage: x.stage, reason: x.reason }));
     app.say("info", t(result.cancelled ? "logFitStopAt" : "logFitDone", { rwp: result.rwp.toFixed(3) }));
-    return { rwp: result.rwp, gof: result.gof, converged: result.converged, cancelled: result.cancelled, occupancy: result.occupancy, warnings: result.warnings };
+    if (checked) app.say(checked.status === "stable_candidate" ? "info" : "warn", t(checked.status === "stable_candidate" ? "stStable" : "stReview"));
+    return {
+      rwp: result.rwp, gof: result.gof, converged: result.converged, cancelled: result.cancelled, occupancy: result.occupancy, warnings,
+      ...(result.weight_fractions.length > 1 && { weight_fractions: result.weight_fractions }),
+      ...(checked && { status: checked.status, held: checked.held, notes: checked.notes, profile_source: checked.profile_source, unexplained: checked.unexplained, background: checked.background.diagnostics }),
+    };
   });
 
   /** The flags of a recipe's last stage as names of the parameter table. */
@@ -1034,6 +1091,9 @@ export function createCommands(app: App, host: Host) {
     const ph = phaseAt(project(), a.phase ?? 0);
     return save(engine().exportCif(json(), a.phase ?? 0), "chemical/x-cif", `${base()}_${ph.name.replace(/[^\w.-]+/g, "_")}.cif`);
   });
+  define("export_instprm", "gExport", "Save the instrument values as a GSAS-II .instprm file. A sample-derived profile says in its first line that it is not a calibrated instrument profile.", { available: (a) => ready(a) ?? notTof(a), keywords: "instprm instrument profile 장비 프로파일 저장" }, () =>
+    save(engine().exportInstprm(app.store.toJson()), "text/plain", `${base()}${project().histogram.profile_source === "sample-derived" ? "_sample-derived" : ""}.instprm`),
+  );
   define("export_csv", "gExport", "Save observed, calculated, background and difference as CSV.", { available: (a) => hasData(a) ?? hasPhase(a), keywords: "csv save 저장" }, () => save(engine().exportCsv(json()), "text/csv", `${base()}_fit.csv`));
   define<{ format?: string; width?: string; layout?: string; style?: string }>("export_figure", "gExport", "Save the plot as PNG (300 dpi), SVG or CSV.", {
     args: obj({ format: str("Format", { enum: ["png", "svg", "csv"] }), width: str("One or two columns", { enum: ["single", "double"] }), layout: str("Layout", { enum: ["overlay", "stack"] }), style: str("Style", { enum: ["journal", "theme"] }) }),
@@ -1049,8 +1109,8 @@ export function createCommands(app: App, host: Host) {
 
   /* ---------- View and settings ---------- */
 
-  define<{ view?: View; side?: Side; bottom?: Bottom; select?: string; fold?: string; filter?: string }>("show_view", "gView", "Switch the centre view, the side panel, the bottom panel or the selected item of the tree.", {
-    args: obj({ view: str("Centre", { enum: [...VIEWS] }), side: str("Side panel", { enum: [...SIDES] }), bottom: str("Bottom panel", { enum: [...BOTTOMS] }), select: str("Tree item: project, histogram, phase:N, a reference id, cif:N, md, image:N, traj:N, results"), fold: str("Tree group to fold or unfold"), filter: str("Text that the parameter table shows only") }),
+  define<{ view?: View; side?: Side; bottom?: Bottom; select?: string; fold?: string; filter?: string; plot?: PlotMode }>("show_view", "gView", "Switch the centre view, the side panel, the bottom panel, the selected item of the tree, or what the plot shows (fit: the fit curves; background: the pattern, the first and the final background and their difference).", {
+    args: obj({ plot: str("Plot curves", { enum: [...PLOT_MODES] }), view: str("Centre", { enum: [...VIEWS] }), side: str("Side panel", { enum: [...SIDES] }), bottom: str("Bottom panel", { enum: [...BOTTOMS] }), select: str("Tree item: project, histogram, phase:N, a reference id, cif:N, md, image:N, traj:N, results"), fold: str("Tree group to fold or unfold"), filter: str("Text that the parameter table shows only") }),
     keywords: "view panel 보기 패널",
     entries: () => [
       ...VIEWS.map((v) => ({ title: t("cmdShow", { name: t(`view_${v}`) }), args: { view: v } })),
@@ -1059,6 +1119,7 @@ export function createCommands(app: App, host: Host) {
     ],
   }, (a) => {
     if (a.view) app.view = a.view;
+    if (a.plot) app.plotMode = a.plot;
     if (a.side) app.side = a.side;
     if (a.bottom) app.bottom = a.bottom;
     if (a.filter !== undefined) app.filter = a.filter;

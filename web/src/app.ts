@@ -67,9 +67,19 @@ export interface Calculated {
   bkg: number[];
   diff: number[];
   ticks: { phase: string; ticks: Tick[] }[];
+  /** After a checked routine: its first background estimate, and the peaks the phases do not explain (2θ). */
+  bkg0?: number[];
+  unexplained?: number[];
   /** Project revision that it belongs to. */
   revision: number;
 }
+/** The staged recipe, one stage of the flagged parameters, or a checked routine. */
+export const RECIPES = ["hydrate_default", "flagged", "identify", "quantify", "structure"] as const;
+export type RecipeKind = (typeof RECIPES)[number];
+export const ROUTINES: readonly RecipeKind[] = ["identify", "quantify", "structure"];
+export const RECIPE_NAME = { hydrate_default: "recipeHydrate", flagged: "recipeFlagged", identify: "recipeIdentify", quantify: "recipeQuantify", structure: "recipeStructure" } as const;
+export const PLOT_MODES = ["fit", "background"] as const;
+export type PlotMode = (typeof PLOT_MODES)[number];
 export interface Running {
   job: Job<unknown>;
   what: string;
@@ -101,7 +111,9 @@ export class App {
   uiso: { table: UisoTable; cuts: string[]; runs: unknown[] } | null = null;
   average: HostAverage | null = null;
   boxPattern: { name: string; sim: SimResult; frames: number } | null = null;
-  recipe: "hydrate_default" | "flagged" = "hydrate_default";
+  recipe: RecipeKind = "hydrate_default";
+  /** The fit curves, or the background against the pattern. */
+  plotMode: PlotMode = "fit";
   maxCycles = 20;
   axis: "tth" | "q" | "d" = "tth";
   view: View = "plot";

@@ -229,7 +229,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): happy = cli the two commands; failure = cancel during the global loop returns the last accepted state (vitest). Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-10.txt
   Commit: Y | feat(wasm): robustness results, limits and progress
 
-- [ ] 11. Web: routines, limits, background check, status
+- [x] 11. Web: routines, limits, background check, status
   What to do / Must NOT do:
   - Load `Skill(design:frontend-ui-ux)`, brownfield lane, Terminalcore kit kept, no new style lock.
   - Must have 11: commands `set_limit`, `set_profile_source`, `export_instprm`, and the extended `set_recipe`; fit panel routine choice with a one-line description each; inspector limits table; results: status line, held blocks, warnings, profile source and fixed parameters; background check as a second plot mode (observed, initial and final background, observed − background); unexplained peaks as markers.

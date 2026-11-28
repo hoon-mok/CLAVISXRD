@@ -165,6 +165,7 @@ function plotTools(): VNode[] {
   const tof = !!app.store.project.histogram.instrument.tof;
   return [
     segmented("axis", t("plAxis"), app.axis, [["tth", tof ? "TOF" : "2θ"], ["q", "Q"], ["d", "d"]], (axis) => ({ id: "set_axis", args: { axis } }), "xrd-seg--row"),
+    ...(app.calculated ? [segmented("plotmode", t("plMode"), app.plotMode, [["fit", t("plModeFit")], ["background", t("plModeBkg")]], (plot) => ({ id: "show_view", args: { plot } }), "xrd-seg--row")] : []),
     btn(ctx, "reset_zoom", {}, t("plReset")),
   ];
 }

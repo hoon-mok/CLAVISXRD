@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Parameter table, fit panel and results.
-import { t } from "../i18n";
+import { RECIPE_NAME, RECIPES, ROUTINES, type RecipeKind } from "../app";
+import type { Checked, StageCheck } from "../engine";
+import { t, type Key } from "../i18n";
 import { hasPseudo, parameters, sigmas, type Param } from "../params";
 import { points } from "../project";
 import { h, type Child, type VNode } from "../ui/vdom";
-import { block, bOf, btn, empty, field, fmt, num, number, pm, row, segmented, table, type Ctx } from "./common";
+import { block, bOf, btn, empty, facts, field, fmt, num, number, pm, row, table, type Ctx } from "./common";
 
 /** Rows of the parameter table that are drawn at once. */
 const MAX_ROWS = 400;
@@ -42,31 +44,65 @@ export function paramsView(c: Ctx): VNode {
   );
 }
 
+const STEP_NAME: Record<string, Key> = { lebail: "step_lebail", scales: "step_scales", structure: "step_structure", loop: "step_loop" };
+
+/** `40 s` or `3 min`. */
+function span(ms: number): string {
+  const s = Math.round(ms / 1000);
+  return s < 90 ? `${Math.max(s, 1)} s` : `${Math.round(s / 60)} min`;
+}
+
+/** Whether a stage of a checked routine was kept, and whether it settled. */
+function stageState(s: { converged: boolean; check?: StageCheck }): string {
+  if (!s.check) return t(s.converged ? "reConverged" : "reNotConverged");
+  return t(!s.check.accepted ? "reUndone" : s.check.strict ? "reSettled" : "reKept");
+}
+
 export function fitView(c: Ctx): VNode {
   const { app } = c;
   const why = c.reg.available("run_fit");
   const last = app.fit.events[app.fit.events.length - 1];
   const stages = app.fit.events.filter((e) => e.kind === "stage");
   const cycles = app.fit.events.flatMap((e) => (e.kind === "cycle" ? [e.rwp] : []));
+  const step = app.fit.events.filter((e) => e.kind === "step").pop();
+  const routine = ROUTINES.includes(app.recipe);
+  const note: Record<RecipeKind, string> = {
+    hydrate_default: t("fiHydrateNote"),
+    flagged: t("fiFlaggedNote", { n: app.store.project.refine?.length ?? 0 }),
+    identify: t("fiIdentifyNote"),
+    quantify: t("fiQuantifyNote"),
+    structure: t("fiStructureNote"),
+  };
   return h(
     "div",
     { key: "fit" },
     block(
       t("fiRecipe"),
-      segmented("recipe", t("fiRecipe"), app.recipe, [["hydrate_default", t("recipeHydrate")], ["flagged", t("recipeFlagged")]], (recipe) => ({ id: "set_recipe", args: { recipe } })),
-      h("p", { class: "ui-meta" }, app.recipe === "flagged" ? t("fiFlaggedNote", { n: app.store.project.refine?.length ?? 0 }) : t("fiHydrateNote")),
-      field(t("fiCycles"), number(app.maxCycles, { id: "set_recipe", args: (v: number) => ({ max_cycles: v }) }, { min: 1, max: 100, step: 1 })),
+      h(
+        "fieldset",
+        { class: "xrd-set-row" },
+        h("legend", { class: "ui-field__label" }, t("fiRecipe")),
+        h(
+          "div",
+          { class: "xrd-choices" },
+          RECIPES.map((r) =>
+            h("label", { class: "xrd-choice" }, h("input", { type: "radio", name: "recipe", value: r, checked: app.recipe === r, cmd: { id: "set_recipe", args: { recipe: r } } }), h("span", null, h("strong", null, t(RECIPE_NAME[r])), h("small", null, note[r]))),
+          ),
+        ),
+      ),
+      routine ? h("p", { class: "ui-meta" }, t("fiRoutineNote")) : field(t("fiCycles"), number(app.maxCycles, { id: "set_recipe", args: (v: number) => ({ max_cycles: v }) }, { min: 1, max: 100, step: 1 })),
       h("div", { class: "xrd-row" }, btn(c, "run_fit", {}, t("runFit"), "ui-btn--primary"), btn(c, "stop_fit", {}, t("stopFit")), btn(c, "calculate", {}, t("fiCalc"))),
       why && !app.fit.running && h("p", { class: "ui-callout", role: "status" }, t(why)),
       app.fit.error && h("p", { class: "ui-callout ui-callout--negative", role: "alert" }, t("logFitFail", { err: app.fit.error })),
     ),
     block(
       t("fiProgress"),
+      app.fit.running && step && h("p", { class: "ui-meta", role: "status" }, t("fiStep", { index: step.index, of: step.of, name: STEP_NAME[step.name] ? t(STEP_NAME[step.name]) : step.name }), step.eta_ms ? ` · ${t("fiEta", { time: span(step.eta_ms) })}` : ""),
       app.fit.running && last
         ? h("p", { role: "status", class: "xrd-busy" }, last.kind === "cycle" ? `${t("fiRunning", { stage: last.stage, cycle: last.cycle })}, Rwp ${last.rwp.toFixed(3)} %` : last.kind === "scan" ? t("fiScan", { phase: last.phase, factor: last.factor.toFixed(4) }) : last.kind === "stage" ? `${last.stage}: Rwp ${last.rwp.toFixed(3)} %` : "")
         : !app.fit.events.length && h("p", { class: "ui-meta" }, t("fiIdle")),
       spark(cycles),
-      stages.length > 0 && table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reCycles")], stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.cycles)))),
+      stages.length > 0 && table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reCycles"), t("reState")], stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.cycles), stageState(s)))),
     ),
   );
 }
@@ -88,14 +124,17 @@ export function resultsView(c: Ctx): VNode {
     if (!last) return empty(app.fit.running ? t("fiProgress") : t("reEmpty"));
     return h("div", { key: "results" }, block(t("reFile"), readouts([[t("reRwp"), `${last.rwp.toFixed(3)} %`], ...(last.gof ? [[t("reGof"), last.gof.toFixed(3)] as [string, string]] : []), [t("reState"), last.converged ? t("reConverged") : t("reNotConverged")]])));
   }
-  const warnings = [...r.warnings, ...r.occupancy.warnings];
+  const k = r.checked;
+  const warnings = [...new Set([...r.warnings, ...r.occupancy.warnings, ...(k?.warnings ?? [])])];
   return h(
     "div",
     { key: "results", class: "xrd-results" },
     h(
       "div",
       { class: "xrd-results__top" },
+      k && h("p", { class: `ui-callout ${k.status === "stable_candidate" ? "ui-callout--positive" : "ui-callout--warning"}`, role: "status" }, t(k.status === "stable_candidate" ? "stStable" : "stReview")),
       readouts([
+        ...(k ? [[t("reStatus"), t(k.status === "stable_candidate" ? "stStableShort" : "stReviewShort")] as [string, string]] : []),
         [t("reRwp"), `${r.rwp.toFixed(3)} %`],
         [t("reGof"), r.gof.toFixed(3)],
         ...r.occupancy.cages.map((x) => [`${t("reTheta")} ${x.cage}`, pm(x.theta, x.sigma)] as [string, string]),
@@ -107,7 +146,10 @@ export function resultsView(c: Ctx): VNode {
     h(
       "div",
       { class: "xrd-results__grid" },
-      table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reGof"), t("reCycles"), t("reState")], r.stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.gof.toFixed(3)), num(s.cycles), s.converged ? t("reConverged") : t("reNotConverged")))),
+      k && k.held.length > 0 && table(t("reHeld"), [t("fiStage"), t("reBlocks"), t("reGate"), t("reReason")], k.held.map((x) => row(x.stage, x.blocks.join(" "), h("code", null, x.code), x.reason))),
+      k && k.unexplained.length > 0 && table(t("reUnexplained"), ["2θ (°)", t("reResidual")], k.unexplained.map((u) => row(num(u.two_theta.toFixed(3)), num(u.weighted_residual.toFixed(1))))),
+      k && checkBlock(c, k),
+      table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reGof"), t("reCycles"), t("reState")], r.stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.gof.toFixed(3)), num(s.cycles), stageState(s)))),
       r.occupancy.cages.length > 0 &&
         table(t("reOccupancy"), [t("rePhase"), t("inCage"), t("reTheta"), t("rePopulation")], r.occupancy.cages.map((x) => row(x.phase, x.cage, num(pm(x.theta, x.sigma)), num(`${fmt(x.population, 4)} / ${x.cages_per_cell}`)))),
       app.baseline &&
@@ -124,6 +166,25 @@ export function resultsView(c: Ctx): VNode {
       r.weight_fractions.length > 1 && table(t("reFractions"), [t("rePhase"), t("reFraction")], r.weight_fractions.map((x) => row(x.phase, num(pm(x.fraction, x.sigma))))),
       warnings.length > 0 && block(t("inWarnings"), h("ul", { class: "xrd-list" }, warnings.map((w) => h("li", null, w)))),
     ),
+  );
+}
+
+/** How a checked routine treated the profile and the background, and how its loop ended. */
+function checkBlock(c: Ctx, k: Checked): VNode {
+  const d = k.background.diagnostics;
+  const end = ({ stable: "loop_stable", plateau: "loop_plateau", limit: "loop_limit" } as Record<string, Key>)[k.loop_end];
+  return block(
+    t("reCheck"),
+    facts([
+      [t("reProfile"), t(k.profile_source === "sample-derived" ? "psSample" : "psInstrument")],
+      [t("reHeldAt"), k.fixed.map(([name, v]) => `${name} ${fmt(v, 4)}`).join(", ")],
+      ...(k.loops ? [[t("reLoops"), end ? `${k.loops}: ${t(end)}` : String(k.loops)] as [string, Child]] : []),
+      [t("reBackground"), d.flags.length ? d.flags.join("; ") : t("reBkgPassed")],
+      [t("reOver"), `${(100 * d.over_subtraction).toFixed(1)} %`],
+      [t("reUnder"), fmt(d.under_subtraction, 3)],
+    ]),
+    k.notes.length > 0 && h("ul", { class: "xrd-list", "aria-label": t("reNotes") }, k.notes.map((n) => h("li", null, n))),
+    h("div", { class: "xrd-row" }, btn(c, "show_view", { view: "plot", plot: "background" }, t("reShowBkg"))),
   );
 }
 

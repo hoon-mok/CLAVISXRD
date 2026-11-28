@@ -37,6 +37,7 @@ const engine = (): Engine => ({
   toPseudo: (json, which) => JSON.parse(wasm.to_pseudo(json, which)) as Project,
   exportCif: wasm.export_cif,
   exportCsv: wasm.export_csv,
+  exportInstprm: wasm.export_instprm,
   exportBundle: wasm.export_bundle,
   loadMd: async () => ({ frames: 1, atoms: 1, elements: {}, cell: [], dropped_virtual: 0 }),
   simulateMd: async () => ({ two_theta: [], y: [], ticks: [] }),
@@ -345,6 +346,82 @@ describe("a fit", () => {
     await ok("set_parameter", { name: ":0:Scale", value: 2 });
     expect(app.fresh).toBe(false);
   }, 60_000);
+
+  it("keeps the limits and the profile source in the project", async () => {
+    await openSynthetic();
+    expect(await ok("set_limit", { name: "guest_uiso", max: 0.035 })).toMatchObject({ limits: { guest_uiso: { min: 0, max: 0.035, warn: 0.15 }, size: { max: 9.99 } } });
+    await ok("set_limit", { name: "host_shift_max", max: 0.3 });
+    expect(app.store.project.limits).toEqual({ guest_uiso: { min: 0, max: 0.035, warn: 0.15 }, host_shift_max: 0.3 });
+    expect(await cmds.reg.run("set_limit", { name: "size", min: 20 })).toMatchObject({ ok: false, error: { message: "min 20 must be below max 9.99" } });
+    expect(await cmds.reg.run("set_limit", { name: "size" })).toMatchObject({ ok: false });
+    expect(await cmds.reg.run("set_limit", { name: "nothing", max: 1 })).toMatchObject({ ok: false, error: { code: "invalid_args" } });
+    // The engine reads what the page wrote.
+    expect(app.engine!.normalize(app.store.toJson()).limits).toMatchObject({ guest_uiso: { max: 0.035 }, host_shift_max: 0.3 });
+    await ok("set_limit", { reset: true });
+    expect(app.store.project.limits).toBeUndefined();
+
+    await ok("set_profile_source", { source: "sample-derived" });
+    expect(app.store.project.histogram.profile_source).toBe("sample-derived");
+    expect(app.engine!.normalize(app.store.toJson()).histogram.profile_source).toBe("sample-derived");
+    await ok("export_instprm");
+    expect(saved).toEqual(["syn_si_ch4_sample-derived.instprm"]);
+    expect(wasm.export_instprm(app.store.toJson())).toContain("NOT a calibrated instrument profile");
+    await ok("set_profile_source", { source: "instrument" });
+    expect(wasm.export_instprm(app.store.toJson())).not.toContain("NOT a calibrated");
+
+    small = true;
+    for (const id of ["set_limit", "set_profile_source", "set_recipe", "run_fit"]) expect(cmds.reg.available(id), id).toBe("phoneNotice");
+  });
+
+  it("runs a checked routine and shows its status, held blocks and background", async () => {
+    await openSynthetic();
+    // The profile the pattern was simulated with; the start file's is off on purpose.
+    app.store.edit("profile", (p) => void Object.assign(p.histogram.instrument, { U: 3, V: -3, W: 5, X: 0.5, Y: 4 }));
+    await ok("set_limit", { name: "guest_uiso", max: 0.035 });
+    await ok("set_recipe", { recipe: "structure" });
+    const r = (await ok("run_fit", {}, "agent")) as unknown as { status: string; held: { code: string }[]; warnings: string[]; background: { flags: string[] } };
+    expect(r.status).toBe("needs_review");
+    expect(r.held.map((h) => h.code)).toContain("guest_uiso_max");
+    expect(Array.isArray(r.warnings) && Array.isArray(r.background.flags)).toBe(true);
+    const guests = app.store.project.phases[0].atoms.filter((a) => a.type === "C");
+    expect(Math.max(...guests.map((a) => a.uiso ?? 0))).toBeLessThanOrEqual(0.035);
+    expect(app.store.project.histogram.background.coeffs).toHaveLength(36);
+    expect(app.calculated!.bkg0).toHaveLength(app.calculated!.x.length);
+    expect(app.log.some((l) => l.level === "warn" && l.text.startsWith("Held "))).toBe(true);
+    expect(app.fit.events.some((e) => e.kind === "step")).toBe(true);
+
+    const { textOf } = await import("../ui/vdom");
+    const { fitView, resultsView } = await import("../views/fit");
+    const { inspectView } = await import("../views/inspect");
+    const { plotModel } = await import("../views/plot");
+    const ctx = { app, reg: cmds.reg };
+    const results = textOf(resultsView(ctx));
+    for (const text of [en.stReview, en.reHeld, "guest_uiso_max", en.reCheck, en.psInstrument, "U 3, V -3, W 5, X 0.5, Y 4", en.reShowBkg]) expect(results).toContain(text);
+    for (const text of [en.recipeIdentify, en.fiQuantifyNote, en.fiStructureNote, en.fiRoutineNote]) expect(textOf(fitView(ctx))).toContain(text);
+    app.selected = "project";
+    expect(textOf(inspectView(ctx))).toContain(en.inLimits);
+    expect(plotModel(app, () => null).series.map((s) => s.id)).toEqual(["obs", "calc", "bkg", "diff"]);
+    await ok("show_view", { plot: "background" });
+    expect(plotModel(app, () => null).series.map((s) => s.id)).toEqual(["obs", "bkg0", "bkg", "obs_bkg"]);
+    small = true;
+    expect(textOf(inspectView(ctx))).not.toContain(en.inLimits);
+  }, 240_000);
+
+  it("marks the peaks a missing phase leaves", async () => {
+    const p = JSON.parse(readFileSync(new URL("../../../fixtures/golden/refine/syn_two_phase/start.json", import.meta.url), "utf8"));
+    Object.assign(p.histogram.instrument, { U: 3, V: -3, W: 5, X: 0.5, Y: 4 });
+    p.histogram.data.points = wasm.parse_experimental(readFileSync(new URL("../../../fixtures/golden/refine/syn_two_phase/data.csv", import.meta.url), "utf8"));
+    file("two.json", JSON.stringify(p));
+    await ok("open_project", { file: "two.json" });
+    const r = (await ok("run_fit", { recipe: "quantify" }, "agent")) as unknown as { weight_fractions: { phase: string; fraction: number }[]; unexplained: unknown[] };
+    expect(r.weight_fractions.map((w) => w.phase)).toEqual(["sI-CH4", "Ih"]);
+    expect(r.weight_fractions[0].fraction).toBeCloseTo(0.97, 1);
+    expect(r.unexplained).toEqual([]);
+    const { plotModel } = await import("../views/plot");
+    expect(plotModel(app, () => null).rows.map((x) => x.label)).toEqual(["sI-CH4", "Ih"]);
+    app.calculated!.unexplained = [22.8];
+    expect(plotModel(app, () => null).rows.map((x) => x.label)).toEqual(["sI-CH4", "Ih", en.plUnexplained]);
+  }, 240_000);
 
   it("varies only the flagged parameters", async () => {
     await openSynthetic();

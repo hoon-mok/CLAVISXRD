@@ -378,7 +378,11 @@ pub fn warnings(project: &Project) -> Vec<String> {
         for (i, a) in ph.atoms.iter().enumerate() {
             let Some(u) = a.uiso.filter(|_| a.adp == "I" && !is_h(&a.element)) else { continue };
             if guest.contains(&i) {
-                if above(&lim.guest_uiso, u) {
+                if let Some(side) = lim.guest_uiso.broken(u) {
+                    // No stage is accepted outside a limit, so this value came with the model.
+                    let bound = if side == "min" { lim.guest_uiso.min } else { lim.guest_uiso.max }.unwrap_or(f64::NAN);
+                    out.push(format!("guest Uiso of {}/{} is {u:.4} Å², outside its limit {bound} as given; no stage inside the limit replaced it", ph.name, a.label));
+                } else if above(&lim.guest_uiso, u) {
                     out.push(format!("guest Uiso of {}/{} is {u:.3} Å², above {}", ph.name, a.label, lim.guest_uiso.warn.unwrap_or(0.0)));
                 } else if median.is_some_and(|m| m > 0.0 && u > 5.0 * m) {
                     out.push(format!("guest Uiso of {}/{} is {u:.3} Å², more than five times the host O", ph.name, a.label));
@@ -573,5 +577,10 @@ mod tests {
         p.limits.guest_uiso.max = Some(0.3);
         let back = Project::from_json(&serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(back.limits, p.limits);
+        // A value that came outside its limit is named, not moved.
+        p.limits.guest_uiso.max = Some(0.1);
+        let w = warnings(&p);
+        assert!(w.iter().any(|s| s.contains("0.1700") && s.contains("outside its limit 0.1 as given")), "{w:?}");
+        assert_eq!(p.phases[0].atoms[guest].uiso, Some(0.17));
     }
 }

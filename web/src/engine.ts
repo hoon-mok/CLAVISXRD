@@ -111,7 +111,7 @@ export interface Checked {
   held: Held[];
   warnings: string[];
   notes: string[];
-  profile_source: "instrument" | "sample_derived";
+  profile_source: "instrument" | "sample-derived";
   /** Profile values held in the structure stages. */
   fixed: [string, number][];
   background: {
@@ -229,6 +229,8 @@ export interface Engine {
   toPseudo(json: string, which: "guests" | "water" | "both"): Project;
   exportCif(json: string, phase: number): string;
   exportCsv(json: string): string;
+  /** The instrument as a GSAS-II `.instprm` file. */
+  exportInstprm(json: string): string;
   exportBundle(json: string): Uint8Array;
   loadMd(text: string): Promise<MdInfo>;
   simulateMd(frame: number, req: MdRequest): Promise<SimResult>;
