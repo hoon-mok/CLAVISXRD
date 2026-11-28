@@ -7,11 +7,12 @@
 //! structure, so that cell, profile and background can be judged without one.
 
 use crate::refine::forward::Forward;
-use crate::refine::lsq::{agreement, refine_in, Agreement, Controls, Cycle, Fit, Observed};
+use crate::refine::lsq::{agreement, reextract, refine_in, Agreement, Controls, Cycle, Fit, Observed};
 use crate::refine::model::Project;
 use crate::refine::params::ParamId;
 
 /// A forward model whose phases all carry extracted intensities.
+#[derive(Clone)]
 pub struct LeBail {
     pub fwd: Forward,
 }
@@ -36,9 +37,7 @@ impl LeBail {
             if n > 0 {
                 last = agreement(&mut self.fwd, project, obs)?;
             }
-            for (i, f2) in self.fwd.extract(project, &obs.y)?.into_iter().enumerate() {
-                self.fwd.fix_intensities(i, Some(f2))?;
-            }
+            reextract(&mut self.fwd, project, obs)?;
         }
         Ok(last)
     }
@@ -61,7 +60,7 @@ impl LeBail {
         if let Some(id) = vary.iter().find(|id| structural(**id)) {
             return Err(format!("{}: a structure parameter cannot be refined in a Le Bail fit", id.name()));
         }
-        refine_in(&mut self.fwd, project, obs, vary, c, on_cycle)
+        refine_in(&mut self.fwd, project, obs, vary, c, true, on_cycle)
     }
 
     /// Each phase's share of the extracted Bragg intensity: the area of its calculated pattern

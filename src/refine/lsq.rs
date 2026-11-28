@@ -86,6 +86,8 @@ pub struct Lsq<E> {
     pub aborted: bool,
     /// `Problem::accepted` asked to stop.
     pub cancelled: bool,
+    /// Change of `x` in the last accepted cycle (GSAS-II `Lastshft`); empty when none was accepted.
+    pub last_shift: Vec<f64>,
 }
 
 /// Eigen-decomposition of a symmetric matrix by cyclic Jacobi rotations: (values, vectors as
@@ -177,6 +179,7 @@ pub fn hessian_lsq<P: Problem>(prob: &mut P, x0: Vec<f64>, names: &[String], c: 
     let mut cycles = Vec::new();
     let (mut converged, mut aborted, mut cancelled) = (false, false, false);
     let mut last_amat: Option<Vec<Vec<f64>>> = None;
+    let mut last_shift = Vec::new();
     let mut icycle = 0;
     while icycle < c.max_cyc {
         let chisq0 = chisq;
@@ -216,6 +219,7 @@ pub fn hessian_lsq<P: Problem>(prob: &mut P, x0: Vec<f64>, names: &[String], c: 
                 chitol *= 2.0;
                 continue;
             };
+            last_shift = x1.iter().zip(&x).map(|(a, b)| a - b).collect();
             x = x1;
             lam /= 10.0;
             break Some((chisq1, eval, null.len()));
@@ -255,7 +259,7 @@ pub fn hessian_lsq<P: Problem>(prob: &mut P, x0: Vec<f64>, names: &[String], c: 
             bmat[i][j] = binv[a][b] / (adiag[a] * adiag[b]);
         }
     }
-    Ok(Lsq { x, bmat, no_effect, singular, cycles, converged, aborted, cancelled })
+    Ok(Lsq { x, bmat, no_effect, singular, cycles, converged, aborted, cancelled, last_shift })
 }
 
 /// Agreement after one accepted cycle.
@@ -312,6 +316,9 @@ pub struct Fit {
     pub cancelled: bool,
     pub nobs: usize,
     pub ycalc: Vec<f64>,
+    /// Largest |shift|/σ of the last accepted cycle (GSAS-II "Max shft/sig"); NaN when no cycle was
+    /// accepted.
+    pub max_shift_esd: f64,
 }
 
 impl Fit {
@@ -362,6 +369,9 @@ struct ProjectProblem<'a> {
     map: &'a ConstraintMap,
     obs: &'a Observed,
     fwd: &'a mut Forward,
+    /// Le Bail mode: the phases with fixed intensities get new ones at every Hessian, as GSAS-II
+    /// calls `GetFobsSq` there.
+    extract: bool,
     n: usize,
     done: usize,
     on_cycle: &'a mut dyn FnMut(&Cycle) -> bool,
@@ -387,6 +397,9 @@ impl Problem for ProjectProblem<'_> {
     fn normal(&mut self, x: &[f64]) -> Result<(Vec<f64>, Vec<Vec<f64>>), String> {
         let p = self.at(x)?;
         let jac = jacobian(self.fwd, &p, &self.map.parameters())?;
+        if self.extract {
+            reextract(self.fwd, &p, self.obs)?;
+        }
         let columns = self.map.columns(&jac.columns);
         let obs = self.obs;
         let dot = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() };
@@ -402,6 +415,16 @@ impl Problem for ProjectProblem<'_> {
         self.done += 1;
         (self.on_cycle)(&cycle_row(cycle, self.done - 1, self.obs.y.len(), self.n))
     }
+}
+
+/// One Le Bail extraction into the phases whose intensities are fixed.
+pub(crate) fn reextract(fwd: &mut Forward, project: &Project, obs: &Observed) -> Result<(), String> {
+    for (i, f2) in fwd.extract(project, &obs.y)?.into_iter().enumerate() {
+        if fwd.is_fixed(i) {
+            fwd.fix_intensities(i, Some(f2))?;
+        }
+    }
+    Ok(())
 }
 
 fn gof(chisq: f64, nobs: usize, n: usize) -> f64 {
@@ -451,28 +474,34 @@ pub fn refine(
     on_cycle: &mut dyn FnMut(&Cycle) -> bool,
 ) -> Result<Fit, String> {
     let mut fwd = Forward::new(project, obs.x.clone())?;
-    refine_in(&mut fwd, project, obs, vary, c, on_cycle)
+    refine_in(&mut fwd, project, obs, vary, c, false, on_cycle)
 }
 
 /// [`refine`] on a forward model that the caller keeps: its reflection lists and any intensities
-/// fixed by a Le Bail extraction stay as they are.
+/// fixed by a Le Bail extraction stay. With `extract` those intensities are extracted again at
+/// every cycle and once more at the end, as GSAS-II does in a refinement with Le Bail phases; the
+/// agreement reported is that of the last pattern calculated before the final extraction.
 pub fn refine_in(
     fwd: &mut Forward,
     project: &mut Project,
     obs: &Observed,
     vary: &[ParamId],
     c: &Controls,
+    extract: bool,
     on_cycle: &mut dyn FnMut(&Cycle) -> bool,
 ) -> Result<Fit, String> {
     let map = ConstraintMap::new(project, vary)?;
     let names: Vec<String> = map.independent.iter().map(|i| i.name.clone()).collect();
     let n = names.len();
     let nobs = obs.y.len();
-    let mut prob = ProjectProblem { base: project, map: &map, obs, fwd: &mut *fwd, n, done: 0, on_cycle };
+    let mut prob = ProjectProblem { base: project, map: &map, obs, fwd: &mut *fwd, extract, n, done: 0, on_cycle };
     let out = hessian_lsq(&mut prob, map.start(), &names, c)?;
     let mut fitted = project.clone();
     map.apply(&mut fitted, &out.x)?;
     let current = agreement(fwd, &fitted, obs)?;
+    if extract {
+        reextract(fwd, &fitted, obs)?;
+    }
     let g = gof(current.chisq, nobs, n);
     let covariance: Vec<Vec<f64>> = out.bmat.iter().map(|row| row.iter().map(|b| b * g * g).collect()).collect();
     let sigma: Vec<f64> = (0..n).map(|i| covariance[i][i].sqrt()).collect();
@@ -484,7 +513,12 @@ pub fn refine_in(
     let cycles = out.cycles.iter().enumerate().map(|(i, c)| cycle_row(c, i, nobs, n)).collect();
     let named = |idx: &[usize]| idx.iter().map(|&i| names[i].clone()).collect::<Vec<_>>();
     let (no_effect, singular) = (named(&out.no_effect), named(&out.singular));
+    let max_shift_esd = match out.last_shift.is_empty() {
+        true => f64::NAN,
+        false => out.last_shift.iter().zip(&sigma).filter(|(_, s)| **s > 0.0).map(|(d, s)| (d / s).abs()).fold(0.0, f64::max),
+    };
     Ok(Fit {
+        max_shift_esd,
         names,
         values: out.x,
         sigma,

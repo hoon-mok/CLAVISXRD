@@ -1,0 +1,574 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
+// Convergence classes, the change-based stability rule and the acceptance gates follow
+// ClathRiet 0.2.0 (`gates.py`, `engine.py` validate, `physics.py`; J. Mok and co-workers).
+
+//! Acceptance gates of the checked routines. A least-squares call is kept only when its result is
+//! physical; a stage counts as settled only after two consecutive calls that changed nothing.
+
+use crate::cell::Cell;
+use crate::refine::cages::{guests, host, is_h};
+use crate::refine::forward::SCALE_FLOOR;
+use crate::refine::lsq::Fit;
+use crate::refine::model::{Limit, Limits, Project};
+use crate::refine::params::{Inst, ParamId};
+use crate::symmetry::{expand_site, space_group};
+
+pub const STRICT_SHIFT: f64 = 0.1;
+pub const ACCEPTABLE_SHIFT: f64 = 1.0;
+pub const JOINT_SCALE_CORR: f64 = 0.98;
+/// Largest drift of a cell length from the input cell.
+pub const CELL_DRIFT: f64 = 0.05;
+const THETA_SLACK: f64 = 1e-6;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Convergence {
+    /// Converged with the largest shift below 0.1 σ.
+    Strict,
+    /// Largest shift below 1 σ.
+    Acceptable,
+    NotConverged,
+}
+
+pub fn convergence_class(converged: bool, max_shift_esd: f64) -> Convergence {
+    let s = max_shift_esd.abs();
+    if !s.is_finite() {
+        Convergence::NotConverged
+    } else if converged && s < STRICT_SHIFT {
+        Convergence::Strict
+    } else if s < ACCEPTABLE_SHIFT {
+        Convergence::Acceptable
+    } else {
+        Convergence::NotConverged
+    }
+}
+
+/// How little two consecutive accepted states may differ to count as the same.
+#[derive(Debug, Clone, Copy)]
+pub struct Tolerance {
+    /// Percentage points.
+    pub rwp: f64,
+    /// Å.
+    pub cell: f64,
+    /// Occupancy and Uiso.
+    pub atom: f64,
+    pub xyz: f64,
+    pub microstrain: f64,
+    /// µm.
+    pub size: f64,
+    pub lgmix: f64,
+    pub instrument_rel: f64,
+    pub instrument_abs: f64,
+}
+
+impl Default for Tolerance {
+    fn default() -> Self {
+        Tolerance { rwp: 0.002, cell: 5e-5, atom: 1e-4, xyz: 1e-5, microstrain: 2.0, size: 1e-4, lgmix: 1e-3, instrument_rel: 1e-4, instrument_abs: 1e-6 }
+    }
+}
+
+/// An accepted result: the values and how the call that gave them ended.
+#[derive(Debug, Clone)]
+pub struct State {
+    pub project: Project,
+    pub rwp: f64,
+    pub convergence: Convergence,
+}
+
+/// Why `b` is not the same state as `a`; empty when it is.
+pub fn stable_between(a: &State, b: &State, tol: &Tolerance, instrument: &[Inst]) -> Vec<String> {
+    let mut why = Vec::new();
+    if b.convergence != Convergence::Strict {
+        why.push("call not strictly converged".to_string());
+    }
+    if !((a.rwp - b.rwp).abs() < tol.rwp) {
+        why.push("dRwp".to_string());
+    }
+    for &k in instrument {
+        let id = ParamId::Inst(k);
+        if let (Ok(x), Ok(y)) = (a.project.get(id), b.project.get(id)) {
+            if (x - y).abs() >= tol.instrument_abs.max(tol.instrument_rel * x.abs().max(1.0)) {
+                why.push(format!("instrument{}", id.name()));
+            }
+        }
+    }
+    for (pa, pb) in a.project.phases.iter().zip(&b.project.phases) {
+        let name = &pa.name;
+        if pa.cell[..3].iter().zip(&pb.cell[..3]).any(|(x, y)| (x - y).abs() >= tol.cell) {
+            why.push(format!("cell:{name}"));
+        }
+        if (pa.mustrain.value - pb.mustrain.value).abs() >= tol.microstrain {
+            why.push(format!("microstrain:{name}"));
+        }
+        if (pa.size.value - pb.size.value).abs() >= tol.size {
+            why.push(format!("size:{name}"));
+        }
+        if (pa.mustrain.mix - pb.mustrain.mix).abs() >= tol.lgmix {
+            why.push(format!("LGmix:{name}"));
+        }
+        for (xa, xb) in pa.atoms.iter().zip(&pb.atoms) {
+            if (xa.occ - xb.occ).abs() >= tol.atom {
+                why.push(format!("occ:{name}/{}", xa.label));
+            }
+            if xa.xyz.iter().zip(&xb.xyz).any(|(p, q)| (p - q).abs() >= tol.xyz) {
+                why.push(format!("xyz:{name}/{}", xa.label));
+            }
+            if let (Some(u), Some(v)) = (xa.uiso, xb.uiso) {
+                if (u - v).abs() >= tol.atom {
+                    why.push(format!("Uiso:{name}/{}", xa.label));
+                }
+            }
+        }
+    }
+    why
+}
+
+/// Counts consecutive stable transitions; settled after `required` of them.
+#[derive(Debug, Clone)]
+pub struct Tracker {
+    pub tol: Tolerance,
+    pub required: usize,
+    pub instrument: Vec<Inst>,
+    pub hits: usize,
+    pub previous: Option<State>,
+    pub last_reasons: Vec<String>,
+}
+
+impl Tracker {
+    pub fn new(instrument: Vec<Inst>) -> Self {
+        Tracker { tol: Tolerance::default(), required: 2, instrument, hits: 0, previous: None, last_reasons: Vec::new() }
+    }
+
+    /// Record an accepted state; true once the stage has settled.
+    pub fn push(&mut self, state: State) -> bool {
+        if let Some(prev) = &self.previous {
+            self.last_reasons = stable_between(prev, &state, &self.tol, &self.instrument);
+            self.hits = if self.last_reasons.is_empty() { self.hits + 1 } else { 0 };
+        }
+        self.previous = Some(state);
+        self.hits >= self.required
+    }
+}
+
+/// A result that is not kept: a short code for programs and a sentence for people.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct Reject {
+    pub code: String,
+    pub message: String,
+}
+
+fn reject<T>(code: &str, message: String) -> Result<T, Reject> {
+    Err(Reject { code: code.into(), message })
+}
+
+/// σ² > 0 and γ > 0 of the instrument over the whole fitted range, with the vertex of the
+/// quadratic in tan θ so that a minimum between two grid points is seen. One negative coefficient
+/// alone is no failure.
+pub fn widths_positive(project: &Project) -> Result<(), Reject> {
+    let h = &project.histogram;
+    if h.instrument.tof.is_some() {
+        return Ok(());
+    }
+    let (i, [lo, hi]) = (&h.instrument, h.limits);
+    let mut tth: Vec<f64> = (0..2048).map(|k| lo + (hi - lo) * k as f64 / 2047.0).collect();
+    if i.u > 0.0 {
+        let t = -i.v / (2.0 * i.u);
+        let at = if t > 0.0 { 2.0 * t.atan().to_degrees() } else { -1.0 };
+        if (lo..=hi).contains(&at) {
+            tth.push(at);
+        }
+    }
+    let (mut sig, mut gam) = (f64::INFINITY, f64::INFINITY);
+    for x in tth {
+        let th = (x / 2.0).to_radians();
+        let t = th.tan();
+        sig = sig.min(i.u * t * t + i.v * t + i.w);
+        gam = gam.min(i.x / th.cos() + i.y * t + i.z);
+    }
+    if sig > 0.0 && gam > 0.0 {
+        Ok(())
+    } else {
+        reject("profile_widths", format!("non-physical profile widths in the fitted range (smallest σ² {sig:.4}, γ {gam:.4})"))
+    }
+}
+
+/// Host O sites at the start of the structure stages: where they were and how many images each
+/// has under the space group.
+#[derive(Debug, Clone, Default)]
+pub struct HostReference {
+    /// Per phase: (atom index, start position, site multiplicity).
+    pub sites: Vec<Vec<(usize, [f64; 3], usize)>>,
+}
+
+fn site_multiplicity(project: &Project, p: usize, xyz: [f64; 3]) -> Result<usize, String> {
+    let ph = &project.phases[p];
+    let sg = space_group(&ph.space_group).ok_or_else(|| format!("phase {}: unknown space group", ph.name))?;
+    Ok(expand_site(&sg.full_ops(), xyz, 1e-4).len())
+}
+
+impl HostReference {
+    pub fn of(project: &Project) -> Result<Self, String> {
+        let mut sites = Vec::new();
+        for p in 0..project.phases.len() {
+            let (o, _) = host(project, p)?;
+            let mut rows = Vec::new();
+            for i in o {
+                let xyz = project.phases[p].atoms[i].xyz;
+                rows.push((i, xyz, site_multiplicity(project, p, xyz)?));
+            }
+            sites.push(rows);
+        }
+        Ok(HostReference { sites })
+    }
+}
+
+/// What a stage refined and against what its result is judged.
+pub struct Check<'a> {
+    pub limits: &'a Limits,
+    /// Cells of the input model; the drift gate is never re-based.
+    pub start_cells: &'a [[f64; 6]],
+    pub host: Option<&'a HostReference>,
+    /// Blocks of the stage, as `guest_uiso` or `mustrain@1`.
+    pub blocks: &'a [String],
+    /// Atom gates (Uiso, occupancy, cage θ, host positions) apply.
+    pub structural: bool,
+}
+
+impl Check<'_> {
+    /// Whether the stage refined `base` in phase `p`.
+    fn refined(&self, base: &str, p: usize) -> bool {
+        self.blocks.iter().any(|b| match b.split_once('@') {
+            Some((name, q)) => name == base && q.parse() == Ok(p),
+            None => b == base,
+        })
+    }
+}
+
+fn over(limit: &Limit, v: f64, code: &str, what: String) -> Result<(), Reject> {
+    match limit.broken(v) {
+        Some(side) => {
+            let bound = if side == "min" { limit.min } else { limit.max }.unwrap_or(f64::NAN);
+            reject(&format!("{code}_{side}"), format!("{what} {v:.5} is {} its limit {bound}", if side == "min" { "below" } else { "above" }))
+        }
+        None => Ok(()),
+    }
+}
+
+/// Judge the result of one least-squares call. `Err` names the first gate that it fails.
+pub fn validate(project: &Project, fit: &Fit, c: &Check) -> Result<(), Reject> {
+    if fit.aborted {
+        return reject("aborted", "the least squares stopped without an accepted step".into());
+    }
+    if !fit.singular.is_empty() {
+        return reject("singular", format!("no unique solution for {}", fit.singular.join(", ")));
+    }
+    if !fit.rwp.is_finite() {
+        return reject("rwp", "Rwp is not finite".into());
+    }
+    if project.histogram.scale <= SCALE_FLOOR {
+        return reject("hist_scale", "the histogram scale is not positive".into());
+    }
+    widths_positive(project)?;
+    let lim = c.limits;
+    for (name, l) in &lim.params {
+        let value = ParamId::parse(name).and_then(|id| project.get(id));
+        if let (Ok(v), true) = (value, fit.names.contains(name) || fit.dependent.iter().any(|d| d.name == *name)) {
+            over(l, v, "limit", name.clone())?;
+        }
+    }
+    for (p, ph) in project.phases.iter().enumerate() {
+        let name = &ph.name;
+        let start = c.start_cells.get(p).copied().unwrap_or(ph.cell);
+        let drift = ph.cell[..3].iter().zip(&start[..3]).map(|(a, b)| (a / b - 1.0).abs()).fold(0.0, f64::max);
+        if !(ph.cell.iter().all(|v| v.is_finite() && *v > 0.0) && drift <= CELL_DRIFT) {
+            return reject("cell_drift", format!("cell of {name} is invalid or more than 5 % from the input cell"));
+        }
+        if ph.mustrain.value < 0.0 || !(0.0..=1.0).contains(&ph.mustrain.mix) {
+            return reject("profile", format!("negative microstrain or a Lorentzian fraction outside 0 to 1 in {name}"));
+        }
+        if c.refined("mustrain", p) {
+            over(&lim.microstrain, ph.mustrain.value, "microstrain", format!("microstrain of {name}"))?;
+        }
+        if c.refined("size", p) {
+            over(&lim.size, ph.size.value, "size", format!("crystallite size (µm) of {name}"))?;
+        }
+        if !c.structural {
+            continue;
+        }
+        let guest = guests(project, p).map_err(|e| Reject { code: "model".into(), message: e })?;
+        let (host_o, host_h) = host(project, p).map_err(|e| Reject { code: "model".into(), message: e })?;
+        for (i, a) in ph.atoms.iter().enumerate() {
+            let label = format!("{name}/{}", a.label);
+            if !(-THETA_SLACK..=1.0 + THETA_SLACK).contains(&a.occ) {
+                return reject("occupancy", format!("occupancy of {label} is {:.4}, outside 0 to 1", a.occ));
+            }
+            let Some(u) = a.uiso.filter(|_| a.adp == "I") else { continue };
+            if !u.is_finite() || u < 0.0 {
+                return reject("uiso_negative", format!("Uiso of {label} is {u:.4}"));
+            }
+            if guest.contains(&i) && !is_h(&a.element) && c.refined("guest_uiso", p) {
+                over(&lim.guest_uiso, u, "guest_uiso", format!("guest Uiso (Å²) of {label}"))?;
+            }
+            if host_o.contains(&i) && (c.refined("host_o", p) || c.refined("host_u", p)) {
+                over(&lim.host_o_uiso, u, "host_o_uiso", format!("host O Uiso (Å²) of {label}"))?;
+            }
+            if host_h.contains(&i) && (c.refined("host_o", p) || c.refined("host_u", p)) {
+                over(&lim.host_h_uiso, u, "host_h_uiso", format!("host H Uiso (Å²) of {label}"))?;
+            }
+        }
+        let mut theta: Vec<(&str, f64)> = Vec::new();
+        for g in project.cages.iter().filter(|g| g.phase == *name) {
+            let Some(a) = ph.atoms.iter().find(|a| g.atoms.first() == Some(&a.label)) else { continue };
+            let t = a.mult as f64 * a.occ / g.cages_per_cell;
+            match theta.iter_mut().find(|(c, _)| *c == g.cage) {
+                Some((_, sum)) => *sum += t,
+                None => theta.push((&g.cage, t)),
+            }
+        }
+        if let Some((cage, t)) = theta.iter().find(|(_, t)| *t > 1.0 + THETA_SLACK) {
+            return reject("cage_theta", format!("cage occupancy above 1 in {name}/{cage}: θ = {t:.4}"));
+        }
+        if let (Some(reference), true) = (c.host, c.refined("host_o", p) || c.refined("host_x", p)) {
+            let cell = Cell::from_parameters(ph.cell[0], ph.cell[1], ph.cell[2], ph.cell[3], ph.cell[4], ph.cell[5])
+                .map_err(|e| Reject { code: "cell_drift".into(), message: e })?;
+            let v = cell.vectors();
+            for &(i, xyz0, mult0) in reference.sites.get(p).map(Vec::as_slice).unwrap_or(&[]) {
+                let a = &ph.atoms[i];
+                let mult = site_multiplicity(project, p, a.xyz).map_err(|e| Reject { code: "model".into(), message: e })?;
+                if mult != mult0 {
+                    return reject("host_site", format!("host O {name}/{} changed its site: multiplicity {mult0} -> {mult}", a.label));
+                }
+                let d: Vec<f64> = (0..3).map(|k| a.xyz[k] - xyz0[k]).map(|d| d - d.round()).collect();
+                let cart: Vec<f64> = (0..3).map(|k| d[0] * v[0][k] + d[1] * v[1][k] + d[2] * v[2][k]).collect();
+                let dist = cart.iter().map(|x| x * x).sum::<f64>().sqrt();
+                if dist > lim.host_shift_max {
+                    return reject("host_shift", format!("host O {name}/{} moved {dist:.2} Å, more than {} Å", a.label, lim.host_shift_max));
+                }
+            }
+        }
+    }
+    if let Some((other, r)) = joint_scale_violation(fit) {
+        return reject("scale_correlation", format!("histogram scale and {other} are correlated, |r| = {:.3}", r.abs()));
+    }
+    Ok(())
+}
+
+/// The phase scale whose correlation with the histogram scale is 0.98 or more in a joint call.
+pub fn joint_scale_violation(fit: &Fit) -> Option<(String, f64)> {
+    let h = fit.names.iter().position(|n| n == ":0:Scale")?;
+    fit.names.iter().enumerate().filter(|(i, n)| *i != h && n.ends_with(":0:Scale")).find_map(|(i, n)| {
+        let r = fit.covariance[h][i] / (fit.sigma[h] * fit.sigma[i]);
+        (r.abs() >= JOINT_SCALE_CORR).then(|| (n.clone(), r))
+    })
+}
+
+/// Values above the warning level of their limit, as sentences for the result.
+pub fn warnings(project: &Project) -> Vec<String> {
+    let lim = &project.limits;
+    let mut out = Vec::new();
+    let above = |l: &Limit, v: f64| l.warn.is_some_and(|w| v > w);
+    for (p, ph) in project.phases.iter().enumerate() {
+        if above(&lim.microstrain, ph.mustrain.value) {
+            out.push(format!("microstrain of {} is {:.0}, above {}", ph.name, ph.mustrain.value, lim.microstrain.warn.unwrap_or(0.0)));
+        }
+        let (Ok(guest), Ok((host_o, _))) = (guests(project, p), host(project, p)) else { continue };
+        let mut host_u: Vec<f64> = host_o.iter().filter_map(|&i| ph.atoms[i].uiso).collect();
+        host_u.sort_by(f64::total_cmp);
+        let median = host_u.get(host_u.len() / 2).copied();
+        for (i, a) in ph.atoms.iter().enumerate() {
+            let Some(u) = a.uiso.filter(|_| a.adp == "I" && !is_h(&a.element)) else { continue };
+            if guest.contains(&i) {
+                if above(&lim.guest_uiso, u) {
+                    out.push(format!("guest Uiso of {}/{} is {u:.3} Å², above {}", ph.name, a.label, lim.guest_uiso.warn.unwrap_or(0.0)));
+                } else if median.is_some_and(|m| m > 0.0 && u > 5.0 * m) {
+                    out.push(format!("guest Uiso of {}/{} is {u:.3} Å², more than five times the host O", ph.name, a.label));
+                }
+            } else if host_o.contains(&i) && above(&lim.host_o_uiso, u) {
+                out.push(format!("host O Uiso of {}/{} is {u:.3} Å², above {}", ph.name, a.label, lim.host_o_uiso.warn.unwrap_or(0.0)));
+            }
+        }
+    }
+    out.dedup();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn start() -> Project {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures/golden/refine/syn_two_phase/start.json");
+        Project::from_json(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    fn fit() -> Fit {
+        Fit {
+            names: vec![":0:Scale".into(), "0:0:Scale".into()],
+            values: vec![1.0, 1.0],
+            sigma: vec![0.1, 0.1],
+            covariance: vec![vec![0.01, 0.0], vec![0.0, 0.01]],
+            dependent: vec![],
+            warnings: vec![],
+            no_effect: vec![],
+            singular: vec![],
+            cycles: vec![],
+            chisq: 1.0,
+            rwp: 5.0,
+            rp: 5.0,
+            gof: 1.0,
+            converged: true,
+            aborted: false,
+            cancelled: false,
+            nobs: 10,
+            ycalc: vec![],
+            max_shift_esd: 0.0,
+        }
+    }
+
+    fn state(rwp: f64) -> State {
+        State { project: start(), rwp, convergence: Convergence::Strict }
+    }
+
+    #[test]
+    fn convergence_classes_are_distinct() {
+        assert_eq!(convergence_class(true, 0.05), Convergence::Strict);
+        assert_eq!(convergence_class(true, 0.5), Convergence::Acceptable);
+        assert_eq!(convergence_class(false, 0.05), Convergence::Acceptable);
+        assert_eq!(convergence_class(true, 1.5), Convergence::NotConverged);
+        assert_eq!(convergence_class(true, f64::NAN), Convergence::NotConverged);
+    }
+
+    #[test]
+    fn stability_needs_two_consecutive_hits_and_resets_on_a_jump() {
+        let mut t = Tracker::new(vec![]);
+        assert!(!t.push(state(5.0)));
+        assert!(!t.push(state(5.001)));
+        assert!(t.push(state(5.0015)));
+        let mut t = Tracker::new(vec![]);
+        t.push(state(5.0));
+        t.push(state(5.001));
+        assert!(!t.push(state(5.1)));
+        assert_eq!(t.hits, 0);
+        // A call that did not converge strictly never counts, whatever the values.
+        let mut t = Tracker::new(vec![]);
+        t.push(state(5.0));
+        let mut loose = state(5.0);
+        loose.convergence = Convergence::Acceptable;
+        assert!(!t.push(loose) && t.hits == 0);
+    }
+
+    #[test]
+    fn stability_sees_cell_occupancy_and_instrument_changes() {
+        let (a, mut b) = (state(5.0), state(5.0));
+        b.project.phases[0].cell[0] += 1e-4;
+        assert!(stable_between(&a, &b, &Tolerance::default(), &[]).iter().any(|w| w.starts_with("cell")));
+        let mut b = state(5.0);
+        b.project.phases[0].atoms[9].occ += 2e-4;
+        assert!(stable_between(&a, &b, &Tolerance::default(), &[]).iter().any(|w| w.starts_with("occ")));
+        let mut b = state(5.0);
+        b.project.histogram.instrument.u *= 1.001;
+        assert!(stable_between(&a, &b, &Tolerance::default(), &[]).is_empty());
+        assert_eq!(stable_between(&a, &b, &Tolerance::default(), &[Inst::U]), ["instrument:0:U"]);
+    }
+
+    #[test]
+    fn joint_scale_correlation_gate() {
+        let mut f = fit();
+        assert!(joint_scale_violation(&f).is_none());
+        f.covariance[0][1] = 0.0099;
+        f.covariance[1][0] = 0.0099;
+        assert_eq!(joint_scale_violation(&f).unwrap().0, "0:0:Scale");
+        let p = start();
+        let cells: Vec<[f64; 6]> = p.phases.iter().map(|ph| ph.cell).collect();
+        let blocks = ["hist_scale".to_string(), "phase_scales".to_string()];
+        let c = Check { limits: &p.limits, start_cells: &cells, host: None, blocks: &blocks, structural: false };
+        assert_eq!(validate(&p, &f, &c).unwrap_err().code, "scale_correlation");
+    }
+
+    #[test]
+    fn width_check_uses_the_whole_range_not_the_sign_of_one_coefficient() {
+        let mut p = start();
+        let i = &mut p.histogram.instrument;
+        (i.u, i.v, i.w, i.x, i.y, i.z) = (2.0, -1.0, 5.0, 0.5, 4.0, 0.0);
+        assert!(widths_positive(&p).is_ok());
+        // σ² = U t² + V t + W has its minimum W − V²/4U at t = −V/2U, between grid points.
+        let i = &mut p.histogram.instrument;
+        (i.u, i.v, i.w) = (100.0, -40.0, 3.9999);
+        let e = widths_positive(&p).unwrap_err();
+        println!("{}", e.message);
+        assert_eq!(e.code, "profile_widths");
+    }
+
+    #[test]
+    fn every_gate_names_itself() {
+        let base = start();
+        let cells: Vec<[f64; 6]> = base.phases.iter().map(|ph| ph.cell).collect();
+        let host = HostReference::of(&base).unwrap();
+        let all = ["guest_occ", "guest_uiso", "host_o", "mustrain", "size", "cells"].map(String::from);
+        let run = |edit: &dyn Fn(&mut Project, &mut Fit), blocks: &[String], structural: bool| -> Result<(), Reject> {
+            let (mut p, mut f) = (base.clone(), fit());
+            f.names = vec![":0:Zero".into()];
+            f.covariance = vec![vec![1.0]];
+            f.sigma = vec![1.0];
+            edit(&mut p, &mut f);
+            let c = Check { limits: &p.limits, start_cells: &cells, host: Some(&host), blocks, structural };
+            validate(&p, &f, &c)
+        };
+        let code = |edit: &dyn Fn(&mut Project, &mut Fit)| run(edit, &all, true).map_err(|e| e.code).unwrap_err();
+        assert!(run(&|_, _| {}, &all, true).is_ok());
+        assert_eq!(code(&|_, f| f.aborted = true), "aborted");
+        assert_eq!(code(&|_, f| f.singular = vec!["x".into()]), "singular");
+        assert_eq!(code(&|_, f| f.rwp = f64::NAN), "rwp");
+        assert_eq!(code(&|p, _| p.histogram.scale = 0.0), "hist_scale");
+        assert_eq!(code(&|p, _| p.histogram.instrument.w = -50.0), "profile_widths");
+        assert_eq!(code(&|p, _| p.phases[0].cell[..3].iter_mut().for_each(|a| *a *= 1.06)), "cell_drift");
+        assert_eq!(code(&|p, _| p.phases[1].mustrain.mix = 1.2), "profile");
+        assert_eq!(code(&|p, _| p.phases[0].mustrain.value = 40000.0), "microstrain_max");
+        assert_eq!(code(&|p, _| p.phases[0].size.value = 0.01), "size_min");
+        assert_eq!(code(&|p, _| p.phases[0].size.value = 9.995), "size_max");
+        let guest = guests(&base, 0).unwrap()[0];
+        let (host_o, _) = super::host(&base, 0).unwrap();
+        assert_eq!(code(&|p, _| p.phases[0].atoms[guest].uiso = Some(0.25)), "guest_uiso_max");
+        assert_eq!(code(&|p, _| p.phases[0].atoms[host_o[0]].uiso = Some(-0.01)), "uiso_negative");
+        assert_eq!(code(&|p, _| p.phases[0].atoms[host_o[0]].uiso = Some(1.5)), "host_o_uiso_max");
+        assert_eq!(code(&|p, _| p.phases[0].atoms[host_o[0]].occ = 1.01), "occupancy");
+        // θ: two guests sharing one cage count together, 0.7 + 0.7 molecules here.
+        assert_eq!(code(&|p, _| p.cages.push(p.cages[0].clone())), "cage_theta");
+        // A host O moved by more than 0.5 Å, and one moved onto another site.
+        let free = host_o.iter().copied().find(|&i| base.free_coordinates(0, i).unwrap().len() >= 2).unwrap();
+        let k = base.free_coordinates(0, free).unwrap()[0];
+        assert_eq!(code(&|p, _| p.phases[0].atoms[free].xyz[k] += 0.06), "host_shift");
+        assert_eq!(code(&|p, _| p.phases[0].atoms[free].xyz = [0.25, 0.0, 0.5]), "host_site");
+        // A limit by parameter name applies to that parameter when the call refined it.
+        let name = ParamId::Uiso(0, guest).name();
+        let by_name = |p: &mut Project, f: &mut Fit| {
+            p.limits.params.insert(name.clone(), Limit { min: None, max: Some(0.01), warn: None });
+            f.names.push(name.clone());
+            f.sigma.push(1.0);
+            f.covariance = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
+        };
+        assert_eq!(code(&by_name), "limit_max");
+        // The atom gates are for structure stages; a gate on a block applies only when it was refined.
+        assert!(run(&|p, _| p.phases[0].atoms[guest].uiso = Some(0.25), &all, false).is_ok());
+        assert!(run(&|p, _| p.phases[0].atoms[guest].uiso = Some(0.25), &["guest_occ".to_string()], true).is_ok());
+        assert!(run(&|p, _| p.phases[0].mustrain.value = 40000.0, &["mustrain@1".to_string()], true).is_ok());
+    }
+
+    #[test]
+    fn warnings_follow_the_warning_levels() {
+        let mut p = start();
+        assert!(warnings(&p).is_empty());
+        let guest = guests(&p, 0).unwrap()[0];
+        p.phases[0].atoms[guest].uiso = Some(0.17);
+        p.phases[1].mustrain.value = 12000.0;
+        let w = warnings(&p);
+        println!("{w:?}");
+        assert!(w.iter().any(|s| s.contains("guest Uiso")) && w.iter().any(|s| s.contains("microstrain of Ih")));
+        // Limits are part of the project and absent from its JSON while they are the defaults.
+        assert!(!serde_json::to_string(&start()).unwrap().contains("guest_uiso"));
+        p.limits.guest_uiso.max = Some(0.3);
+        let back = Project::from_json(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.limits, p.limits);
+    }
+}

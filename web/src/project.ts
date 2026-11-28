@@ -29,8 +29,40 @@ export interface Histogram {
   gonio_radius: number;
   displacement: Record<string, number>;
   absorption: Record<string, number>;
-  background: { type: string; coeffs: number[] };
+  background: { type: string; coeffs: number[]; peaks?: BackgroundPeak[] };
 }
+/** A broad peak of the background: position (°), integrated intensity, Gaussian variance (centideg²), Lorentzian width (centideg). */
+export interface BackgroundPeak {
+  pos: number;
+  int: number;
+  sig: number;
+  gam: number;
+}
+/** A range a refined value has to stay in, and the level above which the result warns. */
+export interface Limit {
+  min?: number;
+  max?: number;
+  warn?: number;
+}
+/** Limits of the checked routines (src/refine/model.rs `Limits`); absent means the defaults. */
+export interface Limits {
+  guest_uiso?: Limit;
+  host_o_uiso?: Limit;
+  host_h_uiso?: Limit;
+  microstrain?: Limit;
+  size?: Limit;
+  host_shift_max?: number;
+  params?: Record<string, Limit>;
+}
+/** The defaults of `Limits`, as the engine applies them. */
+export const DEFAULT_LIMITS = {
+  guest_uiso: { min: 0, max: 0.2, warn: 0.15 },
+  host_o_uiso: { min: 0, max: 1, warn: 0.1 },
+  host_h_uiso: {},
+  microstrain: { min: 0, max: 30000, warn: 10000 },
+  size: { min: 0.0101, max: 9.99 },
+  host_shift_max: 0.5,
+} satisfies Limits;
 export interface Atom {
   label: string;
   type: string;
@@ -84,6 +116,7 @@ export interface Project {
   phases: Phase[];
   cages: CageGroup[];
   constraints: Constraint[];
+  limits?: Limits;
   /** Names of the flagged parameters. */
   refine?: string[];
   last_fit?: LastFit;

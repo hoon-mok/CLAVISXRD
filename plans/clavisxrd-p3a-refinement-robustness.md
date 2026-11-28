@@ -133,7 +133,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): happy = cli, the two commands above; failure = `CLAVISXRD_CLATHRIET` unset → the script exits 2 with "set CLAVISXRD_CLATHRIET". Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-1.txt
   Commit: Y | test(golden): robustness goldens, ClathRiet validation numbers, licence note
 
-- [ ] 2. Limits, gates and the stage transaction
+- [x] 2. Limits, gates and the stage transaction
   What to do / Must NOT do:
   - Must have 1 and 2: `limits` in `Project` with serde defaults (old projects load unchanged), TS mirror in `web/src/project.ts`; `src/refine/gates.rs` with one function per gate returning a named reason; `recipe.rs` gains a transactional runner used only by recipes that ask for it (`Recipe.transactional`), with checkpoint/restore of the project, the repeat-until-two-stable rule, block splitting and `held` blocks.
   - Port ClathRiet's stability tracker and gate tests (`tests/test_core.py`: convergence classes, two-consecutive-stability, scale correlation) as Rust unit tests.
@@ -165,7 +165,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): happy = cli the test; failure = a peak with γ < 0 is rejected at load with its index in the message. Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-4.txt
   Commit: Y | feat(refine): pseudo-Voigt background peaks
 
-- [ ] 5. Le Bail extraction
+- [x] 5. Le Bail extraction
   What to do / Must NOT do:
   - Must have 5: `src/refine/lebail.rs`: per-phase extracted intensities, the GSAS-II re-partition step per cycle, used as a fit mode (`mode: "lebail"`) where structure parameters are not refinable; phases without atoms are allowed in this mode.
   - Read the algorithm from GSAS-II `DoLeBail` and `getPowderProfile` LeBail branch in `tools/golden/.gsas2-src/`; keep the GSAS-II NOTICE comment on ported parts.

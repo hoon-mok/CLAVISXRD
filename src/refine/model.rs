@@ -331,6 +331,90 @@ pub struct LastFit {
     pub parameters: Vec<RefinedValue>,
 }
 
+/// A range a refined value has to stay in, and the value from which the result carries a warning.
+/// A limit is a gate: the stage that passes it is undone; values are never clipped.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+pub struct Limit {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub warn: Option<f64>,
+}
+
+impl Limit {
+    /// Which bound `v` breaks: `"min"` or `"max"`.
+    pub fn broken(&self, v: f64) -> Option<&'static str> {
+        if self.min.is_some_and(|m| v < m) {
+            Some("min")
+        } else if self.max.is_some_and(|m| v > m) {
+            Some("max")
+        } else {
+            None
+        }
+    }
+}
+
+/// Limits of the checked routines. The defaults are ClathRiet 0.2.0's: guest Uiso at most 0.2 Å²
+/// with a warning above 0.15, host O Uiso warned above 0.1, microstrain at most 30000 with a warning
+/// above 10000, crystallite size between 0.0101 and 9.99 µm, host O within 0.5 Å of its start site.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Limits {
+    #[serde(default = "Limits::guest_uiso")]
+    pub guest_uiso: Limit,
+    #[serde(default = "Limits::host_o_uiso")]
+    pub host_o_uiso: Limit,
+    #[serde(default)]
+    pub host_h_uiso: Limit,
+    #[serde(default = "Limits::microstrain")]
+    pub microstrain: Limit,
+    #[serde(default = "Limits::size")]
+    pub size: Limit,
+    /// Å.
+    #[serde(default = "Limits::host_shift")]
+    pub host_shift_max: f64,
+    /// By parameter name, as `0::AUiso:9`; these come before the classes.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub params: std::collections::BTreeMap<String, Limit>,
+}
+
+impl Limits {
+    fn guest_uiso() -> Limit {
+        Limit { min: Some(0.0), max: Some(0.2), warn: Some(0.15) }
+    }
+    fn host_o_uiso() -> Limit {
+        Limit { min: Some(0.0), max: Some(1.0), warn: Some(0.1) }
+    }
+    fn microstrain() -> Limit {
+        Limit { min: Some(0.0), max: Some(30000.0), warn: Some(10000.0) }
+    }
+    fn size() -> Limit {
+        Limit { min: Some(0.0101), max: Some(9.99), warn: None }
+    }
+    fn host_shift() -> f64 {
+        0.5
+    }
+
+    fn is_default(&self) -> bool {
+        *self == Limits::default()
+    }
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits {
+            guest_uiso: Self::guest_uiso(),
+            host_o_uiso: Self::host_o_uiso(),
+            host_h_uiso: Limit::default(),
+            microstrain: Self::microstrain(),
+            size: Self::size(),
+            host_shift_max: Self::host_shift(),
+            params: Default::default(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Project {
     pub schema: String,
@@ -341,6 +425,9 @@ pub struct Project {
     pub cages: Vec<CageGroup>,
     #[serde(default)]
     pub constraints: Vec<Constraint>,
+    /// Limits of the checked routines; absent from the JSON while they are the defaults.
+    #[serde(default, skip_serializing_if = "Limits::is_default")]
+    pub limits: Limits,
     /// Names of the parameters marked for refinement.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refine: Vec<String>,

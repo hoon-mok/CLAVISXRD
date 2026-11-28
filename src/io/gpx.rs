@@ -852,6 +852,7 @@ pub fn read_gpx(data: &[u8], histogram: Option<&str>) -> Result<Gpx, String> {
             phases: r.phases,
             cages: Vec::new(),
             constraints,
+            limits: Default::default(),
             refine: r.refine.iter().map(ParamId::name).collect(),
             last_fit,
             warnings: Vec::new(),

@@ -1,0 +1,400 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
+// The stage transaction, its split-and-rejoin recovery and the scale policy of a Rietveld stage
+// follow ClathRiet 0.2.0 (`engine.py`; J. Mok and co-workers).
+
+//! Stage runner of the checked routines. Every least-squares call is a transaction: keep a
+//! checkpoint, refine, judge the result at the gates, and keep it or go back. A stage repeats
+//! until two consecutive calls change nothing; a stage that cannot settle is split into its
+//! blocks, and a block that still fails is held and named in the result.
+
+use serde::Serialize;
+
+use crate::refine::constraints::ConstraintMap;
+use crate::refine::gates::{convergence_class, validate, Check, HostReference, Reject, State, Tracker};
+use crate::refine::lebail::LeBail;
+use crate::refine::lsq::{refine, Controls, Cycle, Fit, Observed};
+use crate::refine::model::Project;
+use crate::refine::params::Inst;
+use crate::refine::recipe::{vary_list, Progress, StageCheck, StageRow};
+
+/// A block that could not be refined to a settled, physical result; its values are the last
+/// accepted ones.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Held {
+    pub stage: String,
+    pub blocks: Vec<String>,
+    /// Gate code, or `unstable` when the stage never settled.
+    pub code: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct StageOpts {
+    /// Most least-squares calls of the stage.
+    pub repeats: usize,
+    /// Repeat until two consecutive calls change nothing.
+    pub require_stability: bool,
+    /// Split a stage of several blocks that does not settle, then run it once more whole.
+    pub recover: bool,
+    /// Apply the atom gates.
+    pub structural: bool,
+}
+
+impl Default for StageOpts {
+    fn default() -> Self {
+        StageOpts { repeats: 12, require_stability: true, recover: true, structural: false }
+    }
+}
+
+/// How a stage ended.
+#[derive(Debug, Clone, Default)]
+pub struct Outcome {
+    pub accepted: bool,
+    pub strict: bool,
+    pub error: Option<Reject>,
+    /// Nothing in the blocks can be refined in this project; no call was made.
+    pub skipped: bool,
+    pub rwp: Option<f64>,
+}
+
+pub struct Engine<'a, 'b> {
+    pub project: Project,
+    pub obs: &'a Observed,
+    pub controls: Controls,
+    /// Present while intensities are extracted instead of calculated from the structures.
+    pub lebail: Option<LeBail>,
+    pub held: Vec<Held>,
+    pub stages: Vec<StageRow>,
+    /// The last accepted call.
+    pub last: Option<Fit>,
+    pub cancelled: bool,
+    /// Cells of the input model, for the drift gate.
+    pub start_cells: Vec<[f64; 6]>,
+    /// Host O sites at the start of the structure stages.
+    pub host: Option<HostReference>,
+    progress: &'a mut (dyn FnMut(&Progress) -> bool + 'b),
+}
+
+impl<'a, 'b> Engine<'a, 'b> {
+    pub fn new(project: &Project, obs: &'a Observed, max_cycles: usize, progress: &'a mut (dyn FnMut(&Progress) -> bool + 'b)) -> Self {
+        Engine {
+            project: project.clone(),
+            obs,
+            controls: Controls { max_cyc: max_cycles, ..Controls::default() },
+            lebail: None,
+            held: Vec::new(),
+            stages: Vec::new(),
+            last: None,
+            cancelled: false,
+            start_cells: project.phases.iter().map(|ph| ph.cell).collect(),
+            host: None,
+            progress,
+        }
+    }
+
+    /// Tell the caller something happened; a false answer stops the run at the next boundary.
+    fn report(&mut self, row: StageRow) {
+        self.cancelled |= !(self.progress)(&Progress::Stage(&row));
+        self.stages.push(row);
+    }
+
+    /// Rwp of the model as it stands, in the mode the engine is in.
+    pub fn rwp(&mut self) -> Result<f64, String> {
+        match &mut self.lebail {
+            Some(lb) => lb.agreement(&self.project, self.obs).map(|a| a.rwp),
+            None => {
+                let mut fwd = crate::refine::forward::Forward::new(&self.project, self.obs.x.clone())?;
+                crate::refine::lsq::agreement(&mut fwd, &self.project, self.obs).map(|a| a.rwp)
+            }
+        }
+    }
+
+    /// One stage as a transaction. A stage that cannot run in this project (nothing to refine)
+    /// is skipped; a block name that does not exist is an error.
+    pub fn stage(&mut self, label: &str, blocks: &[String], o: StageOpts) -> Result<Outcome, String> {
+        let vary = vary_list(&self.project, blocks).map_err(|e| format!("stage {label}: {e}"))?;
+        let refinable = !vary.is_empty() && !ConstraintMap::new(&self.project, &vary).map_err(|e| format!("stage {label}: {e}"))?.independent.is_empty();
+        if !refinable || self.cancelled {
+            return Ok(Outcome { skipped: true, strict: true, ..Outcome::default() });
+        }
+        let mut tracker = Tracker::new(blocks.iter().filter_map(|b| Inst::from_key(b)).collect());
+        let (mut accepted, mut error, mut attempts) = (false, None, 0);
+        let mut kept: Option<Fit> = None;
+        for _ in 0..o.repeats.max(1) {
+            let before = (self.project.clone(), self.lebail.clone());
+            attempts += 1;
+            let progress = &mut *self.progress;
+            let mut stopped = false;
+            let mut on_cycle = |cycle: &Cycle| {
+                let go = progress(&Progress::Cycle { stage: label, cycle });
+                stopped |= !go;
+                go
+            };
+            let result = match &mut self.lebail {
+                Some(lb) => lb.refine(&mut self.project, self.obs, &vary, &self.controls, &mut on_cycle),
+                None => refine(&mut self.project, self.obs, &vary, &self.controls, &mut on_cycle),
+            };
+            let verdict = result.map_err(|message| Reject { code: "failed".into(), message }).and_then(|fit| {
+                let check = Check {
+                    limits: &self.project.limits,
+                    start_cells: &self.start_cells,
+                    host: self.host.as_ref(),
+                    blocks,
+                    structural: o.structural,
+                };
+                validate(&self.project, &fit, &check).map(|()| fit)
+            });
+            match verdict {
+                Ok(fit) => {
+                    accepted = true;
+                    let convergence = convergence_class(fit.converged, fit.max_shift_esd);
+                    let settled = tracker.push(State { project: self.project.clone(), rwp: fit.rwp, convergence });
+                    self.cancelled |= fit.cancelled || stopped;
+                    kept = Some(fit);
+                    if settled || !o.require_stability || self.cancelled {
+                        break;
+                    }
+                }
+                Err(r) => {
+                    (self.project, self.lebail) = before;
+                    error = Some(r);
+                    break;
+                }
+            }
+        }
+        let strict = accepted && error.is_none() && (!o.require_stability || tracker.hits >= tracker.required);
+        let check = Some(StageCheck { accepted, strict, attempts, error: error.clone() });
+        let row = match &kept {
+            Some(f) => StageRow {
+                stage: label.into(),
+                blocks: blocks.to_vec(),
+                vary: f.names.clone(),
+                rwp: f.rwp,
+                gof: f.gof,
+                chisq: f.chisq,
+                cycles: f.cycles.len(),
+                converged: f.converged,
+                aborted: f.aborted,
+                no_effect: f.no_effect.clone(),
+                singular: f.singular.clone(),
+                scan: Vec::new(),
+                check,
+            },
+            None => StageRow {
+                stage: label.into(),
+                blocks: blocks.to_vec(),
+                vary: vary.iter().map(|v| v.name()).collect(),
+                rwp: f64::NAN,
+                gof: f64::NAN,
+                chisq: f64::NAN,
+                cycles: 0,
+                converged: false,
+                aborted: false,
+                no_effect: Vec::new(),
+                singular: Vec::new(),
+                scan: Vec::new(),
+                check,
+            },
+        };
+        let rwp = kept.as_ref().map(|f| f.rwp);
+        if let Some(f) = kept {
+            self.last = Some(f);
+        }
+        self.report(row);
+        let out = Outcome { accepted, strict, error, skipped: false, rwp };
+        if !o.require_stability || out.strict || self.cancelled {
+            return Ok(out);
+        }
+        if o.recover && blocks.len() > 1 {
+            let single = StageOpts { recover: false, ..o };
+            for (j, b) in blocks.iter().enumerate() {
+                self.stage(&format!("{label}_split{}", j + 1), std::slice::from_ref(b), single)?;
+            }
+            let rejoin = self.stage(&format!("{label}_rejoin"), blocks, single)?;
+            return Ok(if rejoin.strict { rejoin } else { out });
+        }
+        let (code, reason) = match &out.error {
+            Some(r) => (r.code.clone(), r.message.clone()),
+            None => ("unstable".to_string(), format!("did not settle in {attempts} calls ({})", tracker.last_reasons.join(", "))),
+        };
+        self.held.push(Held { stage: label.into(), blocks: blocks.to_vec(), code, reason });
+        Ok(out)
+    }
+
+    /// A structure stage with the scales: first jointly with the histogram and phase scales; when
+    /// that does not settle, the blocks with the scales fixed and then the scales alone.
+    pub fn rietveld_stage(&mut self, label: &str, blocks: &[String]) -> Result<Outcome, String> {
+        let structural = StageOpts { structural: true, ..StageOpts::default() };
+        let mut joint: Vec<String> = vec!["hist_scale".into(), "phase_scales".into()];
+        joint.extend(blocks.iter().cloned());
+        let out = self.stage(label, &joint, StageOpts { recover: false, ..structural })?;
+        if out.strict || out.skipped || self.cancelled {
+            return Ok(out);
+        }
+        self.held.retain(|h| h.stage != label);
+        let rec = self.stage(&format!("{label}_scales_fixed"), blocks, structural)?;
+        self.stage(&format!("{label}_phase_scales"), &["phase_scales".to_string()], structural)?;
+        self.stage(&format!("{label}_hist_scale"), &["hist_scale".to_string()], structural)?;
+        Ok(rec)
+    }
+
+    /// `cycles` Le Bail extractions with nothing refined. Starts Le Bail mode when it is off.
+    pub fn extract(&mut self, label: &str, cycles: usize) -> Result<f64, String> {
+        if self.lebail.is_none() {
+            self.lebail = Some(LeBail::start(&self.project, self.obs)?);
+        }
+        let lb = self.lebail.as_mut().expect("set above");
+        let a = lb.extract(&self.project, self.obs, cycles)?;
+        if !a.rwp.is_finite() {
+            return Err(format!("stage {label}: Rwp is not finite"));
+        }
+        let nobs = self.obs.y.len() as f64;
+        self.report(StageRow {
+            stage: label.into(),
+            blocks: vec!["lebail".into()],
+            vary: Vec::new(),
+            rwp: a.rwp,
+            gof: (a.chisq / nobs).sqrt(),
+            chisq: a.chisq,
+            cycles,
+            converged: true,
+            aborted: false,
+            no_effect: Vec::new(),
+            singular: Vec::new(),
+            scan: Vec::new(),
+            check: Some(StageCheck { accepted: true, strict: true, attempts: 1, error: None }),
+        });
+        Ok(a.rwp)
+    }
+
+    /// Leave Le Bail mode: the next stages calculate intensities from the structures.
+    pub fn end_lebail(&mut self) {
+        self.lebail = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::expdata;
+    use std::path::PathBuf;
+
+    fn file(name: &str) -> String {
+        std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures/golden/refine").join(name)).unwrap()
+    }
+
+    fn syn() -> (Project, Observed) {
+        let p = Project::from_json(&file("syn_si_ch4/start.json")).unwrap();
+        let d = expdata::parse(&file("syn_si_ch4/data.csv")).unwrap();
+        let sigma = d.sigma.unwrap();
+        (p, Observed::from_sigma(d.two_theta, d.intensity, &sigma))
+    }
+
+    fn blocks(names: &[&str]) -> Vec<String> {
+        names.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// The transaction: a stage that pushes guest Uiso past its limit leaves the project exactly as
+    /// it was, and the block is held with the gate's name.
+    #[test]
+    fn transaction_restores_the_project_when_a_limit_is_passed() {
+        let (mut p, obs) = syn();
+        // The simulated guest Uiso is 0.05 and the start 0.03: a limit of 0.035 lies between them.
+        p.limits.guest_uiso.max = Some(0.035);
+        let mut quiet = |_: &Progress| true;
+        let mut e = Engine::new(&p, &obs, 20, &mut quiet);
+        for b in ["hist_scale", "cells", "guest_occ"] {
+            assert!(e.stage(b, &blocks(&[b]), StageOpts { structural: true, ..StageOpts::default() }).unwrap().accepted, "{b}");
+        }
+        let before = e.project.clone();
+        let out = e.stage("guest_uiso", &blocks(&["guest_uiso"]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
+        println!("{:?}", out.error);
+        assert!(!out.accepted && !out.strict);
+        assert_eq!(out.error.as_ref().unwrap().code, "guest_uiso_max");
+        assert_eq!(e.project, before, "restored bit for bit");
+        assert_eq!(e.held.len(), 1);
+        assert_eq!((e.held[0].stage.as_str(), e.held[0].code.as_str()), ("guest_uiso", "guest_uiso_max"));
+        let row = e.stages.last().unwrap();
+        assert!(row.rwp.is_nan() && !row.check.as_ref().unwrap().accepted);
+        // Without the tight limit the same stage is kept and settles.
+        e.project.limits.guest_uiso.max = Some(0.2);
+        e.held.clear();
+        let out = e.stage("guest_uiso", &blocks(&["guest_uiso"]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
+        let check = e.stages.last().unwrap().check.clone().unwrap();
+        println!("attempts {}, Rwp {:?}", check.attempts, out.rwp);
+        assert!(out.strict && e.held.is_empty() && check.attempts >= 3, "two stable transitions need three calls");
+        assert_ne!(e.project, before);
+    }
+
+    /// A stage of two blocks that cannot settle whole is split; the block that fails alone is
+    /// held, the other keeps its result.
+    #[test]
+    fn transaction_splits_a_stage_and_holds_the_failing_block() {
+        let (mut p, obs) = syn();
+        p.limits.guest_uiso.max = Some(0.035);
+        let mut names = Vec::new();
+        let mut log = |e: &Progress| {
+            if let Progress::Stage(s) = e {
+                names.push(s.stage.clone());
+            }
+            true
+        };
+        let mut e = Engine::new(&p, &obs, 20, &mut log);
+        e.stage("hist_scale", &blocks(&["hist_scale"]), StageOpts::default()).unwrap();
+        e.stage("cells", &blocks(&["cells"]), StageOpts::default()).unwrap();
+        let occ_before = e.project.phases[0].atoms.iter().map(|a| a.occ).collect::<Vec<_>>();
+        let out = e.stage("guest", &blocks(&["guest_occ", "guest_uiso"]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
+        assert!(!out.strict);
+        let held: Vec<&str> = e.held.iter().map(|h| h.stage.as_str()).collect();
+        println!("held {held:?}");
+        assert!(held.contains(&"guest_split2") && held.contains(&"guest_rejoin") && !held.contains(&"guest_split1"));
+        assert_ne!(e.project.phases[0].atoms.iter().map(|a| a.occ).collect::<Vec<_>>(), occ_before, "the occupancy block was kept");
+        drop(e);
+        assert_eq!(names, ["hist_scale", "cells", "guest", "guest_split1", "guest_split2", "guest_rejoin"]);
+    }
+
+    /// Le Bail mode: extraction, a cell stage with the intensities held, and back. The background
+    /// is fitted first: with a constant background the extraction feeds the missing slope into the
+    /// peak tails and Rwp rises from 15 to 46 % in ten cycles (in GSAS-II as well).
+    #[test]
+    fn transaction_runs_in_le_bail_mode() {
+        let (p, obs) = syn();
+        let mut quiet = |_: &Progress| true;
+        let mut e = Engine::new(&p, &obs, 20, &mut quiet);
+        e.stage("background", &blocks(&["background", "hist_scale"]), StageOpts::default()).unwrap();
+        let structure = e.rwp().unwrap();
+        let first = e.extract("lebail_1", 1).unwrap();
+        e.extract("lebail_10", 10).unwrap();
+        let cell = e.stage("cells", &blocks(&["cells"]), StageOpts::default()).unwrap();
+        let lebail = e.rwp().unwrap();
+        println!("structure {structure:.3}, Le Bail {lebail:.3}, a = {:.5}, cells strict {}", e.project.phases[0].cell[0], cell.strict);
+        assert!((first - structure).abs() < 1e-9 && lebail < structure && cell.accepted);
+        // The zero shift is still at its start value, so the cell goes most of the way only.
+        let a = e.project.phases[0].cell[0];
+        assert!(a > p.phases[0].cell[0] + 2e-3 && a < 11.90, "the cell moved from 11.89 towards the simulated 11.90 Å");
+        let e2 = e.stage("guest_occ", &blocks(&["guest_occ"]), StageOpts::default()).unwrap();
+        assert_eq!(e2.error.unwrap().code, "failed", "structure parameters are refused in Le Bail mode");
+        e.end_lebail();
+        let back = e.rwp().unwrap();
+        println!("structure again {back:.3}");
+        assert!(back > lebail + 1e-3 && back < structure, "the structure's intensities again, on the better cell");
+    }
+
+    /// The run stops at the next boundary when the callback says so, with the accepted values kept.
+    #[test]
+    fn transaction_stops_when_cancelled() {
+        let (p, obs) = syn();
+        let mut seen = 0;
+        let mut stop = |e: &Progress| {
+            seen += matches!(e, Progress::Stage(_)) as usize;
+            seen < 1
+        };
+        let mut e = Engine::new(&p, &obs, 20, &mut stop);
+        assert!(e.stage("hist_scale", &blocks(&["hist_scale"]), StageOpts::default()).unwrap().accepted);
+        assert!(e.cancelled);
+        assert!(e.stage("cells", &blocks(&["cells"]), StageOpts::default()).unwrap().skipped);
+        assert_ne!(e.project.histogram.scale, p.histogram.scale);
+        assert_eq!(e.stages.len(), 1);
+    }
+}

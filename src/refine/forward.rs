@@ -157,6 +157,7 @@ pub struct Calc {
 }
 
 /// |F|² of one phase, kept while its atoms and cell are unchanged.
+#[derive(Clone)]
 struct PhaseCache {
     key: Vec<f64>,
     f2: Vec<f64>,
@@ -164,6 +165,7 @@ struct PhaseCache {
 
 /// Forward model for one refinement run: the fitted points, the run reflection lists and
 /// the structure-factor cache.
+#[derive(Clone)]
 pub struct Forward {
     pub x: Vec<f64>,
     pub reflections: Vec<Vec<RunReflection>>,

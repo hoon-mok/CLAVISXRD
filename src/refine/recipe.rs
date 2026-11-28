@@ -112,7 +112,8 @@ pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, S
                     v.extend(laue_ties(ph.laue()?, &ph.cell).free.into_iter().map(|i| ParamId::A(p, i)));
                 }
             }
-            "guest_occ" | "guest_uiso" | "host_o" => {
+            // host_o is host_x and host_u together.
+            "guest_occ" | "guest_uiso" | "host_o" | "host_x" | "host_u" => {
                 for (p, ph) in phases() {
                     let iso = |i: &usize| ph.atoms[*i].adp == "I";
                     match base {
@@ -120,10 +121,12 @@ pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, S
                         "guest_uiso" => v.extend(guest_uiso(project, p)?.into_iter().map(|i| ParamId::Uiso(p, i))),
                         _ => {
                             let (o, h) = host(project, p)?;
-                            for &i in &o {
-                                v.extend(project.free_coordinates(p, i)?.into_iter().map(|k| ParamId::Pos(p, i, k)));
+                            if base != "host_u" {
+                                for &i in &o {
+                                    v.extend(project.free_coordinates(p, i)?.into_iter().map(|k| ParamId::Pos(p, i, k)));
+                                }
                             }
-                            if o.iter().any(iso) {
+                            if base != "host_x" && o.iter().any(iso) {
                                 v.extend(o.into_iter().chain(h).filter(iso).map(|i| ParamId::Uiso(p, i)));
                             }
                         }
@@ -165,6 +168,23 @@ pub struct StageRow {
     /// Lattice scan only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scan: Vec<ScanRow>,
+    /// Checked routines only: what the acceptance gates made of the stage.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub check: Option<StageCheck>,
+}
+
+/// Outcome of a stage that ran as a transaction (see `engine`).
+#[derive(Debug, Clone, Serialize)]
+pub struct StageCheck {
+    /// At least one call passed the gates; its values are kept.
+    pub accepted: bool,
+    /// Two consecutive calls changed nothing: the stage has settled.
+    pub strict: bool,
+    /// Least-squares calls made.
+    pub attempts: usize,
+    /// Why the last call was undone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<crate::refine::gates::Reject>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -229,6 +249,7 @@ impl Runner<'_, '_> {
             no_effect: fit.no_effect.clone(),
             singular: fit.singular.clone(),
             scan,
+            check: None,
         };
         self.cancelled |= fit.cancelled;
         self.cancelled |= !(self.progress)(&Progress::Stage(&row));

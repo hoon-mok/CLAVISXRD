@@ -5,7 +5,9 @@
 
 pub mod cages;
 pub mod constraints;
+pub mod engine;
 pub mod forward;
+pub mod gates;
 pub mod jacobian;
 pub mod lebail;
 pub mod lsq;

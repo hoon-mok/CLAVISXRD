@@ -355,6 +355,7 @@ mod tests {
             cancelled: false,
             nobs: 10,
             ycalc: vec![],
+            max_shift_esd: 0.0,
         };
         let r = occupancy(&p, Some(&f)).unwrap();
         assert!((r.cages[0].sigma.unwrap() - 0.02).abs() < 1e-15 && (r.cages[1].sigma.unwrap() - 0.03).abs() < 1e-15);
