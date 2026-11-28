@@ -187,7 +187,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): happy = cli the test; failure = fewer than 54 usable points returns an error naming the count. Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-6.txt
   Commit: Y | feat(refine): Bragg-aware background with checks
 
-- [ ] 7. Scale start by non-negative least squares
+- [x] 7. Scale start by non-negative least squares
   What to do / Must NOT do:
   - Must have 7: Lawson–Hanson NNLS (small dense, own implementation), per-phase unit patterns from `Forward`, normalised phase scales, Σ = 1 equation through the existing constraint machinery, the R00/R01/R02 stage sequence with the hist = 1000 retry.
   Parallelization: Wave 3 | Blocked by: 1 | Blocks: 9

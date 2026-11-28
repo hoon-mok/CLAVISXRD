@@ -13,6 +13,7 @@ pub mod jacobian;
 pub mod lebail;
 pub mod lsq;
 pub mod model;
+pub mod nnls;
 pub mod params;
 pub mod pseudo;
 pub mod quant;
