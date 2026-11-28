@@ -163,7 +163,7 @@ def main() -> int:
         if len(md["cases"]) != 2:
             errors.append(f"expected 2 MD cases, md manifest lists {len(md['cases'])}")
 
-    for sub in ("aniso", "neutron", "refs", "tof", "gpx", "md_thermal"):
+    for sub in ("aniso", "neutron", "refs", "tof", "gpx", "md_thermal", "robust", "clathriet"):
         sub_manifest = golden / sub / "manifest.json"
         if not sub_manifest.is_file():
             errors.append(f"{sub}/manifest.json missing")
@@ -179,6 +179,19 @@ def main() -> int:
         hist = json.loads(path.read_text(encoding="utf-8")).get("histogram")
         if not path.name.startswith(("syn", "manifest")) and hist and {"x", "y", "w"} & set(hist["points"]):
             errors.append(f"gpx/{path.name}: measured data must not be committed")
+
+    for name in ("truth.json", "sample_start.json", "sample_stages.json", "lebail_start.json", "lebail.json",
+                 "bkgpeaks.json", "bkgpeaks_forward.csv", "data.csv"):
+        if not (golden / "robust" / name).is_file():
+            errors.append(f"robust: missing {name}")
+    for path in sorted((golden / "clathriet").rglob("*")):
+        if path.suffix in (".dat", ".xye", ".xy", ".csv", ".gpx", ".pdb"):
+            errors.append(f"clathriet/{path.name}: lab files must stay in .litclaude/local-data")
+    for path in sorted((golden / "clathriet").glob("*/start.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))["histogram"]["data"]
+        if not data["path"].startswith(".litclaude/local-data/"):
+            errors.append(f"clathriet/{path.parent.name}: the pattern must stay in .litclaude/local-data")
+        n_cases += 1
 
     n_cases += check_refine(root, golden / "refine", errors)
 

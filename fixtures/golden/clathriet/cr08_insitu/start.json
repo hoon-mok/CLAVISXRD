@@ -1,0 +1,769 @@
+{
+ "schema": "clavisxrd.project/v1",
+ "name": "cr08_insitu",
+ "histogram": {
+  "data": {
+   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_152min_20s_0339.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    2.27222783,
+    67.25986344
+   ],
+   "local_only": true,
+   "sha256": "ddab674a2034d7407d691de047cb2b348e3e1d1a13e3ee1a718b895f45723776"
+  },
+  "limits": [
+   2.27222783,
+   67.25986344
+  ],
+  "scale": 1.0,
+  "instrument": {
+   "type": "PXC",
+   "lam": 1.540598,
+   "polariz": 0.99,
+   "azimuth": 0.0,
+   "Zero": 0.0059,
+   "U": -5.068179182872805,
+   "V": 2.845,
+   "W": 3.175627840639259,
+   "X": 0.163,
+   "Y": 3.7430382352820812,
+   "Z": 0.0,
+   "SH/L": 0.02521
+  },
+  "geometry": "Debye-Scherrer",
+  "gonio_radius": 200.0,
+  "displacement": {
+   "DisplaceX": 0.0,
+   "DisplaceY": 0.0
+  },
+  "absorption": {
+   "Absorption": 0.0
+  },
+  "background": {
+   "type": "chebyschev-1",
+   "coeffs": [
+    406.00952788,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "phases": [
+  {
+   "name": "sI",
+   "space_group": "P m -3 n",
+   "cell": [
+    11.88,
+    11.88,
+    11.88,
+    90.0,
+    90.0,
+    90.0
+   ],
+   "framework": "sI",
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.18382,
+      0.18382,
+      0.18382
+     ],
+     "occ": 1.0,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H11",
+     "type": "H",
+     "xyz": [
+      0.23144653735739337,
+      0.23144653735739337,
+      0.23144653735739337
+     ],
+     "occ": 0.5,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H12",
+     "type": "H",
+     "xyz": [
+      0.11847957952200304,
+      0.2282558936130693,
+      0.16013578600560907
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "O4",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.30883,
+      0.11719
+     ],
+     "occ": 1.0,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H41",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.37657729826162706,
+      0.16425553686314115
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H42",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.30883,
+      0.03469841750841752
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H43",
+     "type": "H",
+     "xyz": [
+      0.06534042047799696,
+      0.26439410638693067,
+      0.14087421399439093
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "O8",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.5,
+      0.25
+     ],
+     "occ": 1.0,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H81",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.43225270173837294,
+      0.20293446313685884
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "CO2_SC_C1",
+     "type": "C",
+     "xyz": [
+      0.5000009018421615,
+      0.5000101494352265,
+      0.4999995287254428
+     ],
+     "occ": 0.8,
+     "mult": 2,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "CO2_SC_O2",
+     "type": "O",
+     "xyz": [
+      0.5359138731987747,
+      0.4987620642800365,
+      0.594072144485878
+     ],
+     "occ": 0.03333333333333333,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "CO2_SC_O3",
+     "type": "O",
+     "xyz": [
+      0.46408544975727245,
+      0.5012303161895862,
+      0.40592820931615387
+     ],
+     "occ": 0.03333333333333333,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "CO2_LC_C1",
+     "type": "C",
+     "xyz": [
+      6.7952003672659024e-18,
+      0.24998979968361232,
+      0.5
+     ],
+     "occ": 0.6000000000000001,
+     "mult": 8,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "CO2_LC_O2",
+     "type": "O",
+     "xyz": [
+      -0.10067340067340068,
+      0.25240281876329806,
+      0.5
+     ],
+     "occ": 0.20000000000000004,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.05
+    },
+    {
+     "label": "CO2_LC_O3",
+     "type": "O",
+     "xyz": [
+      0.10067340067340066,
+      0.24760483896531826,
+      0.5
+     ],
+     "occ": 0.20000000000000004,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.05
+    }
+   ]
+  },
+  {
+   "name": "Ih",
+   "space_group": "P 63/m m c",
+   "cell": [
+    4.5,
+    4.5,
+    7.33,
+    90.0,
+    90.0,
+    120.0
+   ],
+   "framework": null,
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.33333,
+      0.66667,
+      0.0625
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H2",
+     "type": "H",
+     "xyz": [
+      0.45190654628563065,
+      0.5480934537143693,
+      0.018034684449199524
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H3",
+     "type": "H",
+     "xyz": [
+      0.33333,
+      0.66667,
+      0.19619713506139153
+     ],
+     "occ": 0.5,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.012
+    }
+   ]
+  }
+ ],
+ "cages": [
+  {
+   "phase": "sI",
+   "cage": "SC",
+   "atoms": [
+    "CO2_SC_C1",
+    "CO2_SC_O2",
+    "CO2_SC_O3"
+   ],
+   "cages_per_cell": 2
+  },
+  {
+   "phase": "sI",
+   "cage": "LC",
+   "atoms": [
+    "CO2_LC_C1",
+    "CO2_LC_O2",
+    "CO2_LC_O3"
+   ],
+   "cages_per_cell": 6
+  }
+ ],
+ "constraints": [
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:9",
+    "0::Afrac:10"
+   ],
+   "mults": [
+    2.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:9",
+    "0::Afrac:11"
+   ],
+   "mults": [
+    2.0,
+    -48.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:9",
+    "0::AUiso:10"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:9",
+    "0::AUiso:11"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:12",
+    "0::Afrac:13"
+   ],
+   "mults": [
+    8.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::Afrac:12",
+    "0::Afrac:14"
+   ],
+   "mults": [
+    8.0,
+    -24.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:12",
+    "0::AUiso:13"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:12",
+    "0::AUiso:14"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:3"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:7"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:1"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:2"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:4"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:5"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:6"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:8"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "1::AUiso:0",
+    "1::AUiso:1"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "1::AUiso:0",
+    "1::AUiso:2"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  }
+ ],
+ "rules": {
+  "guest_h_uiso": 1.5,
+  "host_h_uiso": 1.2,
+  "sigma2_floor": 1.0
+ },
+ "notes": [
+  "sI/SC: theta=0.8 n=1.6 atoms=3",
+  "sI/LC: theta=0.8 n=4.8 atoms=3",
+  "2 residue rigid bodies removed; guest atoms kept at their start positions"
+ ],
+ "analysis": {
+  "purpose": "structure",
+  "structure": {
+   "model_type": "rigid_body",
+   "guest_name": "CO2",
+   "structure_type": "si",
+   "allowed_cages": [
+    "SC",
+    "LC"
+   ],
+   "orientation_mode": "none",
+   "origin_mode": "none",
+   "atom_roles": {
+    "sI": {
+     "host_oxygen_labels": [
+      "O1",
+      "O4",
+      "O8"
+     ],
+     "host_hydrogen_labels": [
+      "H11",
+      "H12",
+      "H41",
+      "H42",
+      "H43",
+      "H81"
+     ]
+    },
+    "Ih": {
+     "host_oxygen_labels": [
+      "O1"
+     ],
+     "host_hydrogen_labels": [
+      "H2",
+      "H3"
+     ]
+    }
+   }
+  },
+  "background": {
+   "mode": "auto"
+  }
+ },
+ "frames": {
+  "0": {
+   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_0min_20s_0181.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    2.27222783,
+    67.25986344
+   ],
+   "local_only": true,
+   "sha256": "e8d5e27b0d88e041523fdd45121cc08b9a1b9d859c98124fb7a4774efba7a827"
+  },
+  "20": {
+   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_20min_20s_0201.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    2.27222783,
+    67.25986344
+   ],
+   "local_only": true,
+   "sha256": "e97e9313ba968d1e6f740d1a0a9bebff80cab3359f782b15fc1666aa7a653b77"
+  },
+  "30": {
+   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_30min_20s_0213.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    2.27222783,
+    67.25986344
+   ],
+   "local_only": true,
+   "sha256": "aa35e2246b8322acef2825b353e632c044b43f063c29044f2be44acf52e2e878"
+  },
+  "48": {
+   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_48min_20s_0231.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    2.27222783,
+    67.25986344
+   ],
+   "local_only": true,
+   "sha256": "8af6a61a37da4e7143cfc8a42a5cc0fa81cdc2ac19e7ed467f470c9f7953a03c"
+  },
+  "128": {
+   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_128min_20s_0313.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    2.27222783,
+    67.25986344
+   ],
+   "local_only": true,
+   "sha256": "7a2ebe52e935741a6c5786045b148ab96262f2ab8ac875ca2b829c546c528f1a"
+  },
+  "134": {
+   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_134min_20s_0319.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    2.27222783,
+    67.25986344
+   ],
+   "local_only": true,
+   "sha256": "fc47e925a64a9a9dae3d7c391a849705f82d62d4c97902650dc694ff5f3e57b3"
+  },
+  "152": {
+   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_152min_20s_0339.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    2.27222783,
+    67.25986344
+   ],
+   "local_only": true,
+   "sha256": "ddab674a2034d7407d691de047cb2b348e3e1d1a13e3ee1a718b895f45723776"
+  },
+  "160": {
+   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_160min_20s_0347.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    2.27222783,
+    67.25986344
+   ],
+   "local_only": true,
+   "sha256": "8f8bb38fff4711a6496869696e7a4536595dfb7368992dc0d63836e98ebff6f9"
+  }
+ }
+}

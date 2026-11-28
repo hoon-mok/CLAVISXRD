@@ -14,3 +14,7 @@ __pycache__/
 *.pyc
 # Notion-only attachments fetched 2026-11-23 (local only, ~1 GB)
 REF_Notion-extra/
+# New resources and requests from the owner (local only, never committed)
+REF_Inbox/
+# Notion files fetched 2026-11-28: ClathRiet v2 and feedback (local only)
+REF_Notion-2026-11-28/

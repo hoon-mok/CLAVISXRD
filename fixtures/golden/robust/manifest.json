@@ -1,0 +1,20 @@
+{
+ "generator": "tools/golden/make_golden_robust.py robust",
+ "gsas2": {
+  "version": 5848
+ },
+ "sha256": {
+  "fixtures/golden/robust/bkgpeaks.json": "1217bb36224bf53992c11ff2fa631501e2795ead7da09d44aa92e376e2834382",
+  "fixtures/golden/robust/bkgpeaks_forward.csv": "59becc3dbce366c77120b4cfa7187114cfdb6f913735ba91ebec65c8437103a6",
+  "fixtures/golden/robust/data.csv": "fdb72d2c799f7ce224e4ad796b8c50c921c06299a63badda3c54b3e957f40e44",
+  "fixtures/golden/robust/lebail.json": "dfde28b7ad4fd3ebfc86e2744f986f796da8d4b7ea20084bf944f7e994c970e8",
+  "fixtures/golden/robust/lebail_Ih.csv": "73c94a572b33060459ad1ef2ed5afb608417405882e1295f8a0b9f9a0ed01eb1",
+  "fixtures/golden/robust/lebail_forward_1.csv": "160709e25e87cad9f55a19829a93c839ecc6a390df352dbff8e49a84c5af1403",
+  "fixtures/golden/robust/lebail_forward_10.csv": "5dd10dfa2ac3a9a9185ac7c268f8b827500ed4aa206c2ecf78b9a54652459c31",
+  "fixtures/golden/robust/lebail_sI-CH4.csv": "d906b993546ffa9fb864339f4bef6e4bf33becf0ee0b86badf232e2228d14b64",
+  "fixtures/golden/robust/lebail_start.json": "9d77d54d29d144a527ad27f37cfdd7d15be25ad143c6f63e23a62ad43d62991a",
+  "fixtures/golden/robust/sample_stages.json": "76fd12256e481ea56096be0bbce1191411f4f54d9f98ab6e6cc79ffd31db46d7",
+  "fixtures/golden/robust/sample_start.json": "17a6707f35cb6db9e0192e14f2a1f8db24e67a8820a55cb46bc19fcecfbbbf05",
+  "fixtures/golden/robust/truth.json": "8a06a2020e3f24f8c5b3522393dd398fc0ec5714bd25dc0e6641a97e34af7a66"
+ }
+}

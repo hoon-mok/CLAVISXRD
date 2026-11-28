@@ -1,0 +1,13 @@
+{
+ "cycles": {
+  "1": {
+   "Rwp": 8.799935421043354,
+   "GOF": 1.6313536747169068
+  },
+  "10": {
+   "Rwp": 6.233916037155885,
+   "GOF": 1.1556586893549212
+  }
+ },
+ "note": "Rwp and ycalc of cycle n use the intensities after n-1 extractions; fosq_n are the intensities after n extractions"
+}

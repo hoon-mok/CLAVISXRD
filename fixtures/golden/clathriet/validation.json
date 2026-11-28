@@ -1,0 +1,112 @@
+{
+ "source": "ClathRiet 0.2.0 docs/VALIDATION.md",
+ "cases": {
+  "01_CH4": {
+   "line": 10,
+   "Rwp": 4.7,
+   "GOF": 1.16,
+   "calls": 365,
+   "reference_Rwp": 5.57,
+   "fraction": {
+    "sI": 0.878
+   },
+   "start": "fixtures/golden/refine/ra01_ch4/start.json"
+  },
+  "02_THF": {
+   "line": 11,
+   "Rwp": 7.25,
+   "GOF": 4.55,
+   "calls": 320,
+   "reference_Rwp": 5.68,
+   "fraction": {
+    "sII": 0.995
+   },
+   "start": "fixtures/golden/refine/ra02_thf/start.json",
+   "note": "ClathRiet keeps the guest orientation of the input (VALIDATION.md:18)"
+  },
+  "07_TBPB": {
+   "line": 16,
+   "Rwp": 3.05,
+   "GOF": 0.87,
+   "calls": 249,
+   "reference_Rwp": 2.61,
+   "fraction": {
+    "TBPB_38H2O": 0.991
+   },
+   "start": "fixtures/golden/clathriet/cr07_tbpb/start.json",
+   "note": "the manual reference used another 2theta range (VALIDATION.md:19)"
+  },
+  "08_insitu": {
+   "start": "fixtures/golden/clathriet/cr08_insitu/start.json",
+   "frames": {
+    "0": {
+     "line": 27,
+     "Rwp": 4.5,
+     "fraction": {
+      "sI": 0.041
+     }
+    },
+    "20": {
+     "line": 28,
+     "Rwp": 9.49,
+     "fraction": {
+      "sI": 0.008
+     },
+     "unresolved": true
+    },
+    "30": {
+     "line": 29,
+     "Rwp": 6.77,
+     "fraction": {
+      "sI": 0.263
+     }
+    },
+    "48": {
+     "line": 30,
+     "Rwp": 5.38,
+     "fraction": {
+      "sI": 0.539
+     }
+    },
+    "128": {
+     "line": 31,
+     "Rwp": 2.93,
+     "fraction": {
+      "sI": 0.976
+     }
+    },
+    "134": {
+     "line": 32,
+     "Rwp": 4.73,
+     "fraction": {
+      "sI": 0.948
+     }
+    },
+    "152": {
+     "line": 33,
+     "Rwp": 2.81,
+     "fraction": {
+      "sI": 0.985
+     }
+    },
+    "160": {
+     "line": 34,
+     "Rwp": 1.16,
+     "fraction": {
+      "sI": 0.494
+     }
+    }
+   }
+  }
+ },
+ "built": [
+  {
+   "case": "cr07_tbpb",
+   "start_Rwp": 31.275598727413588
+  },
+  {
+   "case": "cr08_insitu",
+   "start_Rwp": 40.155057710204645
+  }
+ ]
+}
