@@ -240,7 +240,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): tool=agent-browser session `p3a`, preview on 4318: happy = load `fixtures/golden/refine/syn_si_ch4/data.csv` + `instrument_cu1.instprm`, add the sI CH4 phase, choose `structure`, run; expected = status line shows a class, the background check plot has four curves, screenshot saved; failure = set guest Uiso max to 0.001 and run; expected = `needs_review`, the held block named, the value in the table not above 0.001. Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-11/ (png + qa.txt). Cleanup: close the session, stop the preview, `lsof -nP -iTCP:4318 -sTCP:LISTEN` empty, receipt in qa.txt.
   Commit: Y | feat(web): routines, limits, background check and fit status
 
-- [ ] 12. Lab examples and documents
+- [x] 12. Lab examples and documents
   What to do / Must NOT do:
   - `tests/robust_clathriet.rs` (skips without `CLAVISXRD_CLATHRIET`): run `structure` on examples 01, 02, 07 and on the eight 08 frames named in `validation.json`; print ours against ClathRiet 0.2.0.
   - Target: Rwp ≤ ClathRiet + 1.0 pp, main-phase weight fraction within 3 points, no gate-violating value, 08 frames 128 and 134 min both above 90 % sI. The 20 min frame of 08 is recorded only (ClathRiet marks it unresolved).

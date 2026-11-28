@@ -116,6 +116,46 @@ Three further Rietveld_Automation cases have no usable golden with this recipe. 
 
 The measured patterns of these cases stay outside the repository (the one measured pattern in it is the tour's sample, `web/public/samples/pure_THF_0026.dat`). Tests that need one print `skipped: <path> not present` and pass; the synthetic cases always run.
 
+## Refinement routines and checks
+
+Beside the staged recipe there are three routines that check every step they take. They follow ClathRiet 0.2.0, the same group's driver around GSAS-II, and are written again in the engine (`src/refine/routines.rs`).
+
+| routine | what it does | what it reports |
+|---|---|---|
+| `identify` | sets the background, fits the phases you added with extracted intensities (Le Bail) | peaks the phases do not explain, with their size in σ |
+| `quantify` | the same, then the scales with the structures as given | weight fractions |
+| `structure` | the same, then guest occupancy, guest Uiso, host positions and Uiso, and a loop over all of them | θ per cage, hydration number, weight fractions |
+
+**A stage is a transaction.** The values are saved, the least squares runs, and the result passes a list of gates or is undone. The gates: a finite Rwp and a unique solution; positive scales; a profile that is positive over the whole 2θ range; a cell within 5 % of the input; occupancies between 0 and 1 and no cage filled past 1; host oxygens within 0.5 Å of where they started; and the limits of the project. A stage is repeated until two calls in a row change nothing. A stage of several blocks that does not settle is split; a block that still fails is **held** at its last accepted value and named in the result with the gate that stopped it. No value is ever clipped to pass a gate.
+
+**Limits** live in the project (`limits`) and are edited in the inspector or with `set_limit`. The defaults are ClathRiet's: guest Uiso at most 0.2 Å² (warning above 0.15), host oxygen Uiso warning above 0.1 Å², microstrain at most 30 000 (warning above 10 000), crystallite size between 0.0101 and 9.99 µm.
+
+**Status.** A result is a `stable_candidate` when every block settled inside its limits with no warning, and `needs_review` otherwise. A stable candidate is a numerical statement; it is no proof that the structure is right or unique. On noisy patterns the loop usually ends because Rwp stops moving while small values still drift, and that alone gives `needs_review`, as it does in ClathRiet.
+
+**Background.** The routines start from a baseline of the pattern itself, fit it with up to 36 Chebyshev terms, and then correct it against the Le Bail model: points near a reflection count less, the rest is smoothed, and the new curve is taken only when it improves the fit and does not cut into the pattern. Broad humps become background peaks. The result says how much of the background lies above the pattern and whether it bulges under a reflection, and the plot has a background view for it.
+
+**Profile.** With an instrument file the routines never refine U, V, W, X or Y. Without one, set the profile source to the sample (`set_profile_source`): the widths are then seeded from single peaks, refined on a fixed schedule and fixed. Such a profile contains the sample's own broadening, so the result and the saved `.instprm` file both say that it is not a calibrated instrument profile.
+
+**Known differences from ClathRiet.** Host hydrogens follow their oxygen by its shift, where ClathRiet rebuilds them from the hydrogen-bond network. Guest molecules keep the orientation of the input. After the structure stages the routine refines Zero and the cells once more against the structure, which ClathRiet does not. Mixed guests in one cage and cage-population models are refused by name; they belong to the next plan.
+
+**Lab patterns against ClathRiet 0.2.0.** The `structure` routine ran on ClathRiet's own examples with the same start models (`tests/robust_clathriet.rs`; the patterns stay outside the repository). The target was an Rwp at most 1 percentage point above ClathRiet's and a main-phase weight fraction within 3 points.
+
+| case | Rwp (%) | ClathRiet Rwp (%) | main phase, weight fraction | ClathRiet | target |
+|---|---|---|---|---|---|
+| 01 CH₄ | 4.21 | 4.70 | sI 0.880 | 0.878 | inside |
+| 02 THF | 5.89 | 7.25 | sII 0.995 | 0.995 | inside |
+| 07 TBPB | 3.45 | 3.05 | TBPB·38H₂O 0.991 | 0.991 | inside |
+| 08 in situ, 0 min | 4.13 | 4.50 | sI 0.045 | 0.041 | inside |
+| 08 in situ, 20 min | 5.84 | 9.49 | sI 0.226 | 0.008 | recorded only |
+| 08 in situ, 30 min | 5.34 | 6.77 | sI 0.362 | 0.263 | gap |
+| 08 in situ, 48 min | 5.14 | 5.38 | sI 0.553 | 0.539 | inside |
+| 08 in situ, 128 min | 2.58 | 2.93 | sI 0.976 | 0.976 | inside |
+| 08 in situ, 134 min | 4.44 | 4.73 | sI 0.947 | 0.948 | inside |
+| 08 in situ, 152 min | 2.45 | 2.81 | sI 0.988 | 0.985 | inside |
+| 08 in situ, 160 min | 1.00 | 1.16 | sI 0.660 | 0.494 | gap |
+
+All eleven results are `needs_review`. ClathRiet marks its own 20 min frame as unresolved, so that row is only recorded. The two gaps are fraction differences at a lower Rwp. At 30 min the first sI peaks are very broad; ClathRiet keeps a narrow profile for them and reports less sI, while here the fraction rises steadily from frame to frame. At 160 min the pattern is weak, the sI microstrain is refused at its limit, and the little intensity left is shared differently between sI and ice. Which program is nearer the truth for these two frames is open. A single pattern takes 20 to 50 s natively; the TBPB semiclathrate takes about 5 minutes.
+
 ## Data in and out
 
 These functions are in the Rust crate and the WebAssembly build, and behind the page's commands.

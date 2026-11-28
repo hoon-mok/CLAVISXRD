@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+Refinement that checks itself, after ClathRiet 0.2.0 (the same group's GSAS-II driver).
+
+- Three checked routines beside the staged recipe: **identify** (Le Bail fit, peaks the phases do not explain),
+  **quantify** (weight fractions) and **structure** (guest occupancy, Uiso and host positions too). Each stage is kept
+  only when it passes its gates; otherwise it is undone and its block is held with the reason.
+- Limits for guest Uiso, host Uiso, microstrain, crystallite size and host shift, kept in the project and editable.
+  No value is clipped to pass a limit.
+- A status with every routine result: `stable_candidate` or `needs_review`, with held blocks, warnings and notes.
+- Background set from the pattern (Bragg-aware, with broad humps as background peaks) and checked against the fitted
+  model; a background-check plot beside the fit plot.
+- Le Bail intensity extraction, a non-negative least-squares start for the phase scales, crystallite size,
+  microstrain and their Lorentzian fractions as refinable blocks.
+- A profile derived from the sample when no instrument calibration exists, marked as not transferable; the
+  instrument values can be saved as a GSAS-II `.instprm` file.
+- Progress by part with the time left; a stopped routine keeps what it had accepted.
+- `.gpx` projects: background peaks and the size and microstrain mixing flags are read and written.
+
 ## 0.1.3 (2026-11-26)
 
 - A B (Å²) column, B = 8π²·Uiso, beside Uiso in the parameter, structure and MD tables; with σ after a fit.
