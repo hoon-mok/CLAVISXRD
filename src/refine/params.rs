@@ -110,6 +110,11 @@ pub enum ParamId {
     /// `p:0:Size;i`, `p:0:Mustrain;i`
     Size(usize),
     Mustrain(usize),
+    /// `p:0:Size;mx`, `p:0:Mustrain;mx`: the Lorentzian fraction of each
+    SizeMix(usize),
+    MustrainMix(usize),
+    /// `:0:BkPkpos;n`, `:0:BkPkint;n`, `:0:BkPksig;n`, `:0:BkPkgam;n`: term k of background peak n
+    BkPk(usize, usize),
     /// `p::Ax:a`, `p::Ay:a`, `p::Az:a` (absolute fractional coordinates)
     Pos(usize, usize, usize),
     /// `p::Afrac:a`
@@ -128,6 +133,7 @@ const RB_ORIGIN: [&str; 3] = ["RBRPx", "RBRPy", "RBRPz"];
 const RB_ROT: [&str; 3] = ["RBRrotx", "RBRroty", "RBRrotz"];
 const UIJ: [&str; 6] = ["AU11", "AU22", "AU33", "AU12", "AU13", "AU23"];
 const POS: [&str; 3] = ["Ax", "Ay", "Az"];
+const BKPK: [&str; 4] = ["BkPkpos", "BkPkint", "BkPksig", "BkPkgam"];
 
 impl ParamId {
     pub fn name(&self) -> String {
@@ -142,6 +148,9 @@ impl ParamId {
             ParamId::A(p, i) => format!("{p}::A{i}"),
             ParamId::Size(p) => format!("{p}:0:Size;i"),
             ParamId::Mustrain(p) => format!("{p}:0:Mustrain;i"),
+            ParamId::SizeMix(p) => format!("{p}:0:Size;mx"),
+            ParamId::MustrainMix(p) => format!("{p}:0:Mustrain;mx"),
+            ParamId::BkPk(n, k) => format!(":0:{};{n}", BKPK[k]),
             ParamId::Pos(p, a, k) => format!("{p}::{}:{a}", POS[k]),
             ParamId::Frac(p, a) => format!("{p}::Afrac:{a}"),
             ParamId::Uiso(p, a) => format!("{p}::AUiso:{a}"),
@@ -161,6 +170,9 @@ impl ParamId {
                 if let Some(n) = key.strip_prefix("Back;") {
                     return Ok(ParamId::Back(idx(n)?));
                 }
+                if let Some((k, n)) = key.split_once(';').and_then(|(t, n)| Some((BKPK.iter().position(|s| *s == t)?, n))) {
+                    return Ok(ParamId::BkPk(idx(n)?, k));
+                }
                 match *key {
                     "Scale" => Ok(ParamId::HistScale),
                     "Shift" => Ok(ParamId::Shift),
@@ -175,6 +187,8 @@ impl ParamId {
                     "Scale" => Ok(ParamId::PhaseScale(p)),
                     "Size;i" => Ok(ParamId::Size(p)),
                     "Mustrain;i" => Ok(ParamId::Mustrain(p)),
+                    "Size;mx" => Ok(ParamId::SizeMix(p)),
+                    "Mustrain;mx" => Ok(ParamId::MustrainMix(p)),
                     _ => Err(bad()),
                 }
             }
@@ -236,6 +250,9 @@ impl Project {
             ParamId::A(p, i) => cell_to_a(&phase(p)?.cell)?[i],
             ParamId::Size(p) => phase(p)?.size.value,
             ParamId::Mustrain(p) => phase(p)?.mustrain.value,
+            ParamId::SizeMix(p) => phase(p)?.size.mix,
+            ParamId::MustrainMix(p) => phase(p)?.mustrain.mix,
+            ParamId::BkPk(n, k) => h.background.peaks.get(n).ok_or_else(|| format!("{}: no such background peak", id.name()))?.term(k),
             ParamId::Pos(p, a, k) => atom(p, a)?.xyz[k],
             ParamId::Frac(p, a) => atom(p, a)?.occ,
             ParamId::Uiso(p, a) => atom(p, a)?.uiso.ok_or_else(|| format!("{}: atom is anisotropic", id.name()))?,
@@ -289,6 +306,9 @@ impl Project {
             }
             ParamId::Size(p) => self.phases.get_mut(p).ok_or_else(missing)?.size.value = v,
             ParamId::Mustrain(p) => self.phases.get_mut(p).ok_or_else(missing)?.mustrain.value = v,
+            ParamId::SizeMix(p) => self.phases.get_mut(p).ok_or_else(missing)?.size.mix = v,
+            ParamId::MustrainMix(p) => self.phases.get_mut(p).ok_or_else(missing)?.mustrain.mix = v,
+            ParamId::BkPk(n, k) => *h.background.peaks.get_mut(n).ok_or_else(missing)?.term_mut(k) = v,
             ParamId::Pos(p, a, k) => {
                 let ph = self.phases.get_mut(p).ok_or_else(missing)?;
                 if let Some(b) = ph.body_of(a) {
@@ -387,6 +407,10 @@ mod tests {
             ParamId::A(0, 2),
             ParamId::Size(0),
             ParamId::Mustrain(1),
+            ParamId::SizeMix(1),
+            ParamId::MustrainMix(0),
+            ParamId::BkPk(1, 0),
+            ParamId::BkPk(0, 3),
             ParamId::Pos(0, 7, 2),
             ParamId::Frac(0, 9),
             ParamId::Uiso(1, 0),

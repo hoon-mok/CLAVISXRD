@@ -163,6 +163,30 @@ pub struct Background {
     #[serde(rename = "type")]
     pub kind: String,
     pub coeffs: Vec<f64>,
+    /// Broad peaks that belong to the background (GSAS-II `peaksList`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub peaks: Vec<BackgroundPeak>,
+}
+
+/// One background peak: a pseudo-Voigt of integrated intensity `int` at `pos` (degrees) with
+/// Gaussian variance `sig` (centidegrees²) and Lorentzian width `gam` (centidegrees).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BackgroundPeak {
+    pub pos: f64,
+    pub int: f64,
+    pub sig: f64,
+    pub gam: f64,
+}
+
+impl BackgroundPeak {
+    /// Term 0..3: position, intensity, sig, gam.
+    pub fn term(&self, k: usize) -> f64 {
+        [self.pos, self.int, self.sig, self.gam][k]
+    }
+
+    pub fn term_mut(&mut self, k: usize) -> &mut f64 {
+        [&mut self.pos, &mut self.int, &mut self.sig, &mut self.gam][k]
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -200,7 +224,7 @@ impl Histogram {
             gonio_radius: default_gonio(),
             displacement: Displacement::default(),
             absorption: Absorption::default(),
-            background: Background { kind: "chebyschev-1".into(), coeffs: Vec::new() },
+            background: Background { kind: "chebyschev-1".into(), coeffs: Vec::new(), peaks: Vec::new() },
         }
     }
 
@@ -337,6 +361,14 @@ impl Project {
             return Err(format!("background {:?} not supported (only chebyschev-1)", p.histogram.background.kind));
         }
         p.histogram.instrument.check(p.histogram.bragg_brentano()).map_err(|e| format!("project JSON: {e}"))?;
+        for (n, pk) in p.histogram.background.peaks.iter().enumerate() {
+            if !((0..4).all(|k| pk.term(k).is_finite()) && pk.sig >= 0.0 && pk.gam >= 0.0) {
+                return Err(format!("background peak {n}: sig and gam must be finite and not negative"));
+            }
+        }
+        if p.histogram.instrument.tof.is_some() && !p.histogram.background.peaks.is_empty() {
+            return Err("background peaks need a constant-wavelength instrument".into());
+        }
         for ph in &mut p.phases {
             p.warnings.extend(ph.prepare_bodies()?);
             ph.structure()?;

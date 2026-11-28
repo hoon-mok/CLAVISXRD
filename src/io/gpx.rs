@@ -14,7 +14,7 @@ use serde::Serialize;
 use crate::cell::Cell;
 use crate::io::pickle::{load, Node, Pickle};
 use crate::refine::model::{
-    laue_ties, Absorption, Atom, Background, Broadening, Constraint, DataRef, Displacement, Histogram, InstrumentParams,
+    laue_ties, Absorption, Atom, Background, BackgroundPeak, Broadening, Constraint, DataRef, Displacement, Histogram, InstrumentParams,
     LastFit, Phase, Points, Project, RefinedValue, SCHEMA,
 };
 use crate::refine::params::{site_basis, Inst, ParamId};
@@ -240,17 +240,24 @@ impl<'a> Reader<'a> {
         if row[1].truthy() {
             self.refine.extend((0..n).map(ParamId::Back));
         }
+        let mut peaks = Vec::new();
         if let Some(extra) = node.at(1) {
-            for (key, name) in [("nDebye", "Debye terms"), ("nPeaks", "single peaks")] {
-                if extra.get(key).is_some_and(|v| v.truthy()) {
-                    self.warn(format!("background {name} left out"));
-                }
+            if extra.get("nDebye").is_some_and(|v| v.truthy()) {
+                self.warn("background Debye terms left out".into());
+            }
+            // peaksList rows: pos, flag, int, flag, sig, flag, gam, flag.
+            let rows = extra.get("peaksList").map(|l| l.items()).unwrap_or_default();
+            let n = extra.get("nPeaks").and_then(|v| v.f64()).unwrap_or(0.0) as usize;
+            for (i, row) in rows.iter().take(n).enumerate() {
+                let term = |k: usize| row.at(2 * k).and_then(|v| v.f64()).ok_or(format!("gpx: Background: peak {i} is incomplete"));
+                peaks.push(BackgroundPeak { pos: term(0)?, int: term(1)?, sig: term(2)?, gam: term(3)? });
+                self.refine.extend((0..4).filter(|k| row.at(2 * k + 1).is_some_and(|f| f.truthy())).map(|k| ParamId::BkPk(i, k)));
             }
             if extra.get("background PWDR").and_then(|b| b.at(0)).is_some_and(|b| b.truthy()) {
                 self.warn("fixed background histogram left out".into());
             }
         }
-        Ok(Background { kind, coeffs })
+        Ok(Background { kind, coeffs, peaks })
     }
 
     fn histogram(&mut self, e: &Entry) -> Result<Histogram, String> {
@@ -476,9 +483,10 @@ impl<'a> Reader<'a> {
         if on(&[S("Scale"), I(1)]) {
             self.refine.push(ParamId::PhaseScale(p));
         }
-        for (key, id, slot) in
-            [("Size", ParamId::Size(p), &mut ph.size), ("Mustrain", ParamId::Mustrain(p), &mut ph.mustrain)]
-        {
+        for (key, id, mix, slot) in [
+            ("Size", ParamId::Size(p), ParamId::SizeMix(p), &mut ph.size),
+            ("Mustrain", ParamId::Mustrain(p), ParamId::MustrainMix(p), &mut ph.mustrain),
+        ] {
             slot.model = text(hap, &name, &[S(key), I(0)])?.to_string();
             slot.value = num(hap, &name, &[S(key), I(1), I(0)])?;
             slot.mix = num(hap, &name, &[S(key), I(1), I(2)])?;
@@ -490,7 +498,7 @@ impl<'a> Reader<'a> {
                 self.refine.push(id);
             }
             if on(&[S(key), I(2), I(2)]) {
-                self.flag_lost(&format!("{name} {key} mixing"));
+                self.refine.push(mix);
             }
         }
         let nonzero = |path: &[Key], off: f64| at(hap, &name, path).ok().and_then(|v| v.f64()).is_some_and(|v| v != off);

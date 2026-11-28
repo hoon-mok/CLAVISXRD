@@ -230,8 +230,12 @@ impl Forward {
     pub(crate) fn evaluate(&mut self, project: &Project, shift_cols: &mut [(PosParam, Vec<f64>)]) -> Result<Parts, String> {
         let h = &project.histogram;
         let inst = instrument(h);
-        let ybkg = background(&h.background.coeffs, &self.x);
-        let pol = if inst.radiation == Radiation::XRay { Some(h.instrument.polariz) } else { None };
+        let mut ybkg = background(&h.background.coeffs, &self.x);
+        // GSAS-II getBackground: intensity ≥ 0.1, sig ≥ 0.01, gam ≥ 0.1, the instrument's SH/L.
+        for pk in &h.background.peaks {
+            add_peak(&self.x, &mut ybkg, pk.pos, pk.sig.max(0.01), pk.gam.max(0.1), h.instrument.shl, pk.int.max(0.1));
+        }
+        let pol =if inst.radiation == Radiation::XRay { Some(h.instrument.polariz) } else { None };
         let hist_scale = h.scale.max(SCALE_FLOOR);
         let mut phases = Vec::with_capacity(project.phases.len());
         for (i, ph) in project.phases.iter().enumerate() {

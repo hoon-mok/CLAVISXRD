@@ -148,7 +148,7 @@ def set_bodies(proj, data, ph, flags, kept):
 
 def read_flags(project):
     """GSAS-II refine flags from parameter names; they act on whole atoms, cells and backgrounds."""
-    h = {"background": False, "sample": set(), "inst": set()}
+    h = {"background": False, "sample": set(), "inst": set(), "peaks": set()}
     phases = [{"cell": False, "atoms": {}, "origins": set(), "turns": set(), "hap": set()} for _ in project["phases"]]
     letters = {"Ax": "X", "Ay": "X", "Az": "X", "Afrac": "F", "AUiso": "U", **{f"AU{k}": "U" for k in (11, 22, 33, 12, 13, 23)}}
     for name in project.get("refine", []):
@@ -159,11 +159,13 @@ def read_flags(project):
         ph = phases[int(p)] if p else None
         if ph is None and key.startswith("Back;"):
             h["background"] = True
+        elif ph is None and re.fullmatch(r"BkPk(pos|int|sig|gam);\d+", key):
+            h["peaks"].add(key)
         elif ph is None and (key == "Scale" or SAMPLE.get(key) == "displacement"):
             h["sample"].add(key)
         elif ph is None:
             h["inst"].add(key)
-        elif hist and key in ("Scale", "Size;i", "Mustrain;i"):
+        elif hist and key in ("Scale", "Size;i", "Mustrain;i", "Size;mx", "Mustrain;mx"):
             ph["hap"].add(key)
         elif re.fullmatch("A[0-5]", key) and i is None:
             ph["cell"] = True
@@ -190,7 +192,11 @@ def set_histogram(proj, project, flags):
     g2.data["Limits"] = [(float(x[0]), float(x[-1])), [float(v) for v in hist["limits"]]]
     coeffs = hist["background"]["coeffs"]
     g2.data["Background"][0] = [hist["background"]["type"], flags["background"], len(coeffs), *coeffs]
-    sample = g2.data["Sample Parameters"]
+    peaks = hist["background"].get("peaks", [])
+    g2.data["Background"][1]["nPeaks"] = len(peaks)
+    g2.data["Background"][1]["peaksList"] = [
+        [v for k in ("pos", "int", "sig", "gam") for v in (pk[k], f"BkPk{k};{n}" in flags["peaks"])] for n, pk in enumerate(peaks)]
+    sample =g2.data["Sample Parameters"]
     sample["Type"] = hist["geometry"]
     sample["Gonio. radius"] = hist["gonio_radius"]
     sample["Scale"] = [hist["scale"], "Scale" in flags["sample"]]
@@ -219,7 +225,7 @@ def set_hap(data, name, ph, flags):
     for key, part, flag in (("Size", "size", "Size;i"), ("Mustrain", "mustrain", "Mustrain;i")):
         hap[key][0] = ph[part]["model"]
         hap[key][1][0], hap[key][1][2] = ph[part]["value"], ph[part]["mix"]
-        hap[key][2][0], hap[key][2][2] = flag in flags["hap"], False
+        hap[key][2][0], hap[key][2][2] = flag in flags["hap"], f"{key};mx" in flags["hap"]
 
 
 def parameters(path):

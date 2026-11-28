@@ -60,3 +60,32 @@ pub fn instrument(name: &str) -> (f64, f64, f64, f64) {
 pub fn d_from_two_theta(lam: f64, tth: f64) -> f64 {
     lam / (2.0 * (tth.to_radians() / 2.0).sin())
 }
+
+/// A file of fixtures/golden/robust (tools/golden/make_golden_robust.py).
+pub fn robust(name: &str) -> String {
+    std::fs::read_to_string(root().join("fixtures/golden/robust").join(name)).unwrap_or_else(|e| panic!("robust/{name}: {e}"))
+}
+
+pub fn robust_json(name: &str) -> Value {
+    serde_json::from_str(&robust(name)).expect("robust JSON")
+}
+
+/// A project of the robust goldens with the simulated pattern they share.
+pub fn robust_project(name: &str) -> (clavisxrd::refine::model::Project, clavisxrd::refine::lsq::Observed) {
+    let p = clavisxrd::refine::model::Project::from_json(&robust(name)).unwrap();
+    let d = clavisxrd::expdata::parse(&robust("data.csv")).unwrap();
+    let sigma = d.sigma.expect("sigma column");
+    (p, clavisxrd::refine::lsq::Observed::from_sigma(d.two_theta, d.intensity, &sigma))
+}
+
+/// Rwp of `ours` against a golden pattern with weights 1/max(y, 1e-6·max y).
+pub fn pattern_rwp(ours: &[f64], gsas: &[f64]) -> f64 {
+    let floor = 1e-6 * gsas.iter().cloned().fold(0.0, f64::max);
+    let (mut num, mut den) = (0.0, 0.0);
+    for (a, b) in ours.iter().zip(gsas) {
+        let w = 1.0 / b.max(floor);
+        num += w * (a - b).powi(2);
+        den += w * b * b;
+    }
+    (num / den).sqrt()
+}
