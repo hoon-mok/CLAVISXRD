@@ -77,6 +77,9 @@ pub struct Engine<'a, 'b> {
     pub start_cells: Vec<[f64; 6]>,
     /// Host O sites at the start of the structure stages.
     pub host: Option<HostReference>,
+    /// Scale blocks a structure stage is tried with: the histogram scale and, in a project of
+    /// several phases whose scales sum to 1, the phase scales.
+    pub scale_blocks: Vec<String>,
     progress: &'a mut (dyn FnMut(&Progress) -> bool + 'b),
 }
 
@@ -93,6 +96,10 @@ impl<'a, 'b> Engine<'a, 'b> {
             cancelled: false,
             start_cells: project.phases.iter().map(|ph| ph.cell).collect(),
             host: None,
+            scale_blocks: match project.phases.len() {
+                0 | 1 => vec!["hist_scale".into()],
+                _ => vec!["hist_scale".into(), "phase_scales".into()],
+            },
             progress,
         }
     }
@@ -234,7 +241,8 @@ impl<'a, 'b> Engine<'a, 'b> {
     /// that does not settle, the blocks with the scales fixed and then the scales alone.
     pub fn rietveld_stage(&mut self, label: &str, blocks: &[String]) -> Result<Outcome, String> {
         let structural = StageOpts { structural: true, ..StageOpts::default() };
-        let mut joint: Vec<String> = vec!["hist_scale".into(), "phase_scales".into()];
+        let scales = self.scale_blocks.clone();
+        let mut joint = scales.clone();
         joint.extend(blocks.iter().cloned());
         let out = self.stage(label, &joint, StageOpts { recover: false, ..structural })?;
         if out.strict || out.skipped || self.cancelled {
@@ -242,8 +250,9 @@ impl<'a, 'b> Engine<'a, 'b> {
         }
         self.held.retain(|h| h.stage != label);
         let rec = self.stage(&format!("{label}_scales_fixed"), blocks, structural)?;
-        self.stage(&format!("{label}_phase_scales"), &["phase_scales".to_string()], structural)?;
-        self.stage(&format!("{label}_hist_scale"), &["hist_scale".to_string()], structural)?;
+        for b in scales.iter().rev() {
+            self.stage(&format!("{label}_{b}"), std::slice::from_ref(b), structural)?;
+        }
         Ok(rec)
     }
 
@@ -465,7 +474,7 @@ mod tests {
         use crate::refine::background::initial;
         use crate::refine::forward::background as chebyshev;
         let (mut p, obs) = syn();
-        p.histogram.background = initial(&obs.x, &obs.y, 36, None, 0.01).unwrap().background;
+        p.histogram.background = initial(&obs.x, &obs.y, 36, None, 0.01, &[], 0.002).unwrap().background;
         let fitted = Project::from_json(&file("syn_si_ch4/final.json").replace("\"case\"", "\"name\"")).unwrap();
         let reference = chebyshev(&fitted.histogram.background.coeffs, &obs.x);
         let off = |q: &Project| -> f64 {

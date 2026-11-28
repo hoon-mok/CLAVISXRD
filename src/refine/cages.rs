@@ -100,6 +100,18 @@ pub fn guests(project: &Project, p: usize) -> Result<Vec<usize>, String> {
     Ok(out)
 }
 
+/// The cage groups of phase `p`: (index into `project.cages`, atom indices with the reference first).
+pub fn groups(project: &Project, p: usize) -> Result<Vec<(usize, Vec<usize>)>, String> {
+    let mut out = Vec::new();
+    for (k, g) in project.cages.iter().enumerate() {
+        let (q, idx) = members(project, g)?;
+        if q == p {
+            out.push((k, idx));
+        }
+    }
+    Ok(out)
+}
+
 /// Guest atoms of phase `p` whose Uiso is refined: the isotropic ones of a group with an isotropic
 /// heavy atom. The H of an anisotropic molecule have nothing to ride on and stay fixed.
 pub fn guest_uiso(project: &Project, p: usize) -> Result<Vec<usize>, String> {

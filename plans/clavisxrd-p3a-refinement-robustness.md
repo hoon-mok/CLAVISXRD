@@ -207,7 +207,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): happy = cli the test; failure = the forbidden-pair rejection. Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-8.txt
   Commit: Y | feat(refine): sample-derived profile
 
-- [ ] 9. Recipes identify, quantify and structure
+- [x] 9. Recipes identify, quantify and structure
   What to do / Must NOT do:
   - Must have 9 on top of 2–8: the three recipes in `list_recipes`, step order from ClathRiet `default_identify.json`, `default_quantify.json`, `default_structure.json`; the IRF path of `profile.sample_lebail` (`steps.py:432-484`); structure blocks and the global loop (`steps.py:664-940`); status classes and warnings (`pipeline.py:22-171`); unexplained-peak list for `identify`.
   - Hydrogen update (S03, S06, S08): ClathRiet calls the lab GSAS-II plugin. Here the existing riding ties (host H Uiso 1.2× O, guest H 1.5×) stay and H positions follow their O by the shift of the O (rigid translation of each water's H). The O–H pairing is built once from the start structure: each host H goes to its nearest host O within 1.3 Å (minimum image), and is kept beside the atom roles across stages; an H with no O in range stays fixed and is named in a warning. This difference is recorded in the result as a note.

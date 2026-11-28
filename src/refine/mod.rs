@@ -19,5 +19,7 @@ pub mod profile_source;
 pub mod pseudo;
 pub mod quant;
 pub mod recipe;
+pub mod riding;
+pub mod routines;
 pub mod rigid;
 pub mod session;

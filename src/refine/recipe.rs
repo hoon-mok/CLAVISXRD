@@ -83,16 +83,33 @@ pub fn hydrate_default() -> Recipe {
 }
 
 /// The parameters of `blocks`, as the golden generator's flags. `name@p` keeps a per-phase block
-/// to phase index p.
+/// to phase index p, and `guest_occ@p/SC` or `guest_uiso@p/SC` a guest block to one cage.
 pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, String> {
     let mut v = Vec::new();
     for block in blocks {
-        let (base, only) = match block.split_once('@') {
-            Some((b, p)) => {
+        let (base, only, cage) = match block.split_once('@') {
+            Some((b, rest)) => {
+                let (p, cage) = match rest.split_once('/') {
+                    Some((p, c)) => (p, Some(c)),
+                    None => (rest, None),
+                };
                 let p: usize = p.parse().ok().filter(|p| *p < project.phases.len()).ok_or_else(|| format!("block {block:?}: no such phase"))?;
-                (b, Some(p))
+                (b, Some(p), cage)
             }
-            None => (block.as_str(), None),
+            None => (block.as_str(), None, None),
+        };
+        if let Some(c) = cage {
+            let known = only.is_some_and(|p| project.cages.iter().any(|g| g.phase == project.phases[p].name && g.cage == c));
+            if !known || !matches!(base, "guest_occ" | "guest_uiso") {
+                return Err(format!("block {block:?}: no such cage group"));
+            }
+        }
+        // Atoms of the cage the block names, or every atom when it names none.
+        let in_cage = |p: usize, i: usize| -> bool {
+            cage.is_none_or(|c| {
+                let ph = &project.phases[p];
+                project.cages.iter().any(|g| g.phase == ph.name && g.cage == c && g.atoms.contains(&ph.atoms[i].label))
+            })
         };
         let phases = || project.phases.iter().enumerate().filter(move |(p, _)| only.is_none_or(|o| o == *p));
         match base {
@@ -117,8 +134,8 @@ pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, S
                 for (p, ph) in phases() {
                     let iso = |i: &usize| ph.atoms[*i].adp == "I";
                     match base {
-                        "guest_occ" => v.extend(guests(project, p)?.into_iter().map(|i| ParamId::Frac(p, i))),
-                        "guest_uiso" => v.extend(guest_uiso(project, p)?.into_iter().map(|i| ParamId::Uiso(p, i))),
+                        "guest_occ" => v.extend(guests(project, p)?.into_iter().filter(|&i| in_cage(p, i)).map(|i| ParamId::Frac(p, i))),
+                        "guest_uiso" => v.extend(guest_uiso(project, p)?.into_iter().filter(|&i| in_cage(p, i)).map(|i| ParamId::Uiso(p, i))),
                         _ => {
                             let (o, h) = host(project, p)?;
                             if base != "host_u" {

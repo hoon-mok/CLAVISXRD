@@ -257,6 +257,12 @@ impl Forward {
         Ok(Calc { ycalc, ybkg: parts.ybkg })
     }
 
+    /// The Bragg part of the pattern: the sum of the phases without the background.
+    pub fn evaluate_bragg(&mut self, project: &Project) -> Result<Vec<f64>, String> {
+        let parts = self.evaluate(project, &mut [])?;
+        Ok((0..self.x.len()).map(|k| parts.phases.iter().map(|y| y[k]).sum()).collect())
+    }
+
     /// Background and each phase's pattern. Each entry of `shift_cols` receives
     /// Σ_hkl (∂pos/∂p)·∂y_hkl/∂pos for one peak-position parameter p; the reflection's whole
     /// contribution (corrections, widths, Kα2 included) is differenced in its own position.

@@ -1,0 +1,740 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
+// The step order of the three routines, the structure blocks with their recoveries, the global
+// loop and the status classes follow ClathRiet 0.2.0 (`steps.py`, `pipeline.py`, its default
+// recipes; J. Mok and co-workers).
+
+//! The checked routines: `identify` (do these phases explain the pattern?), `quantify` (how much
+//! of each?) and `structure` (occupancies, displacement and host positions as well). Each runs a
+//! fixed, recorded order of stages on the transaction engine and ends with a status and the
+//! reasons for it.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+use crate::refine::background::{diagnostics, bragg_mask, initial, Diagnostics, UpdateOpts};
+use crate::refine::cages::{check_groups, groups, host, hydrate_constraints, is_h, occupancy, H_GUEST_U, H_HOST_U};
+use crate::refine::engine::{BackgroundRecord, Engine, Held, Outcome, StageOpts};
+use crate::refine::gates::{convergence_class, warnings as limit_warnings, Convergence, HostReference, State, Tracker};
+use crate::refine::lebail::LeBail;
+use crate::refine::lsq::{refine, Controls, Observed};
+use crate::refine::model::{BackgroundPeak, Constraint, ProfileSource, Project};
+use crate::refine::nnls::{constrain_scale_sum, scale_start, ScaleStart};
+use crate::refine::params::ParamId;
+use crate::refine::profile_source::{run_schedule, start_sample_profile, width_seed, SeedLog};
+use crate::refine::quant::weight_fractions;
+use crate::refine::recipe::{vary_list, Progress, Run};
+use crate::refine::riding::Riding;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Purpose {
+    /// Le Bail fit of the candidate phases and a list of the peaks they do not explain.
+    Identify,
+    /// Phase scales and weight fractions.
+    Quantify,
+    /// Weight fractions, guest occupancy and displacement, host positions, cells.
+    Structure,
+}
+
+impl Purpose {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "identify" => Some(Purpose::Identify),
+            "quantify" => Some(Purpose::Quantify),
+            "structure" => Some(Purpose::Structure),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Purpose::Identify => "identify",
+            Purpose::Quantify => "quantify",
+            Purpose::Structure => "structure",
+        }
+    }
+}
+
+/// Settings of the routines; the defaults are those of ClathRiet 0.2.0's recipes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Options {
+    pub max_cycles: usize,
+    /// Chebyshev terms of the background.
+    pub background_terms: usize,
+    /// log₁₀ λ of the first background estimate; None takes GSAS-II's rule.
+    pub log_lambda: Option<f64>,
+    pub extract_cycles: usize,
+    /// Update the background from the Le Bail model.
+    pub background_update: bool,
+    pub background_passes: usize,
+    /// Cutoff period of the background smooth, degrees.
+    pub background_smooth: f64,
+    pub background_mask_fwhm: f64,
+    /// Turn broad humps into background peaks.
+    pub background_peaks: bool,
+    /// Smallest relative gain of the Le Bail Rwp for a background update to be kept.
+    pub background_min_gain: f64,
+    /// A phase with less of the Bragg intensity keeps size, microstrain and cell fixed.
+    pub minor_phase_share: f64,
+    /// A phase with a smaller weight fraction keeps its atoms fixed.
+    pub min_weight_fraction: f64,
+    pub max_loops: usize,
+    /// Loops after which a block that is never adopted is held.
+    pub skip_after: usize,
+    /// Rwp change (percentage points) over two loops below which the loop stops as a plateau.
+    pub rwp_plateau: f64,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            max_cycles: 30,
+            background_terms: 36,
+            log_lambda: None,
+            extract_cycles: 10,
+            background_update: true,
+            background_passes: 2,
+            background_smooth: 1.2,
+            background_mask_fwhm: 1.5,
+            background_peaks: true,
+            background_min_gain: 0.01,
+            minor_phase_share: 0.03,
+            min_weight_fraction: 0.10,
+            max_loops: 12,
+            skip_after: 2,
+            rwp_plateau: 0.005,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    /// Every block settled inside its limits. A numerical statement: it is no proof that the
+    /// structure is unique or right.
+    StableCandidate,
+    /// A block is held, a warning stands, or the last call did not settle.
+    NeedsReview,
+}
+
+/// A peak of the pattern that the fitted phases do not explain.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Unexplained {
+    pub two_theta: f64,
+    /// (observed − calculated)/σ at its top.
+    pub weighted_residual: f64,
+}
+
+/// The background at the start and how it was checked.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct BackgroundCheck {
+    /// The first estimate on the fitted points, for the comparison plot.
+    pub initial: Vec<f64>,
+    pub updates: Vec<BackgroundRecord>,
+    /// The final background against the final model.
+    pub diagnostics: Diagnostics,
+}
+
+/// What a checked routine reports beside the refined values.
+#[derive(Debug, Clone, Serialize)]
+pub struct Checked {
+    pub purpose: Purpose,
+    pub status: Status,
+    pub held: Vec<Held>,
+    pub warnings: Vec<String>,
+    /// How the model was treated, where that differs from what a reader would assume.
+    pub notes: Vec<String>,
+    pub profile_source: ProfileSource,
+    /// Profile values held in the structure stages.
+    pub fixed: Vec<(String, f64)>,
+    pub background: BackgroundCheck,
+    pub unexplained: Vec<Unexplained>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale_start: Option<ScaleStart>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width_seed: Option<SeedLog>,
+    /// Each phase's share of the Le Bail Bragg intensity.
+    pub shares: Vec<f64>,
+    /// Phases whose profile, and phases whose atoms, stayed fixed because there is too little of them.
+    pub minor_profile: Vec<String>,
+    pub minor_structure: Vec<String>,
+    /// Global loops run and how the loop ended: `stable`, `plateau`, `limit` or empty.
+    pub loops: usize,
+    pub loop_end: String,
+}
+
+fn one(name: impl Into<String>) -> Vec<String> {
+    vec![name.into()]
+}
+
+fn median(v: &[f64]) -> Option<f64> {
+    let mut s = v.to_vec();
+    s.sort_by(f64::total_cmp);
+    (!s.is_empty()).then(|| if s.len() % 2 == 1 { s[s.len() / 2] } else { 0.5 * (s[s.len() / 2 - 1] + s[s.len() / 2]) })
+}
+
+fn update_opts(o: &Options) -> UpdateOpts {
+    UpdateOpts { terms: o.background_terms, smooth: o.background_smooth, mask_fwhm: o.background_mask_fwhm, auto_peaks: o.background_peaks, max_relative_rmse: 0.02 }
+}
+
+/// Background passes `from..=to`; stops at the first that is not adopted or changes less than 3 σ.
+fn background_passes(e: &mut Engine, o: &Options, declared: &[BackgroundPeak], from: usize, to: usize, rec: &mut Checked) -> Result<(), String> {
+    if !o.background_update {
+        return Ok(());
+    }
+    let noise = median(&e.obs.w.iter().map(|w| 1.0 / w.sqrt()).collect::<Vec<_>>()).unwrap_or(0.0);
+    for k in from..=to {
+        let r = e.update_background(k, declared, &update_opts(o), o.background_min_gain, o.extract_cycles)?;
+        let stop = !r.accepted || r.max_change < 3.0 * noise;
+        rec.background.updates.push(r);
+        if stop || e.cancelled {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// The Le Bail part of every routine: intensities extracted, cells, the per-phase sample
+/// broadening (or the profile itself for a sample-derived one), the background updates and the
+/// zero shift. Returns the phases with too little intensity to carry a profile of their own.
+fn sample_lebail(e: &mut Engine, o: &Options, declared: &[BackgroundPeak], rec: &mut Checked) -> Result<BTreeSet<usize>, String> {
+    let n = e.project.phases.len();
+    let names: Vec<String> = e.project.phases.iter().map(|ph| ph.name.clone()).collect();
+    let sample = e.project.histogram.profile_source == ProfileSource::SampleDerived;
+    let plain = StageOpts::default();
+    if e.project.phases.iter().all(|ph| !ph.atoms.is_empty()) {
+        e.stage("P00_hist_scale", &one("hist_scale"), StageOpts { repeats: 1, recover: false, require_stability: false, ..plain })?;
+    }
+    e.extract("P01_start_LeBail", 1)?;
+    e.extract("P02_LeBail_extract", o.extract_cycles)?;
+    let mut minor = BTreeSet::new();
+    if sample {
+        for p in 0..n {
+            e.stage(&format!("P_{}_cell", names[p]), &one(format!("cells@{p}")), plain)?;
+        }
+        e.stage("P_position_initial", &one("Zero"), plain)?;
+        rec.width_seed = Some(width_seed(&mut e.project, e.obs)?);
+        e.extract("P_seed_check", o.extract_cycles)?;
+        background_passes(e, o, declared, 1, 1, rec)?;
+        run_schedule(e)?;
+    } else {
+        for p in 0..n {
+            e.stage(&format!("P_{}_cell_pre", names[p]), &one(format!("cells@{p}")), plain)?;
+        }
+        background_passes(e, o, declared, 1, 1, rec)?;
+        rec.shares = e.lebail.as_mut().expect("Le Bail mode").shares(&e.project)?;
+        if n > 1 {
+            minor = (0..n).filter(|&p| rec.shares[p] < o.minor_phase_share).collect();
+        }
+        for p in 0..n {
+            e.stage(&format!("P_{}_cell", names[p]), &one(format!("cells@{p}")), plain)?;
+            if minor.contains(&p) {
+                continue;
+            }
+            e.project.phases[p].mustrain.mix = 0.0;
+            e.project.phases[p].size.value = 1.0;
+            e.stage(&format!("P_{}_microstrain", names[p]), &one(format!("mustrain@{p}")), plain)?;
+            let label = format!("P_{}_size", names[p]);
+            let size = e.stage(&label, &one(format!("size@{p}")), plain)?;
+            if !size.accepted && !size.skipped {
+                // Peaks too sharp to show a size: the checkpoint the stage went back to has the
+                // 1 µm set above, and it stays there. That is an answer, not a block to review.
+                e.held.retain(|h| h.stage != label);
+                rec.notes.push(format!("crystallite size of {} cannot be told from the pattern: kept at 1 µm and fixed", names[p]));
+            }
+            e.stage(&format!("P_{}_LGmix", names[p]), &one(format!("lgmix@{p}")), plain)?;
+        }
+    }
+    background_passes(e, o, declared, 2, o.background_passes, rec)?;
+    let cells: Vec<String> = (0..n).filter(|p| !minor.contains(p)).map(|p| format!("cells@{p}")).collect();
+    e.stage("P_position", &one("Zero"), plain)?;
+    e.stage("P_cells_confirm", &cells, plain)?;
+    e.stage("P_position_confirm", &one("Zero"), plain)?;
+    e.stage("P_cells_final", &cells, plain)?;
+    rec.minor_profile = minor.iter().map(|&p| names[p].clone()).collect();
+    Ok(minor)
+}
+
+/// Peaks of the weighted residual above 8 σ, strongest first, at most 25.
+fn unexplained(e: &mut Engine) -> Result<Vec<Unexplained>, String> {
+    let a = e.lebail.as_mut().ok_or("the review needs the Le Bail model")?.agreement(&e.project, e.obs)?;
+    let z: Vec<f64> = (0..e.obs.x.len()).map(|i| (e.obs.y[i] - a.ycalc[i]) * e.obs.w[i].sqrt()).collect();
+    let mut out: Vec<Unexplained> = (1..z.len().saturating_sub(1))
+        .filter(|&i| z[i] > 8.0 && z[i] >= z[i - 1] && z[i] >= z[i + 1])
+        .map(|i| Unexplained { two_theta: e.obs.x[i], weighted_residual: z[i] })
+        .collect();
+    out.sort_by(|a, b| b.weighted_residual.total_cmp(&a.weighted_residual));
+    out.truncate(25);
+    Ok(out)
+}
+
+/// From extracted intensities back to the structures: Σ phase scales = 1, the scale start, and
+/// the scales refined one after the other and then together.
+fn rietveld_init(e: &mut Engine, rec: &mut Checked) -> Result<(), String> {
+    if let Some(ph) = e.project.phases.iter().find(|ph| ph.atoms.is_empty()) {
+        return Err(format!("phase {} has no atoms: fractions need atoms in every phase; a phase without atoms can only be fitted by Le Bail", ph.name));
+    }
+    e.end_lebail();
+    constrain_scale_sum(&mut e.project)?;
+    if e.project.phases.len() > 1 {
+        rec.scale_start = Some(scale_start(&mut e.project, e.obs)?);
+    }
+    if e.project.histogram.scale < 1e-10 {
+        e.project.histogram.scale = 1000.0;
+    }
+    let s = StageOpts { structural: true, ..StageOpts::default() };
+    e.stage("R00_hist_scale", &one("hist_scale"), s)?;
+    if e.project.phases.len() > 1 {
+        let first = e.stage("R01_phase_scales", &one("phase_scales"), s)?;
+        if !first.accepted && !first.skipped {
+            e.project.histogram.scale = 1000.0;
+            e.stage("R01b_phase_scales_hist1000", &one("phase_scales"), s)?;
+            e.stage("R01c_hist_scale", &one("hist_scale"), s)?;
+        }
+        e.stage("R02_joint_scales", &e.scale_blocks.clone(), s)?;
+    }
+    Ok(())
+}
+
+/// Anisotropic atoms become isotropic at their mean U, so that the displacement blocks can refine
+/// them; the hydrate equations are written again for the new atoms.
+fn isotropic_atoms(project: &mut Project) -> Result<usize, String> {
+    let mut n = 0;
+    for a in project.phases.iter_mut().flat_map(|ph| ph.atoms.iter_mut()) {
+        if let (true, Some(u)) = (a.adp == "A", a.uij) {
+            a.uiso = Some((u[0] + u[1] + u[2]) / 3.0);
+            a.uij = None;
+            a.adp = "I".into();
+            n += 1;
+        }
+    }
+    if n > 0 {
+        let atom_term = |v: &String| v.contains("::Afrac:") || v.contains("::AUiso:") || v.contains("::AU");
+        project.constraints.retain(|c| !(c.kind == "equation" && c.vars.iter().all(atom_term)));
+        let rows = hydrate_constraints(project)?;
+        project.constraints.extend(rows);
+    }
+    Ok(n)
+}
+
+/// What the structure stages need beside the engine.
+struct Structure {
+    riding: Riding,
+    /// Phases with guests, and water phases without, that take part.
+    guests: Vec<usize>,
+    water_only: Vec<usize>,
+    names: Vec<String>,
+    /// Phases whose guest Uiso is tied across their cages.
+    tied: BTreeSet<usize>,
+    /// What the recoveries did, for the result.
+    notes: Vec<String>,
+}
+
+fn is_water(project: &Project, p: usize) -> bool {
+    host(project, p).is_ok_and(|(o, _)| !o.is_empty())
+}
+
+fn preflight(e: &mut Engine, rec: &mut Checked) -> Result<Riding, String> {
+    let converted = isotropic_atoms(&mut e.project)?;
+    if converted > 0 {
+        rec.notes.push(format!("{converted} anisotropic atoms converted to Uiso = mean U"));
+    }
+    for (p, ph) in e.project.phases.iter().enumerate() {
+        let mut seen = BTreeSet::new();
+        for (k, _) in groups(&e.project, p)? {
+            if !seen.insert(e.project.cages[k].cage.clone()) {
+                return Err(format!("phase {}: two guest groups share the cage {}; mixed guests in one cage are not supported yet", ph.name, e.project.cages[k].cage));
+            }
+        }
+        let (o, h) = host(&e.project, p)?;
+        let count = |idx: &[usize]| idx.iter().map(|&i| ph.atoms[i].mult as f64 * ph.atoms[i].occ).sum::<f64>();
+        if !h.is_empty() && (count(&h) - 2.0 * count(&o)).abs() > 1e-3 * count(&o).max(1.0) {
+            rec.warnings.push(format!("host water of {}: {:.2} H for {:.2} O per cell, not two to one", ph.name, count(&h), count(&o)));
+        }
+        if !ph.bodies.is_empty() {
+            rec.notes.push(format!("rigid bodies of {} keep their position and orientation", ph.name));
+        }
+    }
+    e.host = Some(HostReference::of(&e.project)?);
+    let riding = Riding::of(&e.project)?;
+    if !riding.unpaired.is_empty() {
+        rec.warnings.push(format!("{} host hydrogens have no oxygen within 1.3 Å and stay where they are", riding.unpaired.len()));
+    }
+    rec.notes.push("host hydrogens follow their oxygen by its shift; ClathRiet rebuilds them from the oxygen network".into());
+    Ok(riding)
+}
+
+/// A guest stage of phase `g`: `F` occupancy, `U` displacement, `FU` both.
+fn guest_blocks(g: usize, f: &str, cage: Option<&str>) -> Vec<String> {
+    let at = |base: &str| match cage {
+        Some(c) => format!("{base}@{g}/{c}"),
+        None => format!("{base}@{g}"),
+    };
+    match f {
+        "F" => vec![at("guest_occ")],
+        "U" => vec![at("guest_uiso")],
+        _ => vec![at("guest_occ"), at("guest_uiso")],
+    }
+}
+
+/// When the phase-wide guest block does not settle and the phase has several cages, each cage on
+/// its own, so that one guest that runs away does not hold the others.
+fn per_cage(e: &mut Engine, label: &str, g: usize, f: &str, res: Outcome) -> Result<Outcome, String> {
+    let cages: Vec<String> = groups(&e.project, g)?.into_iter().map(|(k, _)| e.project.cages[k].cage.clone()).collect();
+    if res.strict || res.skipped || cages.len() < 2 || e.cancelled {
+        return Ok(res);
+    }
+    e.held.retain(|h| !h.stage.starts_with(label));
+    let mut out: Option<Outcome> = None;
+    for c in &cages {
+        let st = e.rietveld_stage(&format!("{label}@{c}"), &guest_blocks(g, f, Some(c)))?;
+        if out.as_ref().is_none_or(|_| !st.strict) {
+            out = Some(st);
+        }
+    }
+    Ok(out.expect("at least two cages"))
+}
+
+/// One Uiso for the same guest in all its cages: every such atom is set to the median of the
+/// valid heavy-atom values (hydrogens at 1.5 times), and the cages are tied by an equation.
+fn tie_guest_uiso(project: &mut Project, p: usize) -> Result<bool, String> {
+    let max = project.limits.guest_uiso.max.unwrap_or(0.2);
+    let mut species: BTreeMap<Vec<String>, Vec<Vec<usize>>> = BTreeMap::new();
+    for (_, idx) in groups(project, p)? {
+        let mut key: Vec<String> = idx.iter().map(|&i| project.phases[p].atoms[i].element.clone()).collect();
+        key.sort();
+        species.entry(key).or_default().push(idx);
+    }
+    let mut tied = false;
+    for cages in species.values().filter(|c| c.len() >= 2) {
+        let atoms = &project.phases[p].atoms;
+        let heavy = |idx: &[usize]| idx.iter().copied().find(|&i| atoms[i].adp == "I" && !is_h(&atoms[i].element));
+        let seeds: Vec<f64> = cages.iter().flatten().filter(|&&i| !is_h(&atoms[i].element)).filter_map(|&i| atoms[i].uiso).filter(|u| *u > 0.0 && *u <= max).collect();
+        let (Some(seed), Some(first)) = (median(&seeds), heavy(&cages[0])) else { continue };
+        let others: Vec<usize> = cages[1..].iter().filter_map(|c| heavy(c)).collect();
+        for &i in cages.iter().flatten() {
+            let a = &mut project.phases[p].atoms[i];
+            if a.adp == "I" {
+                a.uiso = Some(seed * if is_h(&a.element) { H_GUEST_U } else { 1.0 });
+            }
+        }
+        for other in others {
+            project.constraints.push(Constraint {
+                kind: "equation".into(),
+                vars: vec![ParamId::Uiso(p, first).name(), ParamId::Uiso(p, other).name()],
+                mults: vec![1.0, -1.0],
+                total: Some(0.0),
+            });
+            tied = true;
+        }
+    }
+    Ok(tied)
+}
+
+fn guest_stage(e: &mut Engine, s: &mut Structure, label: &str, g: usize, f: &str) -> Result<Outcome, String> {
+    if f != "U" {
+        let res = e.rietveld_stage(label, &guest_blocks(g, f, None))?;
+        return per_cage(e, label, g, f, res);
+    }
+    let checkpoint = e.project.clone();
+    let res = e.rietveld_stage(label, &guest_blocks(g, "U", None))?;
+    if res.strict || res.skipped || s.tied.contains(&g) || e.cancelled {
+        return Ok(res);
+    }
+    let res = per_cage(e, label, g, "U", res)?;
+    if res.strict || e.cancelled {
+        return Ok(res);
+    }
+    let mut tied = checkpoint.clone();
+    if !tie_guest_uiso(&mut tied, g)? {
+        return Ok(res);
+    }
+    e.project = tied;
+    s.tied.insert(g);
+    e.held.retain(|h| !h.stage.starts_with(label));
+    e.rietveld_stage(&format!("{label}_cages_tied"), &guest_blocks(g, "U", None))
+}
+
+/// Ice whose O Uiso will not stay positive takes the median of the hydrates' host O, is tried
+/// once more, and is fixed there when that fails. Returns whether it ended fixed.
+fn ice_uiso(e: &mut Engine, s: &mut Structure, w: usize) -> Result<bool, String> {
+    let name = s.names[w].clone();
+    let res = e.rietveld_stage(&format!("{name}_host_U"), &one(format!("host_u@{w}")))?;
+    let negative = res.error.as_ref().is_some_and(|r| r.code == "uiso_negative");
+    if (res.accepted || res.skipped) && !negative {
+        return Ok(false);
+    }
+    let mut seeds = Vec::new();
+    for &g in &s.guests {
+        let (o, _) = host(&e.project, g)?;
+        seeds.extend(o.iter().filter_map(|&i| e.project.phases[g].atoms[i].uiso).filter(|u| *u > 0.0));
+    }
+    let Some(seed) = median(&seeds) else {
+        s.notes.push(format!("Uiso of {name} could not be refined and no hydrate host O gives a value: left as it is"));
+        return Ok(true);
+    };
+    let reseed = |p: &mut Project| -> Result<(), String> {
+        let (o, h) = host(p, w)?;
+        for (idx, factor) in [(o, 1.0), (h, H_HOST_U)] {
+            for i in idx {
+                if p.phases[w].atoms[i].adp == "I" {
+                    p.phases[w].atoms[i].uiso = Some(seed * factor);
+                }
+            }
+        }
+        Ok(())
+    };
+    reseed(&mut e.project)?;
+    let retry = e.stage(&format!("{name}_host_U_reseed_retry"), &one(format!("host_u@{w}")), StageOpts { structural: true, ..StageOpts::default() })?;
+    let fixed = !retry.accepted;
+    if fixed {
+        reseed(&mut e.project)?;
+        e.held.retain(|h| !h.stage.starts_with(&format!("{name}_host_U")));
+    }
+    s.notes.push(format!("Uiso of {name} started again from the hydrates' host O ({seed:.4} Å²){}", if fixed { " and fixed there" } else { "" }));
+    Ok(fixed)
+}
+
+fn structure_blocks(e: &mut Engine, s: &mut Structure, minor: &BTreeSet<usize>) -> Result<(), String> {
+    let n = e.project.phases.len();
+    let names = s.names.clone();
+    let guests = s.guests.clone();
+    for &g in &guests {
+        e.rietveld_stage(&format!("S01_{}_guest_F", names[g]), &guest_blocks(g, "F", None))?;
+    }
+    let host_pass = |e: &mut Engine, tag: &str| -> Result<(), String> {
+        let water: Vec<usize> = guests.iter().copied().filter(|&g| is_water(&e.project, g)).collect();
+        for g in water {
+            for (f, block) in [("X", "host_x"), ("U", "host_u"), ("XU", "host_o")] {
+                e.rietveld_stage(&format!("{tag}_{}_host_{f}", names[g]), &one(format!("{block}@{g}")))?;
+            }
+        }
+        Ok(())
+    };
+    host_pass(e, "S02")?;
+    s.riding.follow(&mut e.project)?;
+    for &g in &guests {
+        for f in ["U", "F", "FU"] {
+            guest_stage(e, s, &format!("S04_{}_guest_{f}", names[g]), g, f)?;
+        }
+    }
+    host_pass(e, "S05")?;
+    s.riding.follow(&mut e.project)?;
+    for &w in &s.water_only.clone() {
+        e.rietveld_stage(&format!("S07_{}_host_X", names[w]), &one(format!("host_x@{w}")))?;
+        let fixed = ice_uiso(e, s, w)?;
+        let (f, block) = if fixed { ("X", "host_x") } else { ("XU", "host_o") };
+        e.rietveld_stage(&format!("S07_{}_host_{f}_final", names[w]), &one(format!("{block}@{w}")))?;
+    }
+    if !s.water_only.is_empty() {
+        s.riding.follow(&mut e.project)?;
+    }
+    let cells: Vec<String> = (0..n).filter(|p| !minor.contains(p)).map(|p| format!("cells@{p}")).collect();
+    e.rietveld_stage("S09_cells", &cells)?;
+    // Not in ClathRiet: the zero shift and the sample broadening were set against extracted
+    // intensities, which give way to a misplaced or misshapen peak. Against the structure they
+    // are confirmed once more; on the simulated sI pattern this takes Rwp from 5.52 to the fit
+    // of a joint refinement.
+    e.rietveld_stage("S10_position", &one("Zero"))?;
+    e.rietveld_stage("S10_cells", &cells)?;
+    // Zero and cell shift the peaks together; one after the other they creep along that valley.
+    let mut both = one("Zero");
+    both.extend(cells.iter().cloned());
+    e.rietveld_stage("S10_position_cells", &both)?;
+    for p in (0..n).filter(|p| !minor.contains(p)) {
+        e.rietveld_stage(&format!("S10_{}_microstrain", names[p]), &one(format!("mustrain@{p}")))?;
+        e.rietveld_stage(&format!("S10_{}_LGmix", names[p]), &one(format!("lgmix@{p}")))?;
+    }
+    Ok(())
+}
+
+/// The alternating loop: guest displacement and occupancy, host, hydrogens, scales; until two
+/// loops in a row change nothing, Rwp stops moving, or the limit of loops.
+fn global_loop(e: &mut Engine, s: &mut Structure, o: &Options, rec: &mut Checked) -> Result<(), String> {
+    let mut tracker = Tracker::new(vec![]);
+    let mut misses: BTreeMap<String, usize> = BTreeMap::new();
+    let mut skipped: BTreeSet<String> = BTreeSet::new();
+    let mut rwps: Vec<f64> = Vec::new();
+    let names = s.names.clone();
+    let guests = s.guests.clone();
+    for k in 1..=o.max_loops {
+        rec.loops = k;
+        let mut blocks: Vec<(String, usize, &str)> = Vec::new();
+        for &g in &guests {
+            blocks.extend(["U", "F", "FU"].map(|f| (format!("{}:guest_{f}", names[g]), g, f)));
+            if is_water(&e.project, g) {
+                blocks.push((format!("{}:host_XU", names[g]), g, "host"));
+            }
+        }
+        for (key, g, f) in blocks {
+            if skipped.contains(&key) || e.cancelled {
+                continue;
+            }
+            let res = match f {
+                "host" => e.rietveld_stage(&format!("L{k:02}_{}_host_XU", names[g]), &one(format!("host_o@{g}")))?,
+                f => guest_stage(e, s, &format!("L{k:02}_{}_guest_{f}", names[g]), g, f)?,
+            };
+            let miss = misses.entry(key.clone()).or_insert(0);
+            *miss = if res.strict { 0 } else { *miss + 1 };
+            if *miss >= o.skip_after {
+                e.held.push(Held { stage: format!("global_loop:{key}"), blocks: vec![key.clone()], code: "not_adopted".into(), reason: format!("not adopted in {} consecutive loops; held at its last valid value", o.skip_after) });
+                skipped.insert(key);
+            }
+        }
+        s.riding.follow(&mut e.project)?;
+        e.stage(&format!("L{k:02}_scale_confirm"), &e.scale_blocks.clone(), StageOpts { structural: true, ..StageOpts::default() })?;
+        if e.cancelled {
+            return Ok(());
+        }
+        let Some(fit) = e.last.as_ref() else { break };
+        rwps.push(fit.rwp);
+        let done = tracker.push(State { project: e.project.clone(), rwp: fit.rwp, convergence: convergence_class(fit.converged, fit.max_shift_esd) });
+        if done {
+            rec.loop_end = "stable".into();
+            return Ok(());
+        }
+        let m = rwps.len();
+        if m >= 3 && (rwps[m - 1] - rwps[m - 2]).abs().max((rwps[m - 2] - rwps[m - 3]).abs()) < o.rwp_plateau {
+            rec.loop_end = "plateau".into();
+            e.held.push(Held { stage: "global_loop".into(), blocks: vec![], code: "plateau".into(), reason: format!("Rwp moved less than {} percentage points over two loops before every value settled ({})", o.rwp_plateau, tracker.last_reasons.join(", ")) });
+            return Ok(());
+        }
+    }
+    rec.loop_end = "limit".into();
+    e.held.push(Held { stage: "global_loop".into(), blocks: vec![], code: "loop_limit".into(), reason: format!("two consecutive stable loops not reached in {}", o.max_loops) });
+    Ok(())
+}
+
+impl Checked {
+    fn empty(purpose: Purpose, profile_source: ProfileSource) -> Self {
+        Checked {
+            purpose,
+            status: Status::NeedsReview,
+            held: Vec::new(),
+            warnings: Vec::new(),
+            notes: Vec::new(),
+            profile_source,
+            fixed: Vec::new(),
+            background: BackgroundCheck::default(),
+            unexplained: Vec::new(),
+            scale_start: None,
+            width_seed: None,
+            shares: Vec::new(),
+            minor_profile: Vec::new(),
+            minor_structure: Vec::new(),
+            loops: 0,
+            loop_end: String::new(),
+        }
+    }
+}
+
+/// Run a checked routine on `project`, which must carry its hydrate constraints and cage groups.
+/// On return `project` holds the last accepted values; on an error it is unchanged.
+pub fn run_routine(
+    project: &mut Project,
+    obs: &Observed,
+    purpose: Purpose,
+    o: &Options,
+    progress: &mut dyn FnMut(&Progress) -> bool,
+) -> Result<(Run, Checked), String> {
+    check_groups(project)?;
+    let h = &project.histogram;
+    if h.instrument.tof.is_some() {
+        return Err("the checked routines need a constant-wavelength pattern".into());
+    }
+    if project.phases.is_empty() {
+        return Err("the routine needs at least one phase".into());
+    }
+    let sample = h.profile_source == ProfileSource::SampleDerived;
+    let mut rec = Checked::empty(purpose, h.profile_source);
+    let mut start = project.clone();
+    let step = crate::refine::background::step_of(&obs.x);
+    if sample {
+        start_sample_profile(&mut start, step);
+        rec.notes.push("no instrument calibration: U, V, W, X and Y were refined on this sample and hold its own broadening; the profile is not transferable".into());
+    }
+    let declared = start.histogram.background.peaks.clone();
+    let first = initial(&obs.x, &obs.y, o.background_terms, o.log_lambda, 0.01, &declared, start.histogram.instrument.shl)?;
+    start.histogram.background = first.background;
+    let dropped = first.dropped.len();
+    {
+        let mut fwd = crate::refine::forward::Forward::new(&start, obs.x.clone())?;
+        rec.background.initial = fwd.calc(&start)?.ybkg;
+    }
+    if dropped > 0 {
+        rec.notes.push(format!("{dropped} declared background peak(s) left out: their fitted intensity was not positive"));
+    }
+    let mut e = Engine::new(&start, obs, o.max_cycles, progress);
+    let minor = sample_lebail(&mut e, o, &declared, &mut rec)?;
+    let mut recovery_notes = Vec::new();
+    match purpose {
+        Purpose::Identify => rec.unexplained = unexplained(&mut e)?,
+        Purpose::Quantify => rietveld_init(&mut e, &mut rec)?,
+        Purpose::Structure => {
+            rietveld_init(&mut e, &mut rec)?;
+            let riding = preflight(&mut e, &mut rec)?;
+            let n = e.project.phases.len();
+            let fractions = weight_fractions(&e.project, None)?;
+            let small: BTreeSet<usize> = if n > 1 { (0..n).filter(|&p| fractions[p].fraction < o.min_weight_fraction).collect() } else { BTreeSet::new() };
+            let has_groups = |p: usize| e.project.cages.iter().any(|g| g.phase == e.project.phases[p].name);
+            let mut s = Structure {
+                riding,
+                guests: (0..n).filter(|&p| has_groups(p) && !small.contains(&p)).collect(),
+                water_only: (0..n).filter(|&p| !has_groups(p) && !small.contains(&p) && is_water(&e.project, p)).collect(),
+                names: e.project.phases.iter().map(|ph| ph.name.clone()).collect(),
+                tied: BTreeSet::new(),
+                notes: Vec::new(),
+            };
+            rec.minor_structure = small.iter().map(|&p| s.names[p].clone()).collect();
+            let fixed_cells: BTreeSet<usize> = small.union(&minor).copied().collect();
+            structure_blocks(&mut e, &mut s, &fixed_cells)?;
+            global_loop(&mut e, &mut s, o, &mut rec)?;
+            if !s.tied.is_empty() {
+                rec.notes.push(format!("guest Uiso tied across the cages of {}", s.tied.iter().map(|&p| s.names[p].clone()).collect::<Vec<_>>().join(", ")));
+            }
+            recovery_notes = s.notes;
+        }
+    }
+    rec.notes.extend(recovery_notes);
+    let cancelled = e.cancelled;
+    let last = e.last.clone().ok_or(if cancelled { "cancelled before the first stage" } else { "nothing could be refined" })?;
+    let settled = convergence_class(last.converged, last.max_shift_esd) == Convergence::Strict;
+    let (fitted, stages, held) =(e.project.clone(), std::mem::take(&mut e.stages), std::mem::take(&mut e.held));
+    let lebail = e.lebail.take();
+    drop(e);
+
+    // σ of everything the routine refined, from one evaluation of the joint Hessian at the end.
+    let mut fit = last;
+    if purpose == Purpose::Structure && !cancelled {
+        let mut blocks: Vec<String> = if fitted.phases.len() > 1 { vec!["hist_scale".into(), "phase_scales".into()] } else { vec!["hist_scale".into()] };
+        blocks.extend(["cells", "guest_occ", "guest_uiso", "host_o"].map(String::from));
+        let report = vary_list(&fitted, &blocks).and_then(|vary| refine(&mut fitted.clone(), obs, &vary, &Controls { max_cyc: 0, ..Controls::default() }, &mut |_| true));
+        if let Ok(f) = report {
+            fit = f;
+        }
+    }
+    // The final background against the final model.
+    let mut model = match lebail {
+        Some(lb) => lb,
+        None => LeBail::start(&fitted, obs)?,
+    };
+    let parts = model.parts(&fitted)?;
+    let sigma: Vec<f64> = obs.w.iter().map(|w| 1.0 / w.sqrt()).collect();
+    let mask = bragg_mask(&obs.x, &parts.positions, &parts.fwhm, o.background_mask_fwhm);
+    rec.background.diagnostics = diagnostics(&obs.x, &obs.y, &sigma, &parts.background, &parts.bragg, &mask, &parts.positions);
+    rec.warnings.extend(rec.background.diagnostics.flags.clone());
+    rec.warnings.extend(limit_warnings(&fitted));
+    let occ = occupancy(&fitted, Some(&fit))?;
+    rec.warnings.extend(occ.warnings.clone());
+    let i = &fitted.histogram.instrument;
+    rec.fixed = [("U", i.u), ("V", i.v), ("W", i.w), ("X", i.x), ("Y", i.y)].map(|(k, v)| (k.to_string(), v)).to_vec();
+    rec.held = held;
+    rec.status = if rec.held.is_empty() && rec.warnings.is_empty() && settled && !cancelled { Status::StableCandidate } else { Status::NeedsReview };
+    let fractions = if purpose == Purpose::Identify { Vec::new() } else { weight_fractions(&fitted, Some(&fit))? };
+    let converged = rec.status == Status::StableCandidate;
+    *project = fitted;
+    Ok((Run { stages, fit, occupancy: occ, weight_fractions: fractions, converged, cancelled }, rec))
+}

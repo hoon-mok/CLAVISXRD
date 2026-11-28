@@ -423,8 +423,9 @@ pub fn fit_points(x: &[f64], idx: &[usize], at: &[f64], terms: usize, peaks: &[B
 pub const MIN_POINTS: usize = 54;
 
 /// First background of a pattern, before any phase model: the peak-blind baseline sampled at about
-/// a hundred points, fitted by `terms` Chebyshev terms. `log_lambda` None takes GSAS-II's default.
-pub fn initial(x: &[f64], y: &[f64], terms: usize, log_lambda: Option<f64>, max_relative_rmse: f64) -> Result<PointFit, String> {
+/// a hundred points, fitted by `terms` Chebyshev terms and the intensities of the declared `peaks`.
+/// `log_lambda` None takes GSAS-II's default.
+pub fn initial(x: &[f64], y: &[f64], terms: usize, log_lambda: Option<f64>, max_relative_rmse: f64, peaks: &[BackgroundPeak], shl: f64) -> Result<PointFit, String> {
     let n = x.len();
     let lam = 10f64.powf(log_lambda.unwrap_or_else(|| default_log_lambda(n))).floor();
     let base = iarpls(y, lam);
@@ -434,7 +435,7 @@ pub fn initial(x: &[f64], y: &[f64], terms: usize, log_lambda: Option<f64>, max_
         return Err(format!("only {} background points, fewer than {MIN_POINTS}", idx.len()));
     }
     let at: Vec<f64> = idx.iter().map(|&i| base[i]).collect();
-    let fit = fit_points(x, &idx, &at, terms.min(idx.len() / 2), &[], 0.002)?;
+    let fit = fit_points(x, &idx, &at, terms.min(idx.len() / 2), peaks, shl)?;
     if fit.relative_rmse > max_relative_rmse {
         return Err(format!("the background fit misses its points by {:.4} (relative), more than {max_relative_rmse}", fit.relative_rmse));
     }
@@ -709,14 +710,14 @@ mod tests {
     #[test]
     fn initial_estimate_follows_the_baseline() {
         let s = synthetic();
-        let fit = initial(&s.x, &s.y, 36, None, 0.01).unwrap();
+        let fit = initial(&s.x, &s.y, 36, None, 0.01, &[], 0.002).unwrap();
         let curve = chebyshev(&fit.background.coeffs, &s.x);
         let away: Vec<usize> = (0..s.x.len()).filter(|&i| s.x[i] > 34.0 && s.x[i] < 58.0).collect();
         let off = away.iter().map(|&i| (curve[i] - s.bg[i]).abs() / s.bg[i]).fold(0.0, f64::max);
         println!("relative RMSE {:.5}, largest relative difference away from the halo {off:.4}", fit.relative_rmse);
         assert!(off < 0.03);
         assert_eq!(default_log_lambda(3251), 5.55);
-        let e = initial(&s.x[..40], &s.y[..40], 36, None, 0.01).unwrap_err();
+        let e = initial(&s.x[..40], &s.y[..40], 36, None, 0.01, &[], 0.002).unwrap_err();
         println!("{e}");
         assert!(e.contains("fewer than 54"));
     }

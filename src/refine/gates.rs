@@ -235,10 +235,10 @@ pub struct Check<'a> {
 }
 
 impl Check<'_> {
-    /// Whether the stage refined `base` in phase `p`.
+    /// Whether the stage refined `base` in phase `p`: as `base`, `base@p` or `base@p/cage`.
     fn refined(&self, base: &str, p: usize) -> bool {
         self.blocks.iter().any(|b| match b.split_once('@') {
-            Some((name, q)) => name == base && q.parse() == Ok(p),
+            Some((name, q)) => name == base && q.split('/').next().and_then(|q| q.parse().ok()) == Some(p),
             None => b == base,
         })
     }
@@ -553,6 +553,9 @@ mod tests {
         assert!(run(&|p, _| p.phases[0].atoms[guest].uiso = Some(0.25), &all, false).is_ok());
         assert!(run(&|p, _| p.phases[0].atoms[guest].uiso = Some(0.25), &["guest_occ".to_string()], true).is_ok());
         assert!(run(&|p, _| p.phases[0].mustrain.value = 40000.0, &["mustrain@1".to_string()], true).is_ok());
+        // A block of one cage is a block of its phase: the limit holds there too.
+        let one_cage = ["guest_uiso@0/SC".to_string()];
+        assert_eq!(run(&|p, _| p.phases[0].atoms[guest].uiso = Some(0.25), &one_cage, true).unwrap_err().code, "guest_uiso_max");
     }
 
     #[test]
