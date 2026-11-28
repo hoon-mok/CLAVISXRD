@@ -8,7 +8,7 @@
 //! Calculated powder pattern of a refinement [`Project`]: Σ phases + Chebyshev background.
 
 use crate::intensity::{lorentz, polarization};
-use crate::pattern::{add_peak, structure_factors, Instrument, Placed, Radiation};
+use crate::pattern::{add_peak, peak_weights, structure_factors, Instrument, Placed, Radiation, Window};
 use crate::reflections::generate;
 use crate::refine::model::{cell_to_a, Histogram, Phase, Project};
 use crate::sf::UnitCell;
@@ -168,6 +168,8 @@ pub struct Forward {
     pub x: Vec<f64>,
     pub reflections: Vec<Vec<RunReflection>>,
     cache: Vec<Option<PhaseCache>>,
+    /// Extracted intensities of a phase in Le Bail mode; they stay while cell and atoms move.
+    fixed: Vec<Option<Vec<f64>>>,
 }
 
 fn structural_key(ph: &Phase) -> Vec<f64> {
@@ -189,10 +191,39 @@ impl Forward {
         }
         let reflections = run_reflections(project)?;
         let cache = project.phases.iter().map(|_| None).collect();
-        Ok(Self { x, reflections, cache })
+        let fixed = project.phases.iter().map(|_| None).collect();
+        Ok(Self { x, reflections, cache, fixed })
+    }
+
+    /// Hold |F|² of phase `i` at `f2` (the order of its run list) whatever its cell and atoms do
+    /// (GSAS-II's Le Bail flag); `None` returns the phase to its structure.
+    pub fn fix_intensities(&mut self, i: usize, f2: Option<Vec<f64>>) -> Result<(), String> {
+        let n = self.reflections.get(i).map(Vec::len).ok_or_else(|| format!("phase {i}: no such phase"))?;
+        if f2.as_ref().is_some_and(|f| f.len() != n) {
+            return Err(format!("phase {i}: the intensities do not fit its {n} reflections"));
+        }
+        self.fixed[i] = f2;
+        Ok(())
+    }
+
+    pub fn is_fixed(&self, i: usize) -> bool {
+        self.fixed.get(i).is_some_and(Option::is_some)
+    }
+
+    /// |F|² of phase `i` as the next evaluation uses them. A phase without atoms starts at 1.
+    pub fn intensities(&mut self, project: &Project, i: usize) -> Result<Vec<f64>, String> {
+        let ph = project.phases.get(i).ok_or_else(|| format!("phase {i}: no such phase"))?;
+        if ph.atoms.is_empty() && self.fixed[i].is_none() {
+            return Ok(vec![1.0; self.reflections[i].len()]);
+        }
+        let a = cell_to_a(&ph.cell)?;
+        Ok(self.f_squared(i, ph, &instrument(&project.histogram), &a)?.to_vec())
     }
 
     fn f_squared(&mut self, i: usize, ph: &Phase, inst: &Instrument, a: &[f64; 6]) -> Result<&[f64], String> {
+        if let Some(f2) = &self.fixed[i] {
+            return Ok(f2);
+        }
         let key = structural_key(ph);
         if self.cache[i].as_ref().is_none_or(|c| c.key != key) {
             let s = ph.structure()?;
@@ -275,6 +306,67 @@ impl Forward {
             phases.push(y);
         }
         Ok(Parts { ybkg, phases })
+    }
+
+    /// One Le Bail extraction (GSAS-II `GetFobsSq` with `ComputeFobsSqCW`): every reflection's
+    /// |F|² times the profile-weighted mean of (y_obs − y_bkg)/(y_calc − y_bkg) over its window,
+    /// points with a ratio ≤ 0 left out. Returns the new |F|² of every phase, in run-list order;
+    /// nothing is fixed here.
+    pub fn extract(&mut self, project: &Project, yobs: &[f64]) -> Result<Vec<Vec<f64>>, String> {
+        let h = &project.histogram;
+        if h.instrument.tof.is_some() {
+            return Err("Le Bail extraction needs a constant-wavelength pattern".into());
+        }
+        if yobs.len() != self.x.len() {
+            return Err("the observed pattern does not fit the grid".into());
+        }
+        let parts = self.evaluate(project, &mut [])?;
+        let ratio: Vec<f64> = (0..self.x.len())
+            .map(|k| {
+                let ymb = yobs[k] - parts.ybkg[k];
+                let ymb = if ymb == 0.0 { 1.0 } else { ymb };
+                let ycmb: f64 = parts.phases.iter().map(|p| p[k]).sum();
+                if ycmb == 0.0 {
+                    1e-10
+                } else {
+                    ymb / ycmb
+                }
+            })
+            .collect();
+        let mean = |beg: usize, w: &[f64]| -> f64 { w.iter().zip(&ratio[beg..]).filter(|(_, r)| **r > 0.0).map(|(w, r)| w * r).sum() };
+        let shl = h.instrument.shl.max(0.0005);
+        let end = self.x.partition_point(|&v| v < h.limits[1]);
+        let ka2 = h.instrument.lam2.zip(h.instrument.i2_i1);
+        let mut out = Vec::with_capacity(project.phases.len());
+        for (i, ph) in project.phases.iter().enumerate() {
+            let a = cell_to_a(&ph.cell)?;
+            let mut f2 = self.intensities(project, i)?;
+            for (r, f) in self.reflections[i].iter().zip(f2.iter_mut()) {
+                let pos = peak_position(h, d_from_a(&a, r.hkl));
+                if !pos.is_finite() {
+                    continue;
+                }
+                let (sig, gam) = sig_gam(h, ph, pos);
+                let first = match peak_weights(&self.x, end, pos, sig, gam, shl) {
+                    Window::Below => continue,
+                    Window::Beyond => break,
+                    Window::At(beg, w) => mean(beg, &w),
+                };
+                *f *= match ka2 {
+                    None => first,
+                    Some((lam2, k)) => {
+                        let pos2 = pos + 360.0 * (lam2 - h.instrument.lam) / (std::f64::consts::PI * h.instrument.lam) * (pos / 2.0).to_radians().tan();
+                        let second = match peak_weights(&self.x, end, pos2, sig, gam, shl) {
+                            Window::At(beg, w) => mean(beg, &w),
+                            _ => 0.0,
+                        };
+                        (first + k * second) / (1.0 + k)
+                    }
+                };
+            }
+            out.push(f2);
+        }
+        Ok(out)
     }
 }
 

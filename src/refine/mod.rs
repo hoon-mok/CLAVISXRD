@@ -7,6 +7,7 @@ pub mod cages;
 pub mod constraints;
 pub mod forward;
 pub mod jacobian;
+pub mod lebail;
 pub mod lsq;
 pub mod model;
 pub mod params;

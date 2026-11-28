@@ -118,7 +118,7 @@ The work is done serially in one session by default; all engine todos touch `src
 > Implementation + Test = ONE todo. Never separate them.
 > Rows start at column zero as `- [ ] N. <title>`; start-work cannot see an indented row.
 <!-- APPEND TASK BATCHES BELOW THIS LINE — never rewrite the headers above. -->
-- [ ] 1. Goldens, local cases and the rule change
+- [x] 1. Goldens, local cases and the rule change
   What to do / Must NOT do:
   - `tools/golden/make_golden_robust.py` (GSAS-II 5.10.3 via `g2env`): on the synthetic sI + Ih case of `make_golden_refine.py`, write goldens to `fixtures/golden/robust/`: (a) Le Bail: `DoLeBail` after 1 and after 10 cycles, per-reflection intensities and y_calc; (b) a refinement of isotropic `Size`, `Mustrain` and LGmix from offset start values, per-stage values and σ; (c) a forward pattern with two `peaksList` background peaks.
   - `tools/clathriet_cases.py`: from `$CLAVISXRD_CLATHRIET`, for examples 01, 02, 07 and 08, read the example's `analysis.json`, the raw `.dat`, the `.instprm` or `instrument_values`, and convert `structure/initial.gpx` to a `clavisxrd.project/v1` JSON with the existing importer logic; output to the start-work temp folder, never the repo.
@@ -144,7 +144,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): happy = cli `cargo test --release gates` then `cargo test --release transaction`; failure = the restore test above. Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-2.txt
   Commit: Y | feat(refine): limits, physical gates and transactional stages
 
-- [ ] 3. Size, microstrain and the minor-phase rule
+- [x] 3. Size, microstrain and the minor-phase rule
   What to do / Must NOT do:
   - Blocks `size`, `mustrain`, `lgmix` (per phase) in `vary_list`; web `params.ts` gives them their block; the size-boundary rule as a recipe-level recovery after the gate: when a gate rejects a stage with reason `size_min` or `size_max`, the recipe resets that phase's size to 1.0 µm and fixes it, replacing the checkpoint-restored value (ClathRiet `steps.py:471-475`); `minor_phase_share` from Le Bail Bragg intensity share is a function here and is wired in todo 9.
   - Must NOT add anisotropic models.
@@ -155,7 +155,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): happy = cli the test above; failure = a recipe naming block `size` for a phase index that does not exist returns a structured error. Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-3.txt
   Commit: Y | feat(refine): size and microstrain blocks
 
-- [ ] 4. Background peaks
+- [x] 4. Background peaks
   What to do / Must NOT do:
   - Must have 4: `background.peaks` in the model (serde default empty), evaluation in `forward.rs` with analytic derivatives for intensity and finite differences for position and widths, parameter names `:0:BkPkpos;n` / `BkPkint` / `BkPksig` / `BkPkgam` as GSAS-II, importer reads them instead of warning, exporter writes them.
   - Must NOT add Debye terms.

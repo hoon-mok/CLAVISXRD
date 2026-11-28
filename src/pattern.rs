@@ -101,6 +101,42 @@ pub(crate) fn add_peak(x: &[f64], y: &mut [f64], pos: f64, sig: f64, gam: f64, s
     Placed::Added
 }
 
+/// Where a peak's window meets the grid, for the Le Bail extraction.
+pub(crate) enum Window {
+    Below,
+    Beyond,
+    /// First grid index and the profile × bin width at each point, summing to 1 (GSAS-II
+    /// `ComputeFobsSqCW`: `100·fp·cw/sumfp`).
+    At(usize, Vec<f64>),
+}
+
+/// The normalised weights of a peak at `pos` over its window, which stops before grid index `end`
+/// (GSAS-II's `xF`, the first point at or above the upper limit); the last bin takes the width of
+/// the one before it, as `numpy.diff` with the last value repeated.
+pub(crate) fn peak_weights(x: &[f64], end: usize, pos: f64, sig: f64, gam: f64, shl: f64) -> Window {
+    let (fmin, fmax) = window(pos, sig, gam, shl);
+    let i_beg = x.partition_point(|&v| v < pos - fmin);
+    let i_fin = x.partition_point(|&v| v < pos + fmax).min(end);
+    if i_fin == 0 {
+        return Window::Below;
+    }
+    if i_beg >= i_fin {
+        return Window::Beyond;
+    }
+    let last = x.len() - 1;
+    let mut w: Vec<f64> = (i_beg..i_fin)
+        .map(|i| {
+            let cw = if i < last { x[i + 1] - x[i] } else { x[last] - x[last - 1] };
+            cw * fcj_voigt((x[i] - pos) * 100.0, pos * 100.0, sig, gam, shl / 2.0, shl / 2.0)
+        })
+        .collect();
+    let sum: f64 = w.iter().sum();
+    if sum > 0.0 {
+        w.iter_mut().for_each(|v| *v /= sum);
+    }
+    Window::At(i_beg, w)
+}
+
 fn check(ok: bool, what: &str) -> Result<(), String> {
     if ok {
         Ok(())

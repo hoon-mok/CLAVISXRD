@@ -361,7 +361,7 @@ struct ProjectProblem<'a> {
     base: &'a Project,
     map: &'a ConstraintMap,
     obs: &'a Observed,
-    fwd: Forward,
+    fwd: &'a mut Forward,
     n: usize,
     done: usize,
     on_cycle: &'a mut dyn FnMut(&Cycle) -> bool,
@@ -380,13 +380,13 @@ impl Problem for ProjectProblem<'_> {
 
     fn eval(&mut self, x: &[f64]) -> Result<(f64, Agreement), String> {
         let p = self.at(x)?;
-        let a = agreement(&mut self.fwd, &p, self.obs)?;
+        let a = agreement(self.fwd, &p, self.obs)?;
         Ok((a.chisq, a))
     }
 
     fn normal(&mut self, x: &[f64]) -> Result<(Vec<f64>, Vec<Vec<f64>>), String> {
         let p = self.at(x)?;
-        let jac = jacobian(&mut self.fwd, &p, &self.map.parameters())?;
+        let jac = jacobian(self.fwd, &p, &self.map.parameters())?;
         let columns = self.map.columns(&jac.columns);
         let obs = self.obs;
         let dot = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() };
@@ -450,17 +450,29 @@ pub fn refine(
     c: &Controls,
     on_cycle: &mut dyn FnMut(&Cycle) -> bool,
 ) -> Result<Fit, String> {
+    let mut fwd = Forward::new(project, obs.x.clone())?;
+    refine_in(&mut fwd, project, obs, vary, c, on_cycle)
+}
+
+/// [`refine`] on a forward model that the caller keeps: its reflection lists and any intensities
+/// fixed by a Le Bail extraction stay as they are.
+pub fn refine_in(
+    fwd: &mut Forward,
+    project: &mut Project,
+    obs: &Observed,
+    vary: &[ParamId],
+    c: &Controls,
+    on_cycle: &mut dyn FnMut(&Cycle) -> bool,
+) -> Result<Fit, String> {
     let map = ConstraintMap::new(project, vary)?;
     let names: Vec<String> = map.independent.iter().map(|i| i.name.clone()).collect();
     let n = names.len();
     let nobs = obs.y.len();
-    let fwd = Forward::new(project, obs.x.clone())?;
-    let mut prob = ProjectProblem { base: project, map: &map, obs, fwd, n, done: 0, on_cycle };
+    let mut prob = ProjectProblem { base: project, map: &map, obs, fwd: &mut *fwd, n, done: 0, on_cycle };
     let out = hessian_lsq(&mut prob, map.start(), &names, c)?;
-    let ProjectProblem { mut fwd, .. } = prob;
     let mut fitted = project.clone();
     map.apply(&mut fitted, &out.x)?;
-    let current = agreement(&mut fwd, &fitted, obs)?;
+    let current = agreement(fwd, &fitted, obs)?;
     let g = gof(current.chisq, nobs, n);
     let covariance: Vec<Vec<f64>> = out.bmat.iter().map(|row| row.iter().map(|b| b * g * g).collect()).collect();
     let sigma: Vec<f64> = (0..n).map(|i| covariance[i][i].sqrt()).collect();
