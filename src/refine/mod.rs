@@ -15,6 +15,7 @@ pub mod lsq;
 pub mod model;
 pub mod nnls;
 pub mod params;
+pub mod profile_source;
 pub mod pseudo;
 pub mod quant;
 pub mod recipe;

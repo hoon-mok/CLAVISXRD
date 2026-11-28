@@ -285,6 +285,7 @@ impl<'a> Reader<'a> {
             absorption: Absorption { mu_r: value("Absorption")?, surf_a: value("SurfRoughA")?, surf_b: value("SurfRoughB")? },
             background: self.background(part("Background")?)?,
             geometry,
+            profile_source: Default::default(),
         };
         let bragg = h.bragg_brentano();
         let used: &[(&str, Option<ParamId>)] = if bragg {

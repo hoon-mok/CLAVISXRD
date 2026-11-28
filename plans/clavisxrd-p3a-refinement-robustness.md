@@ -196,7 +196,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): happy = cli the test; failure = all-zero observation returns an error. Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-7.txt
   Commit: Y | feat(refine): non-negative least-squares scale start
 
-- [ ] 8. Sample-derived profile
+- [x] 8. Sample-derived profile
   What to do / Must NOT do:
   - Must have 8: profile-source resolution (instrument file > given values > sample-derived), seed values, peak picking with the usability filters and the 3·MAD subset, least-squares U V W X Y, the 19-step schedule with six repeats and the forbidden pairs enforced in `vary_list` for transactional recipes, fixing afterwards, `.instprm` export with the "not a calibrated instrument profile" comment.
   - Port the schedule and UVWXY tests of `tests/test_core.py`.

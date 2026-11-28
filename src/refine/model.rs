@@ -206,6 +206,27 @@ pub struct Histogram {
     #[serde(default)]
     pub absorption: Absorption,
     pub background: Background,
+    /// Where U, V, W, X and Y come from in the checked routines.
+    #[serde(default, skip_serializing_if = "ProfileSource::is_instrument")]
+    pub profile_source: ProfileSource,
+}
+
+/// `instrument`: the values of an instrument file (a LaB6 calibration), never refined by the
+/// checked routines. `sample-derived`: no calibration exists; the widths are refined on the sample
+/// itself, then fixed. Such a profile holds the sample's own broadening and is not transferable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ProfileSource {
+    #[default]
+    #[serde(rename = "instrument")]
+    Instrument,
+    #[serde(rename = "sample-derived")]
+    SampleDerived,
+}
+
+impl ProfileSource {
+    fn is_instrument(&self) -> bool {
+        *self == ProfileSource::Instrument
+    }
 }
 
 fn default_gonio() -> f64 {
@@ -225,6 +246,7 @@ impl Histogram {
             displacement: Displacement::default(),
             absorption: Absorption::default(),
             background: Background { kind: "chebyschev-1".into(), coeffs: Vec::new(), peaks: Vec::new() },
+            profile_source: ProfileSource::Instrument,
         }
     }
 

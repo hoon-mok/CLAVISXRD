@@ -21,7 +21,7 @@ use crate::refine::params::ParamId;
 pub const SCALE_START_FLOOR: f64 = 1e-6;
 
 /// Solve the dense system `a·x = b` by elimination with partial pivoting; None when singular.
-fn solve(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
+pub(crate) fn solve(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
     let n = b.len();
     for k in 0..n {
         let p = (k..n).max_by(|&i, &j| a[i][k].abs().total_cmp(&a[j][k].abs()))?;

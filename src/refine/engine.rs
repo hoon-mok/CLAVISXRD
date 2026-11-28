@@ -17,6 +17,7 @@ use crate::refine::lebail::LeBail;
 use crate::refine::lsq::{refine, Controls, Cycle, Fit, Observed};
 use crate::refine::model::{BackgroundPeak, Project};
 use crate::refine::params::Inst;
+use crate::refine::profile_source::check_combination;
 use crate::refine::recipe::{vary_list, Progress, StageCheck, StageRow};
 
 /// A block that could not be refined to a settled, physical result; its values are the last
@@ -40,11 +41,13 @@ pub struct StageOpts {
     pub recover: bool,
     /// Apply the atom gates.
     pub structural: bool,
+    /// Profile stage: Rwp has to hold to 0.001 instead of 0.002 percentage points.
+    pub profile: bool,
 }
 
 impl Default for StageOpts {
     fn default() -> Self {
-        StageOpts { repeats: 12, require_stability: true, recover: true, structural: false }
+        StageOpts { repeats: 12, require_stability: true, recover: true, structural: false, profile: false }
     }
 }
 
@@ -119,7 +122,11 @@ impl<'a, 'b> Engine<'a, 'b> {
         if !refinable || self.cancelled {
             return Ok(Outcome { skipped: true, strict: true, ..Outcome::default() });
         }
+        check_combination(blocks).map_err(|e| format!("stage {label}: {e}"))?;
         let mut tracker = Tracker::new(blocks.iter().filter_map(|b| Inst::from_key(b)).collect());
+        if o.profile {
+            tracker.tol.rwp = 0.001;
+        }
         let (mut accepted, mut error, mut attempts) = (false, None, 0);
         let mut kept: Option<Fit> = None;
         for _ in 0..o.repeats.max(1) {
