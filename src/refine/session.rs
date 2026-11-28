@@ -169,9 +169,15 @@ impl From<&Progress<'_>> for Event {
                 check: r.check.clone(),
             },
             Progress::Step { name, index, of, .. } => Event::Step { name: name.into(), index, of },
+            // Sent as `curves` by `start`, which builds the result.
+            Progress::Kept(a) => Event::Step { name: "kept".into(), index: a.stages.len(), of: 0 },
         }
     }
 }
+
+/// A routine sends its accepted values as `curves` with every part and with every this many
+/// accepted stages, so that a page that ends its worker to stop a run loses little.
+const SNAPSHOT_EVERY: usize = 4;
 
 /// Run a recipe from the fit's current values. `progress` sees every event and may call [`cancel`];
 /// an error from it ends the run with that error. A cancelled run keeps its last accepted values, a
@@ -185,9 +191,27 @@ pub fn start(handle: u32, recipe_json: &str, progress: &mut dyn FnMut(Event) -> 
     job.cancel.set(false);
     let mut project = job.project.borrow().clone();
     let mut failed = None;
+    let mut kept = 0;
     let mut on_event = |p: &Progress| {
-        failed = progress(p.into()).err();
-        if let (None, Progress::Step { accepted: Some(a), .. }) = (&failed, p) {
+        // The first error of the callback ends the run; nothing is sent after it.
+        if failed.is_some() {
+            return false;
+        }
+        let state = match p {
+            Progress::Kept(a) => {
+                kept += 1;
+                (kept % SNAPSHOT_EVERY == 1).then_some(a)
+            }
+            Progress::Step { accepted, .. } => {
+                failed = progress(p.into()).err();
+                accepted.as_ref()
+            }
+            _ => {
+                failed = progress(p.into()).err();
+                None
+            }
+        };
+        if let (None, Some(a)) = (&failed, state) {
             // A snapshot that cannot be built is left out; the run goes on.
             if let Ok(result) = snapshot(a, &job.obs) {
                 failed = progress(Event::Curves { result: Box::new(result) }).err();
@@ -428,9 +452,10 @@ mod tests {
         let c = r.checked.as_ref().expect("a checked result");
         println!("{steps:?}, {checks} checked stages, status {:?}, Rwp {:.3}", c.status, r.rwp);
         assert_eq!(steps, ["lebail 1/2", "scales 2/2"]);
-        // The scale part starts with what the Le Bail part accepted.
-        assert_eq!(snapshots.len(), 1);
-        assert!(snapshots[0].0 > 3 && snapshots[0].1 == r.nobs && !snapshots[0].2);
+        // What the routine has accepted comes with every part and every few accepted stages.
+        assert!(snapshots.len() >= 3 && snapshots.len() < r.stages.len(), "{snapshots:?}");
+        assert!(snapshots.windows(2).all(|w| w[0].0 <= w[1].0));
+        assert!(snapshots.iter().all(|s| s.1 == r.nobs && !s.2));
         assert!(checks > 5 && checks == r.stages.len());
         assert_eq!(c.background.initial.len(), r.nobs);
         assert_eq!(r.project.histogram.background.coeffs.len(), 36);
@@ -443,14 +468,23 @@ mod tests {
         // Cancelled in the scale part: the Le Bail part's cell and background stay.
         let h = create(&v.to_string()).unwrap();
         let before = result_project(h);
+        let mut seen: Option<Project> = None;
         let r = start(h, r#"{"name":"structure","max_cycles":30}"#, &mut |e| {
-            if matches!(e, Event::Step { index: 2, .. }) {
-                cancel(h).unwrap();
+            match e {
+                Event::Step { index: 2, .. } => cancel(h).unwrap(),
+                Event::Curves { result } => seen = Some(result.project.clone()),
+                _ => {}
             }
             Ok(())
         })
         .unwrap();
         assert!(r.cancelled && !r.converged);
+        // Nothing after the last accepted call is in the result: no scale start, no new equation,
+        // and the curves belong to the returned values.
+        let seen = seen.expect("a snapshot before the stop");
+        assert_eq!(r.project.phases, seen.phases);
+        assert_eq!(r.project.histogram.scale, seen.histogram.scale);
+        assert_eq!(r.project.constraints.len(), before.constraints.len());
         assert_eq!(r.checked.as_ref().unwrap().loops, 0);
         assert_ne!(r.project.phases[0].cell, before.phases[0].cell);
         assert_eq!(r.project.histogram.background.coeffs.len(), 36);

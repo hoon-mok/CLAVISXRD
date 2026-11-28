@@ -287,9 +287,6 @@ fn unexplained(e: &mut Engine) -> Result<Vec<Unexplained>, String> {
 /// From extracted intensities back to the structures: Σ phase scales = 1, the scale start, and
 /// the scales refined one after the other and then together.
 fn rietveld_init(e: &mut Engine, rec: &mut Checked) -> Result<(), String> {
-    if let Some(ph) = e.project.phases.iter().find(|ph| ph.atoms.is_empty()) {
-        return Err(format!("phase {} has no atoms: fractions need atoms in every phase; a phase without atoms can only be fitted by Le Bail", ph.name));
-    }
     e.end_lebail();
     constrain_scale_sum(&mut e.project)?;
     if e.project.phases.len() > 1 {
@@ -435,9 +432,14 @@ fn tie_guest_uiso(project: &mut Project, p: usize) -> Result<bool, String> {
             }
         }
         for other in others {
+            let vars = vec![ParamId::Uiso(p, first).name(), ParamId::Uiso(p, other).name()];
+            if project.constraints.iter().any(|c| c.kind == "equation" && c.vars == vars) {
+                tied = true;
+                continue;
+            }
             project.constraints.push(Constraint {
                 kind: "equation".into(),
-                vars: vec![ParamId::Uiso(p, first).name(), ParamId::Uiso(p, other).name()],
+                vars,
                 mults: vec![1.0, -1.0],
                 total: Some(0.0),
             });
@@ -465,10 +467,19 @@ fn guest_stage(e: &mut Engine, s: &mut Structure, label: &str, g: usize, f: &str
     if !tie_guest_uiso(&mut tied, g)? {
         return Ok(res);
     }
-    e.project = tied;
-    s.tied.insert(g);
+    // The tied start holds seeded values no gate has seen: it replaces the accepted per-cage
+    // result only when the tied stage is accepted.
+    let before = (std::mem::replace(&mut e.project, tied), e.held.clone());
     e.held.retain(|h| !h.stage.starts_with(label));
-    e.rietveld_stage(&format!("{label}_cages_tied"), &guest_blocks(g, "U", None))
+    let out = e.rietveld_stage(&format!("{label}_cages_tied"), &guest_blocks(g, "U", None))?;
+    if out.accepted {
+        s.tied.insert(g);
+    } else if !e.cancelled {
+        let refused: Vec<_> = e.held.iter().filter(|h| h.stage.ends_with("_cages_tied")).cloned().collect();
+        (e.project, e.held) = before;
+        e.held.extend(refused);
+    }
+    Ok(out)
 }
 
 /// Ice whose O Uiso will not stay positive takes the median of the hydrates' host O, is tried
@@ -594,6 +605,12 @@ fn global_loop(e: &mut Engine, s: &mut Structure, o: &Options, rec: &mut Checked
                 "host" => e.rietveld_stage(&format!("L{k:02}_{}_host_XU", names[g]), &one(format!("host_o@{g}")))?,
                 f => guest_stage(e, s, &format!("L{k:02}_{}_guest_{f}", names[g]), g, f)?,
             };
+            if res.strict {
+                // Settled now: what earlier loops left held for this block is over.
+                let tail = if f == "host" { format!("_{}_host_XU", names[g]) } else { format!("_{}_guest_{f}", names[g]) };
+                let same = |t: &str| t.strip_prefix(tail.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with('_'));
+                e.held.retain(|h| !(h.stage.starts_with('L') && h.stage.get(3..).is_some_and(same)));
+            }
             let miss = misses.entry(key.clone()).or_insert(0);
             *miss = if res.strict { 0 } else { *miss + 1 };
             if *miss >= o.skip_after {
@@ -616,7 +633,12 @@ fn global_loop(e: &mut Engine, s: &mut Structure, o: &Options, rec: &mut Checked
         let m = rwps.len();
         if m >= 3 && (rwps[m - 1] - rwps[m - 2]).abs().max((rwps[m - 2] - rwps[m - 3]).abs()) < o.rwp_plateau {
             rec.loop_end = "plateau".into();
-            e.held.push(Held { stage: "global_loop".into(), blocks: vec![], code: "plateau".into(), reason: format!("Rwp moved less than {} percentage points over two loops before every value settled ({})", o.rwp_plateau, tracker.last_reasons.join(", ")) });
+            // A large structure has hundreds of values still moving; the first few name the kind.
+            const NAMED: usize = 6;
+            let moving = &tracker.last_reasons;
+            let more = if moving.len() > NAMED { format!(" and {} more", moving.len() - NAMED) } else { String::new() };
+            let reason = format!("Rwp moved less than {} percentage points over two loops before every value settled ({}{more})", o.rwp_plateau, moving.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", "));
+            e.held.push(Held { stage: "global_loop".into(), blocks: vec![], code: "plateau".into(), reason });
             return Ok(());
         }
     }
@@ -658,6 +680,9 @@ pub fn run_routine(
     progress: &mut dyn FnMut(&Progress) -> bool,
 ) -> Result<(Run, Checked), String> {
     check_groups(project)?;
+    if let (true, Some(ph)) = (purpose != Purpose::Identify, project.phases.iter().find(|ph| ph.atoms.is_empty())) {
+        return Err(format!("phase {} has no atoms: fractions need atoms in every phase; a phase without atoms can only be fitted by Le Bail", ph.name));
+    }
     let h = &project.histogram;
     if h.instrument.tof.is_some() {
         return Err("the checked routines need a constant-wavelength pattern".into());
@@ -731,7 +756,9 @@ pub fn run_routine(
     let cancelled = e.cancelled;
     let last = e.last.clone().ok_or(if cancelled { "cancelled before the first stage" } else { "nothing could be refined" })?;
     let settled = convergence_class(last.converged, last.max_shift_esd) == Convergence::Strict;
-    let (fitted, stages, held) =(e.project.clone(), std::mem::take(&mut e.stages), std::mem::take(&mut e.held));
+    // A stopped run returns the project of its last accepted call, so that the fit belongs to it.
+    let fitted = if cancelled { e.at_last.clone().unwrap_or_else(|| e.project.clone()) } else { e.project.clone() };
+    let (stages, held) = (std::mem::take(&mut e.stages), std::mem::take(&mut e.held));
     let lebail = e.lebail.take();
     drop(e);
 

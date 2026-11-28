@@ -174,6 +174,8 @@ pub enum Progress<'a> {
     Stage(&'a StageRow),
     /// A checked routine starts part `index` of `of` (from 1); `accepted` is what it has so far.
     Step { name: &'a str, index: usize, of: usize, accepted: Option<Accepted<'a>> },
+    /// A stage of a checked routine was accepted: the values the routine now stands on.
+    Kept(Accepted<'a>),
 }
 
 /// The values a checked routine has accepted so far, with the fit of its last accepted call.

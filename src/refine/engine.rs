@@ -72,6 +72,9 @@ pub struct Engine<'a, 'b> {
     pub stages: Vec<StageRow>,
     /// The last accepted call.
     pub last: Option<Fit>,
+    /// The project as that call left it. Steps between stages (a scale start, a reseeded Uiso)
+    /// change the project without a fit; a run stopped right after one goes back to this.
+    pub at_last: Option<Project>,
     pub cancelled: bool,
     /// Cells of the input model, for the drift gate.
     pub start_cells: Vec<[f64; 6]>,
@@ -93,6 +96,7 @@ impl<'a, 'b> Engine<'a, 'b> {
             held: Vec::new(),
             stages: Vec::new(),
             last: None,
+            at_last: None,
             cancelled: false,
             start_cells: project.phases.iter().map(|ph| ph.cell).collect(),
             host: None,
@@ -112,7 +116,7 @@ impl<'a, 'b> Engine<'a, 'b> {
 
     /// Tell the caller that part `index` of `of` begins.
     pub fn step(&mut self, name: &str, index: usize, of: usize) {
-        let accepted = self.last.as_ref().map(|fit| crate::refine::recipe::Accepted { project: &self.project, fit, stages: &self.stages });
+        let accepted = self.last.as_ref().zip(self.at_last.as_ref()).map(|(fit, project)| crate::refine::recipe::Accepted { project, fit, stages: &self.stages });
         self.cancelled |= !(self.progress)(&Progress::Step { name, index, of, accepted });
     }
 
@@ -219,10 +223,15 @@ impl<'a, 'b> Engine<'a, 'b> {
             },
         };
         let rwp = kept.as_ref().map(|f| f.rwp);
+        let was_kept = kept.is_some();
         if let Some(f) = kept {
             self.last = Some(f);
+            self.at_last = Some(self.project.clone());
         }
         self.report(row);
+        if let (true, Some(fit), Some(project)) = (was_kept, &self.last, &self.at_last) {
+            self.cancelled |= !(self.progress)(&Progress::Kept(crate::refine::recipe::Accepted { project, fit, stages: &self.stages }));
+        }
         let out = Outcome { accepted, strict, error, skipped: false, rwp };
         if !o.require_stability || out.strict || self.cancelled {
             return Ok(out);
@@ -233,7 +242,13 @@ impl<'a, 'b> Engine<'a, 'b> {
                 self.stage(&format!("{label}_split{}", j + 1), std::slice::from_ref(b), single)?;
             }
             let rejoin = self.stage(&format!("{label}_rejoin"), blocks, single)?;
-            return Ok(if rejoin.strict { rejoin } else { out });
+            if rejoin.strict {
+                // The blocks settled together after all: what the single blocks left held is over.
+                let split = format!("{label}_split");
+                self.held.retain(|h| !h.stage.starts_with(&split));
+                return Ok(rejoin);
+            }
+            return Ok(out);
         }
         let (code, reason) = match &out.error {
             Some(r) => (r.code.clone(), r.message.clone()),
@@ -307,6 +322,11 @@ impl<'a, 'b> Engine<'a, 'b> {
         min_gain: f64,
         cycles: usize,
     ) -> Result<BackgroundRecord, String> {
+        let mut rec = BackgroundRecord { pass: k, ..BackgroundRecord::default() };
+        if self.cancelled {
+            rec.reverted = Some("stopped".into());
+            return Ok(rec);
+        }
         let lb = self.lebail.as_mut().ok_or("the background update needs a Le Bail model")?;
         let parts = lb.parts(&self.project)?;
         let sigma: Vec<f64> = self.obs.w.iter().map(|w| 1.0 / w.sqrt()).collect();
@@ -319,7 +339,6 @@ impl<'a, 'b> Engine<'a, 'b> {
             fwhm: &parts.fwhm,
             shl: self.project.histogram.instrument.shl,
         };
-        let mut rec = BackgroundRecord { pass: k, ..BackgroundRecord::default() };
         let update = match update(&pattern, &parts.background, declared, opts) {
             Ok(u) => u,
             Err(e) => {
@@ -330,7 +349,15 @@ impl<'a, 'b> Engine<'a, 'b> {
         let rwp0 = lb.extract(&self.project, self.obs, 0)?.rwp;
         let before = (self.project.clone(), self.lebail.clone());
         self.project.histogram.background = update.background.clone();
-        let rwp1 = self.extract(&format!("lebail_after_bg{k}"), cycles)?;
+        // A background the extraction cannot be run with is not adopted; the routine goes on.
+        let rwp1 = match self.extract(&format!("lebail_after_bg{k}"), cycles) {
+            Ok(rwp) => rwp,
+            Err(e) => {
+                (self.project, self.lebail) = before;
+                rec.reverted = Some(e);
+                return Ok(rec);
+            }
+        };
         rec.rwp_before = Some(rwp0);
         rec.rwp_after = Some(rwp1);
         rec.mean_change = update.mean_change;

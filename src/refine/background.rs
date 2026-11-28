@@ -110,7 +110,7 @@ pub fn step_of(x: &[f64]) -> f64 {
 pub fn bragg_mask(x: &[f64], positions: &[f64], fwhm: &[f64], k: f64) -> Vec<bool> {
     let mut m = vec![false; x.len()];
     for (&p, &f) in positions.iter().zip(fwhm) {
-        if !(p.is_finite() && f.is_finite()) || f <= 0.0 {
+        if !(p.is_finite() && f.is_finite()) || f <= 0.0 || k.is_nan() || k < 0.0 {
             continue;
         }
         let (i0, i1) = (x.partition_point(|&v| v < p - k * f), x.partition_point(|&v| v < p + k * f));
@@ -435,8 +435,15 @@ pub fn initial(x: &[f64], y: &[f64], terms: usize, log_lambda: Option<f64>, max_
         return Err(format!("only {} background points, fewer than {MIN_POINTS}", idx.len()));
     }
     let at: Vec<f64> = idx.iter().map(|&i| base[i]).collect();
-    let fit = fit_points(x, &idx, &at, terms.min(idx.len() / 2), peaks, shl)?;
-    if fit.relative_rmse > max_relative_rmse {
+    let mut fit = fit_points(x, &idx, &at, terms.min(idx.len() / 2), peaks, shl)?;
+    // A pattern whose background was taken off has a baseline near zero: the miss is then
+    // measured against a twentieth of the pattern's height instead.
+    let height = y.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - y.iter().cloned().fold(f64::INFINITY, f64::min);
+    let level = median(&at).abs();
+    if level < 0.05 * height {
+        fit.relative_rmse *= level.max(1e-12) / (0.05 * height);
+    }
+    if !(fit.relative_rmse <= max_relative_rmse) {
         return Err(format!("the background fit misses its points by {:.4} (relative), more than {max_relative_rmse}", fit.relative_rmse));
     }
     Ok(fit)
@@ -542,7 +549,7 @@ pub fn update(p: &Pattern, old: &[f64], declared: &[BackgroundPeak], o: &UpdateO
         }
     }
     let fit = fit.expect("the loop ran");
-    if fit.relative_rmse > o.max_relative_rmse {
+    if !(fit.relative_rmse <= o.max_relative_rmse) {
         return Err(format!("the background fit misses its points by {:.4} (relative), more than {}", fit.relative_rmse, o.max_relative_rmse));
     }
     let change: Vec<f64> = fitted.iter().zip(old).map(|(a, b)| a - b).collect();
@@ -720,5 +727,13 @@ mod tests {
         let e = initial(&s.x[..40], &s.y[..40], 36, None, 0.01, &[], 0.002).unwrap_err();
         println!("{e}");
         assert!(e.contains("fewer than 54"));
+        // The same pattern with its background taken off: a baseline near zero is still a fit.
+        let flat: Vec<f64> = s.y.iter().zip(&s.bg).map(|(y, b)| y - b).collect();
+        let fit = initial(&s.x, &flat, 36, None, 0.01, &[], 0.002).unwrap();
+        let top = flat.iter().cloned().fold(0.0, f64::max);
+        let curve = chebyshev(&fit.background.coeffs, &s.x);
+        println!("flat: relative RMSE {:.5}, largest |background| {:.2} of a top of {top:.0}", fit.relative_rmse, curve.iter().fold(0.0f64, |m, v| m.max(v.abs())));
+        // It rises a little where the peaks are dense; it stays far below them.
+        assert!(curve.iter().all(|v| v.abs() < 0.1 * top));
     }
 }

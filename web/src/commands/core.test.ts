@@ -354,6 +354,9 @@ describe("a fit", () => {
     expect(app.store.project.limits).toEqual({ guest_uiso: { min: 0, max: 0.035, warn: 0.15 }, host_shift_max: 0.3 });
     expect(await cmds.reg.run("set_limit", { name: "size", min: 20 })).toMatchObject({ ok: false, error: { message: "min 20 must be below max 9.99" } });
     expect(await cmds.reg.run("set_limit", { name: "size" })).toMatchObject({ ok: false });
+    for (const bad of [{ name: "host_shift_max", max: -1 }, { name: "host_h_uiso", max: 0 }, { name: "guest_uiso", warn: -0.1 }, { name: "size", min: -1 }, { name: "host_shift_max", max: 0.3, warn: 1 }])
+      expect(await cmds.reg.run("set_limit", bad), JSON.stringify(bad)).toMatchObject({ ok: false });
+    expect(app.store.project.limits).toEqual({ guest_uiso: { min: 0, max: 0.035, warn: 0.15 }, host_shift_max: 0.3 });
     expect(await cmds.reg.run("set_limit", { name: "nothing", max: 1 })).toMatchObject({ ok: false, error: { code: "invalid_args" } });
     // The engine reads what the page wrote.
     expect(app.engine!.normalize(app.store.toJson()).limits).toMatchObject({ guest_uiso: { max: 0.035 }, host_shift_max: 0.3 });

@@ -741,6 +741,9 @@ export function createCommands(app: App, host: Host) {
       const given = [a.min, a.max, a.warn].filter((v) => v !== undefined);
       if (given.some((v) => !Number.isFinite(v))) throw new Error("a limit is a number");
       if (!a.reset && (!a.name || !given.length)) throw new Error("name a limit and give min, max or warn; or reset");
+      // A limit of zero or below would refuse every stage, also one that moved nothing.
+      if ((a.min ?? 0) < 0 || (a.max ?? 1) <= 0 || (a.warn ?? 1) <= 0) throw new Error("min is 0 or more; max and warn are above 0");
+      if (a.name === "host_shift_max" && (a.min !== undefined || a.warn !== undefined)) throw new Error("host_shift_max takes max only");
       app.store.edit("limits", (p) => {
         if (a.reset) delete p.limits;
         if (!a.name || !given.length) return;
@@ -830,7 +833,8 @@ export function createCommands(app: App, host: Host) {
     app.fit.running = null;
     const refined = structuredClone(result.project);
     refined.histogram.data = start.histogram.data;
-    refined.constraints = start.constraints;
+    // A routine's own rows (Σ scales = 1, tied guest Uiso, rows of atoms made isotropic) belong to its values.
+    if (!routine) refined.constraints = start.constraints;
     refined.refine = kind === "flagged" ? start.refine : tableNames(refined, refined.refine ?? []);
     if (project() !== start) app.say("warn", t("logFitEdited"));
     app.store.replace("fit", refined);
