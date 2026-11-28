@@ -6,10 +6,20 @@
 //! Le Bail intensity extraction: reflection intensities taken from the pattern instead of from a
 //! structure, so that cell, profile and background can be judged without one.
 
-use crate::refine::forward::Forward;
+use crate::refine::forward::{d_from_a, peak_position, sig_gam, Forward};
 use crate::refine::lsq::{agreement, reextract, refine_in, Agreement, Controls, Cycle, Fit, Observed};
-use crate::refine::model::Project;
+use crate::refine::model::{cell_to_a, Project};
 use crate::refine::params::ParamId;
+
+/// The calculated pattern in its parts, with its reflections.
+pub struct Parts {
+    pub background: Vec<f64>,
+    /// Sum of the phases' patterns.
+    pub bragg: Vec<f64>,
+    /// Reflections inside the grid, degrees.
+    pub positions: Vec<f64>,
+    pub fwhm: Vec<f64>,
+}
 
 /// A forward model whose phases all carry extracted intensities.
 #[derive(Clone)]
@@ -61,6 +71,29 @@ impl LeBail {
             return Err(format!("{}: a structure parameter cannot be refined in a Le Bail fit", id.name()));
         }
         refine_in(&mut self.fwd, project, obs, vary, c, true, on_cycle)
+    }
+
+    /// The pattern as it stands: background, Bragg part, and the position and FWHM (degrees) of
+    /// every reflection on the grid.
+    pub fn parts(&mut self, project: &Project) -> Result<Parts, String> {
+        let p = self.fwd.evaluate(project, &mut [])?;
+        let n = self.fwd.x.len();
+        let bragg = (0..n).map(|k| p.phases.iter().map(|y| y[k]).sum()).collect();
+        let h = &project.histogram;
+        let (lo, hi) = (self.fwd.x[0], self.fwd.x[n - 1]);
+        let (mut positions, mut fwhm) = (Vec::new(), Vec::new());
+        for (i, ph) in project.phases.iter().enumerate() {
+            let a = cell_to_a(&ph.cell)?;
+            for r in &self.fwd.reflections[i] {
+                let pos = peak_position(h, d_from_a(&a, r.hkl));
+                if pos > lo && pos < hi {
+                    let (sig, gam) = sig_gam(h, ph, pos);
+                    positions.push(pos);
+                    fwhm.push(crate::refine::background::fwhm(sig, gam));
+                }
+            }
+        }
+        Ok(Parts { background: p.ybkg, bragg, positions, fwhm })
     }
 
     /// Each phase's share of the extracted Bragg intensity: the area of its calculated pattern

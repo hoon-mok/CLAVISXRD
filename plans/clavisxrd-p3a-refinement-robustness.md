@@ -176,7 +176,7 @@ The work is done serially in one session by default; all engine todos touch `src
   QA scenarios (name the exact tool + invocation): happy = cli the test; failure = `mode: "lebail"` with a structure block in the vary list returns a structured error. Evidence .litclaude/evidence/clavisxrd-p3a-refinement-robustness/task-5.txt
   Commit: Y | feat(refine): Le Bail intensity extraction
 
-- [ ] 6. Background estimate, Bragg-aware update and checks
+- [x] 6. Background estimate, Bragg-aware update and checks
   What to do / Must NOT do:
   - Must have 6 in `src/refine/background.rs`: Whittaker smoother (banded solve), asymmetric reweighted baseline, Chebyshev fit of fixed points, residual update with reflection masking, envelope clip, hump finder, the three diagnostics, the adopt rule.
   - Port `tests/test_background.py` (synthetic silica-like halo with a cell hump and dense reflections; diagnostics) as Rust tests with the same thresholds.

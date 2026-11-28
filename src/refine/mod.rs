@@ -3,6 +3,7 @@
 
 //! Rietveld refinement: project model, forward model and least squares, matched to GSAS-II 5.10.3.
 
+pub mod background;
 pub mod cages;
 pub mod constraints;
 pub mod engine;

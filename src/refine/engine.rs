@@ -10,11 +10,12 @@
 
 use serde::Serialize;
 
+use crate::refine::background::{update, Diagnostics, Pattern, UpdateOpts, OVER_SUBTRACTION};
 use crate::refine::constraints::ConstraintMap;
 use crate::refine::gates::{convergence_class, validate, Check, HostReference, Reject, State, Tracker};
 use crate::refine::lebail::LeBail;
 use crate::refine::lsq::{refine, Controls, Cycle, Fit, Observed};
-use crate::refine::model::Project;
+use crate::refine::model::{BackgroundPeak, Project};
 use crate::refine::params::Inst;
 use crate::refine::recipe::{vary_list, Progress, StageCheck, StageRow};
 
@@ -272,6 +273,74 @@ impl<'a, 'b> Engine<'a, 'b> {
     pub fn end_lebail(&mut self) {
         self.lebail = None;
     }
+
+    /// One Bragg-aware background update from the Le Bail model in use (pass `k`), followed by
+    /// `cycles` extractions. It is adopted only when that Le Bail fit improves by `min_gain`
+    /// (relative) and the new curve does not rise above the data; otherwise everything is as before.
+    pub fn update_background(
+        &mut self,
+        k: usize,
+        declared: &[BackgroundPeak],
+        opts: &UpdateOpts,
+        min_gain: f64,
+        cycles: usize,
+    ) -> Result<BackgroundRecord, String> {
+        let lb = self.lebail.as_mut().ok_or("the background update needs a Le Bail model")?;
+        let parts = lb.parts(&self.project)?;
+        let sigma: Vec<f64> = self.obs.w.iter().map(|w| 1.0 / w.sqrt()).collect();
+        let pattern = Pattern {
+            x: &self.obs.x,
+            yobs: &self.obs.y,
+            sigma: &sigma,
+            bragg: &parts.bragg,
+            positions: &parts.positions,
+            fwhm: &parts.fwhm,
+            shl: self.project.histogram.instrument.shl,
+        };
+        let mut rec = BackgroundRecord { pass: k, ..BackgroundRecord::default() };
+        let update = match update(&pattern, &parts.background, declared, opts) {
+            Ok(u) => u,
+            Err(e) => {
+                rec.reverted = Some(e);
+                return Ok(rec);
+            }
+        };
+        let rwp0 = lb.extract(&self.project, self.obs, 0)?.rwp;
+        let before = (self.project.clone(), self.lebail.clone());
+        self.project.histogram.background = update.background.clone();
+        let rwp1 = self.extract(&format!("lebail_after_bg{k}"), cycles)?;
+        rec.rwp_before = Some(rwp0);
+        rec.rwp_after = Some(rwp1);
+        rec.mean_change = update.mean_change;
+        rec.max_change = update.max_change;
+        rec.peaks = update.background.peaks.clone();
+        let over = update.diagnostics.over_subtraction > OVER_SUBTRACTION;
+        rec.diagnostics = update.diagnostics;
+        if over || !(rwp1 <= rwp0 * (1.0 - min_gain)) {
+            (self.project, self.lebail) = before;
+            rec.reverted = Some(if over { "over-subtraction".to_string() } else { format!("Le Bail Rwp gain below {:.1} % (relative)", 100.0 * min_gain) });
+            return Ok(rec);
+        }
+        rec.accepted = true;
+        Ok(rec)
+    }
+}
+
+/// One background update and what became of it.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct BackgroundRecord {
+    pub pass: usize,
+    pub accepted: bool,
+    /// Why it was not adopted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reverted: Option<String>,
+    /// Le Bail Rwp with the old and with the new background, percent.
+    pub rwp_before: Option<f64>,
+    pub rwp_after: Option<f64>,
+    pub mean_change: f64,
+    pub max_change: f64,
+    pub peaks: Vec<BackgroundPeak>,
+    pub diagnostics: Diagnostics,
 }
 
 #[cfg(test)]
@@ -379,6 +448,39 @@ mod tests {
         let back = e.rwp().unwrap();
         println!("structure again {back:.3}");
         assert!(back > lebail + 1e-3 && back < structure, "the structure's intensities again, on the better cell");
+    }
+
+    /// The Bragg-aware update is kept only when the Le Bail fit gains by it. From the peak-blind
+    /// first estimate the update is adopted and lands nearer the background GSAS-II fitted; the
+    /// same update once more gains less than 1 % and leaves everything as it was.
+    #[test]
+    fn background_update_is_adopted_only_when_the_le_bail_fit_gains() {
+        use crate::refine::background::initial;
+        use crate::refine::forward::background as chebyshev;
+        let (mut p, obs) = syn();
+        p.histogram.background = initial(&obs.x, &obs.y, 36, None, 0.01).unwrap().background;
+        let fitted = Project::from_json(&file("syn_si_ch4/final.json").replace("\"case\"", "\"name\"")).unwrap();
+        let reference = chebyshev(&fitted.histogram.background.coeffs, &obs.x);
+        let off = |q: &Project| -> f64 {
+            let b = chebyshev(&q.histogram.background.coeffs, &obs.x);
+            (b.iter().zip(&reference).map(|(a, t)| (a - t).powi(2)).sum::<f64>() / b.len() as f64).sqrt()
+        };
+        let mut quiet = |_: &Progress| true;
+        let mut e = Engine::new(&p, &obs, 20, &mut quiet);
+        e.stage("hist_scale", &blocks(&["hist_scale"]), StageOpts::default()).unwrap();
+        e.extract("lebail", 10).unwrap();
+        let start = e.project.clone();
+        let first = e.update_background(1, &[], &UpdateOpts::default(), 0.01, 10).unwrap();
+        println!("pass 1: accepted {}, Rwp {:?} -> {:?}, rms from GSAS-II's background {:.2} -> {:.2}", first.accepted, first.rwp_before, first.rwp_after, off(&start), off(&e.project));
+        assert!(first.accepted && first.rwp_after.unwrap() < first.rwp_before.unwrap() * 0.99);
+        assert!(off(&e.project) < off(&start));
+        assert!(first.diagnostics.over_subtraction <= 0.01);
+        let before = (e.project.clone(), e.stages.len());
+        let second = e.update_background(2, &[], &UpdateOpts::default(), 0.01, 10).unwrap();
+        println!("pass 2: accepted {} ({:?}), Rwp {:?} -> {:?}", second.accepted, second.reverted, second.rwp_before, second.rwp_after);
+        assert!(!second.accepted && second.reverted.unwrap().contains("gain below"));
+        assert_eq!(e.project, before.0, "not adopted: unchanged");
+        assert_eq!(e.stages.len(), before.1 + 1, "the trial extraction is in the log");
     }
 
     /// The run stops at the next boundary when the callback says so, with the accepted values kept.
