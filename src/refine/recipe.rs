@@ -82,23 +82,40 @@ pub fn hydrate_default() -> Recipe {
     }
 }
 
-/// The parameters of `blocks`, as the golden generator's flags.
+/// The parameters of `blocks`, as the golden generator's flags. `name@p` keeps a per-phase block
+/// to phase index p.
 pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, String> {
     let mut v = Vec::new();
     for block in blocks {
-        match block.as_str() {
+        let (base, only) = match block.split_once('@') {
+            Some((b, p)) => {
+                let p: usize = p.parse().ok().filter(|p| *p < project.phases.len()).ok_or_else(|| format!("block {block:?}: no such phase"))?;
+                (b, Some(p))
+            }
+            None => (block.as_str(), None),
+        };
+        let phases = || project.phases.iter().enumerate().filter(move |(p, _)| only.is_none_or(|o| o == *p));
+        match base {
+            "background" | "hist_scale" | "bkg_peaks" if only.is_some() => return Err(format!("block {block:?} is not per phase")),
             "background" => v.extend((0..project.histogram.background.coeffs.len()).map(ParamId::Back)),
+            "bkg_peaks" => {
+                v.extend((0..project.histogram.background.peaks.len()).flat_map(|n| (0..4).map(move |k| ParamId::BkPk(n, k))))
+            }
             "hist_scale" => v.push(ParamId::HistScale),
-            "phase_scales" | LATTICE_SCAN => v.extend((0..project.phases.len()).map(ParamId::PhaseScale)),
+            "phase_scales" | LATTICE_SCAN => v.extend(phases().map(|(p, _)| ParamId::PhaseScale(p))),
+            "size" => v.extend(phases().map(|(p, _)| ParamId::Size(p))),
+            "mustrain" => v.extend(phases().map(|(p, _)| ParamId::Mustrain(p))),
+            "lgmix" => v.extend(phases().map(|(p, _)| ParamId::MustrainMix(p))),
+            "size_mix" => v.extend(phases().map(|(p, _)| ParamId::SizeMix(p))),
             "cells" => {
-                for (p, ph) in project.phases.iter().enumerate() {
+                for (p, ph) in phases() {
                     v.extend(laue_ties(ph.laue()?, &ph.cell).free.into_iter().map(|i| ParamId::A(p, i)));
                 }
             }
             "guest_occ" | "guest_uiso" | "host_o" => {
-                for (p, ph) in project.phases.iter().enumerate() {
+                for (p, ph) in phases() {
                     let iso = |i: &usize| ph.atoms[*i].adp == "I";
-                    match block.as_str() {
+                    match base {
                         "guest_occ" => v.extend(guests(project, p)?.into_iter().map(|i| ParamId::Frac(p, i))),
                         "guest_uiso" => v.extend(guest_uiso(project, p)?.into_iter().map(|i| ParamId::Uiso(p, i))),
                         _ => {
@@ -113,9 +130,9 @@ pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, S
                     }
                 }
             }
-            other => match Inst::from_key(other) {
+            other => match Inst::from_key(other).filter(|_| only.is_none()) {
                 Some(k) => v.push(ParamId::Inst(k)),
-                None => return Err(format!("unknown block {other:?}")),
+                None => return Err(format!("unknown block {block:?}")),
             },
         }
     }

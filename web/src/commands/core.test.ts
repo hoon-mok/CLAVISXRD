@@ -15,7 +15,7 @@ import { App } from "../app";
 import type { Engine, FitEvent, FitResult, SimResult } from "../engine";
 import { serve, type FitReply } from "../fit-worker";
 import { en, ko } from "../i18n";
-import { engineNames, flaggedRecipe, parameters, setParameter, type Recipe } from "../params";
+import { engineNames, flaggedRecipe, guestAtoms, parameters, setParameter, type Recipe } from "../params";
 import { parseProject, type Project } from "../project";
 import type { Settings } from "../settings";
 import { createCommands, paletteEntries, referenceOverlays, type Host } from "./core";
@@ -362,7 +362,11 @@ describe("a fit", () => {
     expect(p.phases[0].cell[0]).not.toBe(start.phases[0].cell[0]);
     expect(p.constraints).toEqual(start.constraints);
     expect(p.refine).toEqual([":0:Back;0", ":0:Back;1", "0::a"]);
-    expect(await cmds.reg.run("set_refine", { name: "0:0:Size;i", on: true })).toMatchObject({ ok: false, error: { code: "failed" } });
+    // A parameter with no recipe block (a guest's position) cannot be flagged; size and strain can.
+    const guest = [...guestAtoms(p, 0)][0];
+    expect(await cmds.reg.run("set_refine", { name: `0::Ax:${guest}`, on: true })).toMatchObject({ ok: false, error: { code: "failed" } });
+    await ok("set_refine", { name: "0:0:Size;i", on: true });
+    expect(flaggedRecipe(app.store.project, 5).recipe.stages[0].blocks).toContain("size");
   }, 60_000);
 
   it("runs the staged recipe on a time-of-flight pattern", async () => {

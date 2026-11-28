@@ -80,8 +80,9 @@ export function parameters(project: Project): Param[] {
     const guests = guestAtoms(project, p);
     add(`${p}:0:Scale`, "Scale", p, "scale", ph.scale, "phase_scales");
     for (const k of freeCell(ph.space_group)) add(`${p}::${CELL[k]}`, CELL[k], p, "cell", ph.cell[k], "cells");
-    add(`${p}:0:Size;i`, "Size", p, "sample", ph.size.value, null);
-    add(`${p}:0:Mustrain;i`, "Mustrain", p, "sample", ph.mustrain.value, null);
+    add(`${p}:0:Size;i`, "Size", p, "sample", ph.size.value, "size");
+    add(`${p}:0:Mustrain;i`, "Mustrain", p, "sample", ph.mustrain.value, "mustrain");
+    add(`${p}:0:Mustrain;mx`, "Mustrain LGmix", p, "sample", ph.mustrain.mix, "lgmix");
     ph.atoms.forEach((a, i) => {
       const host = !guests.has(i);
       a.xyz.forEach((v, k) => add(`${p}::${POS[k]}:${i}`, `${a.label} ${"xyz"[k]}`, p, "position", v, host && isHostO(a.type) ? "host_o" : null));
@@ -122,6 +123,7 @@ export function setParameter(project: Project, name: string, value: number) {
     if (key === "Scale") ph.scale = value;
     else if (key === "Size;i") ph.size.value = value;
     else if (key === "Mustrain;i") ph.mustrain.value = value;
+    else if (key === "Mustrain;mx") ph.mustrain.mix = value;
     else throw unknown();
     return;
   }
