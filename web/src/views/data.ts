@@ -169,6 +169,85 @@ function stems(pts: { d: number; f2: number; hkl: number[] }[]): Child {
   );
 }
 
+/** The pose search of a guest and the poses of the trajectories, each with a button that uses it. */
+export function posesView(c: Ctx): VNode {
+  const { app } = c;
+  const s = app.search;
+  const phase = (name: string) => app.store.project.phases.findIndex((p) => p.name === name);
+  if (!s.target && !app.mdPoses) return empty(t("poEmpty"));
+  const shift = (offset: number[]) => num(Math.hypot(...offset).toFixed(3));
+  const o = s.options;
+  return h(
+    "div",
+    { key: "poses", class: "xrd-poses" },
+    s.target &&
+      o &&
+      block(
+        t("poSearch"),
+        h("p", null, h("strong", null, t("poTarget", { guest: s.target.guest, cage: s.target.cage, phase: s.target.phase })), ` · ${t("poSeed")} ${o.seed}`),
+        s.running &&
+          h(
+            "div",
+            { class: "xrd-row" },
+            h(
+              "p",
+              { role: "status", class: "xrd-busy" },
+              s.step ? t("poProgress", { done: s.step.done, of: s.step.of, restart: s.step.restart + 1, restarts: o.restarts }) : t("poStarting"),
+              typeof s.step?.best_rwp === "number" && ` · ${t("poBest", { rwp: s.step.best_rwp.toFixed(3) })}`,
+            ),
+            btn(c, "stop_search", {}, t("poStop")),
+          ),
+        s.error && h("p", { class: "ui-callout ui-callout--negative", role: "alert" }, t("logSearchFail", { err: s.error })),
+        s.result?.cancelled && h("p", { class: "ui-meta" }, t("poStopped", { done: s.result.done, of: s.result.of })),
+        s.result && !s.result.ranked.length && h("p", { class: "ui-callout ui-callout--warning", role: "status" }, t("logSearchNone")),
+        s.result &&
+          s.result.ranked.length > 0 &&
+          table(
+            t("poRanked"),
+            [t("poRank"), `${t("reRwp")} (%)`, t("poShift"), t("poReached"), ""],
+            s.result.ranked.map((r, rank) =>
+              row(
+                num(rank + 1),
+                num(r.rwp.toFixed(3)),
+                shift(r.poses[0].pose.offset),
+                num(r.reached ? t("poReachedN", { n: r.reached, of: o.restarts }) : t("inNone")),
+                btn(c, "apply_pose", { from: "search", rank }, t("poUse"), rank === 0 ? "ui-btn--primary" : "", { "aria-label": `${t("poUse")}: ${rank + 1}` }),
+              ),
+            ),
+          ),
+        !s.running &&
+          h(
+            "form",
+            {
+              class: "xrd-form xrd-form--row",
+              cmd: {
+                id: "search_pose",
+                args: (f: Record<string, string>) => ({ phase: phase(s.target!.phase), guest: s.target!.guest, cage: s.target!.cage, seed: Number(f.seed), steps: Number(f.steps), restarts: Number(f.restarts), radius: Number(f.radius) }),
+              },
+            },
+            field(t("poSeed"), h("input", { class: "ui-input xrd-num", name: "seed", type: "number", step: 1, min: 0, value: String(o.seed), required: true })),
+            field(t("poSteps"), h("input", { class: "ui-input xrd-num", name: "steps", type: "number", step: 1, min: 10, max: 5000, value: String(o.steps), required: true })),
+            field(t("poRestarts"), h("input", { class: "ui-input xrd-num", name: "restarts", type: "number", step: 1, min: 1, max: 32, value: String(o.restarts), required: true })),
+            field(t("poRadius"), h("input", { class: "ui-input xrd-num", name: "radius", type: "number", step: "any", min: 0, max: 3, value: String(o.radius), required: true })),
+            h("button", { class: "ui-btn ui-btn--sm", type: "submit", disabled: !!c.reg.available("search_pose"), title: c.reg.available("search_pose") ? t(c.reg.available("search_pose")!) : null }, t("poAgain")),
+          ),
+        h("p", { class: "ui-meta" }, t("poNote")),
+      ),
+    app.mdPoses &&
+      block(
+        t("poMd"),
+        table(
+          t("poMd"),
+          [t("guGuest"), t("inCage"), t("poShift"), t("poSpread"), t("poShare"), t("poCount"), ""],
+          app.mdPoses.poses.map((x) =>
+            row(x.guest, x.cage, shift(x.pose.offset), num(x.spread.toFixed(3)), num(`${(100 * x.share).toFixed(0)} %`), num(x.n), btn(c, "apply_pose", { phase: phase(app.mdPoses!.phase), guest: x.guest, cage: x.cage, from: "md" }, t("poUse"), "", { "aria-label": `${t("poUse")}: ${x.guest} ${x.cage}` })),
+          ),
+        ),
+        app.mdPoses.poses.flatMap((x) => (x.warning ? [h("p", { class: "ui-meta" }, `${x.guest} ${x.cage}: ${x.warning}`)] : [])),
+      ),
+  );
+}
+
 export function logView(c: Ctx): VNode {
   if (!c.app.log.length) return empty(t("loEmpty"));
   return h("ol", { key: "log", class: "xrd-log" }, [...c.app.log].reverse().map((l) => h("li", { "data-level": l.level }, h("time", null, l.time), h("span", null, l.text))));

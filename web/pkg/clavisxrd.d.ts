@@ -21,6 +21,24 @@ export class MdAverageF {
 }
 
 /**
+ * The typical pose of each guest in its cage, over the frames of one or more runs.
+ */
+export class MdPoses {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * `[{guest, cage, pose, spread, share, n, warning}]`
+     */
+    finish(): any;
+    /**
+     * The bytes of one frame.
+     */
+    push(name: string, bytes: Uint8Array | number[]): void;
+    replicate(topology_name: string, topology: Uint8Array | number[], align?: Uint8Array | number[] | null): any;
+}
+
+/**
  * Method A: displacement parameters.
  */
 export class MdUiso {
@@ -67,6 +85,11 @@ export class TrajIndexer {
 export function apply_md_uiso(project_json: string, table: any): any;
 
 /**
+ * Project JSON with a guest moved to `pose`.
+ */
+export function apply_pose(project_json: string, phase: string, guest: string, cage: string, pose_js: any): string;
+
+/**
  * Zip with the files and script that build the project in GSAS-II.
  */
 export function export_bundle(project_json: string): Uint8Array;
@@ -103,6 +126,46 @@ export function fit_result(handle: number): any;
 export function fit_run(handle: number, recipe_json: string, progress?: Function | null): any;
 
 /**
+ * A molecule from the ATOM and HETATM records of PDB text.
+ */
+export function guest_from_pdb(name: string, text: string): any;
+
+/**
+ * Project JSON with the guests of the model `name` (`SC_only`, `SC_LC` or `pure`) built from `molecules`.
+ */
+export function guest_hypothesis(project_json: string, phase: string, name: string, molecules: any): string;
+
+/**
+ * The built-in guest molecules: `{name, title, elements, xyz}` with Cartesian Å about the centre of mass.
+ */
+export function guest_molecules(): any;
+
+/**
+ * `{offset, quaternion}` of a guest in its cage.
+ */
+export function guest_pose(project_json: string, phase: string, guest: string, cage: string): any;
+
+export function guest_search_cancel(handle: number): void;
+
+/**
+ * Keep a pose search for `targets` (`[{phase, guest, cage}]`) of a project JSON whose
+ * `histogram.data.points` holds the pattern. `options`: `{seed, steps, restarts, radius, orientations}`.
+ */
+export function guest_search_create(project_json: string, targets: any, options: any): number;
+
+/**
+ * `{ranked: [{rwp, poses: [{guest, cage, pose}], reached}], done, of, seed}` of a search, also of a stopped one.
+ */
+export function guest_search_result(handle: number): any;
+
+/**
+ * Up to `moves` moves (0: to the end); returns `{done, of, finished, best_rwp}`. `progress` gets
+ * `{type: "step", done, of, restart, best_rwp}` every ten moves and `{type: "best", rwp, poses}` when
+ * the best pose improves, and may call `guest_search_cancel`.
+ */
+export function guest_search_run(handle: number, moves: number, progress?: Function | null): any;
+
+/**
  * 1D patterns from a TIFF image, an optional .bmp mask and image controls (JSON).
  */
 export function integrate_image(tif: Uint8Array | number[], mask: Uint8Array | number[] | null | undefined, controls_json: string): any;
@@ -120,6 +183,11 @@ export function list_references(): any;
  * phase `phase`; without one, the whole box is averaged and `job.request` is a `simulate_md` request.
  */
 export function md_average_f(project_json: string | null | undefined, phase: number, job: any): MdAverageF;
+
+/**
+ * Start the poses of the guests of phase `phase`: those named in `guests`, or all of them.
+ */
+export function md_pose(project_json: string, phase: number, guests: any): MdPoses;
 
 /**
  * Start method A on phase `phase` of a project. For every trajectory: `replicate`, then `push` each
@@ -147,6 +215,12 @@ export function parse_md(text: string): any;
 export function parse_structure(cif_text: string, block?: string | null): any;
 
 /**
+ * Project JSON with `molecule` in every `cage` of `phase` at occupancy `theta`, as one rigid body at
+ * the cage centre or at `pose`. With `replace`, atoms on the cage centre go first.
+ */
+export function place_guest(project_json: string, phase: string, cage: string, molecule_js: any, theta: number, pose_js: any, replace: boolean): string;
+
+/**
  * Check a project JSON and return it as an object.
  */
 export function project_from_json(json: string): any;
@@ -155,6 +229,11 @@ export function project_from_json(json: string): any;
  * Check a project object and return its JSON.
  */
 export function project_to_json(project: any): string;
+
+/**
+ * Project JSON without the guest `guest` of `cage`.
+ */
+export function remove_guest(project_json: string, phase: string, guest: string, cage: string): string;
 
 export function simulate(ref_id: string, request: any): any;
 
@@ -197,9 +276,11 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_mdaveragef_free: (a: number, b: number) => void;
+    readonly __wbg_mdposes_free: (a: number, b: number) => void;
     readonly __wbg_mduiso_free: (a: number, b: number) => void;
     readonly __wbg_trajindexer_free: (a: number, b: number) => void;
     readonly apply_md_uiso: (a: number, b: number, c: any) => [number, number, number];
+    readonly apply_pose: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: any) => [number, number, number, number];
     readonly export_bundle: (a: number, b: number) => [number, number, number, number];
     readonly export_cif: (a: number, b: number, c: number) => [number, number, number, number];
     readonly export_csv: (a: number, b: number) => [number, number, number, number];
@@ -208,14 +289,26 @@ export interface InitOutput {
     readonly fit_create: (a: number, b: number) => [number, number, number];
     readonly fit_result: (a: number) => [number, number, number];
     readonly fit_run: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly guest_from_pdb: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly guest_hypothesis: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number, number, number];
+    readonly guest_molecules: () => [number, number, number];
+    readonly guest_pose: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly guest_search_cancel: (a: number) => [number, number];
+    readonly guest_search_create: (a: number, b: number, c: any, d: any) => [number, number, number];
+    readonly guest_search_result: (a: number) => [number, number, number];
+    readonly guest_search_run: (a: number, b: number, c: number) => [number, number, number];
     readonly integrate_image: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly list_recipes: () => [number, number, number];
     readonly list_references: () => [number, number, number];
     readonly md_average_f: (a: number, b: number, c: number, d: any) => [number, number, number];
+    readonly md_pose: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly md_uiso: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly mdaveragef_finish: (a: number) => [number, number, number];
     readonly mdaveragef_push: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly mdaveragef_replicate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly mdposes_finish: (a: number) => [number, number, number];
+    readonly mdposes_push: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly mdposes_replicate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly mduiso_finish_replicate: (a: number) => [number, number, number];
     readonly mduiso_push: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly mduiso_replicate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
@@ -226,8 +319,10 @@ export interface InitOutput {
     readonly parse_imctrl: (a: number, b: number) => [number, number, number];
     readonly parse_md: (a: number, b: number) => [number, number, number];
     readonly parse_structure: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly place_guest: (a: number, b: number, c: number, d: number, e: number, f: number, g: any, h: number, i: any, j: number) => [number, number, number, number];
     readonly project_from_json: (a: number, b: number) => [number, number, number];
     readonly project_to_json: (a: any) => [number, number, number, number];
+    readonly remove_guest: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly simulate: (a: number, b: number, c: any) => [number, number, number];
     readonly simulate_md: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly simulate_structure: (a: number, b: any) => [number, number, number];

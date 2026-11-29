@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Everything the page shows that is not in the project: overlays, files, jobs, results and the view.
 import { Agent } from "./agent/agent";
-import type { Engine, FitEvent, FitResult, HostAverage, ImageInfo, Integrated, Job, MdInfo, Progress, SimResult, StructureInfo, Tick, UisoTable } from "./engine";
+import type { Engine, FitEvent, FitResult, HostAverage, ImageInfo, Integrated, Job, MdInfo, MdPose, Molecule, Progress, SearchEvent, SearchOptions, SearchResult, SearchTarget, SimResult, StructureInfo, Tick, UisoTable } from "./engine";
 import { ProjectStore } from "./project";
 import type { Settings } from "./settings";
 import type { TrajIndex } from "./traj-worker";
@@ -9,7 +9,7 @@ import type { TiffPreview } from "./tiff";
 
 export const VIEWS = ["plot", "structure", "image", "settings"] as const;
 export const SIDES = ["inspect", "params", "fit", "agent"] as const;
-export const BOTTOMS = ["results", "md", "log"] as const;
+export const BOTTOMS = ["results", "poses", "md", "log"] as const;
 export type View = (typeof VIEWS)[number];
 export type Side = (typeof SIDES)[number];
 export type Bottom = (typeof BOTTOMS)[number];
@@ -85,6 +85,14 @@ export interface Running {
   what: string;
   progress: Progress | null;
 }
+export interface PoseSearch {
+  running: Job<SearchResult> | null;
+  target: SearchTarget | null;
+  options: SearchOptions | null;
+  step: Extract<SearchEvent, { type: "step" }> | null;
+  result: SearchResult | null;
+  error: string | null;
+}
 export interface LogLine {
   time: string;
   level: "info" | "warn" | "error";
@@ -107,6 +115,13 @@ export class App {
   fit: { running: Job<FitResult> | null; events: FitEvent[]; result: FitResult | null; error: string | null } = { running: null, events: [], result: null, error: null };
   /** The fit before guests or water became pseudo atoms, to compare with. */
   baseline: { rwp: number; cages: { phase: string; cage: string; theta: number; sigma: number | null }[] } | null = null;
+  /** The pose search of one guest: the run, its last progress and what it found. */
+  search: PoseSearch = { running: null, target: null, options: null, step: null, result: null, error: null };
+  /** Typical poses of the guests from the trajectories. */
+  mdPoses: { phase: string; poses: MdPose[] } | null = null;
+  /** The structure routine also refines the origin and the orientation of guest molecules. */
+  refineOrientation = false;
+  private library: Molecule[] | null = null;
   mdRun: Running | null = null;
   uiso: { table: UisoTable; cuts: string[]; runs: unknown[] } | null = null;
   average: HostAverage | null = null;
@@ -162,6 +177,12 @@ export class App {
   image(id?: string): ImageState | null {
     if (id) return this.images.find((i) => i.id === id) ?? null;
     return this.images.find((i) => this.selected === i.id) ?? this.images[0] ?? null;
+  }
+
+  /** The built-in guest molecules. */
+  get molecules(): Molecule[] {
+    if (!this.library && this.engine) this.library = this.engine.guestMolecules();
+    return this.library ?? [];
   }
 
   /** Whether the calculated pattern belongs to the project as it is now. */

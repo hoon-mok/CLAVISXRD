@@ -55,6 +55,7 @@ export interface Limits {
   microstrain?: Limit;
   size?: Limit;
   host_shift_max?: number;
+  guest_shift_max?: number;
   params?: Record<string, Limit>;
 }
 /** The defaults of `Limits`, as the engine applies them. */
@@ -65,6 +66,7 @@ export const DEFAULT_LIMITS = {
   microstrain: { min: 0, max: 30000, warn: 10000 },
   size: { min: 0.0101, max: 9.99 },
   host_shift_max: 0.5,
+  guest_shift_max: 1,
 } satisfies Limits;
 export interface Atom {
   label: string;
@@ -96,8 +98,12 @@ export interface Constraint {
 export interface CageGroup {
   phase: string;
   cage: string;
+  /** The molecule of a placed guest; two guests may share a cage. */
+  guest?: string | null;
   atoms: string[];
   cages_per_cell: number;
+  /** The guests of the cage fill it: Σθ = 1. */
+  full?: boolean;
 }
 export interface RefinedValue {
   name: string;

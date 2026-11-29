@@ -218,6 +218,23 @@ export function cagesPerCell(ph: Phase, cage: string): number {
   return Math.round(n);
 }
 
+export interface GuestRow {
+  cage: string;
+  guest: string;
+  /** Cage occupancy from the first atom of the group. */
+  theta: number | null;
+  full: boolean;
+}
+
+/** The placed guest molecules of a phase, by cage. */
+export function guestRows(project: Project, ph: Phase): GuestRow[] {
+  return project.cages.flatMap((g) => {
+    if (g.phase !== ph.name || !g.guest) return [];
+    const first = ph.atoms.find((a) => a.label === g.atoms[0]);
+    return [{ cage: g.cage, guest: g.guest, theta: first ? (first.occ * first.mult) / g.cages_per_cell : null, full: !!g.full }];
+  });
+}
+
 /** Equations of a hydrate model: one population per guest molecule, shared Uiso, H riding. */
 export function hydrateConstraints(project: Project): Constraint[] {
   const rows: Constraint[] = [];

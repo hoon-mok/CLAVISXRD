@@ -90,6 +90,13 @@ export function fitView(c: Ctx): VNode {
           ),
         ),
       ),
+      app.recipe === "structure" &&
+        h(
+          "label",
+          { class: "xrd-switch" },
+          h("span", { class: "xrd-switch__text" }, h("span", null, t("fiOrient")), h("small", { class: "ui-meta" }, t("fiOrientHint"))),
+          h("input", { type: "checkbox", role: "switch", checked: app.refineOrientation, cmd: { id: "set_refine_orientation", args: (on: boolean) => ({ on }) } }),
+        ),
       routine ? h("p", { class: "ui-meta" }, t("fiRoutineNote")) : field(t("fiCycles"), number(app.maxCycles, { id: "set_recipe", args: (v: number) => ({ max_cycles: v }) }, { min: 1, max: 100, step: 1 })),
       h("div", { class: "xrd-row" }, btn(c, "run_fit", {}, t("runFit"), "ui-btn--primary"), btn(c, "stop_fit", {}, t("stopFit")), btn(c, "calculate", {}, t("fiCalc"))),
       why && !app.fit.running && h("p", { class: "ui-callout", role: "status" }, t(why)),
@@ -137,7 +144,7 @@ export function resultsView(c: Ctx): VNode {
         ...(k ? [[t("reStatus"), t(k.status === "stable_candidate" ? "stStableShort" : "stReviewShort")] as [string, string]] : []),
         [t("reRwp"), `${r.rwp.toFixed(3)} %`],
         [t("reGof"), r.gof.toFixed(3)],
-        ...r.occupancy.cages.map((x) => [`${t("reTheta")} ${x.cage}`, pm(x.theta, x.sigma)] as [string, string]),
+        ...r.occupancy.cages.map((x) => [`${t("reTheta")} ${x.guest ? `${x.guest} ` : ""}${x.cage}`, pm(x.theta, x.sigma)] as [string, string]),
         ...r.occupancy.hydration.map((x) => [t("reHydration"), pm(x.number, x.sigma)] as [string, string]),
         [t("reState"), r.cancelled ? t("reStopped") : r.converged ? t("reConverged") : t("reNotConverged")],
       ]),
@@ -151,7 +158,10 @@ export function resultsView(c: Ctx): VNode {
       k && checkBlock(c, k),
       table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reGof"), t("reCycles"), t("reState")], r.stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.gof.toFixed(3)), num(s.cycles), stageState(s)))),
       r.occupancy.cages.length > 0 &&
-        table(t("reOccupancy"), [t("rePhase"), t("inCage"), t("reTheta"), t("rePopulation")], r.occupancy.cages.map((x) => row(x.phase, x.cage, num(pm(x.theta, x.sigma)), num(`${fmt(x.population, 4)} / ${x.cages_per_cell}`)))),
+        table(t("reOccupancy"), [t("rePhase"), t("inCage"), t("reTheta"), t("rePopulation")], [
+          ...r.occupancy.cages.map((x) => row(x.phase, x.guest ? `${x.cage} · ${x.guest}` : x.cage, num(pm(x.theta, x.sigma)), num(`${fmt(x.population, 4)} / ${x.cages_per_cell}`))),
+          ...(r.occupancy.sums ?? []).map((x) => row(x.phase, `${x.cage} · ${x.guests.join(" + ")}`, num(pm(x.theta, x.sigma)), "")),
+        ]),
       app.baseline &&
         hasPseudo(app.store.project) &&
         table(t("reCompare"), ["", t("reFull"), t("rePseudo")], [

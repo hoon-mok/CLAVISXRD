@@ -3,10 +3,10 @@
 import { isKeyProvider, takesSignIn } from "../agent/agent";
 import type { SignInWindow } from "../agent/oauth";
 import { PROVIDERS, type ProviderId } from "../agent/providers";
-import { App, BOTTOMS, PLOT_MODES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotMode, type RecipeKind, type Side, type View } from "../app";
-import { Cancelled, type Engine, type FitResult, type HostAverage, type SimResult, type StructureInfo, type UisoTable } from "../engine";
+import { App, BOTTOMS, PLOT_MODES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotMode, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
+import { Cancelled, type Engine, type FitResult, type HostAverage, type MdPose, type Molecule, type Pose, type RankedPose, type SearchResult, type SimResult, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
-import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
+import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
 import { DEFAULT_LIMITS, emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Limit, type Phase, type ProfileSource, type Project } from "../project";
 import type { Settings } from "../settings";
@@ -641,6 +641,197 @@ export function createCommands(app: App, host: Host) {
     return { left: project().cages.length };
   });
 
+  /* ---------- Guests ---------- */
+
+  const TEMPLATES = ["SC_only", "SC_LC", "pure"] as const;
+  const searchFree = (a: App): Key | null => (a.search.running ? "whySearchRunning" : null);
+  const guestReady = (a: App): Key | null => wideOnly() ?? hasPhase(a) ?? searchFree(a);
+  /** The model without its pattern, which the engine does not need to edit it. */
+  const bare = (p: Project) => JSON.stringify({ ...p, histogram: { ...p.histogram, data: {} } });
+  const shiftOf = (pose: Pose) => Math.hypot(...pose.offset);
+
+  /** Put a model the engine edited in place of the project. */
+  function useModel(label: string, before: Project, next: Project, renumbered: boolean) {
+    next.histogram.data = before.histogram.data;
+    // Atoms were renumbered: flags and uncertainties under their old names no longer fit.
+    next.refine = renumbered ? (before.refine ?? []).filter((n) => !/::[A-Za-z]+\d*:\d+$/.test(n)) : before.refine;
+    if (renumbered) delete next.last_fit;
+    app.store.replace(label, next);
+  }
+
+  function molecule(name: string): Molecule {
+    const m = app.molecules.find((x) => x.name === name);
+    if (!m) throw new Error(`no molecule ${name}; there are ${app.molecules.map((x) => x.name).join(", ")}`);
+    return m;
+  }
+
+  define<{ phase?: number; cage?: string; molecule?: string; theta?: number; replace?: boolean; hypothesis?: (typeof TEMPLATES)[number] }>(
+    "place_guest",
+    "gProject",
+    "Put a guest molecule into every cage of one kind of a phase with a framework (sI, sII or sH): one rigid body at the cage centre with cage occupancy theta, and its cage group. molecule is one of CH4, CO2, N2, THF, R22, EtOH, Xe, neohexane; replace first takes out atoms that sit on the cage centre. Or build a mixed-guest model of R22 and N2 with hypothesis: SC_only (R22 in LC, N2 in SC), SC_LC (N2 in LC too, the large cage full), pure (R22 in LC).",
+    {
+      args: obj({
+        phase: phaseArg,
+        cage: str("Cage", { enum: ["SC", "MC", "LC"] }),
+        molecule: str("Molecule of the built-in list"),
+        theta: num("Cage occupancy, 0 to 1; 1 when left out"),
+        replace: bool("Take out atoms on the cage centre first"),
+        hypothesis: str("Mixed-guest model of R22 and N2, in place of molecule and cage", { enum: [...TEMPLATES] }),
+      }),
+      available: guestReady,
+      entries: () => [],
+      keywords: "guest molecule cage hypothesis 객체 분자 케이지 가설",
+    },
+    (a) => {
+      const before = project();
+      const ph = phaseAt(before, a.phase ?? 0);
+      let next: Project;
+      if (a.hypothesis) next = engine().guestHypothesis(bare(before), ph.name, a.hypothesis, [molecule("R22"), molecule("N2")]);
+      else {
+        if (!a.cage || !a.molecule) throw new Error("name a molecule and a cage, or a hypothesis");
+        next = engine().placeGuest(bare(before), ph.name, a.cage, molecule(a.molecule), a.theta ?? 1, undefined, a.replace ?? false);
+      }
+      useModel(a.hypothesis ?? `guest ${a.molecule}`, before, next, true);
+      app.say("info", a.hypothesis ? t("logHypothesis", { name: a.hypothesis, phase: ph.name }) : t("logGuestPlaced", { guest: a.molecule!, cage: a.cage!, phase: ph.name }));
+      return { guests: guestRows(project(), phaseAt(project(), a.phase ?? 0)) };
+    },
+  );
+
+  define<{ phase?: number; guest: string; cage: string }>("remove_guest", "gProject", "Take a guest out of a cage: its atoms, its rigid body, its cage group and the constraints that name it (undo brings it back).", {
+    args: obj({ phase: phaseArg, guest: str("Guest"), cage: str("Cage") }, ["guest", "cage"]),
+    available: guestReady,
+    entries: () => [],
+  }, (a) => {
+    const before = project();
+    const ph = phaseAt(before, a.phase ?? 0);
+    useModel(`remove ${a.guest}`, before, engine().removeGuest(bare(before), ph.name, a.guest, a.cage), true);
+    return { guests: guestRows(project(), phaseAt(project(), a.phase ?? 0)) };
+  });
+
+  define<{ phase?: number; guest: string; cage: string; seed?: number; steps?: number; restarts?: number; radius?: number }>(
+    "search_pose",
+    "gFit",
+    "Search the start position of a guest molecule in its cage and wait for it: Monte Carlo with simulated annealing over the offset from the cage centre and the orientation, scored by Rwp with the scales solved at every pose. A run repeats with its seed. Returns the distinct poses, best first, with their Rwp, their shift from the cage centre and how many restarts ended there; no pose brings a guest atom within 2 Å of a host oxygen. The project is not changed: apply_pose uses a pose.",
+    {
+      args: obj({
+        phase: phaseArg,
+        guest: str("Guest"),
+        cage: str("Cage"),
+        seed: int("Seed; 1 when left out", { minimum: 0, maximum: 2147483647 }),
+        steps: int("Moves per restart; 300 when left out", { minimum: 10, maximum: 5000 }),
+        restarts: int("Restarts; 4 when left out", { minimum: 1, maximum: 32 }),
+        radius: num("Largest offset from the cage centre (Å); 0.8 when left out", { minimum: 0, maximum: 3 }),
+      }, ["guest", "cage"]),
+      available: (a) => wideOnly() ?? fitReady(a) ?? searchFree(a),
+      entries: () => [],
+      keywords: "search pose start position monte carlo annealing 탐색 자세 시작 위치",
+    },
+    async (a) => {
+      const ph = phaseAt(project(), a.phase ?? 0);
+      const target = { phase: ph.name, guest: a.guest, cage: a.cage };
+      const options = { seed: a.seed ?? 1, steps: a.steps ?? 300, restarts: a.restarts ?? 4, radius: a.radius ?? 0.8 };
+      // Starting over puts another state here; what this search still sends is then dropped.
+      const state: PoseSearch = (app.search = { running: null, target, options, step: null, result: null, error: null });
+      let best: RankedPose | null = null;
+      const job = engine().searchPose(json(), [target], options, (e) => {
+        if (app.search !== state) return;
+        if (e.type === "step") state.step = e;
+        else best = { rwp: e.rwp, poses: e.poses, reached: 0 };
+        app.changed();
+      });
+      state.running = job;
+      app.bottom = "poses";
+      app.say("info", t("logSearchStart", { guest: a.guest, cage: a.cage, seed: options.seed }));
+      const gone = { cancelled: true, ranked: [] };
+      let result: SearchResult;
+      try {
+        result = await job.done;
+      } catch (e) {
+        if (app.search !== state) return gone;
+        state.running = null;
+        app.changed();
+        if (!(e instanceof Cancelled)) {
+          state.error = errText(e);
+          app.say("error", t("logSearchFail", { err: errText(e) }));
+          throw e;
+        }
+        // The worker was ended before it answered: the last best pose it sent is what is left.
+        if (!best) {
+          app.say("warn", t("logSearchStop"));
+          return gone;
+        }
+        result = { ranked: [best], done: state.step?.done ?? 0, of: state.step?.of ?? options.steps * options.restarts, seed: options.seed, cancelled: true };
+      }
+      if (app.search !== state) return gone;
+      state.running = null;
+      state.result = result;
+      app.changed();
+      if (!result.ranked.length) app.say("warn", t("logSearchNone"));
+      else app.say("info", t(result.cancelled ? "logSearchStopAt" : "logSearchDone", { rwp: result.ranked[0].rwp.toFixed(3), n: result.ranked.length }));
+      return {
+        seed: result.seed, done: result.done, of: result.of, cancelled: result.cancelled,
+        ranked: result.ranked.map((r, rank) => ({ rank, rwp: r.rwp, reached: r.reached, shift: shiftOf(r.poses[0].pose), pose: r.poses[0].pose })),
+      };
+    },
+  );
+
+  define("stop_search", "gFit", "Stop the running pose search; the best pose so far stays in the list.", { available: (a) => (a.search.running ? null : "whyNoSearch"), keywords: "stop cancel search 멈추기 탐색" }, () => {
+    app.search.running?.cancel();
+    return { stopping: true };
+  });
+
+  define<{ phase?: number; guest?: string; cage?: string; from?: "centre" | "search" | "md"; rank?: number; pose?: Pose }>(
+    "apply_pose",
+    "gProject",
+    "Move a guest molecule to a start position (undo takes it back). from centre: the cage centre in the orientation it was built with. from search: pose number rank of the last search_pose, 0 the best. from md: the typical pose of pose_from_md for this guest and cage. Or give pose {offset: [x, y, z] in Å from the cage centre, quaternion: [r, i, j, k]}. centre, md and pose need guest and cage.",
+    {
+      args: obj({
+        phase: phaseArg,
+        guest: str("Guest"),
+        cage: str("Cage"),
+        from: str("Where the pose comes from", { enum: ["centre", "search", "md"] }),
+        rank: int("Row of the search list", { minimum: 0 }),
+        pose: { type: "object", description: "An explicit pose", properties: { offset: list(num("Å"), "Offset from the cage centre", { minItems: 3, maxItems: 3 }), quaternion: list(num("Component"), "Orientation r, i, j, k", { minItems: 4, maxItems: 4 }) }, required: ["offset", "quaternion"], additionalProperties: false } as Schema,
+      }),
+      available: guestReady,
+      entries: () => [],
+      keywords: "pose start position apply 자세 시작 위치 적용",
+    },
+    (a) => {
+      const before = project();
+      let moves: { phase: string; guest: string; cage: string; pose: Pose }[];
+      if (a.from === "search") {
+        const row = app.search.result?.ranked[a.rank ?? 0];
+        if (!row || !app.search.target) throw new Error(t("whyNoPose"));
+        moves = row.poses.map((x) => ({ phase: app.search.target!.phase, ...x }));
+      } else {
+        if (!a.guest || !a.cage) throw new Error("name the guest and its cage");
+        const phase = phaseAt(before, a.phase ?? 0).name;
+        const md = app.mdPoses?.phase === phase ? app.mdPoses.poses.find((x) => x.guest === a.guest && x.cage === a.cage) : undefined;
+        if (a.from === "md" && !md) throw new Error(t("whyNoMdPose", { guest: a.guest, cage: a.cage }));
+        const pose = a.from === "md" ? md!.pose : a.from === "centre" ? { offset: [0, 0, 0], quaternion: [1, 0, 0, 0] } satisfies Pose : a.pose;
+        if (!pose) throw new Error("give from (centre, search or md) or a pose");
+        moves = [{ phase, guest: a.guest, cage: a.cage, pose }];
+      }
+      let next = before;
+      for (const m of moves) next = engine().applyPose(bare(next), m.phase, m.guest, m.cage, m.pose);
+      useModel("guest pose", before, next, false);
+      for (const m of moves) app.say("info", t("logPoseApplied", { guest: m.guest, cage: m.cage, shift: shiftOf(m.pose).toFixed(2) }));
+      return { applied: moves.map((m) => ({ guest: m.guest, cage: m.cage, shift: shiftOf(m.pose), pose: m.pose })) };
+    },
+  );
+
+  define<{ on: boolean }>("set_refine_orientation", "gFit", "Whether the structure routine also refines the origin and the orientation of guest molecules that are rigid bodies (off at first). A stage that moves a guest atom more than the limit guest_shift_max from its start, or within 2 Å of a host oxygen, is undone and its block held.", {
+    args: obj({ on: bool("Refine them") }, ["on"]),
+    available: wideOnly,
+    entries: (a) => [{ title: t(a.refineOrientation ? "cmdOrientOff" : "cmdOrientOn"), args: { on: !a.refineOrientation } }],
+    keywords: "orientation origin guest rigid body 방향 위치 객체",
+  }, (a) => {
+    app.refineOrientation = a.on;
+    app.changed();
+    return { refine_orientation: app.refineOrientation };
+  });
+
   const LAMBDAS: Record<string, [number, number?]> = { cuka1: [CU_KA1], cuka12: [CU_KA1, CU_KA2] };
   define<{ radiation?: string; wavelength?: number; preset?: string; polarization?: number }>("set_instrument", "gProject", "Radiation and wavelength of the histogram.", {
     args: obj({
@@ -728,13 +919,14 @@ export function createCommands(app: App, host: Host) {
   });
 
   const LIMITS = ["guest_uiso", "host_o_uiso", "host_h_uiso", "microstrain", "size"] as const;
-  define<{ name?: (typeof LIMITS)[number] | "host_shift_max"; min?: number; max?: number; warn?: number; reset?: boolean }>(
+  const SHIFTS = ["host_shift_max", "guest_shift_max"] as const;
+  define<{ name?: (typeof LIMITS)[number] | (typeof SHIFTS)[number]; min?: number; max?: number; warn?: number; reset?: boolean }>(
     "set_limit",
     "gFit",
-    "A limit of the checked routines: a stage whose value leaves [min, max] is undone and its block held; a value above warn gives a warning. guest_uiso, host_o_uiso, host_h_uiso in Å², microstrain (×10⁻⁶), size (µm); host_shift_max (Å) takes max only. reset puts all defaults back.",
+    "A limit of the checked routines: a stage whose value leaves [min, max] is undone and its block held; a value above warn gives a warning. guest_uiso, host_o_uiso, host_h_uiso in Å², microstrain (×10⁻⁶), size (µm); host_shift_max and guest_shift_max (Å, how far a host oxygen or a guest atom may move from its start) take max only. reset puts all defaults back.",
     {
       available: wideOnly,
-      args: obj({ name: str("Which limit", { enum: [...LIMITS, "host_shift_max"] }), min: num("Lowest value", { minimum: 0 }), max: num("Highest value", { exclusiveMinimum: 0 }), warn: num("Warn above", { exclusiveMinimum: 0 }), reset: bool("Put the defaults back") }),
+      args: obj({ name: str("Which limit", { enum: [...LIMITS, ...SHIFTS] }), min: num("Lowest value", { minimum: 0 }), max: num("Highest value", { exclusiveMinimum: 0 }), warn: num("Warn above", { exclusiveMinimum: 0 }), reset: bool("Put the defaults back") }),
       entries: () => [],
     },
     (a) => {
@@ -743,14 +935,15 @@ export function createCommands(app: App, host: Host) {
       if (!a.reset && (!a.name || !given.length)) throw new Error("name a limit and give min, max or warn; or reset");
       // A limit of zero or below would refuse every stage, also one that moved nothing.
       if ((a.min ?? 0) < 0 || (a.max ?? 1) <= 0 || (a.warn ?? 1) <= 0) throw new Error("min is 0 or more; max and warn are above 0");
-      if (a.name === "host_shift_max" && (a.min !== undefined || a.warn !== undefined)) throw new Error("host_shift_max takes max only");
+      const shift = a.name === "host_shift_max" || a.name === "guest_shift_max";
+      if (shift && (a.min !== undefined || a.warn !== undefined)) throw new Error(`${a.name} takes max only`);
       app.store.edit("limits", (p) => {
         if (a.reset) delete p.limits;
         if (!a.name || !given.length) return;
         const limits = (p.limits ??= {});
-        if (a.name === "host_shift_max") {
-          if (a.max === undefined) throw new Error("host_shift_max takes max");
-          limits.host_shift_max = a.max;
+        if (a.name === "host_shift_max" || a.name === "guest_shift_max") {
+          if (a.max === undefined) throw new Error(`${a.name} takes max`);
+          limits[a.name] = a.max;
           return;
         }
         const next: Limit = { ...DEFAULT_LIMITS[a.name], ...limits[a.name], ...(a.min !== undefined && { min: a.min }), ...(a.max !== undefined && { max: a.max }), ...(a.warn !== undefined && { warn: a.warn }) };
@@ -791,6 +984,7 @@ export function createCommands(app: App, host: Host) {
     if (!recipe) throw new Error(`the engine has no recipe ${kind}`);
     // A checked routine has its own order and its own number of cycles.
     if (!routine) recipe = { ...stagedRecipe(start, recipe), max_cycles: app.maxCycles };
+    else if (kind === "structure" && app.refineOrientation) recipe = { ...recipe, options: { ...recipe.options, refine_orientation: true } };
     // Starting over puts another state here; what this fit still sends is then dropped.
     const state = (app.fit = { running: null, events: [], result: null, error: null } as typeof app.fit);
     let last: FitResult | null = null;
@@ -1069,6 +1263,21 @@ export function createCommands(app: App, host: Host) {
     app.view = "plot";
     app.changed();
     return { frames: out.average.frames };
+  });
+
+  define<{ phase?: number; guests?: string[]; trajectories?: string[] }>("pose_from_md", "gMd", "The typical pose of the guest molecules of a phase in their cages, from the loaded trajectories: the medoid of each molecule's poses, with their spread (Å) and the share that lies within 0.5 Å of it. A guest without a preferred pose is said to rotate freely. apply_pose with from md uses a pose.", {
+    args: obj({ phase: mdOptions.phase, guests: list(str("Guest"), "Guests; all of the phase when left out", { minItems: 1, maxItems: 16 }), trajectories: mdOptions.trajectories }),
+    available: (a) => wideOnly() ?? hasTraj(a) ?? hasPhase(a) ?? mdFree(a),
+    keywords: "pose md trajectory start position 자세 궤적 시작 위치",
+  }, async (a) => {
+    const runs = replicates(a.trajectories);
+    const phase = phaseAt(project(), a.phase ?? 0).name;
+    const r = await mdJob<{ poses: MdPose[]; cuts: string[] }>(t("mdPoseRun"), () => ({ kind: "pose", project: bare(project()), phase: a.phase ?? 0, guests: a.guests, replicates: runs }));
+    app.mdPoses = { phase, poses: r.poses };
+    for (const w of [...r.poses.flatMap((x) => (x.warning ? [`${x.guest} ${x.cage}: ${x.warning}`] : [])), ...r.cuts]) app.say("warn", w);
+    app.bottom = "poses";
+    app.changed();
+    return { poses: r.poses.map((x) => ({ ...x, shift: shiftOf(x.pose) })) };
   });
 
   define("stop_md", "gMd", "Stop the running trajectory analysis.", { available: (a) => (a.mdRun ? null : "whyNoMdRun"), keywords: "stop cancel 멈추기" }, () => {

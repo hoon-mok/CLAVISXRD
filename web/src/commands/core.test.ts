@@ -8,15 +8,18 @@ import start from "../../../fixtures/golden/refine/syn_si_ch4/start.json?raw";
 import tofStart from "../../../fixtures/golden/tof/fit/start.json?raw";
 import tofData from "../../../fixtures/golden/tof/fit/data.csv?raw";
 import data from "../../../fixtures/golden/refine/syn_si_ch4/data.csv?raw";
+import guestTruth from "../../../fixtures/golden/guests/a_truth.json?raw";
+import guestData from "../../../fixtures/golden/guests/a_data.csv?raw";
 import cif from "../../../fixtures/structures/sI-CH4.cif?raw";
 import thfCif from "../../../fixtures/structures/sII-THF.cif?raw";
 import cu1 from "../../../fixtures/golden/instrument_cu1.instprm?raw";
 import pnt from "../../../fixtures/golden/tof/instrument_pnt.instprm?raw";
 import { App } from "../app";
-import type { Engine, FitEvent, FitResult, SimResult } from "../engine";
+import type { Engine, FitEvent, FitResult, Molecule, Pose, SearchResult, SimResult } from "../engine";
 import { serve, type FitReply } from "../fit-worker";
+import { serve as serveSearch, type SearchReply } from "../search-worker";
 import { en, ko } from "../i18n";
-import { engineNames, flaggedRecipe, guestAtoms, parameters, setParameter, type Recipe } from "../params";
+import { engineNames, flaggedRecipe, guestAtoms, guestRows, parameters, setParameter, type Recipe } from "../params";
 import { parseProject, type Project } from "../project";
 import type { Settings } from "../settings";
 import { TOUR_RECIPE, tourActions } from "../tour-actions";
@@ -43,6 +46,24 @@ const engine = (): Engine => ({
   exportBundle: wasm.export_bundle,
   loadMd: async () => ({ frames: 1, atoms: 1, elements: {}, cell: [], dropped_virtual: 0 }),
   simulateMd: async () => ({ two_theta: [], y: [], ticks: [] }),
+  guestMolecules: () => wasm.guest_molecules() as Molecule[],
+  guestFromPdb: (name, text) => wasm.guest_from_pdb(name, text) as Molecule,
+  placeGuest: (json, phase, cage, molecule, theta, pose, replace) => JSON.parse(wasm.place_guest(json, phase, cage, molecule, theta, pose, replace ?? false)) as Project,
+  removeGuest: (json, phase, guest, cage) => JSON.parse(wasm.remove_guest(json, phase, guest, cage)) as Project,
+  guestHypothesis: (json, phase, name, molecules) => JSON.parse(wasm.guest_hypothesis(json, phase, name, molecules)) as Project,
+  guestPose: (json, phase, guest, cage) => wasm.guest_pose(json, phase, guest, cage) as Pose,
+  applyPose: (json, phase, guest, cage, pose) => JSON.parse(wasm.apply_pose(json, phase, guest, cage, pose)) as Project,
+  searchPose: (project, targets, options, on) => {
+    const handle = serveSearch((r: SearchReply) => {
+      if ("event" in r) on(r.event);
+      else if (r.ok) settle.resolve(r.value);
+      else settle.reject(new Error(r.error));
+    });
+    const settle = {} as { resolve: (v: SearchResult) => void; reject: (e: Error) => void };
+    const done = new Promise<SearchResult>((resolve, reject) => Object.assign(settle, { resolve, reject }));
+    void handle({ kind: "search", id: 1, project, targets, options });
+    return { done, cancel: () => void handle({ kind: "cancel", id: 1 }) };
+  },
   fit: (project, recipe, on) => ({
     cancel() {},
     done: new Promise<FitResult>((resolve, reject) => {
@@ -560,6 +581,161 @@ describe("files", () => {
   });
 });
 
+describe("guests", () => {
+  /** R22 in the large cage and N2 in the small cage of sI, on the pattern of that model. */
+  async function openGuests() {
+    const p = JSON.parse(guestTruth);
+    p.histogram.data.points = wasm.parse_experimental(guestData);
+    file("guests.json", JSON.stringify(p));
+    await ok("open_project", { file: "guests.json" });
+  }
+  const rows = () => guestRows(app.store.project, app.store.project.phases[0]).map((g) => `${g.guest} ${g.cage} ${g.theta?.toFixed(2)}${g.full ? " full" : ""}`);
+  const poseOf = (guest: string, cage: string) => app.engine!.guestPose(app.store.toJson(), "sI", guest, cage);
+  const shift = (guest: string, cage: string) => Math.hypot(...poseOf(guest, cage).offset);
+  const fails = async (id: string, args: Record<string, unknown>) => {
+    const r = await cmds.reg.run(id, args);
+    if (r.ok) throw new Error(`${id} ran`);
+    return r.error.message;
+  };
+
+  it("are taken out and placed at a cage centre, keeping the pattern and the undo", async () => {
+    await openGuests();
+    const pts = app.store.project.histogram.data.points;
+    const bodies = app.store.project.phases[0].bodies!.length;
+    expect(rows().map((r) => r.slice(0, 6))).toEqual(["R22 LC", "N2 SC "]);
+    expect(shift("R22", "LC")).toBeGreaterThan(0.3);
+    await ok("remove_guest", { guest: "R22", cage: "LC" });
+    expect(rows().map((r) => r.slice(0, 5))).toEqual(["N2 SC"]);
+    expect(app.store.project.phases[0].bodies).toHaveLength(bodies - 1);
+    const placed = await ok("place_guest", { molecule: "R22", cage: "LC", theta: 0.9 }, "agent");
+    expect((placed.guests as { guest: string }[]).map((g) => g.guest).sort()).toEqual(["N2", "R22"]);
+    expect(rows()).toContain("R22 LC 0.90");
+    expect(shift("R22", "LC")).toBeLessThan(1e-9);
+    expect(app.store.project.histogram.data.points).toBe(pts);
+    expect(app.store.project.last_fit).toBeUndefined();
+    await ok("undo");
+    expect(rows().map((r) => r.slice(0, 5))).toEqual(["N2 SC"]);
+    await ok("undo");
+    expect(shift("R22", "LC")).toBeGreaterThan(0.3);
+    expect(wasm.fit_create(app.store.toJson())).toBeGreaterThan(0);
+  });
+
+  it("refuse an occupancy above one, an unknown molecule and a cage the framework lacks, and change nothing", async () => {
+    await openGuests();
+    await ok("remove_guest", { guest: "R22", cage: "LC" });
+    const before = app.store.project;
+    expect(await fails("place_guest", { molecule: "R22", cage: "LC", theta: 1.2 })).toMatch(/R22_LC.*1\.2/);
+    expect(await fails("place_guest", { molecule: "C60", cage: "LC" })).toContain("CH4, CO2, N2");
+    expect(await fails("place_guest", { molecule: "R22", cage: "MC" })).toContain("MC");
+    expect(await fails("place_guest", { molecule: "R22" })).toContain("hypothesis");
+    expect(await fails("remove_guest", { guest: "Xe", cage: "LC" })).toContain("Xe");
+    expect(app.store.project).toBe(before);
+  });
+
+  it("build a mixed model whose shared cage is full", async () => {
+    await openGuests();
+    await ok("remove_guest", { guest: "R22", cage: "LC" });
+    await ok("remove_guest", { guest: "N2", cage: "SC" });
+    expect(rows()).toEqual([]);
+    await ok("place_guest", { hypothesis: "SC_LC" });
+    expect(rows().sort()).toEqual(["N2 LC 0.20 full", "N2 SC 0.50", "R22 LC 0.80 full"]);
+    expect(wasm.fit_create(app.store.toJson())).toBeGreaterThan(0);
+  });
+
+  it("search a start position with a seed, list the poses and use one", async () => {
+    await openGuests();
+    await ok("apply_pose", { guest: "R22", cage: "LC", from: "centre" });
+    expect(shift("R22", "LC")).toBeLessThan(1e-9);
+    const model = app.store.project;
+    const args = { guest: "R22", cage: "LC", seed: 7, steps: 40, restarts: 1 };
+    type Listed = { seed: number; done: number; of: number; cancelled: boolean; ranked: { rank: number; rwp: number; shift: number; reached: number }[] };
+    const first = (await ok("search_pose", args, "agent")) as unknown as Listed;
+    expect(first).toMatchObject({ seed: 7, done: 40, of: 40, cancelled: false });
+    expect(first.ranked.length).toBeGreaterThan(0);
+    expect(first.ranked[0]).toMatchObject({ rank: 0, reached: 1 });
+    expect(app.search.step).toMatchObject({ done: 40, of: 40 });
+    expect(app.search.running).toBeNull();
+    expect(app.bottom).toBe("poses");
+    expect(app.store.project).toBe(model);
+    const again = (await ok("search_pose", args)) as unknown as Listed;
+    expect(again.ranked).toEqual(first.ranked);
+
+    const { textOf, commandsIn } = await import("../ui/vdom");
+    const { validate } = await import("./schema");
+    const { posesView } = await import("../views/data");
+    const { inspectView } = await import("../views/inspect");
+    const { fitView } = await import("../views/fit");
+    const ctx = { app, reg: cmds.reg };
+    app.selected = "phase:0";
+    app.recipe = "structure";
+    expect(textOf(posesView(ctx))).toContain(first.ranked[0].rwp.toFixed(3));
+    expect(textOf(posesView(ctx))).toContain("R22 in LC of sI");
+    expect(textOf(inspectView(ctx))).toContain("R22 in LC");
+    const used = new Set<string>();
+    for (const view of [posesView, inspectView, fitView])
+      for (const cmd of commandsIn(view(ctx))) {
+        used.add(cmd.id);
+        if (typeof cmd.args !== "function") expect(validate(cmds.reg.get(cmd.id)!.args, cmd.args ?? {}), JSON.stringify(cmd)).toEqual([]);
+      }
+    for (const id of ["place_guest", "remove_guest", "search_pose", "apply_pose", "pose_from_md", "set_refine_orientation"]) expect(used, id).toContain(id);
+
+    const applied = (await ok("apply_pose", { from: "search", rank: 0 })) as unknown as { applied: { guest: string; shift: number }[] };
+    expect(applied.applied[0].guest).toBe("R22");
+    expect(shift("R22", "LC")).toBeCloseTo(first.ranked[0].shift, 9);
+    expect(await fails("apply_pose", { from: "search", rank: 99 })).toBe(en.whyNoPose);
+    expect(await fails("apply_pose", { guest: "R22", cage: "LC", from: "md" })).toContain("R22");
+    expect(await fails("apply_pose", { guest: "R22", cage: "LC" })).toContain("pose");
+    await ok("apply_pose", { guest: "R22", cage: "LC", pose: { offset: [0.1, 0, 0], quaternion: [1, 0, 0, 0] } });
+    expect(shift("R22", "LC")).toBeCloseTo(0.1, 9);
+    await ok("undo");
+    await ok("undo");
+    expect(app.store.project).toBe(model);
+  }, 120_000);
+
+  it("stop a search and keep its best pose", async () => {
+    await openGuests();
+    const real = app.engine!;
+    app.engine = {
+      ...real,
+      searchPose: (p, targets, options, on) => {
+        const job = real.searchPose(p, targets, options, (e) => {
+          on(e);
+          if (e.type === "step" && e.done === 20) job.cancel();
+        });
+        return job;
+      },
+    };
+    const r = (await ok("search_pose", { guest: "R22", cage: "LC", seed: 7, steps: 100, restarts: 2 })) as unknown as { done: number; cancelled: boolean; ranked: unknown[] };
+    expect(r.cancelled).toBe(true);
+    expect(r.done).toBeLessThanOrEqual(30);
+    expect(r.ranked.length).toBeGreaterThan(0);
+    expect(app.search.result!.cancelled).toBe(true);
+    expect(cmds.reg.available("stop_search")).toBe("whyNoSearch");
+  }, 120_000);
+
+  it("ask for a trajectory before a pose from MD, and pass the orientation switch to the structure routine", async () => {
+    await openGuests();
+    expect(await fails("pose_from_md", {})).toBe(en.whyNoTraj);
+    const sent: Recipe[] = [];
+    const real = app.engine!;
+    app.engine = { ...real, fit: (_p, recipe) => (sent.push(recipe), { cancel() {}, done: Promise.reject(new Error("not run here")) }) };
+    await cmds.reg.run("run_fit", { recipe: "structure" });
+    await ok("set_refine_orientation", { on: true });
+    await cmds.reg.run("run_fit", { recipe: "structure" });
+    await cmds.reg.run("run_fit", { recipe: "quantify" });
+    expect(sent.map((r) => `${r.name} ${r.options?.refine_orientation ?? false}`)).toEqual(["structure false", "structure true", "quantify false"]);
+    await ok("set_limit", { name: "guest_shift_max", max: 0.6 });
+    expect(app.engine.normalize(app.store.toJson()).limits).toMatchObject({ guest_shift_max: 0.6 });
+  });
+
+  it("are not edited or searched on a phone", async () => {
+    await openGuests();
+    small = true;
+    for (const id of ["place_guest", "remove_guest", "search_pose", "apply_pose", "pose_from_md", "set_refine_orientation"]) expect(cmds.reg.available(id), id).toBe("phoneNotice");
+    expect(await fails("search_pose", { guest: "R22", cage: "LC" })).toBe(en.phoneNotice);
+  });
+});
+
 describe("the views", () => {
   const sources = import.meta.glob(["../main.ts", "../views/*.ts", "../ui/*.ts", "../palette.ts", "../agent/*.ts"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
@@ -609,13 +785,13 @@ describe("the views", () => {
     const { treeView } = await import("../views/tree");
     const { inspectView, settingsView } = await import("../views/inspect");
     const { fitView, paramsView, resultsView } = await import("../views/fit");
-    const { imageView, logView, mdView, structureView } = await import("../views/data");
+    const { imageView, logView, mdView, posesView, structureView } = await import("../views/data");
     const { agentView } = await import("../views/agent");
     const ctx = { app, reg: cmds.reg };
     const seen = new Set<string>();
     for (const select of ["project", "histogram", "phase:0", "sI-CH4", "cif:0", "image:1", "results"]) {
       app.selected = select;
-      for (const view of [treeView, inspectView, settingsView, fitView, paramsView, resultsView, imageView, logView, mdView, structureView, agentView])
+      for (const view of [treeView, inspectView, settingsView, fitView, paramsView, resultsView, imageView, logView, mdView, posesView, structureView, agentView])
         for (const cmd of commandsIn(view(ctx))) {
           const c = cmds.reg.get(cmd.id);
           expect(c, cmd.id).toBeTruthy();

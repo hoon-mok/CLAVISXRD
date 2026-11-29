@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The inspector: what the selected tree item is and what can be done with it.
 import { t } from "../i18n";
-import { FRAMEWORKS, SEMI } from "../params";
+import { FRAMEWORKS, guestRows, SEMI } from "../params";
 import { DEFAULT_LIMITS, isTof, points, type Limit, type Project } from "../project";
 import { h, type Child, type VNode } from "../ui/vdom";
 import { block, btn, check, empty, facts, field, fmt, number, segmented, select, table, type Ctx } from "./common";
@@ -41,7 +41,8 @@ function project(c: Ctx): Child[] {
 /** The ranges the checked routines keep their values in. */
 function limits(c: Ctx, p: Project): VNode {
   const names = ["guest_uiso", "host_o_uiso", "host_h_uiso", "microstrain", "size"] as const;
-  const cell = (name: (typeof names)[number] | "host_shift_max", bound: "min" | "max" | "warn", value: number | undefined) =>
+  const shifts = ["host_shift_max", "guest_shift_max"] as const;
+  const cell = (name: (typeof names)[number] | (typeof shifts)[number], bound: "min" | "max" | "warn", value: number | undefined) =>
     h("td", null, number(value ?? null, { id: "set_limit", args: (v: number) => ({ name, [bound]: v }) }, { min: 0, "aria-label": t("limOf", { bound: t(bound === "min" ? "limMin" : bound === "max" ? "limMax" : "limWarn"), name: t(`lim_${name}`) }) }));
   return wide(
     t("inLimits"),
@@ -51,7 +52,7 @@ function limits(c: Ctx, p: Project): VNode {
         const l: Limit = { ...DEFAULT_LIMITS[name], ...p.limits?.[name] };
         return h("tr", { key: name }, h("th", { scope: "row" }, t(`lim_${name}`)), cell(name, "min", l.min), cell(name, "max", l.max), cell(name, "warn", l.warn));
       }),
-      h("tr", { key: "host_shift_max" }, h("th", { scope: "row" }, t("lim_host_shift_max")), h("td", null), cell("host_shift_max", "max", p.limits?.host_shift_max ?? DEFAULT_LIMITS.host_shift_max), h("td", null)),
+      ...shifts.map((name) => h("tr", { key: name }, h("th", { scope: "row" }, t(`lim_${name}`)), h("td", null), cell(name, "max", p.limits?.[name] ?? DEFAULT_LIMITS[name]), h("td", null))),
     ]),
     h("div", { class: "xrd-row" }, btn(c, "set_limit", { reset: true }, t("inLimitsReset"))),
   );
@@ -176,7 +177,72 @@ function phase(c: Ctx, i: number): Child[] {
       h("div", { class: "xrd-row" }, btn(c, "add_hydrate_constraints", {}, t("inHydrate"))),
       h("div", { class: "xrd-row" }, h("span", { class: "ui-meta" }, t("inPseudo")), (["guests", "water", "both"] as const).map((which) => btn(c, "use_pseudo_atoms", { which }, t(`pseudo_${which}`)))),
     ),
+    guests(c, i),
   ];
+}
+
+/** The guest molecules of a phase: who sits in which cage, and where each one starts. */
+function guests(c: Ctx, i: number): VNode {
+  const p = c.app.store.project;
+  const ph = p.phases[i];
+  const cages = Object.keys(FRAMEWORKS[ph.framework ?? ""] ?? {});
+  if (!cages.length) return wide(t("guTitle"), h("p", { class: "ui-meta" }, t("guNoFramework")));
+  const rows = guestRows(p, ph);
+  return wide(
+    t("guTitle"),
+    rows.length
+      ? h(
+          "ul",
+          { class: "xrd-list xrd-guests" },
+          rows.map((g) => {
+            const who = { phase: i, guest: g.guest, cage: g.cage };
+            const name = t("guIn", { guest: g.guest, cage: g.cage });
+            return h(
+              "li",
+              { key: `${g.guest} ${g.cage}` },
+              h(
+                "div",
+                { class: "xrd-guest__head" },
+                h("span", null, h("strong", null, name), g.theta !== null && ` · θ ${fmt(g.theta, 4)}`, g.full && ` · ${t("guFull")}`),
+                h("button", { class: "ui-btn ui-btn--sm ui-btn--quiet", "aria-label": `${t("c_remove_guest")}: ${name}`, cmd: { id: "remove_guest", args: who } }, t("inRemove")),
+              ),
+              h(
+                "div",
+                { class: "xrd-row", role: "group", "aria-label": `${t("guStart")}: ${name}` },
+                h("span", { class: "ui-meta" }, t("guStart")),
+                btn(c, "apply_pose", { ...who, from: "centre" }, t("guCentre")),
+                btn(c, "search_pose", who, t("guSearch")),
+                btn(c, "pose_from_md", { phase: i, guests: [g.guest] }, t("guFromMd")),
+              ),
+            );
+          }),
+        )
+      : h("p", { class: "ui-meta" }, t("guNone")),
+    h(
+      "form",
+      {
+        class: "xrd-form",
+        "data-reset": true,
+        cmd: { id: "place_guest", args: (f: Record<string, string>) => ({ phase: i, molecule: f.molecule, cage: f.cage, theta: Number(f.theta), replace: f.replace === "on" }) },
+      },
+      h(
+        "div",
+        { class: "xrd-pair" },
+        field(t("guMolecule"), h("select", { class: "ui-select", name: "molecule" }, c.app.molecules.map((m) => h("option", { value: m.name }, m.title ? `${m.name} · ${m.title}` : m.name)))),
+        field(t("inCage"), h("select", { class: "ui-select", name: "cage" }, cages.map((n) => h("option", { value: n }, n)))),
+      ),
+      field(t("guTheta"), h("input", { class: "ui-input xrd-num", name: "theta", type: "number", step: "any", min: 0, value: "1", required: true })),
+      h("label", { class: "ui-check" }, h("input", { type: "checkbox", name: "replace" }), h("span", null, t("guReplace"))),
+      h("button", { class: "ui-btn ui-btn--sm", type: "submit", disabled: !!c.reg.available("place_guest"), title: c.reg.available("place_guest") ? t(c.reg.available("place_guest")!) : null }, t("guAdd")),
+    ),
+    h(
+      "div",
+      { class: "xrd-row", role: "group", "aria-label": t("guTemplate") },
+      h("span", { class: "ui-meta" }, t("guTemplate")),
+      (["SC_only", "SC_LC", "pure"] as const).map((name) => btn(c, "place_guest", { phase: i, hypothesis: name }, t(`tpl_${name}`))),
+    ),
+    h("p", { class: "ui-meta" }, t("guTemplateNote")),
+  );
 }
 
 function scaleField(id: string, name: string, scale: number, cell: number[]): VNode {

@@ -149,7 +149,9 @@ export interface FitResult {
   warnings: string[];
   stages: StageRow[];
   occupancy: {
-    cages: { phase: string; cage: string; theta: number; sigma: number | null; population: number; cages_per_cell: number }[];
+    cages: { phase: string; cage: string; guest?: string; theta: number; sigma: number | null; population: number; cages_per_cell: number }[];
+    /** One row per cage with more than one guest. */
+    sums?: { phase: string; cage: string; guests: string[]; theta: number; sigma: number | null }[];
     hydration: { phase: string; number: number; sigma: number | null; waters_per_cell: number; guests_per_cell: number }[];
     warnings: string[];
   };

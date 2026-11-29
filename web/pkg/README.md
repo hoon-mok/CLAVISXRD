@@ -317,7 +317,7 @@ python tools/golden/make_golden_tof.py         # time-of-flight neutron
 python tools/golden/make_golden_gpx.py         # .gpx reader (lab projects stay local)
 python tools/golden/check_bundle.py            # export bundles rebuilt in GSAS-II
 python tools/golden/make_golden_md_thermal.py   # MD thermal numbers (needs the local EtOH60 package)
-python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 24"
+python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 33"
 ```
 
 ## References

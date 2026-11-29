@@ -218,7 +218,7 @@ Serial in one session by default (all engine todos share `model.rs`, `routines.r
   QA scenarios (name the exact tool + invocation): happy = cli, smoke and vitest; failure = `guest_search_run` on a handle already running returns "already running". Evidence .litclaude/evidence/clavisxrd-p3b-guest-models/task-8.txt
   Commit: Y | feat(wasm): guest placement, pose search and MD pose
 
-- [ ] 9. Web: guests, start position, orientation switch
+- [x] 9. Web: guests, start position, orientation switch
   What to do / Must NOT do:
   - Commands of Must have 9 in `web/src/commands/core.ts` (phone notice as for the fit commands); `web/src/views/inspect.ts` "Guests" block; search progress and ranked table (in the bottom panel, tab "Poses"); pose preview through the existing 3D view; `web/src/views/fit.ts` switch; `strings.ts` en + ko; `style.css` with existing tokens only.
   - Run the `design:frontend-ui-ux` skill in brownfield lane (existing brand kit, no new style lock) and its interface probe.

@@ -26,7 +26,7 @@ import { moveWithKeys, splitter } from "./ui/keys";
 import { delegate, h, render, type VNode } from "./ui/vdom";
 import { agentView } from "./views/agent";
 import { btn, segmented, tabs, type Ctx } from "./views/common";
-import { imageView, logView, mdView, structureView } from "./views/data";
+import { imageView, logView, mdView, posesView, structureView } from "./views/data";
 import { fitView, paramsView, resultsView } from "./views/fit";
 import { inspectView, settingsView } from "./views/inspect";
 import { cssVar, Plot, plotModel } from "./views/plot";
@@ -172,18 +172,20 @@ function plotTools(): VNode[] {
 }
 
 const SIDE = { inspect: inspectView, params: paramsView, fit: fitView, agent: agentView } as const;
-const BOTTOM = { results: resultsView, md: mdView, log: logView } as const;
+const BOTTOM = { results: resultsView, poses: posesView, md: mdView, log: logView } as const;
 
 let lastShown = "";
 let lastLine: unknown = null;
 function drawAll() {
   const sides = phone.matches ? (["inspect"] as const) : SIDES;
   if (!sides.some((s) => s === app.side)) app.side = "inspect";
+  const bottoms = phone.matches ? BOTTOMS.filter((b) => b !== "poses") : BOTTOMS;
+  if (!bottoms.some((b) => b === app.bottom)) app.bottom = "results";
   render($("tree"), treeView(ctx));
   render($("toolbar"), toolbar());
   render($("view-tabs"), tabs(t("viewsAria"), VIEWS, app.view, "view", "view-panel", "view"));
   render($("side-tabs"), tabs(t("sideAria"), sides, app.side, "side", "side-panel", "side"));
-  render($("bottom-tabs"), tabs(t("bottomAria"), BOTTOMS, app.bottom, "bottom", "bottom-panel", "bottom"));
+  render($("bottom-tabs"), tabs(t("bottomAria"), bottoms, app.bottom, "bottom", "bottom-panel", "bottom"));
   $("view-panel").setAttribute("aria-labelledby", `view-${app.view}`);
   $("side-panel").setAttribute("aria-labelledby", `side-${app.side}`);
   $("bottom-panel").setAttribute("aria-labelledby", `bottom-${app.bottom}`);

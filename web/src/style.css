@@ -351,6 +351,24 @@
   max-height: 260px;
   overflow: auto;
 }
+.xrd-guests li {
+  display: grid;
+  justify-content: stretch;
+  gap: var(--sp-8);
+  padding-bottom: var(--sp-8);
+  border-bottom: 1px solid var(--c-line);
+}
+.xrd-guest__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+.xrd-poses {
+  display: grid;
+  gap: var(--sp-16);
+  align-content: start;
+}
 .xrd-caption {
   padding: var(--sp-8) var(--sp-16);
   color: var(--c-ink-2);

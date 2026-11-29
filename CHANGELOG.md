@@ -26,6 +26,12 @@
 - WASM: `guest_molecules`, `guest_from_pdb`, `place_guest`, `remove_guest`, `guest_hypothesis`, `guest_pose`,
   `apply_pose`, the pose search as a session (`guest_search_create`, `_run` in chunks, `_cancel`, `_result`) and
   `md_pose`. The page runs the search in a worker of its own, ten moves at a time, so a stop is seen at once.
+- Page: a "Guests" block in the inspector of a phase with a framework. Add a molecule to a cage with its θ, take one
+  out, or build the R22 + N2 models; choose where each guest starts (cage centre, search, or from the MD
+  trajectories). A new bottom tab "Poses" shows the search with its seed, progress and stop, the ranked poses and
+  the MD poses, each with "Use this pose"; a search leaves the project as it is and undo takes a used pose back. The
+  structure routine has a switch "Refine guest orientation", and the limits table a row for the guest atom shift.
+  Results name the guest of each cage and the sum of a shared cage. None of this is offered on phones.
 
 ## 0.1.4 (2026-11-29)
 

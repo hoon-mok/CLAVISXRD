@@ -85,6 +85,89 @@ export class MdAverageF {
 if (Symbol.dispose) MdAverageF.prototype[Symbol.dispose] = MdAverageF.prototype.free;
 
 /**
+ * The typical pose of each guest in its cage, over the frames of one or more runs.
+ */
+export class MdPoses {
+    static __wrap(ptr) {
+        const obj = Object.create(MdPoses.prototype);
+        obj.__wbg_ptr = ptr;
+        MdPosesFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        MdPosesFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_mdposes_free(ptr, 0);
+    }
+    /**
+     * `[{guest, cage, pose, spread, share, n, warning}]`
+     * @returns {any}
+     */
+    finish() {
+        const ret = wasm.mdposes_finish(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * The bytes of one frame.
+     * @param {string} name
+     * @param {Uint8Array | number[]} bytes
+     */
+    push(name, bytes) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.mdposes_push(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {string} topology_name
+     * @param {Uint8Array | number[]} topology
+     * @param {Uint8Array | number[] | null} [align]
+     * @returns {any}
+     */
+    replicate(topology_name, topology, align) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(topology_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray8ToWasm0(topology, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(align) ? 0 : passArray8ToWasm0(align, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.mdposes_replicate(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+}
+if (Symbol.dispose) MdPoses.prototype[Symbol.dispose] = MdPoses.prototype.free;
+
+/**
  * Method A: displacement parameters.
  */
 export class MdUiso {
@@ -268,6 +351,51 @@ export function apply_md_uiso(project_json, table) {
 }
 
 /**
+ * Project JSON with a guest moved to `pose`.
+ * @param {string} project_json
+ * @param {string} phase
+ * @param {string} guest
+ * @param {string} cage
+ * @param {any} pose_js
+ * @returns {string}
+ */
+export function apply_pose(project_json, phase, guest, cage, pose_js) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+        try {
+            ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(phase, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(guest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passStringToWasm0(cage, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len3 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.apply_pose(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, pose_js);
+        var ptr5 = ret[0];
+        var len5 = ret[1];
+        if (ret[3]) {
+            ptr5 = 0; len5 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred6_0 = ptr5;
+        deferred6_1 = len5;
+        return getStringFromWasm0(ptr5, len5);
+    } finally {
+        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
+    }
+}
+
+/**
  * Zip with the files and script that build the project in GSAS-II.
  * @param {string} project_json
  * @returns {Uint8Array}
@@ -422,6 +550,177 @@ export function fit_run(handle, recipe_json, progress) {
 }
 
 /**
+ * A molecule from the ATOM and HETATM records of PDB text.
+ * @param {string} name
+ * @param {string} text
+ * @returns {any}
+ */
+export function guest_from_pdb(name, text) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.guest_from_pdb(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Project JSON with the guests of the model `name` (`SC_only`, `SC_LC` or `pure`) built from `molecules`.
+ * @param {string} project_json
+ * @param {string} phase
+ * @param {string} name
+ * @param {any} molecules
+ * @returns {string}
+ */
+export function guest_hypothesis(project_json, phase, name, molecules) {
+    let deferred5_0;
+    let deferred5_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(phase, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.guest_hypothesis(ptr0, len0, ptr1, len1, ptr2, len2, molecules);
+        var ptr4 = ret[0];
+        var len4 = ret[1];
+        if (ret[3]) {
+            ptr4 = 0; len4 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred5_0 = ptr4;
+        deferred5_1 = len4;
+        return getStringFromWasm0(ptr4, len4);
+    } finally {
+        wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
+ * The built-in guest molecules: `{name, title, elements, xyz}` with Cartesian Å about the centre of mass.
+ * @returns {any}
+ */
+export function guest_molecules() {
+    const ret = wasm.guest_molecules();
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * `{offset, quaternion}` of a guest in its cage.
+ * @param {string} project_json
+ * @param {string} phase
+ * @param {string} guest
+ * @param {string} cage
+ * @returns {any}
+ */
+export function guest_pose(project_json, phase, guest, cage) {
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(phase, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(guest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passStringToWasm0(cage, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.guest_pose(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * @param {number} handle
+ */
+export function guest_search_cancel(handle) {
+    const ret = wasm.guest_search_cancel(handle);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
+ * Keep a pose search for `targets` (`[{phase, guest, cage}]`) of a project JSON whose
+ * `histogram.data.points` holds the pattern. `options`: `{seed, steps, restarts, radius, orientations}`.
+ * @param {string} project_json
+ * @param {any} targets
+ * @param {any} options
+ * @returns {number}
+ */
+export function guest_search_create(project_json, targets, options) {
+    const ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.guest_search_create(ptr0, len0, targets, options);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] >>> 0;
+}
+
+/**
+ * `{ranked: [{rwp, poses: [{guest, cage, pose}], reached}], done, of, seed}` of a search, also of a stopped one.
+ * @param {number} handle
+ * @returns {any}
+ */
+export function guest_search_result(handle) {
+    const ret = wasm.guest_search_result(handle);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Up to `moves` moves (0: to the end); returns `{done, of, finished, best_rwp}`. `progress` gets
+ * `{type: "step", done, of, restart, best_rwp}` every ten moves and `{type: "best", rwp, poses}` when
+ * the best pose improves, and may call `guest_search_cancel`.
+ * @param {number} handle
+ * @param {number} moves
+ * @param {Function | null} [progress]
+ * @returns {any}
+ */
+export function guest_search_run(handle, moves, progress) {
+    const val1 = +handle;
+    const val2 = +moves;
+    const ret = wasm.guest_search_run(val1, val2, isLikeNone(progress) ? 0 : addToExternrefTable0(progress));
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * 1D patterns from a TIFF image, an optional .bmp mask and image controls (JSON).
  * @param {Uint8Array | number[]} tif
  * @param {Uint8Array | number[] | null | undefined} mask
@@ -491,6 +790,24 @@ export function md_average_f(project_json, phase, job) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return MdAverageF.__wrap(ret[0]);
+}
+
+/**
+ * Start the poses of the guests of phase `phase`: those named in `guests`, or all of them.
+ * @param {string} project_json
+ * @param {number} phase
+ * @param {any} guests
+ * @returns {MdPoses}
+ */
+export function md_pose(project_json, phase, guests) {
+    const val2 = +phase;
+    const ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.md_pose(ptr0, len0, val2, guests);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return MdPoses.__wrap(ret[0]);
 }
 
 /**
@@ -620,6 +937,53 @@ export function parse_structure(cif_text, block) {
 }
 
 /**
+ * Project JSON with `molecule` in every `cage` of `phase` at occupancy `theta`, as one rigid body at
+ * the cage centre or at `pose`. With `replace`, atoms on the cage centre go first.
+ * @param {string} project_json
+ * @param {string} phase
+ * @param {string} cage
+ * @param {any} molecule_js
+ * @param {number} theta
+ * @param {any} pose_js
+ * @param {boolean} replace
+ * @returns {string}
+ */
+export function place_guest(project_json, phase, cage, molecule_js, theta, pose_js, replace) {
+    let deferred7_0;
+    let deferred7_1;
+    try {
+        const val4 = +theta;
+        const val5 = +replace;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(phase, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(cage, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.place_guest(ptr0, len0, ptr1, len1, ptr2, len2, molecule_js, val4, pose_js, val5);
+        var ptr6 = ret[0];
+        var len6 = ret[1];
+        if (ret[3]) {
+            ptr6 = 0; len6 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred7_0 = ptr6;
+        deferred7_1 = len6;
+        return getStringFromWasm0(ptr6, len6);
+    } finally {
+        wasm.__wbindgen_free(deferred7_0, deferred7_1, 1);
+    }
+}
+
+/**
  * Check a project JSON and return it as an object.
  * @param {string} json
  * @returns {any}
@@ -655,6 +1019,50 @@ export function project_to_json(project) {
         return getStringFromWasm0(ptr1, len1);
     } finally {
         wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Project JSON without the guest `guest` of `cage`.
+ * @param {string} project_json
+ * @param {string} phase
+ * @param {string} guest
+ * @param {string} cage
+ * @returns {string}
+ */
+export function remove_guest(project_json, phase, guest, cage) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+        try {
+            ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(phase, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(guest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passStringToWasm0(cage, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len3 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.remove_guest(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        var ptr5 = ret[0];
+        var len5 = ret[1];
+        if (ret[3]) {
+            ptr5 = 0; len5 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred6_0 = ptr5;
+        deferred6_1 = len5;
+        return getStringFromWasm0(ptr5, len5);
+    } finally {
+        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
     }
 }
 
@@ -1126,6 +1534,9 @@ function __wbg_get_imports() {
 const MdAverageFFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_mdaveragef_free(ptr, 1));
+const MdPosesFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_mdposes_free(ptr, 1));
 const MdUisoFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_mduiso_free(ptr, 1));
