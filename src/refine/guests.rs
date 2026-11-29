@@ -58,6 +58,8 @@ fn element_case(raw: &str) -> String {
     c.next().map(|f| f.to_ascii_uppercase().to_string() + &c.as_str().to_ascii_lowercase()).unwrap_or_default()
 }
 
+const MAX_PDB_ATOMS: usize = 200;
+
 impl Molecule {
     /// A molecule with its coordinates as given. The name goes into atom labels, so it holds
     /// letters and digits only.
@@ -81,14 +83,22 @@ impl Molecule {
     pub fn from_pdb(name: &str, text: &str) -> Result<Self, String> {
         let (mut elements, mut xyz) = (Vec::new(), Vec::new());
         for line in text.trim_start_matches('\u{feff}').lines() {
-            if !matches!(line.get(..6).map(str::trim), Some("ATOM" | "HETATM")) {
+            if line.starts_with("ENDMDL") {
+                break;
+            }
+            let other_conformer = !matches!(line.get(16..17), None | Some(" " | "A"));
+            if !matches!(line.get(..6).map(str::trim), Some("ATOM" | "HETATM")) || other_conformer {
                 continue;
+            }
+            if elements.len() == MAX_PDB_ATOMS {
+                return Err(format!("molecule {name}: a guest has at most {MAX_PDB_ATOMS} atoms"));
             }
             let number = |a: usize, b: usize| {
                 line.get(a..b).and_then(|v| v.trim().parse::<f64>().ok()).ok_or_else(|| format!("PDB line without coordinates: {line:?}"))
             };
             let column = line.get(76..78).map(str::trim).unwrap_or("");
-            let from_name: String = line.get(12..16).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).collect();
+            // The element is right-justified in the first two columns of the name: " CA " is carbon.
+            let from_name: String = line.get(12..14).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).collect();
             elements.push(element_case(if column.is_empty() { &from_name } else { column }));
             xyz.push([number(30, 38)?, number(38, 46)?, number(46, 54)?]);
         }
@@ -282,7 +292,13 @@ pub fn remove_guest(project: &mut Project, phase: &str, guest: &str, cage: &str)
     let g = group_of(project, phase, guest, cage)?;
     let p = project.phases.iter().position(|ph| ph.name == phase).expect("the group names it");
     let labels = project.cages[g].atoms.clone();
-    drop_atoms(project, p, &labels)
+    drop_atoms(project, p, &labels)?;
+    // A guest left alone is no longer bound by the sum of the cage it shared.
+    let mut left: Vec<&mut CageGroup> = project.cages.iter_mut().filter(|g| g.phase == phase && g.cage == cage).collect();
+    if let [one] = left.as_mut_slice() {
+        one.full = false;
+    }
+    Ok(())
 }
 
 /// Take out the atoms of `phase` that sit on the centre of a `cage` and belong to no rigid body:
@@ -375,6 +391,7 @@ pub fn pose_of(project: &Project, phase: &str, guest: &str, cage: &str) -> Resul
 /// refined earlier is dropped. Each atom keeps its number per cell, so θ stays.
 pub fn apply_pose(project: &mut Project, phase: &str, guest: &str, cage: &str, pose: &Pose) -> Result<(), String> {
     let labels = project.cages[group_of(project, phase, guest, cage)?].atoms.clone();
+    let tied = crate::refine::cages::hydrate_constraints(project)?;
     let s = site(project, phase, cage)?;
     let origin = s.origin(pose).map_err(|e| format!("{phase}/{guest}_{cage}: {e}"))?;
     let (p, ops) = (s.p, s.ops.clone());
@@ -398,6 +415,16 @@ pub fn apply_pose(project: &mut Project, phase: &str, guest: &str, cage: &str, p
         let mult = expand_site(&ops, a.xyz, SITE_TOLERANCE).len() as u32;
         a.occ *= a.mult as f64 / mult as f64;
         a.mult = mult;
+    }
+    // The tie rows of the project carry the multiplicities; those written by
+    // `hydrate_constraints` follow the new ones, rows of the user stay.
+    let now = crate::refine::cages::hydrate_constraints(project)?;
+    if now.len() == tied.len() {
+        for c in project.constraints.iter_mut() {
+            if let Some(i) = tied.iter().position(|t| t == c) {
+                *c = now[i].clone();
+            }
+        }
     }
     Ok(())
 }

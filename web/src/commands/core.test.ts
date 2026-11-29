@@ -690,6 +690,10 @@ describe("guests", () => {
     await ok("undo");
     await ok("undo");
     expect(app.store.project).toBe(model);
+
+    // Another project of the same names must not take the poses of this one.
+    await openGuests();
+    expect(await fails("apply_pose", { from: "search", rank: 0 })).toBe(en.whyNoPose);
   }, 120_000);
 
   it("stop a search and keep its best pose", async () => {

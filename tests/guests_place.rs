@@ -190,6 +190,52 @@ fn pdb_text_is_read_and_mass_centred() {
     assert_eq!(names, ["CH4", "CO2", "N2", "THF", "R22", "EtOH", "Xe", "NH"]);
 }
 
+/// The tie rows carry site multiplicities, and a pose changes them: CO2 at the centre of the small
+/// cage has its C on 2 sites, off the centre on 48.
+#[test]
+fn the_tie_rows_follow_a_new_pose_and_a_removed_partner() {
+    use clavisxrd::refine::cages::hydrate_constraints;
+    use clavisxrd::refine::guests::hypothesis;
+    let record = json("a_truth.json");
+    let host = framework(&Project::from_json(&text("a_truth.json")).unwrap(), &record);
+    let co2 = library().into_iter().find(|m| m.name == "CO2").unwrap();
+    let mut p = host.clone();
+    place_guest(&mut p, "sI", "SC", &co2, 0.7, &Pose::default(), false).unwrap();
+    p.constraints = hydrate_constraints(&p).unwrap();
+    let own = clavisxrd::refine::model::Constraint { kind: "hold".into(), vars: vec!["0::AUiso:0".into()], mults: vec![1.0], total: None };
+    p.constraints.push(own.clone());
+    let before = p.constraints.clone();
+    apply_pose(&mut p, "sI", "CO2", "SC", &Pose { offset: [0.3, 0.1, -0.2], quaternion: [0.5, 0.5, 0.5, 0.5] }).unwrap();
+    assert_ne!(p.constraints, before, "the multiplicities changed, the rows did not");
+    let mut fresh = hydrate_constraints(&p).unwrap();
+    fresh.push(own);
+    assert_eq!(p.constraints.len(), fresh.len());
+    assert!(fresh.iter().all(|r| p.constraints.contains(r)), "{:#?}", p.constraints);
+
+    // One guest left alone in a cage that was full with two is free again.
+    let (r22, n2) = (golden_molecule("R22"), library().into_iter().find(|m| m.name == "N2").unwrap());
+    let mut p = host.clone();
+    hypothesis(&mut p, "sI", "SC_LC", &[r22, n2]).unwrap();
+    remove_guest(&mut p, "sI", "N2", "LC").unwrap();
+    let left = p.cages.iter().find(|g| g.cage == "LC").unwrap();
+    assert!(!left.full, "R22 alone in LC would be held at its start θ");
+
+    // A group that names no atom is an error, no panic.
+    let mut p = host.clone();
+    place_guest(&mut p, "sI", "SC", &golden_molecule("Xe"), 0.8, &Pose::default(), false).unwrap();
+    p.cages[0].atoms = vec!["nope".into()];
+    assert!(apply_pose(&mut p, "sI", "Xe", "SC", &Pose::default()).is_err());
+}
+
+#[test]
+fn pdb_elements_come_from_the_name_columns_and_the_first_model() {
+    let line = |name: &str, x: f64| format!("HETATM    1 {name} MOL     1    {x:8.3}{:8.3}{:8.3}", 0.0, 0.0);
+    let m = Molecule::from_pdb("X", &[line(" CA ", 0.0), line(" HG ", 1.1), "ENDMDL".into(), line(" CB ", 5.0)].join("\n")).unwrap();
+    assert_eq!(m.elements, ["C", "H"]);
+    let many: Vec<String> = (0..201).map(|i| line(" C  ", i as f64)).collect();
+    assert!(Molecule::from_pdb("X", &many.join("\n")).unwrap_err().contains("200"));
+}
+
 #[test]
 fn a_pose_applied_later_equals_a_placement_at_that_pose() {
     let record = json("a_truth.json");

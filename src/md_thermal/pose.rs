@@ -61,6 +61,20 @@ pub struct Poses {
     pub warnings: Vec<String>,
 }
 
+/// Most atom orders tried per pose (7 atoms of one element).
+const MAX_ORDERS: f64 = 5040.0;
+
+/// How many orders keep each element in its places: the product of the factorials of the counts.
+fn orders_of(elements: &[String]) -> f64 {
+    let mut seen: Vec<&String> = Vec::new();
+    let mut n = 1.0;
+    for e in elements {
+        seen.push(e);
+        n *= seen.iter().filter(|s| **s == e).count() as f64;
+    }
+    n
+}
+
 fn rms(a: &[Vec3], b: &[Vec3], turn: &Mat3) -> f64 {
     let sum: f64 = a.iter().zip(b).map(|(x, y)| norm(sub(*x, mul(turn, *y))).powi(2)).sum();
     (sum / a.len() as f64).sqrt()
@@ -79,7 +93,9 @@ impl Kind {
             return (heavy.len() == 1).then(|| Pose { offset: heavy[0], quaternion: [1.0, 0.0, 0.0, 0.0] });
         };
         let mut best: Option<(f64, Pose)> = None;
-        let mut order: Vec<usize> = Vec::new();
+        // A molecule with many atoms of one element has too many orders to try; it is fitted in
+        // the order of the topology.
+        let mut order: Vec<usize> = if orders_of(&self.elements) > MAX_ORDERS { (0..self.elements.len()).collect() } else { Vec::new() };
         self.orders(&mut order, &mut |order| {
             let target: Vec<Vec3> = order.iter().map(|&k| heavy[k]).collect();
             let (r, q) = horn(model, &target);
@@ -199,5 +215,18 @@ impl Poses {
             return Err("no guest pose was met in the frames".into());
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_orders_of_a_molecule_are_counted_and_capped() {
+        let of = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(orders_of(&of("C F F Cl")), 2.0);
+        assert_eq!(orders_of(&of("C C C C C C")), 720.0);
+        assert!(orders_of(&of("C C C C C C C C O")) > MAX_ORDERS);
     }
 }

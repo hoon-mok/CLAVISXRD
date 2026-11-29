@@ -226,6 +226,8 @@ export function createCommands(app: App, host: Host) {
     app.calculated = null;
     app.fit.result = null;
     app.fit.error = null;
+    app.search.result = null;
+    app.mdPoses = null;
     app.selected = "project";
     app.zoomReset++;
   }
@@ -1480,6 +1482,8 @@ export function createCommands(app: App, host: Host) {
     app.images = [];
     app.trajectories = [];
     app.fit = { running: null, events: [], result: null, error: null };
+    app.search.result = null;
+    app.mdPoses = null;
     for (const r of app.refs) {
       r.on = false;
       r.scale = 1;
