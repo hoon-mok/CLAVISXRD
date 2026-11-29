@@ -18,6 +18,9 @@
   and the orientation of a guest, scored by Rwp with the scales solved at every pose; seeded, so a run repeats; a
   stopped run keeps its best pose; symmetry-equivalent poses are listed once; no pose brings a guest atom within
   2.0 Å of a host oxygen. A list of orientations can be scored instead.
+- Engine: the structure routine can refine the origin and the orientation of guest molecules
+  (`Options.refine_orientation`, off by default; blocks `guest_origin`, `guest_rot`). A stage that moves a guest atom
+  more than `guest_shift_max` (1.0 Å) from its start or within 2.0 Å of a host oxygen is undone and held.
 - MD: the typical pose of a guest in its cage from a trajectory (`md_thermal::pose`): the medoid of the molecule's
   poses, with their spread and the share that lies near it; a guest without a preferred pose is said to rotate freely.
 

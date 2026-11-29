@@ -196,7 +196,7 @@ Serial in one session by default (all engine todos share `model.rs`, `routines.r
   QA scenarios (name the exact tool + invocation): happy = cli, the test above; failure = a trajectory whose host does not map to the phase is refused with the existing mapping error. Evidence .litclaude/evidence/clavisxrd-p3b-guest-models/task-6.txt
   Commit: Y | feat(md): typical guest pose per cage from a trajectory
 
-- [ ] 7. Orientation and origin in the structure routine
+- [x] 7. Orientation and origin in the structure routine
   What to do / Must NOT do:
   - Blocks `guest_rot`, `guest_origin` (per group) in `engine.rs` vary lists; `Options.refine_orientation`; stages `S07b_<phase>_<guest>_orientation` after the guest stages and once per loop; gates `guest_shift_max` (limits, default 1.0 Å) and guest–host contact 2.0 Å in `gates.rs`; result note.
   - Must NOT run these stages when the option is off; results of P3-A cases unchanged.

@@ -12,6 +12,7 @@ use crate::refine::forward::SCALE_FLOOR;
 use crate::refine::lsq::Fit;
 use crate::refine::model::{Limit, Limits, Project};
 use crate::refine::params::{Inst, ParamId};
+use crate::refine::search::CONTACT;
 use crate::symmetry::{expand_site, space_group};
 
 pub const STRICT_SHIFT: f64 = 0.1;
@@ -198,6 +199,16 @@ pub fn widths_positive(project: &Project) -> Result<(), Reject> {
 pub struct HostReference {
     /// Per phase: (atom index, start position, site multiplicity).
     pub sites: Vec<Vec<(usize, [f64; 3], usize)>>,
+    /// Per phase: (atom index, start position) of the atoms that guest rigid bodies place.
+    pub guests: Vec<Vec<(usize, [f64; 3])>>,
+}
+
+/// Indices of the atoms of phase `p` that rigid bodies of cage-group guests place.
+fn body_guests(project: &Project, p: usize) -> Vec<usize> {
+    let ph = &project.phases[p];
+    let grouped = |l: &String| project.cages.iter().any(|g| g.phase == ph.name && g.atoms.contains(l));
+    let labels: Vec<&String> = ph.bodies.iter().filter(|b| b.atoms.iter().all(grouped)).flat_map(|b| &b.atoms).collect();
+    (0..ph.atoms.len()).filter(|&i| labels.contains(&&ph.atoms[i].label)).collect()
 }
 
 fn site_multiplicity(project: &Project, p: usize, xyz: [f64; 3]) -> Result<usize, String> {
@@ -218,7 +229,8 @@ impl HostReference {
             }
             sites.push(rows);
         }
-        Ok(HostReference { sites })
+        let guests = (0..project.phases.len()).map(|p| body_guests(project, p).into_iter().map(|i| (i, project.phases[p].atoms[i].xyz)).collect()).collect();
+        Ok(HostReference { sites, guests })
     }
 }
 
@@ -355,6 +367,31 @@ pub fn validate(project: &Project, fit: &Fit, c: &Check) -> Result<(), Reject> {
             if sum > 1.0 + THETA_SLACK {
                 let terms: Vec<String> = parts.iter().map(|(g, t)| format!("{g} {t:.4}")).collect();
                 return reject("cage_sum", format!("more than one molecule per cage in {name}/{cage}: {} = {sum:.4}", terms.join(" + ")));
+            }
+        }
+        if c.refined("guest_origin", p) || c.refined("guest_rot", p) {
+            let cell = Cell::from_parameters(ph.cell[0], ph.cell[1], ph.cell[2], ph.cell[3], ph.cell[4], ph.cell[5])
+                .map_err(|e| Reject { code: "cell_drift".into(), message: e })?;
+            let v = cell.vectors();
+            // Length (Å) of a difference of fractional positions, the nearest image taken.
+            let apart = |a: [f64; 3], b: [f64; 3]| -> f64 {
+                let d: [f64; 3] = std::array::from_fn(|k| (a[k] - b[k]) - (a[k] - b[k]).round());
+                (0..3).map(|k| (d[0] * v[0][k] + d[1] * v[1][k] + d[2] * v[2][k]).powi(2)).sum::<f64>().sqrt()
+            };
+            for &(i, xyz0) in c.host.and_then(|r| r.guests.get(p)).map(Vec::as_slice).unwrap_or(&[]) {
+                let dist = apart(ph.atoms[i].xyz, xyz0);
+                if dist > lim.guest_shift_max {
+                    return reject("guest_shift", format!("guest atom {name}/{} moved {dist:.2} Å from its start, more than {} Å", ph.atoms[i].label, lim.guest_shift_max));
+                }
+            }
+            let ops = space_group(&ph.space_group).ok_or_else(|| Reject { code: "model".into(), message: format!("phase {name}: unknown space group") })?.full_ops();
+            let water: Vec<[f64; 3]> = host_o.iter().flat_map(|&o| expand_site(&ops, ph.atoms[o].xyz, 1e-4)).collect();
+            for i in body_guests(project, p) {
+                let a = &ph.atoms[i];
+                let least = water.iter().map(|w| apart(a.xyz, *w)).fold(f64::INFINITY, f64::min);
+                if least < CONTACT {
+                    return reject("guest_contact", format!("guest atom {name}/{} is {least:.2} Å from a host O, nearer than {CONTACT} Å", a.label));
+                }
             }
         }
         if let (Some(reference), true) = (c.host, c.refined("host_o", p) || c.refined("host_x", p)) {

@@ -402,6 +402,10 @@ pub struct Limits {
     /// Å.
     #[serde(default = "Limits::host_shift")]
     pub host_shift_max: f64,
+    /// Å: how far an atom of a guest molecule may move from its start when its origin or
+    /// orientation is refined. Not from ClathRiet, which does not refine them.
+    #[serde(default = "Limits::guest_shift")]
+    pub guest_shift_max: f64,
     /// By parameter name, as `0::AUiso:9`; these come before the classes.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub params: std::collections::BTreeMap<String, Limit>,
@@ -423,6 +427,9 @@ impl Limits {
     fn host_shift() -> f64 {
         0.5
     }
+    fn guest_shift() -> f64 {
+        1.0
+    }
 
     fn is_default(&self) -> bool {
         *self == Limits::default()
@@ -438,6 +445,7 @@ impl Default for Limits {
             microstrain: Self::microstrain(),
             size: Self::size(),
             host_shift_max: Self::host_shift(),
+            guest_shift_max: Self::guest_shift(),
             params: Default::default(),
         }
     }

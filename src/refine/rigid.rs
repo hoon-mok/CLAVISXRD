@@ -140,6 +140,33 @@ impl RigidBody {
         }
     }
 
+    /// The Cartesian axes a turn of this body can be refined about: none for a single atom; for
+    /// a linear molecule the two that are least along it, as a turn about its own axis changes
+    /// nothing; all three otherwise.
+    pub(crate) fn turn_axes(&self) -> Vec<usize> {
+        let far = self.xyz.iter().map(|x| std::array::from_fn::<f64, 3, _>(|k| x[k] - self.xyz[0][k])).max_by(|a, b| norm(a).total_cmp(&norm(b)));
+        let Some(axis) = far.filter(|d| norm(d) > 1e-8) else { return Vec::new() };
+        let off_axis = |x: &[f64; 3]| {
+            let d: [f64; 3] = std::array::from_fn(|k| x[k] - self.xyz[0][k]);
+            norm(&[d[1] * axis[2] - d[2] * axis[1], d[2] * axis[0] - d[0] * axis[2], d[0] * axis[1] - d[1] * axis[0]]) / norm(&axis)
+        };
+        if self.xyz.iter().any(|x| off_axis(x) > 1e-6) {
+            return vec![0, 1, 2];
+        }
+        let along = rotate(self.orientation(), axis);
+        let own = (0..3).max_by(|a, b| along[*a].abs().total_cmp(&along[*b].abs())).expect("three axes");
+        (0..3).filter(|k| *k != own).collect()
+    }
+
+    /// Take a refined turn into the quaternion: the atoms stay where they are and `rotation`
+    /// is zero again, so the next turn starts from here.
+    pub(crate) fn fold_rotation(&mut self) {
+        if self.rotation != [0.0; 3] {
+            self.orient = orient_for(self.orientation(), self.sym_axis);
+            self.rotation = [0.0; 3];
+        }
+    }
+
     /// Fractional atom positions (`UpdateRBXYZ`).
     pub fn positions(&self, cell: &Cell) -> Vec<[f64; 3]> {
         let q = self.orientation();

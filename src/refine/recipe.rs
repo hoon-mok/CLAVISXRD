@@ -12,7 +12,7 @@ use crate::refine::constraints::ConstraintMap;
 use crate::refine::forward::Forward;
 use crate::refine::lsq::{agreement, refine, Controls, Cycle, Fit, Observed};
 use crate::refine::model::{laue_ties, CageGroup, Project};
-use crate::refine::params::{Inst, ParamId};
+use crate::refine::params::{site_basis, Inst, ParamId};
 use crate::refine::quant::{weight_fractions, WeightRow};
 
 /// Grid of the lattice scan: start cell × 0.980 to 1.020 in steps of 0.001.
@@ -90,7 +90,8 @@ pub fn hydrate_default() -> Recipe {
 
 /// The parameters of `blocks`, as the golden generator's flags. `name@p` keeps a per-phase block
 /// to phase index p, `guest_occ@p/SC` or `guest_uiso@p/SC` a guest block to one cage, and
-/// `guest_occ@p/LC/N2` to one guest of a cage that several share.
+/// `guest_occ@p/LC/N2` to one guest of a cage that several share. `guest_origin` and `guest_rot`
+/// (same forms) are the place and the turn of the guests' rigid bodies.
 pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, String> {
     let mut v = Vec::new();
     for block in blocks {
@@ -107,7 +108,7 @@ pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, S
         };
         let target = cage.map(|c| c.split_once('/').map_or((c, None), |(c, g)| (c, Some(g))));
         let named = |g: &CageGroup, p: usize| target.is_some_and(|(c, guest)| g.phase == project.phases[p].name && g.cage == c && guest.is_none_or(|n| g.guest.as_deref() == Some(n)));
-        if target.is_some() && !(only.is_some_and(|p| project.cages.iter().any(|g| named(g, p))) && matches!(base, "guest_occ" | "guest_uiso")) {
+        if target.is_some() && !(only.is_some_and(|p| project.cages.iter().any(|g| named(g, p))) && matches!(base, "guest_occ" | "guest_uiso" | "guest_origin" | "guest_rot")) {
             return Err(format!("block {block:?}: no such cage group"));
         }
         // Atoms of the cage (and guest) the block names, or every atom when it names none.
@@ -156,6 +157,30 @@ pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, S
                             if base != "host_x" && o.iter().any(iso) {
                                 v.extend(o.into_iter().chain(h).filter(iso).map(|i| ParamId::Uiso(p, i)));
                             }
+                        }
+                    }
+                }
+            }
+            // The rigid bodies of guests: every atom of the body lies in a cage group the block names.
+            "guest_origin" | "guest_rot" => {
+                for (p, ph) in phases() {
+                    let ops = crate::symmetry::space_group(&ph.space_group).ok_or_else(|| format!("phase {}: unknown space group", ph.name))?.full_ops();
+                    for (b, body) in ph.bodies.iter().enumerate() {
+                        let grouped = |l: &String| project.cages.iter().any(|g| g.phase == ph.name && g.atoms.contains(l) && (target.is_none() || named(g, p)));
+                        if !body.atoms.iter().all(grouped) {
+                            continue;
+                        }
+                        let special = site_basis(&ops, body.origin).len() < 3;
+                        let axes = body.turn_axes();
+                        if base == "guest_rot" {
+                            // A linear molecule on a special position: its symmetry copies make the
+                            // two turns one, and no pattern tells them apart. It stays.
+                            if !(special && axes.len() < 3) {
+                                v.extend(axes.into_iter().map(|k| ParamId::RbRot(p, b, k)));
+                            }
+                        } else if !special {
+                            // On a special position the symmetry copies cancel the slope: it stays.
+                            v.extend((0..3).map(|k| ParamId::RbOrigin(p, b, k)));
                         }
                     }
                 }

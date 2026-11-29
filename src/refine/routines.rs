@@ -99,6 +99,10 @@ pub struct Options {
     pub skip_after: usize,
     /// Rwp change (percentage points) over two loops below which the loop stops as a plateau.
     pub rwp_plateau: f64,
+    /// Refine the origin and the orientation of guest molecules that are rigid bodies (structure
+    /// routine only). Off, the bodies stay where the model has them, as in ClathRiet.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub refine_orientation: bool,
 }
 
 impl Default for Options {
@@ -119,6 +123,7 @@ impl Default for Options {
             max_loops: 12,
             skip_after: 2,
             rwp_plateau: 0.005,
+            refine_orientation: false,
         }
     }
 }
@@ -341,6 +346,8 @@ struct Structure {
     tied: BTreeSet<usize>,
     /// What the recoveries did, for the result.
     notes: Vec<String>,
+    /// Origin and orientation of the guest molecules are refined.
+    orientation: bool,
 }
 
 fn is_water(project: &Project, p: usize) -> bool {
@@ -392,6 +399,28 @@ fn guest_blocks(g: usize, f: &str, cage: Option<&str>) -> Vec<String> {
         "U" => vec![at("guest_uiso")],
         _ => vec![at("guest_occ"), at("guest_uiso")],
     }
+}
+
+/// The guest molecules of phase `g` whose rigid body can be moved or turned: a name for the stage
+/// label and the blocks of its origin and orientation.
+fn orientation_targets(project: &Project, g: usize) -> Result<Vec<(String, Vec<String>)>, String> {
+    let phase = &project.phases[g].name;
+    let groups: Vec<_> = project.cages.iter().filter(|c| c.phase == *phase).collect();
+    let mut out = Vec::new();
+    for c in &groups {
+        let target = match &c.guest {
+            Some(n) => format!("{}/{n}", c.cage),
+            None => c.cage.clone(),
+        };
+        let blocks = vec![format!("guest_origin@{g}/{target}"), format!("guest_rot@{g}/{target}")];
+        if vary_list(project, &blocks)?.is_empty() {
+            continue;
+        }
+        // One guest in two cages is told apart by the cage.
+        let twice = groups.iter().filter(|o| guest_name(o) == guest_name(c)).count() > 1;
+        out.push((if twice { format!("{}_{}", guest_name(c), c.cage) } else { guest_name(c).to_string() }, blocks));
+    }
+    Ok(out)
 }
 
 /// When the phase-wide guest block does not settle and the phase has several cages, each cage on
@@ -576,6 +605,13 @@ fn structure_blocks(e: &mut Engine, s: &mut Structure, minor: &BTreeSet<usize>) 
     if !s.water_only.is_empty() {
         s.riding.follow(&mut e.project)?;
     }
+    if s.orientation {
+        for &g in &guests {
+            for (who, blocks) in orientation_targets(&e.project, g)? {
+                e.rietveld_stage(&format!("S07b_{}_{who}_orientation", names[g]), &blocks)?;
+            }
+        }
+    }
     let cells: Vec<String> = (0..n).filter(|p| !minor.contains(p)).map(|p| format!("cells@{p}")).collect();
     e.rietveld_stage("S09_cells", &cells)?;
     // Not in ClathRiet: the zero shift and the sample broadening were set against extracted
@@ -610,24 +646,36 @@ fn global_loop(e: &mut Engine, s: &mut Structure, o: &Options, rec: &mut Checked
             return Ok(());
         }
         rec.loops = k;
-        let mut blocks: Vec<(String, usize, &str)> = Vec::new();
+        // Key, phase, kind, and for an orientation the molecule's name and blocks.
+        let mut blocks: Vec<(String, usize, &str, Option<(String, Vec<String>)>)> = Vec::new();
         for &g in &guests {
-            blocks.extend(["U", "F", "FU"].map(|f| (format!("{}:guest_{f}", names[g]), g, f)));
+            blocks.extend(["U", "F", "FU"].map(|f| (format!("{}:guest_{f}", names[g]), g, f, None)));
             if is_water(&e.project, g) {
-                blocks.push((format!("{}:host_XU", names[g]), g, "host"));
+                blocks.push((format!("{}:host_XU", names[g]), g, "host", None));
+            }
+            if s.orientation {
+                for target in orientation_targets(&e.project, g)? {
+                    blocks.push((format!("{}:{}_orientation", names[g], target.0), g, "orientation", Some(target)));
+                }
             }
         }
-        for (key, g, f) in blocks {
+        for (key, g, f, molecule) in blocks {
             if skipped.contains(&key) || e.cancelled {
                 continue;
             }
-            let res = match f {
-                "host" => e.rietveld_stage(&format!("L{k:02}_{}_host_XU", names[g]), &one(format!("host_o@{g}")))?,
-                f => guest_stage(e, s, &format!("L{k:02}_{}_guest_{f}", names[g]), g, f)?,
+            let tail = match (&molecule, f) {
+                (Some((who, _)), _) => format!("_{}_{who}_orientation", names[g]),
+                (None, "host") => format!("_{}_host_XU", names[g]),
+                (None, f) => format!("_{}_guest_{f}", names[g]),
+            };
+            let label = format!("L{k:02}{tail}");
+            let res = match (&molecule, f) {
+                (Some((_, blocks)), _) => e.rietveld_stage(&label, blocks)?,
+                (None, "host") => e.rietveld_stage(&label, &one(format!("host_o@{g}")))?,
+                (None, f) => guest_stage(e, s, &label, g, f)?,
             };
             if res.strict {
                 // Settled now: what earlier loops left held for this block is over.
-                let tail = if f == "host" { format!("_{}_host_XU", names[g]) } else { format!("_{}_guest_{f}", names[g]) };
                 let same = |t: &str| t.strip_prefix(tail.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with('_'));
                 e.held.retain(|h| !(h.stage.starts_with('L') && h.stage.get(3..).is_some_and(same)));
             }
@@ -761,7 +809,15 @@ pub fn run_routine(
                 names: e.project.phases.iter().map(|ph| ph.name.clone()).collect(),
                 tied: BTreeSet::new(),
                 notes: Vec::new(),
+                orientation: o.refine_orientation,
             };
+            if o.refine_orientation {
+                let kept = " keep their position and orientation";
+                for note in rec.notes.iter_mut().filter(|n| n.ends_with(kept)) {
+                    let bodies = note.strip_suffix(kept).expect("filtered on it").to_string();
+                    *note = format!("{bodies}: origin and orientation of the guest molecules are refined; no atom may move more than {} Å from its start or come within {} Å of a host O", e.project.limits.guest_shift_max, crate::refine::search::CONTACT);
+                }
+            }
             rec.minor_structure = small.iter().map(|&p| s.names[p].clone()).collect();
             let fixed_cells: BTreeSet<usize> = small.union(&minor).copied().collect();
             e.step("structure", 3, parts);
@@ -778,7 +834,10 @@ pub fn run_routine(
     let last = e.last.clone().ok_or(if cancelled { "cancelled before the first stage" } else { "nothing could be refined" })?;
     let settled = convergence_class(last.converged, last.max_shift_esd) == Convergence::Strict;
     // A stopped run returns the project of its last accepted call, so that the fit belongs to it.
-    let fitted = if cancelled { e.at_last.clone().unwrap_or_else(|| e.project.clone()) } else { e.project.clone() };
+    let mut fitted = if cancelled { e.at_last.clone().unwrap_or_else(|| e.project.clone()) } else { e.project.clone() };
+    if o.refine_orientation {
+        fitted.phases.iter_mut().flat_map(|ph| &mut ph.bodies).for_each(|b| b.fold_rotation());
+    }
     let (stages, held) = (std::mem::take(&mut e.stages), std::mem::take(&mut e.held));
     let lebail = e.lebail.take();
     drop(e);
@@ -788,6 +847,9 @@ pub fn run_routine(
     if purpose == Purpose::Structure && !cancelled {
         let mut blocks: Vec<String> = if fitted.phases.len() > 1 { vec!["hist_scale".into(), "phase_scales".into()] } else { vec!["hist_scale".into()] };
         blocks.extend(["cells", "guest_occ", "guest_uiso", "host_o"].map(String::from));
+        if o.refine_orientation {
+            blocks.extend(["guest_origin", "guest_rot"].map(String::from));
+        }
         let report = vary_list(&fitted, &blocks).and_then(|vary| refine(&mut fitted.clone(), obs, &vary, &Controls { max_cyc: 0, ..Controls::default() }, &mut |_| true));
         if let Ok(f) = report {
             fit = f;
