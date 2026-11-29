@@ -1165,6 +1165,17 @@ export function series_csv(handle) {
 }
 
 /**
+ * Forget a series: its patterns leave the module's memory. A running series is refused.
+ * @param {number} handle
+ */
+export function series_free(handle) {
+    const ret = wasm.series_free(handle);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
  * Keep a series that goes on from `state_json` (`series_state`), with the template and patterns it was started with.
  * @param {string} state_json
  * @param {string} template_json

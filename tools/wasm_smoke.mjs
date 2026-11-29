@@ -349,6 +349,9 @@ check(
     fails(() => mod.series_create(template, [])).includes("at least one pattern") && fails(() => mod.series_resume("{", template, patterns)).includes("series state:") && fails(() => mod.series_create(template, patterns, { carry: "next" })).includes("options:"),
   "series: malformed patterns, options and state named",
 );
+const freed = mod.series_create(template, patterns);
+mod.series_free(freed);
+check(fails(() => mod.series_state(freed)).includes("unknown series handle") && fails(() => mod.series_free(freed)).includes("unknown series handle") && mod.series_state(series).length > 0, "series_free: the series is forgotten, the others stay");
 for (let k = 0; k < 4; k++) mod.series_create(template, patterns);
 check(fails(() => mod.series_state(series)).includes("unknown series handle"), "series: four are kept, the oldest goes");
 

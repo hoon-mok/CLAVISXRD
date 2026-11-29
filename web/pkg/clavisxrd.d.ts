@@ -260,6 +260,11 @@ export function series_create(template_json: string, patterns: any, options: any
 export function series_csv(handle: number): string;
 
 /**
+ * Forget a series: its patterns leave the module's memory. A running series is refused.
+ */
+export function series_free(handle: number): void;
+
+/**
  * Keep a series that goes on from `state_json` (`series_state`), with the template and patterns it was started with.
  */
 export function series_resume(state_json: string, template_json: string, patterns: any): number;
@@ -378,6 +383,7 @@ export interface InitOutput {
     readonly series_cancel: (a: number) => [number, number];
     readonly series_create: (a: number, b: number, c: any, d: any) => [number, number, number];
     readonly series_csv: (a: number) => [number, number, number, number];
+    readonly series_free: (a: number) => [number, number];
     readonly series_resume: (a: number, b: number, c: number, d: number, e: any) => [number, number, number];
     readonly series_run: (a: number, b: number) => [number, number, number];
     readonly series_stamp: (a: number, b: number, c: number) => [number, number];

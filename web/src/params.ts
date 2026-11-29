@@ -113,7 +113,14 @@ export function setParameter(project: Project, name: string, value: number) {
       h.background.coeffs[n] = value;
     } else if (["Shift", "DisplaceX", "DisplaceY"].includes(key) && !h.instrument.tof) h.displacement[key] = value;
     else if (h.instrument.tof && TOF.includes(key)) h.instrument.tof[key] = value;
-    else if (!h.instrument.tof && CW.includes(key)) h.instrument[key] = value;
+    else if (!h.instrument.tof && CW.includes(key)) {
+      h.instrument[key] = value;
+      // A width set by hand is not the width the standard gave.
+      if (h.profile_source === "standard" && ["U", "V", "W", "X", "Y"].includes(key)) {
+        h.profile_source = "instrument";
+        delete h.calibration;
+      }
+    }
     else throw unknown();
     return;
   }

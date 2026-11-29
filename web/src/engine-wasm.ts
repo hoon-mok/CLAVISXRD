@@ -118,7 +118,14 @@ export async function loadEngine(): Promise<Engine> {
       fits.call<FitResult>({ kind: "fit", project, recipe } satisfies Omit<Extract<FitMessage, { kind: "fit" }>, "id">, (r) => "event" in r && on(r.event as FitEvent)),
     series: (template, patterns, options, state, on) =>
       fits.call<SeriesResult>({ kind: "series", template, patterns, options, state } satisfies Omit<Extract<FitMessage, { kind: "series" }>, "id">, (r) => "event" in r && on(r.event as SeriesEvent)),
-    seriesCsv: (state, template, patterns) => wasm.series_csv(wasm.series_resume(state, template, patterns)),
+    seriesCsv: (state, template, patterns) => {
+      const handle = wasm.series_resume(state, template, patterns);
+      try {
+        return wasm.series_csv(handle);
+      } finally {
+        wasm.series_free(handle);
+      }
+    },
     buildStructure: (json, request, molecules) => JSON.parse(wasm.build_structure(json, request, molecules ?? [])) as Project,
     siteReport: (json, phase, before) => wasm.site_report(json, phase, before) as SiteReport,
     profileWidths: (json, points) => wasm.profile_widths(json, points) as [number, number][],

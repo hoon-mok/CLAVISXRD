@@ -894,11 +894,18 @@ pub fn run_routine(
     }
     if purpose == Purpose::Irf && !cancelled {
         rec.notes.extend(crate::refine::irf::cell_to_wavelength(&mut fitted, project.phases[0].cell));
-        let note = crate::refine::irf::calibrated_note(&fitted.phases[0].name, o.calibration_date.as_deref());
-        fitted.histogram.profile_source = ProfileSource::Standard;
-        fitted.histogram.calibration = Some(note.clone());
-        rec.profile_source = ProfileSource::Standard;
-        rec.notes.push(note);
+        // A width stage that was held left widths of before it: such a profile is a result to look
+        // at, not a calibration to carry to a sample.
+        let width_held: Vec<&str> = e.held.iter().map(|h| h.stage.as_str()).filter(|s| ["I04", "I05", "I06", "I07"].iter().any(|k| s.starts_with(k))).collect();
+        if width_held.is_empty() {
+            let note = crate::refine::irf::calibrated_note(&fitted.phases[0].name, o.calibration_date.as_deref());
+            fitted.histogram.profile_source = ProfileSource::Standard;
+            fitted.histogram.calibration = Some(note.clone());
+            rec.profile_source = ProfileSource::Standard;
+            rec.notes.push(note);
+        } else {
+            rec.notes.push(format!("not marked as calibrated: {} held", width_held.join(", ")));
+        }
     }
     let (stages, held) = (std::mem::take(&mut e.stages), std::mem::take(&mut e.held));
     let lebail = e.lebail.take();

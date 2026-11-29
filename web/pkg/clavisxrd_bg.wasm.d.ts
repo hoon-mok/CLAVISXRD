@@ -54,6 +54,7 @@ export const remove_guest: (a: number, b: number, c: number, d: number, e: numbe
 export const series_cancel: (a: number) => [number, number];
 export const series_create: (a: number, b: number, c: any, d: any) => [number, number, number];
 export const series_csv: (a: number) => [number, number, number, number];
+export const series_free: (a: number) => [number, number];
 export const series_resume: (a: number, b: number, c: number, d: number, e: any) => [number, number, number];
 export const series_run: (a: number, b: number) => [number, number, number];
 export const series_stamp: (a: number, b: number, c: number) => [number, number];

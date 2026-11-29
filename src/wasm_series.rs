@@ -72,6 +72,12 @@ pub fn series_csv(handle: u32) -> Result<String, JsError> {
     series_session::csv(handle).map_err(fail)
 }
 
+/// Forget a series: its patterns leave the module's memory. A running series is refused.
+#[wasm_bindgen]
+pub fn series_free(handle: u32) -> Result<(), JsError> {
+    series_session::free(handle).map_err(fail)
+}
+
 /// Project JSON with a new hydrate phase. `request`: `{framework, name?, cell?, guests: [{molecule,
 /// cage, theta, pose?, full?}], hypothesis?}`; `molecules` come before the built-in ones of the same name.
 #[wasm_bindgen]

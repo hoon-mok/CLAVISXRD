@@ -128,6 +128,13 @@ pub fn cancel(handle: u32) -> Result<(), String> {
     Ok(())
 }
 
+/// Forget a series its caller is done with; the store keeps the others.
+pub fn free(handle: u32) -> Result<(), String> {
+    idle(handle, |_| ())?;
+    SERIES.with(|s| s.borrow_mut().1.retain(|(h, _)| *h != handle));
+    Ok(())
+}
+
 fn idle<T>(handle: u32, read: impl FnOnce(&mut Series) -> T) -> Result<T, String> {
     let job = job(handle)?;
     if job.running.get() {
@@ -258,5 +265,10 @@ mod tests {
         let handles: Vec<u32> = (0..MAX_SERIES).map(|_| create(&template, frames(), SeriesOptions::default()).unwrap()).collect();
         assert!(state(h).unwrap_err().contains("unknown series handle"));
         assert!(handles.iter().all(|k| state(*k).is_ok()));
+        // A series its caller is done with gives its patterns back.
+        free(handles[0]).unwrap();
+        assert!(state(handles[0]).unwrap_err().contains("unknown series handle"));
+        assert!(free(handles[0]).unwrap_err().contains("unknown series handle"));
+        assert!(state(handles[1]).is_ok());
     }
 }

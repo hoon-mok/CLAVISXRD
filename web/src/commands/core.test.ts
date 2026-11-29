@@ -89,7 +89,14 @@ const engine = (): Engine => ({
     void handle({ kind: "series", id: 1, template, patterns, options, state });
     return { done, cancel: () => void handle({ kind: "cancel", id: 1 }) };
   },
-  seriesCsv: (state, template, patterns) => wasm.series_csv(wasm.series_resume(state, template, patterns)),
+  seriesCsv: (state, template, patterns) => {
+    const handle = wasm.series_resume(state, template, patterns);
+    try {
+      return wasm.series_csv(handle);
+    } finally {
+      wasm.series_free(handle);
+    }
+  },
   buildStructure: (json, request, molecules) => JSON.parse(wasm.build_structure(json, request, molecules ?? [])) as Project,
   siteReport: (json, phase, before) => wasm.site_report(json, phase, before) as SiteReport,
   profileWidths: (json, points) => wasm.profile_widths(json, points) as [number, number][],
@@ -877,6 +884,15 @@ describe("a series", () => {
     await ok("series_add", { files: ["f4.csv"] });
     expect(app.series.rows.filter(Boolean)).toHaveLength(0);
     expect(app.series.state).toBeNull();
+    // Another project, or a cleared series, leaves no pattern of the series in the plot.
+    app.series.shown = 0;
+    file("again.json", JSON.stringify(app.store.project));
+    await ok("open_project", { file: "again.json" });
+    expect(app.series.shown).toBeNull();
+    app.shownPattern = { name: "f1.csv", two_theta: [1, 2], intensity: [1, 1] };
+    await ok("series_add", { clear: true });
+    expect(app.series.patterns).toHaveLength(0);
+    expect(app.shownPattern).toBeNull();
   }, 600_000);
 });
 
@@ -908,6 +924,31 @@ describe("the instrument profile from a standard", () => {
     for (const part of [en.recipeIrf, en.fiIrfNote, en.fiStandard, en.fiProfile, hist.calibration!, en.fiSaveInstprm]) expect(text).toContain(part);
     await ok("export_instprm");
     expect(saved.some((n) => n.endsWith(".instprm"))).toBe(true);
+    // A width set by hand is no longer what the standard gave; undo brings the calibration back.
+    await ok("set_parameter", { name: ":0:U", value: 1 });
+    expect(app.store.project.histogram).toMatchObject({ profile_source: "instrument" });
+    expect(app.store.project.histogram.calibration).toBeUndefined();
+    await ok("undo");
+    expect(app.store.project.histogram.calibration).toBe(hist.calibration);
+    await ok("set_parameter", { name: ":0:Zero", value: 0.01 });
+    expect(app.store.project.histogram.calibration).toBe(hist.calibration);
+    // The note belongs to the calibration: another source drops it, and "standard" can be set by hand.
+    await ok("set_profile_source", { source: "instrument" });
+    expect(app.store.project.histogram.calibration).toBeUndefined();
+    await ok("set_profile_source", { source: "standard" });
+    expect(app.store.project.histogram.profile_source).toBe("standard");
+    expect(await cmds.reg.run("set_profile_source", { source: "lab" })).toMatchObject({ ok: false, error: { code: "invalid_args" } });
+    // Another instrument file is another profile: the curve and the standard's claim go.
+    file("other.instprm", wasm.export_instprm(JSON.stringify(app.store.project)));
+    await ok("load_instrument", { file: "other.instprm" });
+    expect(app.store.project.histogram.profile_source).toBe("instrument");
+    expect(app.widths).toBeNull();
+    // The chosen standard stays a phase of the project when phases go.
+    await ok("set_recipe", { recipe: "irf", standard: 1 });
+    expect(app.beforeFit).not.toBeNull();
+    await ok("remove_phase", { phase: 1 });
+    expect(app.standard).toBe(0);
+    expect(app.beforeFit).toBeNull();
   }, 600_000);
 });
 

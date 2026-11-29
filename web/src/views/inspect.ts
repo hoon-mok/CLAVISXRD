@@ -134,7 +134,7 @@ function histogram(c: Ctx): Child[] {
           { class: "xrd-wide" },
           field(
             t("inProfileSource"),
-            select(hist.profile_source ?? "instrument", [["instrument", t("psInstrument")], ["sample-derived", t("psSample")], ...(hist.profile_source === "standard" ? [["standard", t("psStandard")] as [string, string]] : [])], { id: "set_profile_source", args: (v: string) => ({ source: v }) }),
+            select(hist.profile_source ?? "instrument", [["instrument", t("psInstrument")], ["sample-derived", t("psSample")], ["standard", t("psStandard")]], { id: "set_profile_source", args: (v: string) => ({ source: v }) }),
             hist.profile_source === "sample-derived" ? t("psSampleHint") : hist.profile_source === "standard" && (hist.calibration ?? null),
           ),
         ),

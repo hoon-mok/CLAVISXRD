@@ -120,7 +120,7 @@ fn of_template(p: &Project) -> Result<String, String> {
 }
 
 fn of_frame(f: &Frame) -> String {
-    let numbers = f.x.iter().chain(&f.y).chain(&f.sigma).flat_map(|v| v.to_le_bytes());
+    let numbers = f.time.iter().chain(&f.x).chain(&f.y).chain(&f.sigma).flat_map(|v| v.to_le_bytes());
     format!("{}:{}:{}", f.name, f.x.len(), fingerprint(f.name.bytes().chain(numbers)))
 }
 
@@ -129,6 +129,11 @@ fn observed(template: &Project, f: &Frame) -> Result<Observed, String> {
     if f.y.len() != f.x.len() || !(f.sigma.is_empty() || f.sigma.len() == f.x.len()) {
         return Err(format!("{} positions, {} intensities and {} σ", f.x.len(), f.y.len(), f.sigma.len()));
     }
+    let unreadable = || "a position or intensity is not a number, or a σ is not positive".to_string();
+    // A position that is not a number is in no range: it is named before the limits drop it.
+    if f.x.iter().any(|v| !v.is_finite()) {
+        return Err(unreadable());
+    }
     let [lo, hi] = template.histogram.limits;
     let keep: Vec<usize> = (0..f.x.len()).filter(|&i| (lo..=hi).contains(&f.x[i])).collect();
     let sigma: Vec<f64> = keep.iter().map(|&i| if f.sigma.is_empty() { f.y[i].max(1.0).sqrt() } else { f.sigma[i] }).collect();
@@ -136,8 +141,8 @@ fn observed(template: &Project, f: &Frame) -> Result<Observed, String> {
     if x.len() < 20 {
         return Err(format!("{} points between {lo} and {hi}; a pattern needs at least 20", x.len()));
     }
-    if x.iter().chain(&y).any(|v| !v.is_finite()) || sigma.iter().any(|s| !(s.is_finite() && *s > 0.0)) {
-        return Err("a position or intensity is not a number, or a σ is not positive".into());
+    if y.iter().any(|v| !v.is_finite()) || sigma.iter().any(|s| !(s.is_finite() && *s > 0.0)) {
+        return Err(unreadable());
     }
     if x.windows(2).any(|w| w[1] <= w[0]) {
         return Err("the positions do not rise".into());
@@ -279,7 +284,7 @@ impl Series {
     /// The rows as CSV: fixed columns, then one weight fraction per phase, one θ per cage group
     /// and a, b, c per phase, all in the template's order.
     pub fn csv(&self) -> String {
-        let quote = |s: &str| if s.contains([',', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
+        let quote = csv_text;
         let number = |v: Option<f64>| v.map_or(String::new(), |v| v.to_string());
         let phases: Vec<&String> = self.template.phases.iter().map(|ph| &ph.name).collect();
         let groups: Vec<String> = self.template.cages.iter().map(|g| format!("{}/{}/{}", g.phase, g.cage, g.guest.as_deref().unwrap_or(""))).collect();
@@ -300,6 +305,14 @@ impl Series {
         }
         out
     }
+}
+
+/// A text cell of the CSV: quoted when it holds a comma, a quote or a line end. A name that a
+/// spreadsheet would run as a formula (it begins with = + - @, a tab or a return) gets a leading
+/// apostrophe, which makes it text there.
+fn csv_text(s: &str) -> String {
+    let s = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) { format!("'{s}") } else { s.to_string() };
+    if s.contains([',', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
 }
 
 #[cfg(test)]
@@ -412,6 +425,9 @@ mod tests {
         moved[3].y[100] += 1.0;
         let changed_frame = err(Series::resume(state(), template(), moved));
         let fewer = err(Series::resume(state(), template(), frames[..4].to_vec()));
+        let mut later = frames.clone();
+        later[3].time = Some(99.0);
+        assert_eq!(err(Series::resume(state(), template(), later)), changed_frame);
         println!("template: {changed_template}\nframe: {changed_frame}\ncount: {fewer}");
         assert_eq!(changed_template, "the template is not the one this series was started with");
         assert_eq!(changed_frame, "pattern 4 (frame_04) is not the one this series was started with");
@@ -437,6 +453,25 @@ mod tests {
         assert_eq!(lines[0], "index,name,time,status,Rwp,GOF,held,seconds,message,wfrac:sI-CH4,wfrac:Ih,theta:sI-CH4/SC/,theta:sI-CH4/LC/,a:sI-CH4,b:sI-CH4,c:sI-CH4,a:Ih,b:Ih,c:Ih");
         assert!(lines[1].starts_with("1,frame_01,0,") && lines[1].contains(",1.5,"));
         assert!(lines[2].starts_with("2,frame_02,10,failed,,,0,,\"a position or intensity is not a number, or a σ is not positive\","));
+    }
+
+    #[test]
+    fn series_names_a_position_that_is_not_a_number() {
+        let (mut frames, _) = ramp();
+        frames[0].x[40] = f64::NAN;
+        assert_eq!(observed(&template(), &frames[0]).map(|_| ()).unwrap_err(), "a position or intensity is not a number, or a σ is not positive");
+    }
+
+    #[test]
+    fn csv_text_is_never_read_as_a_formula() {
+        assert_eq!(csv_text("frame_01"), "frame_01");
+        assert_eq!(csv_text("a,b"), "\"a,b\"");
+        // A spreadsheet runs a cell that begins with one of these; a leading apostrophe makes it text.
+        assert_eq!(csv_text("=cmd|'/C calc'!A0"), "'=cmd|'/C calc'!A0");
+        for name in ["+1", "-x", "@sum", "\tx", "\rx"] {
+            assert_eq!(csv_text(name), format!("'{name}"));
+        }
+        assert_eq!(csv_text("=a,\"b\""), "\"'=a,\"\"b\"\"\"");
     }
 
     #[test]

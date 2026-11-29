@@ -3,7 +3,7 @@
 // fit and the patterns of a series one by one, so the page gets the curves of every stage, the row of
 // every pattern, and a message to stop is seen between them; a stop inside a long stage is the page
 // ending this worker, which is why every pattern of a series comes with the state to go on from.
-import init, { fit_cancel, fit_create, fit_run, series_cancel, series_create, series_csv, series_resume, series_run, series_stamp, series_state } from "../pkg/clavisxrd.js";
+import init, { fit_cancel, fit_create, fit_run, series_cancel, series_create, series_csv, series_free, series_resume, series_run, series_stamp, series_state } from "../pkg/clavisxrd.js";
 import type { FitEvent, FitResult, SeriesEvent, SeriesOptions, SeriesPattern, SeriesResult, SeriesRow, StageRow } from "./engine";
 import type { Recipe, Stage } from "./params";
 
@@ -124,6 +124,15 @@ export function serve(post: (reply: FitReply) => void): (m: FitMessage) => Promi
   /** One pattern per call of the engine. A stop inside a pattern leaves it without a row, so it runs again. */
   async function series(m: Extract<FitMessage, { kind: "series" }>): Promise<SeriesResult> {
     const handle = m.state ? series_resume(m.state, m.template, m.patterns) : series_create(m.template, m.patterns, m.options);
+    // The page keeps the state; the module gives the patterns back when the job ends.
+    try {
+      return await patterns(m, handle);
+    } finally {
+      series_free(handle);
+    }
+  }
+
+  async function patterns(m: Extract<FitMessage, { kind: "series" }>, handle: number): Promise<SeriesResult> {
     const rows = () => (JSON.parse(series_state(handle)) as { rows: SeriesRow[] }).rows;
     const began = performance.now();
     const first = rows().length;

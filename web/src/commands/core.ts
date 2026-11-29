@@ -151,7 +151,7 @@ export function createCommands(app: App, host: Host) {
       delete p.last_fit;
     });
     app.calculated = null;
-    app.shownPattern = null;
+    app.shownPattern = app.series.shown = null;
     app.fit.result = null;
     app.view = "plot";
     app.selected = "histogram";
@@ -167,12 +167,15 @@ export function createCommands(app: App, host: Host) {
     const inst = parseInstprm(await f.text());
     app.store.edit(`instrument ${f.name}`, (p) => {
       p.histogram.instrument = inst;
+      if (p.histogram.profile_source === "standard") p.histogram.profile_source = "instrument";
+      delete p.histogram.calibration;
       if (inst.tof) {
         p.histogram.geometry = "Debye-Scherrer";
         const x = points(p)?.two_theta;
         p.histogram.limits = x ? [Math.max(x[0], 1), x[x.length - 1]] : [2000, 20000];
       } else if (p.histogram.limits[1] >= 180) p.histogram.limits = [5, 60];
     });
+    app.widths = null;
     app.selected = "histogram";
     return { type: inst.type };
   });
@@ -234,7 +237,8 @@ export function createCommands(app: App, host: Host) {
     app.fit.error = null;
     app.search.result = null;
     app.mdPoses = null;
-    app.shownPattern = app.widths = app.beforeFit = app.builderError = null;
+    app.shownPattern = app.series.shown = app.widths = app.beforeFit = app.builderError = null;
+    app.standard = 0;
     app.sites.clear();
     app.selected = "project";
     app.zoomReset++;
@@ -529,6 +533,9 @@ export function createCommands(app: App, host: Host) {
       delete p.last_fit;
     });
     app.fit.result = null;
+    // The fit of before held this phase, and the standard is a phase by its number.
+    app.beforeFit = null;
+    app.standard = app.standard > a.phase ? app.standard - 1 : app.standard === a.phase ? 0 : app.standard;
     app.selected = "project";
     return { removed: name };
   });
@@ -967,13 +974,14 @@ export function createCommands(app: App, host: Host) {
   );
 
   const notTof = (a: App): Key | null => (isTof(a.store.project) ? "whyCwOnly" : null);
-  define<{ source: ProfileSource }>("set_profile_source", "gFit", "Where the profile widths U, V, W, X, Y come from. instrument: an instrument file (a calibration); the checked routines never refine it. sample-derived: no calibration exists; the routines refine the widths on this sample and then fix them, and the result says that the profile is not transferable.", {
+  define<{ source: ProfileSource }>("set_profile_source", "gFit", "Where the profile widths U, V, W, X, Y come from. instrument: an instrument file (a calibration); the checked routines never refine it. sample-derived: no calibration exists; the routines refine the widths on this sample and then fix them, and the result says that the profile is not transferable. standard: the widths were calibrated on a line-profile standard (the irf routine sets this with its note); held like an instrument file. Another source drops the calibration note.", {
     available: (a) => wideOnly() ?? notTof(a),
-    args: obj({ source: str("Source", { enum: ["instrument", "sample-derived"] }) }, ["source"]),
+    args: obj({ source: str("Source", { enum: ["instrument", "sample-derived", "standard"] }) }, ["source"]),
     entries: () => [],
   }, (a) => {
     app.store.edit("histogram", (p) => {
       p.histogram.profile_source = a.source;
+      if (a.source !== "standard") delete p.histogram.calibration;
     });
     return { profile_source: a.source };
   });
@@ -998,7 +1006,7 @@ export function createCommands(app: App, host: Host) {
     if (!routine) recipe = { ...stagedRecipe(start, recipe), max_cycles: app.maxCycles };
     else if (kind === "structure" && app.refineOrientation) recipe = { ...recipe, options: { ...recipe.options, refine_orientation: true } };
     // The standard is fitted alone: a pattern of a standard holds no other phase.
-    const standard = kind === "irf" ? phaseAt(start, a.standard ?? app.standard) : null;
+    const standard = kind === "irf" ? phaseAt(start, a.standard ?? Math.min(app.standard, Math.max(start.phases.length - 1, 0))) : null;
     if (standard) {
       input = { ...start, phases: [standard], cages: [], constraints: [], refine: [] };
       recipe = { ...recipe, options: { ...recipe.options, calibration_date: new Date().toISOString().slice(0, 10) } };
@@ -1376,7 +1384,10 @@ export function createCommands(app: App, host: Host) {
     available: (a) => wideOnly() ?? ready(a) ?? seriesIdle(a),
     keywords: "series in situ patterns frames times 시리즈 인시츄 패턴 시간",
   }, async (a, ctx) => {
-    if (a.clear) app.series = { ...newSeries(), routine: app.series.routine, carry: app.series.carry };
+    if (a.clear) {
+      app.series = { ...newSeries(), routine: app.series.routine, carry: app.series.carry };
+      app.shownPattern = null;
+    }
     const s = app.series;
     let files: File[] = [];
     if (a.files) {

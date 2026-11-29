@@ -32,6 +32,10 @@ pub fn check_standard(project: &Project, o: &Options) -> Result<(), String> {
     if o.free_cell {
         return Err(format!("phase {name} is the standard and needs a fixed cell; refine the wavelength instead"));
     }
+    let cell = project.phases[0].cell;
+    if o.free_wavelength && !(cell[0] == cell[1] && cell[1] == cell[2]) {
+        return Err(format!("phase {name} is not cubic: the wavelength can be refined in place of the cell only when the cell has one length"));
+    }
     if project.phases[0].atoms.is_empty() && o.structure_intensities {
         return Err(format!("phase {name} has no atoms: its intensities can only be extracted"));
     }
@@ -110,12 +114,13 @@ pub fn cell_to_wavelength(project: &mut Project, certified: [f64; 6]) -> Option<
     Some(format!("wavelength refined with the cell of {} fixed at {:.5} Å: {old:.6} to {:.6} Å", project.phases[0].name, certified[0], project.histogram.instrument.lam))
 }
 
-/// The header note of a calibrated profile.
+/// The header note of a calibrated profile: one line, so control characters of the name are left out.
 pub fn calibrated_note(standard: &str, date: Option<&str>) -> String {
-    match date {
+    let note = match date {
         Some(d) => format!("calibrated on {standard}, {d}"),
         None => format!("calibrated on {standard}"),
-    }
+    };
+    note.chars().filter(|c| !c.is_control()).collect()
 }
 
 /// FWHM (degrees) of the instrument alone at `n` evenly spaced angles of the fitted range.
@@ -165,6 +170,14 @@ mod tests {
     fn profile(p: &Project) -> [f64; 6] {
         let i = &p.histogram.instrument;
         [i.zero, i.u, i.v, i.w, i.x, i.y]
+    }
+
+    /// The note is one header line of the .instprm file, whatever the phase is called.
+    #[test]
+    fn irf_note_stays_on_one_line() {
+        assert_eq!(calibrated_note("LaB6", Some("2026-11-29")), "calibrated on LaB6, 2026-11-29");
+        assert_eq!(calibrated_note("LaB6\nLam:0.5\r", Some("2026\n-11-29")), "calibrated on LaB6Lam:0.5, 2026-11-29");
+        assert_eq!(calibrated_note("Si\t640", None), "calibrated on Si640");
     }
 
     /// With the structure's intensities and twelve background terms the routine does what the
@@ -227,6 +240,12 @@ mod tests {
         assert!(both.contains("cell and wavelength cannot both be refined"));
         assert!(cell.contains("phase LaB6 is the standard and needs a fixed cell"));
         assert!(phases.contains("as the only phase of the project (found 2)"));
+        // One refined length gives one ratio for the wavelength: only a cubic cell has a single length.
+        let mut long = p.clone();
+        long.phases[0].cell[2] *= 1.5;
+        let axes = run(Options { free_wavelength: true, ..Options::default() }, &long);
+        println!("axes: {axes}");
+        assert!(axes.contains("phase LaB6 is not cubic: the wavelength can be refined in place of the cell only when the cell has one length"));
     }
 
     /// A wavelength that is off by 0.1 %: refined in place of the cell, which stays certified.
@@ -258,6 +277,11 @@ mod tests {
         }
         assert_eq!(checked.status, Status::NeedsReview);
         assert!(checked.held.iter().any(|h| h.stage.starts_with("I05_UVW")));
+        // A profile with a held width stage is not a calibration: no note, and the source stays.
+        assert_eq!(p.histogram.profile_source, start().0.histogram.profile_source);
+        assert_eq!(p.histogram.calibration, None);
+        assert_eq!(checked.profile_source, p.histogram.profile_source);
+        assert!(checked.notes.iter().any(|n| n.starts_with("not marked as calibrated: I05_UVW")), "{:?}", checked.notes);
     }
 
     /// A calibrated profile is not refined by the routines that use it.
