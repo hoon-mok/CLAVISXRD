@@ -13,8 +13,9 @@ use clavisxrd::md_thermal::{Reference, Setup};
 use clavisxrd::refine::cages::hydrate_constraints;
 use clavisxrd::refine::gates::warnings;
 use clavisxrd::refine::guests::{apply_pose, library, place_guest, remove_guest, Pose};
-use clavisxrd::refine::lsq::Observed;
+use clavisxrd::refine::lsq::{fit, Controls, Observed};
 use clavisxrd::refine::model::Project;
+use clavisxrd::refine::recipe::vary_list;
 use clavisxrd::refine::routines::{run_routine, Options, Purpose, Status};
 use clavisxrd::refine::search::{Search, SearchOptions, Target};
 use clavisxrd::traj::topo::Topology;
@@ -126,4 +127,122 @@ fn etoh60_from_the_centre_the_search_and_md() {
         outside.extend(warnings(&p).into_iter().filter(|w| w.contains("outside its limit")).map(|w| format!("{start}: {w}")));
     }
     assert!(outside.is_empty(), "{outside:#?}");
+}
+
+/// Rwp (%) of a model as it stands, with only the scales fitted (and the background terms when
+/// `background` is set).
+fn rwp_of(p: &Project, obs: &Observed, background: bool) -> f64 {
+    let mut q = p.clone();
+    q.constraints.clear();
+    let mut blocks = vec![if q.phases.len() > 1 { "phase_scales" } else { "hist_scale" }.to_string()];
+    if background {
+        blocks.push("background".into());
+    }
+    let vary = vary_list(&q, &blocks).unwrap();
+    fit(&mut q, obs, &vary, &Controls::default()).unwrap().rwp
+}
+
+/// `to` with one part of the model taken from `from`.
+fn with_part(to: &Project, from: &Project, part: &str) -> Project {
+    let mut p = to.clone();
+    let guest = |q: &Project, phase: &str, label: &str| q.cages.iter().any(|g| g.phase == phase && g.atoms.iter().any(|a| a == label));
+    match part {
+        "background" => p.histogram.background = from.histogram.background.clone(),
+        "profile" => {
+            let (zero, shift) = (p.histogram.instrument.zero, p.histogram.displacement.clone());
+            p.histogram.instrument = from.histogram.instrument.clone();
+            (p.histogram.instrument.zero, p.histogram.displacement) = (zero, shift);
+            for (a, b) in p.phases.iter_mut().zip(&from.phases) {
+                (a.size, a.mustrain) = (b.size.clone(), b.mustrain.clone());
+            }
+        }
+        "position" => {
+            p.histogram.instrument.zero = from.histogram.instrument.zero;
+            p.histogram.displacement = from.histogram.displacement.clone();
+            for (a, b) in p.phases.iter_mut().zip(&from.phases) {
+                a.cell = b.cell;
+            }
+        }
+        "host" => {
+            for (a, b) in p.phases.iter_mut().zip(&from.phases) {
+                let name = a.name.clone();
+                for at in a.atoms.iter_mut().filter(|at| !guest(to, &name, &at.label)) {
+                    if let Some(src) = b.atoms.iter().find(|s| s.label == at.label) {
+                        *at = src.clone();
+                    }
+                }
+            }
+        }
+        "guests" => {
+            for (a, b) in p.phases.iter_mut().zip(&from.phases) {
+                let name = a.name.clone();
+                a.atoms.retain(|at| !guest(to, &name, &at.label));
+                a.atoms.extend(b.atoms.iter().filter(|at| guest(from, &name, &at.label)).cloned());
+                a.bodies = b.bodies.clone();
+            }
+            p.cages = from.cages.clone();
+        }
+        other => panic!("unknown part {other}"),
+    }
+    p
+}
+
+/// P3-C Todo 2: where the structure routine loses the fit the lab's hand refinement has. The
+/// routine's result and the lab's model exchange one part at a time; only the scales are fitted
+/// after an exchange. The table is the deliverable.
+#[test]
+fn etoh60_where_the_routine_and_the_hand_refinement_differ() {
+    let Some(lab) = md_lab::etoh60() else { return };
+    let (centre, phase, _) = rebuilt(&lab);
+    let obs = observed(&centre);
+    let mut hand = lab.project("results/offcenter.gpx");
+    let mut groups = lab.groups(&hand);
+    for (g, (guest, cage)) in groups.iter_mut().zip(GUESTS) {
+        (g.guest, g.cage) = (Some(guest.into()), cage.into());
+    }
+    hand.cages = groups;
+    hand.phases.iter_mut().find(|ph| ph.name == phase).unwrap().framework = Some("sI".into());
+    let mut ours = centre.clone();
+    let (run, checked) = run_routine(&mut ours, &obs, Purpose::Structure, &Options::default(), &mut |_| true).unwrap();
+    println!("routine from the cage centre: Rwp {:.3}, {} held, background of {} terms and {} peaks; the lab's: {} terms and {} peaks", run.fit.rwp, checked.held.len(), ours.histogram.background.coeffs.len(), ours.histogram.background.peaks.len(), hand.histogram.background.coeffs.len(), hand.histogram.background.peaks.len());
+    let i = |p: &Project| { let i = &p.histogram.instrument; format!("Zero {:.4} U {:.2} V {:.2} W {:.2} X {:.2} Y {:.2} SH/L {:.4}", i.zero, i.u, i.v, i.w, i.x, i.y, i.shl) };
+    println!("profile ours: {}", i(&ours));
+    println!("profile lab:  {}", i(&hand));
+    for (a, b) in ours.phases.iter().zip(&hand.phases) {
+        println!("{}: a {:.4} / {:.4}, size {:.3} / {:.3} µm, microstrain {:.0} / {:.0} (ours / lab)", a.name, a.cell[0], b.cell[0], a.size.value, b.size.value, a.mustrain.value, b.mustrain.value);
+    }
+    let (base_ours, base_hand) = (rwp_of(&ours, &obs, false), rwp_of(&hand, &obs, false));
+    println!("| model | Rwp, scales fitted | Rwp, scales and background terms fitted |");
+    println!("| the routine's result | {base_ours:.3} | {:.3} |", rwp_of(&ours, &obs, true));
+    println!("| the lab's hand refinement | {base_hand:.3} | {:.3} |", rwp_of(&hand, &obs, true));
+    println!("| part exchanged | ours with the lab's part | change | the lab's with our part | change |");
+    let mut rows = Vec::new();
+    for part in ["background", "profile", "position", "host", "guests"] {
+        let (a, b) = (rwp_of(&with_part(&ours, &hand, part), &obs, false), rwp_of(&with_part(&hand, &ours, part), &obs, false));
+        println!("| {part} | {a:.3} | {:+.3} | {b:.3} | {:+.3} |", a - base_ours, b - base_hand);
+        assert!(a.is_finite() && b.is_finite(), "{part}");
+        rows.push((part, base_ours - a, b - base_hand));
+    }
+    let both = with_part(&with_part(&ours, &hand, "background"), &hand, "profile");
+    println!("| background and profile | {:.3} | {:+.3} | | |", rwp_of(&both, &obs, false), rwp_of(&both, &obs, false) - base_ours);
+    rows.sort_by(|x, y| (y.1 + y.2).total_cmp(&(x.1 + x.2)));
+    println!("largest: {} ({:+.3} points gained by taking the lab's, {:+.3} lost by giving it ours), then {}", rows[0].0, rows[0].1, rows[0].2, rows[1].0);
+    assert!(base_hand < base_ours);
+
+    // The same start with the background terms refined against the structure model.
+    let theta = |run: &clavisxrd::refine::recipe::Run| -> String {
+        run.occupancy.cages.iter().filter(|r| r.phase == phase).map(|r| format!("{}/{} {:.3}", r.guest.as_deref().unwrap_or("?"), r.cage, r.theta)).collect::<Vec<_>>().join(", ")
+    };
+    let mut refined = centre.clone();
+    let (with, checked_with) = run_routine(&mut refined, &obs, Purpose::Structure, &Options { refine_background: true, ..Options::default() }, &mut |_| true).unwrap();
+    println!("| routine | Rwp | θ | held |");
+    println!("| background fixed after its estimate (default) | {:.3} | {} | {} |", run.fit.rwp, theta(&run), checked.held.len());
+    println!("| background terms refined | {:.3} | {} | {} |", with.fit.rwp, theta(&with), checked_with.held.len());
+    for n in checked_with.notes.iter().filter(|n| n.contains("background")) {
+        println!("  note {n}");
+    }
+    for h in &checked_with.held {
+        println!("  held {} [{}]: {}", h.stage, h.code, h.reason);
+    }
+    assert!(with.fit.rwp < run.fit.rwp - 1.0, "refining the background closes most of the gap");
 }

@@ -155,6 +155,7 @@ fn p1_supercell_equals_symmetric_reference() {
             occupancy: w,
             u_iso: f64::from_bits(u),
             u_aniso: None,
+            sites_per_cell: None,
         })
         .collect();
     sites.sort_by(|a, b| a.frac.partial_cmp(&b.frac).unwrap().then(a.element.cmp(&b.element)));

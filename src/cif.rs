@@ -22,6 +22,10 @@ pub struct Site {
     pub u_iso: f64,
     /// Anisotropic U11, U22, U33, U12, U13, U23 (Å²), when the CIF gives them.
     pub u_aniso: Option<[f64; 6]>,
+    /// The number of sites per cell the occupancy refers to, when it is not to be counted at
+    /// `frac`: an atom of a rigid body keeps its count while a fit moves it across a special
+    /// position, so that the model stays continuous.
+    pub sites_per_cell: Option<f64>,
 }
 
 /// A crystal structure read from CIF.
@@ -287,7 +291,7 @@ pub fn parse_cif_block(text: &str, name: Option<&str>) -> Result<Structure, Stri
             _ => 1.0,
         };
         let frac = [number(xyz[0])? + shift[0], number(xyz[1])? + shift[1], number(xyz[2])? + shift[2]];
-        sites.push(Site { label, element: species.name(), frac, occupancy, u_iso: u_iso.unwrap_or(0.0), u_aniso: None });
+        sites.push(Site { label, element: species.name(), frac, occupancy, u_iso: u_iso.unwrap_or(0.0), u_aniso: None, sites_per_cell: None });
     }
     if sites.is_empty() {
         return Err("the _atom_site_ loop has no usable rows".into());

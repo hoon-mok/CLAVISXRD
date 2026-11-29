@@ -8,10 +8,14 @@
 mod common;
 
 use clavisxrd::expdata;
-use clavisxrd::refine::guests::{apply_pose, pose_of, Pose};
+use clavisxrd::refine::cages::hydrate_constraints;
+use clavisxrd::refine::gates::{validate, Check, CONTACT_H, CONTACT_HEAVY};
+use clavisxrd::refine::guests::{apply_pose, place_guest, pose_of, Molecule, Pose};
+use clavisxrd::refine::lsq::{fit, Controls};
+use clavisxrd::refine::recipe::vary_list;
 use clavisxrd::refine::lsq::Observed;
 use clavisxrd::refine::model::Project;
-use clavisxrd::refine::search::{Search, SearchEvent, SearchOptions, Target, CONTACT};
+use clavisxrd::refine::search::{Search, SearchEvent, SearchOptions, Target};
 
 fn text(name: &str) -> String {
     std::fs::read_to_string(common::root().join("fixtures/golden/guests").join(name)).unwrap()
@@ -52,7 +56,7 @@ fn the_search_finds_the_known_pose() {
         assert!(ranked.windows(2).all(|w| w[0].rwp <= w[1].rwp), "best first");
         assert_eq!(ranked.iter().map(|r| r.reached).sum::<usize>(), 4, "every restart is counted once");
         for r in &ranked {
-            assert!(s.host_clearance(&[r.poses[0].pose]).unwrap() >= CONTACT);
+            assert!(!s.touches_host(&[r.poses[0].pose]).unwrap());
         }
         if rms <= 0.15 && top.rwp <= at_truth + 0.05 {
             hits += 1;
@@ -165,4 +169,52 @@ fn bad_requests_are_refused_by_name() {
     let e = err(&p, &[target("R22", "LC"), target("R22", "LC")], seeded(1));
     println!("twice: {e}");
     assert!(e.contains("twice"));
+}
+
+/// P3-C Todo 2: a hydrogen may come nearer to the cage wall than a heavy atom (a hydrogen bond
+/// O–H···O puts it about 1.8 Å from the oxygen), and the search and the gate judge alike.
+#[test]
+fn a_hydrogen_may_come_nearer_to_the_wall_than_a_heavy_atom() {
+    let (mut p, obs) = truth();
+    let hydroxyl = Molecule::new("OH", vec!["O".into(), "H".into()], vec![[0.0, 0.0, 0.0], [0.0, 0.0, 0.96]]).unwrap();
+    place_guest(&mut p, "sI", "SC", &hydroxyl, 0.1, &Pose::default(), false).unwrap();
+    p.constraints = hydrate_constraints(&p).unwrap();
+    let cells: Vec<[f64; 6]> = p.phases.iter().map(|ph| ph.cell).collect();
+    let stage: Vec<String> = vec!["hist_scale".into(), "guest_rot@0/SC/OH".into()];
+    let scale = vary_list(&p, &["hist_scale".to_string()]).unwrap();
+    let f = fit(&mut p.clone(), &obs, &scale, &Controls { max_cyc: 0, ..Controls::default() }).unwrap();
+    let s = Search::new(&p, &obs, &[Target { phase: "sI".into(), guest: "OH".into(), cage: "SC".into() }], seeded(1)).unwrap();
+    // The molecule lies along z, H first for +z and O first for -z.
+    let (mut bonded, mut heavy, mut light) = (None, None, None);
+    for sign in [1.0, -1.0] {
+        for step in 0..400 {
+            let pose = Pose { offset: [0.0, 0.0, sign * 0.01 * step as f64], quaternion: [1.0, 0.0, 0.0, 0.0] };
+            let clear = s.host_clearance(&[pose]).unwrap();
+            let mut q = p.clone();
+            apply_pose(&mut q, "sI", "OH", "SC", &pose).unwrap();
+            let verdict = validate(&q, &f, &Check { limits: &q.limits, start_cells: &cells, host: None, blocks: &stage, structural: true });
+            assert_eq!(s.touches_host(&[pose]).unwrap(), verdict.is_err(), "search and gate at {pose:?}");
+            match verdict {
+                Ok(()) if clear < CONTACT_HEAVY && bonded.is_none() => bonded = Some((pose.offset[2], clear)),
+                Err(e) => {
+                    assert_eq!(e.code, "guest_contact");
+                    let slot = if e.message.contains("OH_SC_H2") { &mut light } else { &mut heavy };
+                    if slot.is_none() {
+                        *slot = Some((pose.offset[2], clear, e.message.clone()));
+                    }
+                    break;
+                }
+                Ok(()) => {}
+            }
+        }
+    }
+    let (z, clear) = bonded.expect("a pose with the hydrogen between the two limits");
+    println!("accepted: OH at z {z:+.2} Å, its hydrogen {clear:.2} Å from a host O (one limit of {CONTACT_HEAVY} Å refused it)");
+    assert!((CONTACT_H..CONTACT_HEAVY).contains(&clear));
+    let (z, clear, message) = light.expect("the hydrogen reaches its own limit");
+    println!("refused: z {z:+.2} Å, {clear:.2} Å: {message}");
+    assert!(clear < CONTACT_H && message.contains("nearer than 1.5 Å"), "{message}");
+    let (z, clear, message) = heavy.expect("the oxygen reaches its limit");
+    println!("refused: z {z:+.2} Å, {clear:.2} Å: {message}");
+    assert!(clear < CONTACT_HEAVY && message.contains("OH_SC_O1") && message.contains("nearer than 2 Å"), "{message}");
 }

@@ -12,8 +12,29 @@ use crate::refine::forward::SCALE_FLOOR;
 use crate::refine::lsq::Fit;
 use crate::refine::model::{Limit, Limits, Project};
 use crate::refine::params::{Inst, ParamId};
-use crate::refine::search::CONTACT;
 use crate::symmetry::{expand_site, space_group};
+
+/// A guest atom never comes closer than this to a host oxygen, Å.
+pub const CONTACT_HEAVY: f64 = 2.0;
+/// A hydrogen bonded to O or N may come nearer: in a hydrogen bond O–H···O it sits about 1.8 Å
+/// from the accepting oxygen. A hydrogen on carbon keeps the limit of a heavy atom.
+pub const CONTACT_H: f64 = 1.5;
+const POLAR_BOND: f64 = 1.3;
+
+/// The nearest each atom of a molecule may come to a host oxygen (Å), from the elements and the
+/// positions (Å) of its atoms.
+pub fn contact_limits(elements: &[&str], xyz: &[[f64; 3]]) -> Vec<f64> {
+    let apart = |i: usize, j: usize| (0..3).map(|k| (xyz[i][k] - xyz[j][k]).powi(2)).sum::<f64>().sqrt();
+    (0..elements.len())
+        .map(|i| {
+            let partner = (0..elements.len().min(xyz.len())).filter(|&j| j != i && i < xyz.len()).min_by(|&a, &b| apart(i, a).total_cmp(&apart(i, b)));
+            match partner {
+                Some(j) if is_h(elements[i]) && matches!(elements[j], "O" | "N") && apart(i, j) < POLAR_BOND => CONTACT_H,
+                _ => CONTACT_HEAVY,
+            }
+        })
+        .collect()
+}
 
 pub const STRICT_SHIFT: f64 = 0.1;
 pub const ACCEPTABLE_SHIFT: f64 = 1.0;
@@ -386,11 +407,15 @@ pub fn validate(project: &Project, fit: &Fit, c: &Check) -> Result<(), Reject> {
             }
             let ops = space_group(&ph.space_group).ok_or_else(|| Reject { code: "model".into(), message: format!("phase {name}: unknown space group") })?.full_ops();
             let water: Vec<[f64; 3]> = host_o.iter().flat_map(|&o| expand_site(&ops, ph.atoms[o].xyz, 1e-4)).collect();
-            for i in body_guests(project, p) {
-                let a = &ph.atoms[i];
-                let least = water.iter().map(|w| apart(a.xyz, *w)).fold(f64::INFINITY, f64::min);
-                if least < CONTACT {
-                    return reject("guest_contact", format!("guest atom {name}/{} is {least:.2} Å from a host O, nearer than {CONTACT} Å", a.label));
+            let grouped = |l: &String| project.cages.iter().any(|g| g.phase == ph.name && g.atoms.contains(l));
+            for body in ph.bodies.iter().filter(|b| b.atoms.iter().all(grouped)) {
+                let atoms: Vec<_> = body.atoms.iter().filter_map(|l| ph.atoms.iter().find(|a| a.label == *l)).collect();
+                let elements: Vec<&str> = atoms.iter().map(|a| a.element.as_str()).collect();
+                for (a, limit) in atoms.iter().zip(contact_limits(&elements, &body.xyz)) {
+                    let least = water.iter().map(|w| apart(a.xyz, *w)).fold(f64::INFINITY, f64::min);
+                    if least < limit {
+                        return reject("guest_contact", format!("guest atom {name}/{} is {least:.2} Å from a host O, nearer than {limit} Å", a.label));
+                    }
                 }
             }
         }

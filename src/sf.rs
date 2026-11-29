@@ -68,7 +68,7 @@ impl UnitCell {
                     elements.len() - 1
                 }
             };
-            let mult = expand_site(&s.ops, site.frac, SITE_TOL).len() as f64;
+            let mult = site.sites_per_cell.unwrap_or_else(|| expand_site(&s.ops, site.frac, SITE_TOL).len() as f64);
             let weight = site.occupancy * mult / s.ops.len() as f64;
             for op in &s.ops {
                 let beta = site.u_aniso.map(|u| rotated_beta(&u, &astar, &op.rot));

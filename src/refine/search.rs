@@ -13,6 +13,7 @@ use crate::cell::Cell;
 use crate::pattern::Radiation;
 use crate::refine::cages::host;
 use crate::refine::forward::{d_from_a, instrument, Forward};
+use crate::refine::gates::{contact_limits, CONTACT_H, CONTACT_HEAVY};
 use crate::refine::guests::{centre, Pose};
 use crate::refine::lsq::Observed;
 use crate::refine::model::{cell_to_a, Project};
@@ -22,8 +23,6 @@ use crate::scatter::Species;
 use crate::sf::{Atom, UnitCell};
 use crate::symmetry::{expand_site, space_group, SymOp, SITE_TOL};
 
-/// A guest atom never comes closer than this to a host oxygen, Å.
-pub const CONTACT: f64 = 2.0;
 /// Two poses whose atoms agree within this after the phase's operations are one pose, Å.
 pub const MERGE: f64 = 0.05;
 /// Final over start temperature of one restart.
@@ -158,6 +157,8 @@ struct MovingAtom {
     /// Atoms per cell over the number of operations; it does not change with the position.
     weight: f64,
     u_iso: f64,
+    /// The nearest it may come to a host oxygen, Å.
+    contact: f64,
 }
 
 /// A searched guest: its cage centre, its body frame and its atoms.
@@ -274,9 +275,13 @@ impl Search {
                     elements.push(species);
                     elements.len() - 1
                 });
-                let mult = expand_site(&ops, site.frac, SITE_TOL).len() as f64;
-                atoms.push(MovingAtom { element, weight: site.occupancy * mult / ops.len() as f64, u_iso: site.u_iso });
+                let mult = site.sites_per_cell.unwrap_or_else(|| expand_site(&ops, site.frac, SITE_TOL).len() as f64);
+                atoms.push(MovingAtom { element, weight: site.occupancy * mult / ops.len() as f64, u_iso: site.u_iso, contact: CONTACT_HEAVY });
                 searched.push(label);
+            }
+            if let Some(b) = body {
+                let names: Vec<&str> = group.atoms.iter().filter_map(|l| structure.sites.iter().find(|s| s.label == *l)).map(|s| s.element.as_str()).collect();
+                atoms.iter_mut().zip(contact_limits(&names, &b.xyz)).for_each(|(a, limit)| a.contact = limit);
             }
             movers.push(Mover {
                 guest: t.guest.clone(),
@@ -406,10 +411,18 @@ impl Search {
         least
     }
 
+    /// Whether an atom of a target at `states` is nearer to a host oxygen than its kind may come.
+    fn touches(&self, states: &[State]) -> bool {
+        self.movers.iter().zip(states).any(|(m, s)| {
+            let at = self.positions(m, s);
+            m.atoms.iter().zip(at).any(|(a, x)| self.host_oxygens.iter().any(|o| self.separation(x, *o) < a.contact))
+        })
+    }
+
     /// Rwp (%) of the pattern with the targets at `states`, or None when a guest atom touches the
     /// host.
     fn score(&mut self, states: &[State]) -> Result<Option<f64>, String> {
-        if self.host_distance(states) < CONTACT {
+        if self.touches(states) {
             return Ok(None);
         }
         let mut atoms = std::mem::take(&mut self.moving.atoms);
@@ -493,7 +506,7 @@ impl Search {
                 break;
             }
         }
-        let (states, cost) = start.ok_or_else(|| format!("no orientation at the cage centre keeps the guest {CONTACT} Å from the host"))?;
+        let (states, cost) = start.ok_or_else(|| format!("no orientation at the cage centre keeps the guest off the host ({CONTACT_HEAVY} Å; {CONTACT_H} Å for a hydrogen on O or N)"))?;
         let mut rise = Vec::new();
         for _ in 0..TRIALS {
             let trial = self.propose(&states, 1.0);
@@ -646,6 +659,11 @@ impl Search {
     /// Shortest distance (Å) from a guest atom at `poses` to a host oxygen.
     pub fn host_clearance(&self, poses: &[Pose]) -> Result<f64, String> {
         Ok(self.host_distance(&self.states(poses)?))
+    }
+
+    /// Whether a guest atom at `poses` is nearer to a host oxygen than its kind may come.
+    pub fn touches_host(&self, poses: &[Pose]) -> Result<bool, String> {
+        Ok(self.touches(&self.states(poses)?))
     }
 
     /// The ends of the restarts so far, the one under way included, best first; ends that are the

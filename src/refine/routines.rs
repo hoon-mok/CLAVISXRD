@@ -103,6 +103,11 @@ pub struct Options {
     /// routine only). Off, the bodies stay where the model has them, as in ClathRiet.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub refine_orientation: bool,
+    /// Refine the Chebyshev terms of the background with the scales once the structure blocks
+    /// have run, before the global loop (structure routine only). Off, the background stays the
+    /// one estimated under the Le Bail model.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub refine_background: bool,
 }
 
 impl Default for Options {
@@ -124,6 +129,7 @@ impl Default for Options {
             skip_after: 2,
             rwp_plateau: 0.005,
             refine_orientation: false,
+            refine_background: false,
         }
     }
 }
@@ -815,13 +821,20 @@ pub fn run_routine(
                 let kept = " keep their position and orientation";
                 for note in rec.notes.iter_mut().filter(|n| n.ends_with(kept)) {
                     let bodies = note.strip_suffix(kept).expect("filtered on it").to_string();
-                    *note = format!("{bodies}: origin and orientation of the guest molecules are refined; no atom may move more than {} Å from its start or come within {} Å of a host O", e.project.limits.guest_shift_max, crate::refine::search::CONTACT);
+                    *note = format!("{bodies}: origin and orientation of the guest molecules are refined; no atom may move more than {} Å from its start or come within {} Å of a host O ({} Å for a hydrogen on O or N)", e.project.limits.guest_shift_max, crate::refine::gates::CONTACT_HEAVY, crate::refine::gates::CONTACT_H);
                 }
             }
             rec.minor_structure = small.iter().map(|&p| s.names[p].clone()).collect();
             let fixed_cells: BTreeSet<usize> = small.union(&minor).copied().collect();
             e.step("structure", 3, parts);
             structure_blocks(&mut e, &mut s, &fixed_cells)?;
+            if o.refine_background && !e.cancelled {
+                let before = e.last.as_ref().map(|f| f.rwp);
+                let out = e.rietveld_stage("S09_background", &one("background"))?;
+                if let (true, Some(a), Some(b)) = (out.accepted, before, out.rwp) {
+                    rec.notes.push(format!("background terms refined with the scales against the structure model: Rwp {a:.3} to {b:.3}"));
+                }
+            }
             global_loop(&mut e, &mut s, o, &mut rec)?;
             if !s.tied.is_empty() {
                 rec.notes.push(format!("guest Uiso tied across the cages of {}", s.tied.iter().map(|&p| s.names[p].clone()).collect::<Vec<_>>().join(", ")));
@@ -837,6 +850,14 @@ pub fn run_routine(
     let mut fitted = if cancelled { e.at_last.clone().unwrap_or_else(|| e.project.clone()) } else { e.project.clone() };
     if o.refine_orientation {
         fitted.phases.iter_mut().flat_map(|ph| &mut ph.bodies).for_each(|b| b.fold_rotation());
+        // A molecule that moved may have left or reached a special position. The fit kept each
+        // atom's site count; a run that was stopped keeps it too, so that its fit stays its own.
+        if !cancelled {
+            let changed = crate::refine::guests::recount(&mut fitted)?;
+            if !changed.is_empty() {
+                rec.notes.push(format!("site counts recounted after the molecules moved, occupancies scaled to keep θ: {}", changed.join(", ")));
+            }
+        }
     }
     let (stages, held) = (std::mem::take(&mut e.stages), std::mem::take(&mut e.held));
     let lebail = e.lebail.take();

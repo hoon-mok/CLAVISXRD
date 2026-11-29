@@ -573,6 +573,7 @@ impl Phase {
                 occupancy: at.occ,
                 u_iso,
                 u_aniso,
+                sites_per_cell: self.bodies.iter().any(|b| b.atoms.contains(&at.label)).then_some(at.mult as f64),
             });
         }
         Ok(Structure {

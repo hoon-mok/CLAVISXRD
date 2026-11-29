@@ -123,7 +123,7 @@ Serial in one session by default (the engine todos share `routines.rs`, `gates.r
   QA scenarios (name the exact tool + invocation): happy = cli, the fixture check; failure = a manifest hash changed by hand fails the check. Evidence .litclaude/evidence/clavisxrd-p3c-workflow/task-1.txt
   Commit: Y | test(golden): LaB6 profile, site symmetry and off-centre body goldens
 
-- [ ] 2. Carry-overs: contact limits, multiplicity after a guest stage, EtOH60 diagnosis
+- [x] 2. Carry-overs: contact limits, multiplicity after a guest stage, EtOH60 diagnosis
   What to do / Must NOT do:
   - RED first: a test where EtOH with its hydroxyl H 1.8 Å from a host oxygen is refused today and accepted with the split limits (heavy 2.0 Å, H 1.5 Å); a test on the off-centre golden of todo 1 where the final multiplicities and tie rows equal GSAS-II's and θ is unchanged by the recount.
   - `gates.rs` owns `CONTACT_HEAVY` and `CONTACT_H`; `search.rs` uses them. The recount is one function in `guests.rs` used by `apply_pose`, by accepted guest stages and at the end of `run_routine`.

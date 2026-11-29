@@ -391,10 +391,10 @@ pub fn pose_of(project: &Project, phase: &str, guest: &str, cage: &str) -> Resul
 /// refined earlier is dropped. Each atom keeps its number per cell, so θ stays.
 pub fn apply_pose(project: &mut Project, phase: &str, guest: &str, cage: &str, pose: &Pose) -> Result<(), String> {
     let labels = project.cages[group_of(project, phase, guest, cage)?].atoms.clone();
-    let tied = crate::refine::cages::hydrate_constraints(project)?;
+    crate::refine::cages::hydrate_constraints(project)?;
     let s = site(project, phase, cage)?;
     let origin = s.origin(pose).map_err(|e| format!("{phase}/{guest}_{cage}: {e}"))?;
-    let (p, ops) = (s.p, s.ops.clone());
+    let p = s.p;
     let ph = &mut project.phases[p];
     match ph.bodies.iter_mut().find(|b| b.atoms == labels) {
         Some(body) => {
@@ -411,20 +411,49 @@ pub fn apply_pose(project: &mut Project, phase: &str, guest: &str, cage: &str, p
         }
         None => return Err(format!("phase {phase}: guest {guest} in {cage} has no rigid body to move")),
     }
-    for a in ph.atoms.iter_mut().filter(|a| labels.contains(&a.label)) {
-        let mult = expand_site(&ops, a.xyz, SITE_TOLERANCE).len() as u32;
-        a.occ *= a.mult as f64 / mult as f64;
-        a.mult = mult;
-    }
-    // The tie rows of the project carry the multiplicities; those written by
-    // `hydrate_constraints` follow the new ones, rows of the user stay.
-    let now = crate::refine::cages::hydrate_constraints(project)?;
-    if now.len() == tied.len() {
-        for c in project.constraints.iter_mut() {
-            if let Some(i) = tied.iter().position(|t| t == c) {
-                *c = now[i].clone();
+    recount_where(project, &|p, label| p == phase && labels.iter().any(|l| l == label))?;
+    Ok(())
+}
+
+/// Count the sites of every guest atom that belongs to a rigid body where it is now. An atom that
+/// a fit took onto or off a special position gets its new count and an occupancy scaled so that
+/// its number per cell, and with it θ, stays; the tie rows written by `hydrate_constraints` follow
+/// the new counts, rows of the user stay. Returns the labels that changed, as `phase/label`.
+pub fn recount(project: &mut Project) -> Result<Vec<String>, String> {
+    let moving: Vec<(String, String)> = project
+        .phases
+        .iter()
+        .flat_map(|ph| ph.bodies.iter().flat_map(|b| b.atoms.iter().map(|a| (ph.name.clone(), a.clone()))))
+        .filter(|(p, a)| project.cages.iter().any(|g| g.phase == *p && g.atoms.contains(a)))
+        .collect();
+    recount_where(project, &|p, label| moving.iter().any(|(q, l)| q == p && l == label))
+}
+
+fn recount_where(project: &mut Project, pick: &dyn Fn(&str, &str) -> bool) -> Result<Vec<String>, String> {
+    let tied = crate::refine::cages::hydrate_constraints(project)?;
+    let mut changed = Vec::new();
+    for ph in project.phases.iter_mut() {
+        let Some(sg) = space_group(&ph.space_group) else { continue };
+        let ops = sg.full_ops();
+        let name = ph.name.clone();
+        for a in ph.atoms.iter_mut().filter(|a| pick(&name, &a.label)) {
+            let mult = expand_site(&ops, a.xyz, SITE_TOLERANCE).len() as u32;
+            if mult != a.mult {
+                a.occ *= a.mult as f64 / mult as f64;
+                a.mult = mult;
+                changed.push(format!("{}/{}", ph.name, a.label));
             }
         }
     }
-    Ok(())
+    if !changed.is_empty() {
+        let now = crate::refine::cages::hydrate_constraints(project)?;
+        if now.len() == tied.len() {
+            for c in project.constraints.iter_mut() {
+                if let Some(i) = tied.iter().position(|t| t == c) {
+                    *c = now[i].clone();
+                }
+            }
+        }
+    }
+    Ok(changed)
 }

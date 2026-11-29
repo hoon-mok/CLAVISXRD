@@ -36,6 +36,7 @@ pub fn structure_from_frame(frame: &MdFrame, include_h: bool, u_iso: f64) -> Res
                 occupancy: 1.0,
                 u_iso,
                 u_aniso: None,
+                sites_per_cell: None,
             }
         })
         .collect();
