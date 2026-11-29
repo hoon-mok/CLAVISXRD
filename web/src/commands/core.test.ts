@@ -757,6 +757,21 @@ describe("guests", () => {
     await cmds.reg.run("run_fit", { recipe: "structure" });
     await cmds.reg.run("run_fit", { recipe: "quantify" });
     expect(sent.map((r) => `${r.name} ${r.options?.refine_orientation ?? false}`)).toEqual(["structure false", "structure true", "quantify false"]);
+    // The background switch is its own choice, off at first, and reaches the structure routine only.
+    await ok("set_refine_orientation", { on: false });
+    expect(app.refineBackground).toBe(false);
+    expect(await ok("set_refine_background", { on: true })).toEqual({ refine_background: true });
+    await cmds.reg.run("run_fit", { recipe: "structure" });
+    await cmds.reg.run("run_fit", { recipe: "quantify" });
+    expect(sent.slice(3).map((r) => `${r.name} ${r.options?.refine_background ?? false} ${r.options?.refine_orientation ?? false}`)).toEqual(["structure true false", "quantify false false"]);
+    app.recipe = "structure";
+    const { textOf } = await import("../ui/vdom");
+    const { fitView } = await import("../views/fit");
+    const panel = textOf(fitView({ app, reg: cmds.reg }));
+    for (const part of [en.fiBackground, en.fiBackgroundHint]) expect(panel).toContain(part);
+    small = true;
+    expect(cmds.reg.available("set_refine_background")).toBe("phoneNotice");
+    small = false;
     await ok("set_limit", { name: "guest_shift_max", max: 0.6 });
     expect(app.engine.normalize(app.store.toJson()).limits).toMatchObject({ guest_shift_max: 0.6 });
   });

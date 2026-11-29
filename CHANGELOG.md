@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Web: the switch "Refine background with the structure" in the fit panel for the structure routine
+  (`set_refine_background`), off at first; the result notes that the background was refined.
+- The working name of the lab's driver script left tests, fixtures, tools and two strings that reached the page
+  (`tests/robust_lab.rs`, `tests/guests_lab.rs`, `fixtures/golden/lab/`).
+
 ## 0.1.6 (2026-11-29)
 
 - Engine: the instrument profile from a standard (`refine::irf`, routine `irf`). Zero, U, V, W, X and Y from the

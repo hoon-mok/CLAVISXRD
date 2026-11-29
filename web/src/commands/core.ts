@@ -850,6 +850,17 @@ export function createCommands(app: App, host: Host) {
     return { refine_orientation: app.refineOrientation };
   });
 
+  define<{ on: boolean }>("set_refine_background", "gFit", "Whether the structure routine also refines the background terms with the scales against the structure model, after the structure blocks (off at first). Off, the background stays the one estimated before the structure was fitted. On, Rwp usually falls, but a background fitted against the structure can absorb intensity the model lacks, so compare the occupancies with a run without it; the result carries a note that the background was refined.", {
+    args: obj({ on: bool("Refine them") }, ["on"]),
+    available: wideOnly,
+    entries: (a) => [{ title: t(a.refineBackground ? "cmdBackgroundOff" : "cmdBackgroundOn"), args: { on: !a.refineBackground } }],
+    keywords: "background chebyshev structure 배경",
+  }, (a) => {
+    app.refineBackground = a.on;
+    app.changed();
+    return { refine_background: app.refineBackground };
+  });
+
   const LAMBDAS: Record<string, [number, number?]> = { cuka1: [CU_KA1], cuka12: [CU_KA1, CU_KA2] };
   define<{ radiation?: string; wavelength?: number; preset?: string; polarization?: number }>("set_instrument", "gProject", "Radiation and wavelength of the histogram.", {
     args: obj({
@@ -1004,7 +1015,8 @@ export function createCommands(app: App, host: Host) {
     if (!recipe) throw new Error(`the engine has no recipe ${kind}`);
     // A checked routine has its own order and its own number of cycles.
     if (!routine) recipe = { ...stagedRecipe(start, recipe), max_cycles: app.maxCycles };
-    else if (kind === "structure" && app.refineOrientation) recipe = { ...recipe, options: { ...recipe.options, refine_orientation: true } };
+    else if (kind === "structure" && (app.refineOrientation || app.refineBackground))
+      recipe = { ...recipe, options: { ...recipe.options, ...(app.refineOrientation && { refine_orientation: true }), ...(app.refineBackground && { refine_background: true }) } };
     // The standard is fitted alone: a pattern of a standard holds no other phase.
     const standard = kind === "irf" ? phaseAt(start, a.standard ?? Math.min(app.standard, Math.max(start.phases.length - 1, 0))) : null;
     if (standard) {

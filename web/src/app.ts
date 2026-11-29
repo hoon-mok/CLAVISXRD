@@ -157,6 +157,8 @@ export class App {
   beforeFit: string | null = null;
   /** The structure routine also refines the origin and the orientation of guest molecules. */
   refineOrientation = false;
+  /** The structure routine also refines the background terms against the structure model. */
+  refineBackground = false;
   private library: Molecule[] | null = null;
   mdRun: Running | null = null;
   uiso: { table: UisoTable; cuts: string[]; runs: unknown[] } | null = null;
