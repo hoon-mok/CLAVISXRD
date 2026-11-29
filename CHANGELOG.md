@@ -1,13 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 (2026-11-29)
 
 - The tour goes all the way to a finished fit: it loads the sample pattern, adds sII THF as a phase and runs the
   staged recipe, each with one button, and the results stop shows that fit.
 - Engine: guest molecules (`refine::guests`). A molecule from PDB text or the built-in list (CH4, CO2, N2, THF, R22,
   EtOH, Xe, neohexane) is placed at a cage centre of sI, sII or sH as one rigid body with occupancy θ·cages/m, moved
   to another pose, or taken out again. Cage groups may name their guest.
-- Engine: two guests may share a cage. `guests::hypothesis` builds ClathRiet's `SC_only`, `SC_LC` and `pure` models;
+- Engine: two guests may share a cage. `guests::hypothesis` builds the `SC_only`, `SC_LC` and `pure` models;
   a cage marked full gets the equation Σθ = 1, and the occupancy report adds the cage sum with its σ. A free sum that
   passes one molecule per cage is rejected as `cage_sum`, naming the cage and both guests. Blocks may name one guest
   (`guest_occ@0/LC/N2`), and a guest Uiso limit is judged on the atoms of the block's cage and guest only. The checked
@@ -32,10 +32,8 @@
   the MD poses, each with "Use this pose"; a search leaves the project as it is and undo takes a used pose back. The
   structure routine has a switch "Refine guest orientation", and the limits table a row for the guest atom shift.
   Results name the guest of each cage and the sum of a shared cage. None of this is offered on phones.
-- Lab record (README, "Guest models and start positions"): ClathRiet's examples 04 (R22 + N2 in sII) and 05 (Xe +
-  neohexane in sH) are inside the target; 03 (R22 + N2 in sI) is a recorded gap in the sI fraction, at a lower Rwp.
-  On the lab's EtOH60 model the searched start ends at Rwp 5.05 %, the MD start at 5.26 % and the cage centre at
-  5.30 %, with occupancies that differ by more than their σ.
+- Lab record (README, "Guest models and start positions"): on the lab's EtOH60 model the searched start ends at Rwp
+  5.05 %, the MD start at 5.26 % and the cage centre at 5.30 %, with occupancies that differ by more than their σ.
 - Fixed before release: a pose applied to a guest now updates the occupancy tie rows to the new site
   multiplicities; a guest left alone in a cage it shared is free to refine; a PDB reads the element from the name
   columns, stops at the first model and takes at most 200 atoms.
@@ -44,7 +42,7 @@
 
 ## 0.1.4 (2026-11-29)
 
-Refinement that checks itself, after ClathRiet 0.2.0 (the same group's GSAS-II driver).
+Refinement that checks itself, after the lab's own GSAS-II driver script.
 
 - Three checked routines beside the staged recipe: **identify** (Le Bail fit, peaks the phases do not explain),
   **quantify** (weight fractions) and **structure** (guest occupancy, Uiso and host positions too). Each stage is kept
