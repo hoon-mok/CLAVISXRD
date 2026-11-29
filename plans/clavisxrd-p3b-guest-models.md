@@ -173,7 +173,7 @@ Serial in one session by default (all engine todos share `model.rs`, `routines.r
   QA scenarios (name the exact tool + invocation): happy = cli, the test above; failure = a registry naming a cage sH lacks ("XC") is refused with the phase and cage. Evidence .litclaude/evidence/clavisxrd-p3b-guest-models/task-4.txt
   Commit: Y | feat(refine): sH with small, medium and large cages
 
-- [ ] 5. Pose search by Monte Carlo and simulated annealing
+- [x] 5. Pose search by Monte Carlo and simulated annealing
   What to do / Must NOT do:
   - `src/refine/search.rs` as in Must have 5: `Search::new(project, obs, targets, options)`, `step()` (one move, for the worker loop), `run(progress)`, `Ranked`. PRNG xoshiro256** seeded by SplitMix64 from `options.seed`. Symmetry merge with the phase's operations.
   - Cost through `Forward` with only the searched bodies' structure factors recomputed.

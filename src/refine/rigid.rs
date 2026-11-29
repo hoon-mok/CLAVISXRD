@@ -43,7 +43,7 @@ fn norm(v: &[f64]) -> f64 {
 }
 
 /// Grassmann product (`prodQQ`).
-fn mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+pub(crate) fn mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     [
         a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
         a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
@@ -53,20 +53,47 @@ fn mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
 }
 
 /// q v q⁻¹ (`prodQVQ`).
-fn rotate(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
+pub(crate) fn rotate(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
     let r = mul(mul(q, [0.0, v[0], v[1], v[2]]), [q[0], -q[1], -q[2], -q[3]]);
     [r[1], r[2], r[3]]
 }
 
 /// Quaternion of a rotation by `angle` (radians) about `axis` (`AV2Q`).
-fn axis_angle(angle: f64, axis: [f64; 3]) -> [f64; 4] {
+pub(crate) fn axis_angle(angle: f64, axis: [f64; 3]) -> [f64; 4] {
     let (s, c) = (angle / 2.0).sin_cos();
     let n = norm(&axis);
     [c, s * axis[0] / n, s * axis[1] / n, s * axis[2] / n]
 }
 
+/// The `Orient` quaternion whose body rotation ([`with_sym_axis`]) is `r`: the inverse of
+/// `QsymAxis`. `r` turns `sym` onto some direction v; what is left after that turn is a rotation
+/// about v, and that is the quaternion GSAS-II stores. With nothing left the answer carries a turn
+/// of 2e-9 rad, as a zero turn has no axis to store v in. `sym` turned exactly onto −`sym` has no
+/// such quaternion and comes back as it is.
+pub(crate) fn orient_for(r: [f64; 4], sym: [f64; 3]) -> [f64; 4] {
+    let ns = norm(&sym);
+    let s = sym.map(|x| x / ns);
+    let v = rotate(r, s);
+    let cross = [s[1] * v[2] - s[2] * v[1], s[2] * v[0] - s[0] * v[2], s[0] * v[1] - s[1] * v[0]];
+    if norm(&cross) < 1e-12 {
+        return r;
+    }
+    let cos: f64 = s.iter().zip(&v).map(|(a, b)| a * b).sum();
+    let t = axis_angle(cos.clamp(-1.0, 1.0).acos(), cross);
+    let q = mul(r, [t[0], -t[1], -t[2], -t[3]]);
+    if norm(&q[1..]) < 1e-9 {
+        return axis_angle(2e-9, v);
+    }
+    // Q2AV reads the axis with sin(A/2) ≥ 0, so the vector part must point along v.
+    if q[1] * v[0] + q[2] * v[1] + q[3] * v[2] < 0.0 {
+        q.map(|x| -x)
+    } else {
+        q
+    }
+}
+
 /// `QsymAxis`: `q` preceded by the rotation that turns `sym` onto the axis of `q`.
-fn with_sym_axis(q: [f64; 4], sym: [f64; 3]) -> [f64; 4] {
+pub(crate) fn with_sym_axis(q: [f64; 4], sym: [f64; 3]) -> [f64; 4] {
     let v = [q[1], q[2], q[3]];
     let (nv, ns) = (norm(&v), norm(&sym));
     // sin(A/2) ≥ 0 in Q2AV, so the axis keeps the sign of (i, j, k).
@@ -211,6 +238,26 @@ mod tests {
             }
         }
         println!("largest distance to GSAS-II {worst:.1e} Å");
+    }
+
+    /// `orient_for` undoes `with_sym_axis` for rotations all over the sphere and three body axes.
+    #[test]
+    fn orient_for_is_the_inverse_of_the_symmetry_axis_step() {
+        let mut worst: f64 = 0.0;
+        for sym in [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [1.0, -2.0, 0.5]] {
+            for n in 0..400 {
+                let t = n as f64;
+                let q = [(0.37 * t).cos(), (1.3 * t).sin(), (0.71 * t + 1.0).cos(), (2.9 * t).sin()];
+                let len = norm(&q);
+                let r = q.map(|x| x / len);
+                let back = with_sym_axis(orient_for(r, sym), sym);
+                let same = r.iter().zip(&back).map(|(a, b)| a * b).sum::<f64>().abs();
+                worst = worst.max(1.0 - same);
+                assert!(1.0 - same < 1e-12, "{r:?} came back as {back:?}");
+            }
+        }
+        println!("largest 1 − |r·r′| {worst:.1e}");
+        assert_eq!(orient_for([1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0, 0.0]);
     }
 
     /// A CH4 tetrahedron (C–H 1.09 Å) as the large-cage guest of the synthetic sI truth model.

@@ -23,4 +23,5 @@ pub mod recipe;
 pub mod riding;
 pub mod routines;
 pub mod rigid;
+pub mod search;
 pub mod session;
