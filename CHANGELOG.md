@@ -23,6 +23,9 @@
   more than `guest_shift_max` (1.0 Å) from its start or within 2.0 Å of a host oxygen is undone and held.
 - MD: the typical pose of a guest in its cage from a trajectory (`md_thermal::pose`): the medoid of the molecule's
   poses, with their spread and the share that lies near it; a guest without a preferred pose is said to rotate freely.
+- WASM: `guest_molecules`, `guest_from_pdb`, `place_guest`, `remove_guest`, `guest_hypothesis`, `guest_pose`,
+  `apply_pose`, the pose search as a session (`guest_search_create`, `_run` in chunks, `_cancel`, `_result`) and
+  `md_pose`. The page runs the search in a worker of its own, ten moves at a time, so a stop is seen at once.
 
 ## 0.1.4 (2026-11-29)
 

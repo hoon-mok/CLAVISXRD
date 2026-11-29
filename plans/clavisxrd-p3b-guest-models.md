@@ -207,7 +207,7 @@ Serial in one session by default (all engine todos share `model.rs`, `routines.r
   QA scenarios (name the exact tool + invocation): happy = cli, the test above; failure = the 1.5 Å case prints the gate name and distance. Evidence .litclaude/evidence/clavisxrd-p3b-guest-models/task-7.txt
   Commit: Y | feat(refine): optional guest orientation and origin stages with cage gates
 
-- [ ] 8. WASM and workers
+- [x] 8. WASM and workers
   What to do / Must NOT do:
   - `src/wasm.rs` / `src/wasm_md.rs`: functions of Must have 8; search session in `src/refine/session.rs` style (handle, `running`, cancel flag, events `step {done, of, restart, best_rwp}` and `best {pose, rwp}`); `web/src/engine.ts` types; `web/src/search-worker.ts` (create, run in chunks of 10 steps so a stop is seen within one chunk, cancel, result); `traj-worker.ts` gains `pose`.
   - `tools/wasm_smoke.mjs`: place, search (seeded, 40 steps), apply, md_pose lines.

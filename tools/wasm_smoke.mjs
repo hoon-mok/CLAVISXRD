@@ -235,4 +235,52 @@ check(
   "apply_md_uiso",
 );
 check(fails(() => mod.apply_md_uiso(startJson, { ...uisoTable, space_group: "F d -3 m" })).includes("framework"), "apply_md_uiso: another framework refused");
+const mdPoses = md16(mod.md_pose(startJson, 0)).finish();
+check(
+  mdPoses.length === 2 && mdPoses.every((p) => p.n > 0 && Math.hypot(...p.pose.offset) < 0.3 && p.spread < 0.3),
+  `md_pose: ${mdPoses.map((p) => `${p.guest} in ${p.cage} ${Math.hypot(...p.pose.offset).toFixed(3)} Å off the centre, spread ${p.spread.toFixed(3)} Å`).join("; ")}`,
+);
+check(fails(() => mod.md_pose(startJson, 0, ["XYZ"])).includes("XYZ"), "md_pose: unknown guest named");
+
+// Guests: R22 in the large cage of sI on the pattern of a known pose.
+const guestDir = new URL("../fixtures/golden/guests/", import.meta.url);
+const guestText = (n) => readFileSync(fileURLToPath(new URL(n, guestDir)), "utf8");
+const known = guestText("a_truth.json");
+const library = mod.guest_molecules();
+const r22 = library.find((m) => m.name === "R22");
+check(library.length === 8 && r22.elements.length === r22.xyz.length, `guest_molecules: ${library.map((m) => m.name).join(", ")}`);
+const knownPose = mod.guest_pose(known, "sI", "R22", "LC");
+const bare = mod.remove_guest(known, "sI", "R22", "LC");
+check(JSON.parse(bare).phases[0].bodies.length === JSON.parse(known).phases[0].bodies.length - 1, "remove_guest");
+const placed = mod.place_guest(bare, "sI", "LC", r22, 0.9, undefined, false);
+const centred = mod.guest_pose(placed, "sI", "R22", "LC");
+check(Math.hypot(...centred.offset) < 1e-9 && JSON.parse(placed).cages.some((g) => g.guest === "R22" && g.cage === "LC"), "place_guest: at the cage centre");
+check(fails(() => mod.place_guest(bare, "sI", "LC", r22, 1.2, undefined, false)).includes("1.2"), "place_guest: θ above 1 refused");
+check(JSON.parse(mod.guest_hypothesis(bare, "sI", "pure", [r22])).cages.some((g) => g.guest === "R22"), "guest_hypothesis");
+const searched = JSON.parse(placed);
+searched.histogram.data.points = mod.parse_experimental(guestText("a_data.csv"));
+const searchArgs = [JSON.stringify(searched), [{ phase: "sI", guest: "R22", cage: "LC" }], { seed: 7, steps: 40, restarts: 1 }];
+const search = mod.guest_search_create(...searchArgs);
+const searchEvents = [];
+let state = mod.guest_search_run(search, 10, (e) => searchEvents.push(e.type));
+check(state.done === 10 && !state.finished && searchEvents.includes("step"), "guest_search_run: ten moves, then back");
+check(fails(() => mod.guest_search_run(search, 0, () => mod.guest_search_run(search, 1))).includes("already running"), "guest_search_run: already running");
+state = mod.guest_search_run(search, 0);
+const found = mod.guest_search_result(search);
+const again = mod.guest_search_create(...searchArgs);
+mod.guest_search_run(again, 0);
+check(
+  state.finished && found.done === 40 && found.ranked.length >= 1 && found.ranked[0].reached === 1 && JSON.stringify(mod.guest_search_result(again).ranked) === JSON.stringify(found.ranked),
+  `guest_search: seed 7, 40 moves, best Rwp ${found.ranked[0].rwp.toFixed(4)}, the same list twice`,
+);
+const stoppedSearch = mod.guest_search_create(...searchArgs);
+const stoppedAt = mod.guest_search_run(stoppedSearch, 0, (e) => e.type === "step" && e.done === 20 && mod.guest_search_cancel(stoppedSearch));
+check(stoppedAt.done === 20 && !stoppedAt.finished && mod.guest_search_result(stoppedSearch).ranked.length >= 1, "guest_search_cancel: stops and keeps its best");
+const posed = mod.apply_pose(placed, "sI", "R22", "LC", found.ranked[0].poses[0].pose);
+const back = mod.guest_pose(posed, "sI", "R22", "LC");
+check(
+  back.offset.every((v, i) => Math.abs(v - found.ranked[0].poses[0].pose.offset[i]) < 1e-9) && mod.project_to_json(JSON.parse(mod.apply_pose(placed, "sI", "R22", "LC", knownPose))) !== "",
+  "apply_pose: the pose of the search is the pose of the project",
+);
+check(fails(() => mod.guest_search_result(4242)).includes("4242") && fails(() => mod.guest_search_create(JSON.stringify(searched), [{ phase: "sI", guest: "CO2", cage: "LC" }])).includes("CO2"), "guest_search: unknown handle and guest");
 check(fails(() => mod.traj_frames("run.trr", trr.subarray(0, 1000))) !== "" && fails(() => mod.traj_index("run.dcd", 10)).includes("dcd"), "trajectory: cut and unknown files refused");

@@ -565,7 +565,13 @@ impl Search {
     /// Run to the end, or until `progress` returns false; either way the poses found so far come
     /// back ranked. An event every 10 moves, and one whenever the best Rwp improves.
     pub fn run(&mut self, progress: &mut dyn FnMut(&SearchEvent) -> bool) -> Result<Vec<Ranked>, String> {
-        loop {
+        self.advance(usize::MAX, progress)?;
+        Ok(self.ranked())
+    }
+
+    /// Up to `moves` moves, with the events of `run`. False when the run is over or `progress` returned false.
+    pub fn advance(&mut self, moves: usize, progress: &mut dyn FnMut(&SearchEvent) -> bool) -> Result<bool, String> {
+        for _ in 0..moves {
             let before = self.best;
             let more = self.step()?;
             let mut go = true;
@@ -578,9 +584,10 @@ impl Search {
                 go &= progress(&SearchEvent::Step { done: self.done, of: self.total(), restart: self.restart, best_rwp: self.best });
             }
             if !more || !go {
-                return Ok(self.ranked());
+                return Ok(false);
             }
         }
+        Ok(self.done < self.total())
     }
 
     fn found(&self, states: &[State]) -> Vec<Found> {

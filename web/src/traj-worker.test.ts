@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import init from "../pkg/clavisxrd.js";
 import gro from "../../fixtures/md/sI_CH4_222.gro?raw";
 import start from "../../fixtures/golden/refine/syn_si_ch4/start.json?raw";
+import type { MdPose } from "./engine";
 import { serve, type FrameRef, type TrajIndex, type TrajJob, type TrajMessage, type TrajReply } from "./traj-worker";
 
 const AMPLITUDE = 0.02; // nm, so Uiso = 0.2²/2 Å²
@@ -117,6 +118,19 @@ describe("trajectory worker", () => {
     });
     expect(host.average.factors.frames).toBe(FRAMES);
     expect(host.average.factors.f2.every((f) => f >= 0)).toBe(true);
+  });
+
+  it("gives the typical pose of each guest in its cage", async () => {
+    const r = await value<{ poses: MdPose[]; cuts: string[] }>({ kind: "pose", project: start, phase: 0, replicates: [replicate] });
+    expect(r.poses.map((p) => p.cage).sort()).toEqual(["LC", "SC"]);
+    for (const p of r.poses) {
+      expect(p.n).toBeGreaterThan(0);
+      expect(Math.hypot(...p.pose.offset)).toBeLessThan(0.3);
+      expect(p.spread).toBeLessThan(0.3);
+    }
+    const none = await send({ kind: "pose", project: start, phase: 0, guests: ["XYZ"], replicates: [replicate] });
+    expect(none.last).toMatchObject({ ok: false, cancelled: false });
+    expect("error" in none.last && none.last.error).toContain("XYZ");
   });
 
   it("posts progress and stops within a second when cancelled", async () => {

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The engine of the page: the WASM build, with MD patterns, trajectories and fits in workers.
 import init, * as wasm from "../pkg/clavisxrd.js";
-import { Cancelled, type Engine, type FitEvent, type FitResult, type Job, type MdInfo, type Progress, type SimResult, type StructureInfo } from "./engine";
+import { Cancelled, type Engine, type FitEvent, type FitResult, type Job, type MdInfo, type Molecule, type Pose, type Progress, type SearchResult, type SimResult, type StructureInfo } from "./engine";
 import type { FitMessage, FitReply } from "./fit-worker";
+import type { SearchMessage, SearchReply } from "./search-worker";
 import type { MdJob, MdReply } from "./md-worker";
 import type { Recipe } from "./params";
 import type { Project } from "./project";
@@ -11,7 +12,7 @@ import type { TrajJob, TrajReply } from "./traj-worker";
 /** How long a worker may take to stop by itself before it is ended. */
 const STOP_MS = 400;
 
-type Reply = MdReply | TrajReply | FitReply;
+type Reply = MdReply | TrajReply | FitReply | SearchReply;
 
 /** A worker that is made again after it was ended or failed. */
 class Pool {
@@ -75,6 +76,7 @@ export async function loadEngine(): Promise<Engine> {
   const md = new Pool(() => new Worker(new URL("./md-worker.ts", import.meta.url), { type: "module" }));
   const traj = new Pool(() => new Worker(new URL("./traj-worker.ts", import.meta.url), { type: "module" }));
   const fits = new Pool(() => new Worker(new URL("./fit-worker.ts", import.meta.url), { type: "module" }));
+  const searches = new Pool(() => new Worker(new URL("./search-worker.ts", import.meta.url), { type: "module" }));
   return {
     version: wasm.version(),
     references: () => wasm.list_references(),
@@ -103,8 +105,17 @@ export async function loadEngine(): Promise<Engine> {
     exportBundle: wasm.export_bundle,
     loadMd: (text) => md.call<MdInfo>({ kind: "load", text } satisfies MdJob).done,
     simulateMd: (frame, req) => md.call<SimResult>({ kind: "simulate", frame, req } satisfies MdJob).done,
+    guestMolecules: () => wasm.guest_molecules() as Molecule[],
+    guestFromPdb: (name, text) => wasm.guest_from_pdb(name, text) as Molecule,
+    placeGuest: (json, phase, cage, molecule, theta, pose, replace) => JSON.parse(wasm.place_guest(json, phase, cage, molecule, theta, pose, replace ?? false)) as Project,
+    removeGuest: (json, phase, guest, cage) => JSON.parse(wasm.remove_guest(json, phase, guest, cage)) as Project,
+    guestHypothesis: (json, phase, name, molecules) => JSON.parse(wasm.guest_hypothesis(json, phase, name, molecules)) as Project,
+    guestPose: (json, phase, guest, cage) => wasm.guest_pose(json, phase, guest, cage) as Pose,
+    applyPose: (json, phase, guest, cage, pose) => JSON.parse(wasm.apply_pose(json, phase, guest, cage, pose)) as Project,
+    searchPose: (project, targets, options, on) =>
+      searches.call<SearchResult>({ kind: "search", project, targets, options } satisfies Omit<Extract<SearchMessage, { kind: "search" }>, "id">, (r) => "event" in r && "type" in r.event && on(r.event)),
     fit: (project, recipe, on: (e: FitEvent) => void) =>
-      fits.call<FitResult>({ kind: "fit", project, recipe } satisfies Omit<Extract<FitMessage, { kind: "fit" }>, "id">, (r) => "event" in r && on(r.event)),
+      fits.call<FitResult>({ kind: "fit", project, recipe } satisfies Omit<Extract<FitMessage, { kind: "fit" }>, "id">, (r) => "event" in r && "kind" in r.event && on(r.event)),
     trajectory: (job: TrajJob, on: (p: Progress) => void) =>
       traj.call(job, (r) => "stage" in r && on({ stage: r.stage, replicate: r.replicate, done: r.done, total: r.total })),
   };

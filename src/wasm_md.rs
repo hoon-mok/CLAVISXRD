@@ -10,6 +10,7 @@ use wasm_bindgen::prelude::*;
 
 use crate::md_thermal::apply;
 use crate::md_thermal::average_f::{pattern, Factors, OnHost, Pattern, WholeBox};
+use crate::md_thermal::pose::Poses;
 use crate::md_thermal::uiso::{table, Collector, Options, Replicate, Table};
 use crate::md_thermal::{CageKind, Reference, Setup};
 use crate::refine::model::{CageGroup, Project};
@@ -370,4 +371,46 @@ pub fn apply_md_uiso(project_json: &str, table: JsValue) -> Result<JsValue, JsEr
         js_sys::Reflect::set(&out, &key.into(), &value).map_err(|e| JsError::new(&format!("{e:?}")))?;
     }
     Ok(out.into())
+}
+
+/// The typical pose of each guest in its cage, over the frames of one or more runs.
+#[wasm_bindgen]
+pub struct MdPoses {
+    reference: Reference,
+    poses: Poses,
+    setup: Option<Setup>,
+}
+
+/// Start the poses of the guests of phase `phase`: those named in `guests`, or all of them.
+#[wasm_bindgen]
+pub fn md_pose(project_json: &str, phase: usize, guests: JsValue) -> Result<MdPoses, JsError> {
+    let guests: Vec<String> = options(guests)?;
+    let project = Project::from_json(project_json).map_err(fail)?;
+    let reference = reference(&project, phase, &JobOptions::default()).map_err(fail)?;
+    let poses = Poses::new(&project, phase, &reference, &guests).map_err(fail)?;
+    Ok(MdPoses { reference, poses, setup: None })
+}
+
+#[wasm_bindgen]
+impl MdPoses {
+    pub fn replicate(&mut self, topology_name: &str, topology: &[u8], align: Option<Vec<u8>>) -> Result<JsValue, JsError> {
+        let t = read_topology(topology_name, topology).map_err(fail)?;
+        let a = align_frame(topology_name, topology, align.as_deref()).map_err(fail)?;
+        let s = Setup::new(self.reference.clone(), &t, &a).map_err(fail)?;
+        let out = to_js(&info(&s))?;
+        self.setup = Some(s);
+        Ok(out)
+    }
+
+    /// The bytes of one frame.
+    pub fn push(&mut self, name: &str, bytes: &[u8]) -> Result<(), JsError> {
+        let s = self.setup.as_ref().ok_or_else(|| fail("no replicate is running".into()))?;
+        let f = Kind::from_name(name).and_then(|k| decode(k, bytes)).map_err(fail)?;
+        self.poses.add_frame(s, &f).map_err(fail)
+    }
+
+    /// `[{guest, cage, pose, spread, share, n, warning}]`
+    pub fn finish(&self) -> Result<JsValue, JsError> {
+        to_js(&self.poses.finish().map_err(fail)?)
+    }
 }

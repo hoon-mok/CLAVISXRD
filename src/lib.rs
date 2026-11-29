@@ -22,4 +22,5 @@ pub mod symmetry;
 pub mod tof;
 pub mod traj;
 pub mod wasm;
+pub mod wasm_guests;
 pub mod wasm_md;

@@ -90,6 +90,30 @@ pub(crate) fn observed(h: &Histogram) -> Result<Observed, String> {
 /// Keep the fit described by a `clavisxrd.project/v1` JSON with its pattern in
 /// `histogram.data.points`, after one evaluation of its model.
 pub fn create(project_json: &str) -> Result<u32, String> {
+    let (project, obs) = load(project_json)?;
+    agreement(&mut Forward::new(&project, obs.x.clone())?, &project, &obs)?;
+    let job = Job {
+        project: RefCell::new(project),
+        obs,
+        run: RefCell::new(None),
+        checked: RefCell::new(None),
+        running: Cell::new(false),
+        cancel: Cell::new(false),
+    };
+    Ok(FITS.with(|store| {
+        let mut store = store.borrow_mut();
+        let handle = store.0;
+        store.0 = store.0.wrapping_add(1).max(1);
+        if store.1.len() >= MAX_FITS {
+            store.1.remove(0);
+        }
+        store.1.push((handle, Rc::new(job)));
+        handle
+    }))
+}
+
+/// The project of a `clavisxrd.project/v1` JSON and its pattern, checked as a session needs them.
+pub(crate) fn load(project_json: &str) -> Result<(Project, Observed), String> {
     if let Err(e) = serde_json::from_str::<Project>(project_json) {
         return Err(format!("project JSON: {}", named(project_json, &e)));
     }
@@ -110,25 +134,7 @@ pub fn create(project_json: &str) -> Result<u32, String> {
         }
     }
     let obs = observed(h)?;
-    agreement(&mut Forward::new(&project, obs.x.clone())?, &project, &obs)?;
-    let job = Job {
-        project: RefCell::new(project),
-        obs,
-        run: RefCell::new(None),
-        checked: RefCell::new(None),
-        running: Cell::new(false),
-        cancel: Cell::new(false),
-    };
-    Ok(FITS.with(|store| {
-        let mut store = store.borrow_mut();
-        let handle = store.0;
-        store.0 = store.0.wrapping_add(1).max(1);
-        if store.1.len() >= MAX_FITS {
-            store.1.remove(0);
-        }
-        store.1.push((handle, Rc::new(job)));
-        handle
-    }))
+    Ok((project, obs))
 }
 
 /// One accepted cycle, scan point or stage, as the progress callback receives it.

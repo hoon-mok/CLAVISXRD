@@ -198,6 +198,68 @@ export interface HostAverage {
   warnings: string[];
 }
 
+/** A rigid molecule: elements and Cartesian coordinates (Å) about its centre of mass. */
+export interface Molecule {
+  name: string;
+  title?: string;
+  elements: string[];
+  xyz: [number, number, number][];
+}
+/** Where a molecule sits in its cage: offset (Å) of its centre from the cage centre, and its orientation quaternion r, i, j, k. */
+export interface Pose {
+  offset: [number, number, number];
+  quaternion: [number, number, number, number];
+}
+export interface SearchTarget {
+  phase: string;
+  guest: string;
+  cage: string;
+}
+export interface SearchOptions {
+  /** A run repeats exactly with its seed. */
+  seed: number;
+  /** Moves per restart. */
+  steps: number;
+  restarts: number;
+  /** Largest offset from the cage centre, Å. */
+  radius: number;
+  /** Score these orientations at the cage centre instead of searching. */
+  orientations?: [number, number, number, number][] | null;
+}
+export interface FoundPose {
+  guest: string;
+  cage: string;
+  pose: Pose;
+}
+/** One distinct pose of a search, best first: its Rwp and how many restarts ended there. */
+export interface RankedPose {
+  rwp: number;
+  poses: FoundPose[];
+  reached: number;
+}
+export interface SearchResult {
+  ranked: RankedPose[];
+  done: number;
+  of: number;
+  seed: number;
+  cancelled: boolean;
+}
+export type SearchEvent =
+  | { type: "step"; done: number; of: number; restart: number; best_rwp?: number | null }
+  | { type: "best"; rwp: number; poses: FoundPose[] };
+/** The typical pose of a guest in its cage from a trajectory. */
+export interface MdPose {
+  guest: string;
+  cage: string;
+  pose: Pose;
+  /** Median heavy-atom rms distance (Å) of the poses to this one. */
+  spread: number;
+  /** Share of the poses within 0.5 Å of it. */
+  share: number;
+  n: number;
+  warning?: string;
+}
+
 export interface Progress {
   stage: string;
   replicate: number;
@@ -234,6 +296,18 @@ export interface Engine {
   exportBundle(json: string): Uint8Array;
   loadMd(text: string): Promise<MdInfo>;
   simulateMd(frame: number, req: MdRequest): Promise<SimResult>;
+  /** The built-in guest molecules. */
+  guestMolecules(): Molecule[];
+  /** A molecule from PDB text, about its centre of mass. */
+  guestFromPdb(name: string, text: string): Molecule;
+  /** The project with `molecule` in every `cage` of the phase at occupancy `theta`; `replace` takes out atoms on the cage centre first. */
+  placeGuest(json: string, phase: string, cage: string, molecule: Molecule, theta: number, pose?: Pose, replace?: boolean): Project;
+  removeGuest(json: string, phase: string, guest: string, cage: string): Project;
+  /** The project with the guests of a named model (`SC_only`, `SC_LC`, `pure`). */
+  guestHypothesis(json: string, phase: string, name: string, molecules: Molecule[]): Project;
+  guestPose(json: string, phase: string, guest: string, cage: string): Pose;
+  applyPose(json: string, phase: string, guest: string, cage: string, pose: Pose): Project;
+  searchPose(projectJson: string, targets: SearchTarget[], options: Partial<SearchOptions>, on: (e: SearchEvent) => void): Job<SearchResult>;
   fit(projectJson: string, recipe: Recipe, on: (e: FitEvent) => void): Job<FitResult>;
   trajectory(job: TrajJob, on: (p: Progress) => void): Job<unknown>;
 }

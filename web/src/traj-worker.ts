@@ -4,10 +4,12 @@
 import init, {
   apply_md_uiso,
   md_average_f,
+  md_pose,
   md_uiso,
   traj_frames,
   traj_index,
   type MdAverageF,
+  type MdPoses,
   type MdUiso,
 } from "../pkg/clavisxrd.js";
 
@@ -22,6 +24,8 @@ export type TrajJob =
   | { kind: "frames"; file: File; frames: FrameRef[] }
   | { kind: "uiso"; project: string; phase: number; options?: unknown; replicates: Replicate[] }
   | { kind: "average"; project?: string; phase: number; options?: unknown; replicates: Replicate[] }
+  /** The typical pose of the guests of the phase's cage groups; `guests` names some of them. */
+  | { kind: "pose"; project: string; phase: number; guests?: string[]; replicates: Replicate[] }
   | { kind: "apply"; project: string; table: unknown };
 export type TrajMessage = (TrajJob & { id: number }) | { kind: "cancel"; id: number };
 
@@ -90,7 +94,7 @@ export function serve(post: (reply: TrajReply) => void): (m: TrajMessage) => Pro
     };
 
     const reduce = async (
-      job: MdUiso | MdAverageF,
+      job: MdUiso | MdAverageF | MdPoses,
       replicates: Replicate[],
       finished: (cut: string | undefined) => void,
     ): Promise<unknown[]> => {
@@ -138,6 +142,18 @@ export function serve(post: (reply: TrajReply) => void): (m: TrajMessage) => Pro
             if (cut) cuts.push(cut);
           });
           return { average: job.finish(), replicates, cuts };
+        } finally {
+          job.free();
+        }
+      }
+      case "pose": {
+        const job = md_pose(m.project, m.phase, m.guests);
+        const cuts: string[] = [];
+        try {
+          const replicates = await reduce(job, m.replicates, (cut) => {
+            if (cut) cuts.push(cut);
+          });
+          return { poses: job.finish(), replicates, cuts };
         } finally {
           job.free();
         }

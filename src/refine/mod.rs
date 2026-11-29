@@ -24,4 +24,5 @@ pub mod riding;
 pub mod routines;
 pub mod rigid;
 pub mod search;
+pub mod search_session;
 pub mod session;
