@@ -325,6 +325,9 @@ pub struct Constraint {
 pub struct CageGroup {
     pub phase: String,
     pub cage: String,
+    /// The guest species, when several share one cage or the molecule was placed by name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guest: Option<String>,
     /// Atom labels, the reference (heavy) atom first.
     pub atoms: Vec<String>,
     pub cages_per_cell: f64,

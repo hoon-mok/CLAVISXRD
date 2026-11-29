@@ -1,0 +1,367 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
+
+//! Guest molecules: a molecule from PDB text or the built-in list, placed in a cage as one
+//! residue rigid body with a cage group, after ClathRiet 0.2.0 `guests.py`.
+//!
+//! Every atom of a molecule gets the occupancy θ·cages/m, with θ the cage occupancy, `cages` the
+//! number of that cage per cell and m the multiplicity of the atom's site, so that the space-group
+//! copies describe the orientational disorder of one molecule per cage.
+
+use serde::{Deserialize, Serialize};
+
+use crate::cell::Cell;
+use crate::refine::cages::{cages_per_cell, is_h};
+use crate::refine::model::{Atom, CageGroup, Phase, Project};
+use crate::refine::params::ParamId;
+use crate::refine::rigid::RigidBody;
+use crate::scatter::Species;
+use crate::symmetry::{expand_site, space_group, SymOp};
+
+/// Uiso (Å²) a placed guest atom starts with, as ClathRiet `place`.
+pub const GUEST_H_UISO: f64 = 0.045;
+pub const GUEST_UISO: f64 = 0.03;
+
+const LIBRARY: &str = include_str!("../../fixtures/structures/guests.json");
+const SITE_TOLERANCE: f64 = 1e-4;
+
+type Centres = &'static [(&'static str, [f64; 3])];
+/// Cage centres in fractional coordinates. sI and sII as ClathRiet `CENTERS`; sH from the reference
+/// framework. `tests/guests_place.rs` derives all of them as the centroid of the cage's oxygens.
+const CENTRES: [(&str, Centres); 3] = [
+    ("sI", &[("SC", [0.5, 0.5, 0.5]), ("LC", [1.0, 0.25, 0.5])]),
+    ("sII", &[("SC", [0.5, 0.75, 0.25]), ("LC", [0.375, 0.375, 0.375])]),
+    ("sH", &[("SC", [0.5, 0.5, 0.0]), ("MC", [2.0 / 3.0, 1.0 / 3.0, 0.5]), ("LC", [0.0, 0.0, 0.5])]),
+];
+
+/// Fractional coordinates of the centre of one `cage` of a clathrate `framework`.
+pub fn centre(framework: &str, cage: &str) -> Result<[f64; 3], String> {
+    let (_, cages) = CENTRES
+        .iter()
+        .find(|(f, _)| *f == framework)
+        .ok_or_else(|| format!("framework {framework:?} has no known cage centres (sI, sII and sH do)"))?;
+    cages.iter().find(|(c, _)| *c == cage).map(|(_, x)| *x).ok_or_else(|| format!("framework {framework} has no cage {cage:?}"))
+}
+
+/// A rigid molecule: elements and Cartesian coordinates (Å) about its centre of mass.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Molecule {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    pub elements: Vec<String>,
+    pub xyz: Vec<[f64; 3]>,
+}
+
+fn element_case(raw: &str) -> String {
+    let mut c = raw.chars();
+    c.next().map(|f| f.to_ascii_uppercase().to_string() + &c.as_str().to_ascii_lowercase()).unwrap_or_default()
+}
+
+impl Molecule {
+    /// A molecule with its coordinates as given. The name goes into atom labels, so it holds
+    /// letters and digits only.
+    pub fn new(name: &str, elements: Vec<String>, xyz: Vec<[f64; 3]>) -> Result<Self, String> {
+        if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(format!("molecule name {name:?} must be letters and digits"));
+        }
+        if elements.is_empty() || elements.len() != xyz.len() {
+            return Err(format!("molecule {name}: {} elements for {} positions", elements.len(), xyz.len()));
+        }
+        if !xyz.iter().flatten().all(|v| v.is_finite()) {
+            return Err(format!("molecule {name}: coordinates must be finite"));
+        }
+        for e in &elements {
+            Species::resolve(e).and_then(|(s, _)| s.mass()).map_err(|_| format!("molecule {name}: no mass for element {e:?}"))?;
+        }
+        Ok(Molecule { name: name.into(), title: String::new(), elements, xyz })
+    }
+
+    /// The ATOM and HETATM records of PDB text, moved to the centre of mass.
+    pub fn from_pdb(name: &str, text: &str) -> Result<Self, String> {
+        let (mut elements, mut xyz) = (Vec::new(), Vec::new());
+        for line in text.trim_start_matches('\u{feff}').lines() {
+            if !matches!(line.get(..6).map(str::trim), Some("ATOM" | "HETATM")) {
+                continue;
+            }
+            let number = |a: usize, b: usize| {
+                line.get(a..b).and_then(|v| v.trim().parse::<f64>().ok()).ok_or_else(|| format!("PDB line without coordinates: {line:?}"))
+            };
+            let column = line.get(76..78).map(str::trim).unwrap_or("");
+            let from_name: String = line.get(12..16).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).collect();
+            elements.push(element_case(if column.is_empty() { &from_name } else { column }));
+            xyz.push([number(30, 38)?, number(38, 46)?, number(46, 54)?]);
+        }
+        if elements.len() < 2 {
+            return Err(format!("molecule {name}: a PDB needs at least two atoms, found {}", elements.len()));
+        }
+        let mut m = Molecule::new(name, elements, xyz)?;
+        m.centre_on_mass();
+        Ok(m)
+    }
+
+    fn centre_on_mass(&mut self) {
+        let mass: Vec<f64> = self.elements.iter().map(|e| Species::resolve(e).and_then(|(s, _)| s.mass()).expect("checked in new")).collect();
+        let total: f64 = mass.iter().sum();
+        let com: [f64; 3] = std::array::from_fn(|k| self.xyz.iter().zip(&mass).map(|(x, m)| x[k] * m).sum::<f64>() / total);
+        for x in &mut self.xyz {
+            *x = std::array::from_fn(|k| x[k] - com[k]);
+        }
+    }
+}
+
+/// The built-in molecules (`tools/golden/make_guest_library.py`).
+pub fn library() -> Vec<Molecule> {
+    #[derive(Deserialize)]
+    struct File {
+        molecules: Vec<Molecule>,
+    }
+    serde_json::from_str::<File>(LIBRARY).expect("guests.json is checked by the tests").molecules
+}
+
+/// Where a molecule sits in its cage: the Cartesian offset (Å) of its centre of mass from the cage
+/// centre and the GSAS-II orientation quaternion r, i, j, k of its rigid body.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Pose {
+    pub offset: [f64; 3],
+    pub quaternion: [f64; 4],
+}
+
+impl Default for Pose {
+    fn default() -> Self {
+        Pose { offset: [0.0; 3], quaternion: [1.0, 0.0, 0.0, 0.0] }
+    }
+}
+
+struct Site<'a> {
+    p: usize,
+    phase: &'a Phase,
+    cell: Cell,
+    ops: Vec<SymOp>,
+    centre: [f64; 3],
+    cages: f64,
+}
+
+fn site<'a>(project: &'a Project, phase: &str, cage: &str) -> Result<Site<'a>, String> {
+    let p = project.phases.iter().position(|ph| ph.name == phase).ok_or_else(|| format!("no phase {phase:?}"))?;
+    let ph = &project.phases[p];
+    let framework = ph.framework.as_deref().ok_or_else(|| format!("phase {phase}: no framework, so no cages"))?;
+    let centre = centre(framework, cage).map_err(|e| format!("phase {phase}: {e}"))?;
+    let [a, b, c, al, be, ga] = ph.cell;
+    let cell = Cell::from_parameters(a, b, c, al, be, ga).map_err(|e| format!("phase {phase}: {e}"))?;
+    let ops = space_group(&ph.space_group).ok_or_else(|| format!("phase {phase}: unknown space group {:?}", ph.space_group))?.full_ops();
+    Ok(Site { p, phase: ph, cell, ops, centre, cages: cages_per_cell(ph, cage)? })
+}
+
+impl Site<'_> {
+    fn origin(&self, pose: &Pose) -> Result<[f64; 3], String> {
+        let length = pose.quaternion.iter().map(|q| q * q).sum::<f64>().sqrt();
+        if !(pose.offset.iter().all(|v| v.is_finite()) && length.is_finite() && length > 1e-12) {
+            return Err("a pose needs a finite offset and a quaternion that is not zero".into());
+        }
+        let f = self.cell.fractional(pose.offset);
+        Ok(std::array::from_fn(|k| self.centre[k] + f[k]))
+    }
+
+    fn multiplicity(&self, x: [f64; 3]) -> u32 {
+        expand_site(&self.ops, x, SITE_TOLERANCE).len() as u32
+    }
+}
+
+fn group_of(project: &Project, phase: &str, guest: &str, cage: &str) -> Result<usize, String> {
+    project
+        .cages
+        .iter()
+        .position(|g| g.phase == phase && g.cage == cage && g.guest.as_deref() == Some(guest))
+        .ok_or_else(|| format!("phase {phase}: no guest {guest} in cage {cage}"))
+}
+
+/// Add `molecule` to every `cage` of `phase` at occupancy `theta`: its atoms (labels
+/// `<guest>_<cage>_<element><n>`), one rigid body with its origin at the cage centre plus the
+/// pose's offset, and a cage group. With `replace`, atoms sitting on that cage's centre go first.
+/// Returns the new labels; on an error the project is as it was.
+pub fn place_guest(
+    project: &mut Project,
+    phase: &str,
+    cage: &str,
+    molecule: &Molecule,
+    theta: f64,
+    pose: &Pose,
+    replace: bool,
+) -> Result<Vec<String>, String> {
+    let name = format!("{}_{cage}", molecule.name);
+    let mut next = project.clone();
+    if replace {
+        remove_placeholders(&mut next, phase, cage)?;
+    }
+    let s = site(&next, phase, cage)?;
+    if !(0.0..=1.0).contains(&theta) {
+        return Err(format!("{phase}/{name}: cage occupancy θ = {theta} must be between 0 and 1"));
+    }
+    if group_of(&next, phase, &molecule.name, cage).is_ok() {
+        return Err(format!("phase {phase}: guest {} is already in cage {cage}", molecule.name));
+    }
+    let single = molecule.elements.len() == 1;
+    let labels: Vec<String> = if single {
+        vec![name.clone()]
+    } else {
+        molecule.elements.iter().enumerate().map(|(i, e)| format!("{name}_{e}{}", i + 1)).collect()
+    };
+    if let Some(taken) = labels.iter().find(|l| s.phase.atoms.iter().any(|a| a.label == **l)) {
+        return Err(format!("phase {phase}: atom {taken} exists already"));
+    }
+    let mut body = RigidBody {
+        name: name.clone(),
+        xyz: molecule.xyz.clone(),
+        atoms: labels.clone(),
+        sym_axis: [0.0, 0.0, 1.0],
+        origin: s.origin(pose).map_err(|e| format!("{phase}/{name}: {e}"))?,
+        orient: pose.quaternion,
+        rotation: [0.0; 3],
+    };
+    body.prepare()?;
+    let mut atoms = Vec::with_capacity(labels.len());
+    for ((label, element), xyz) in labels.iter().zip(&molecule.elements).zip(body.positions(&s.cell)) {
+        let mult = s.multiplicity(xyz);
+        let occ = theta * s.cages / mult as f64;
+        if !(0.0..=1.0).contains(&occ) {
+            return Err(format!("{phase}/{label}: occupancy {occ:.4} cannot stand for θ = {theta} on a site of multiplicity {mult}"));
+        }
+        let uiso = if is_h(element) { GUEST_H_UISO } else { GUEST_UISO };
+        atoms.push(Atom { label: label.clone(), element: element.clone(), xyz, occ, mult, adp: "I".into(), uiso: Some(uiso), uij: None });
+    }
+    let (p, cages) = (s.p, s.cages);
+    next.phases[p].atoms.extend(atoms);
+    if !single {
+        next.phases[p].bodies.push(body);
+    }
+    next.cages.push(CageGroup { phase: phase.into(), cage: cage.into(), guest: Some(molecule.name.clone()), atoms: labels.clone(), cages_per_cell: cages });
+    *project = next;
+    Ok(labels)
+}
+
+/// Take `guest` out of `cage`: its atoms, rigid body and cage group. Constraints and limits that
+/// name one of its atoms go with it; names of later atoms follow their new index.
+pub fn remove_guest(project: &mut Project, phase: &str, guest: &str, cage: &str) -> Result<(), String> {
+    let g = group_of(project, phase, guest, cage)?;
+    let p = project.phases.iter().position(|ph| ph.name == phase).expect("the group names it");
+    let labels = project.cages[g].atoms.clone();
+    drop_atoms(project, p, &labels)
+}
+
+/// Take out the atoms of `phase` that sit on the centre of a `cage` and belong to no rigid body:
+/// the one-atom-per-cage stand-ins of a ClathRiet input model. Returns their labels.
+pub fn remove_placeholders(project: &mut Project, phase: &str, cage: &str) -> Result<Vec<String>, String> {
+    let s = site(project, phase, cage)?;
+    let images = expand_site(&s.ops, s.centre, SITE_TOLERANCE);
+    let near = |x: [f64; 3]| {
+        images.iter().any(|c| (0..3).all(|k| ((x[k] - c[k]) - (x[k] - c[k]).round()).abs() < 1e-3))
+    };
+    let labels: Vec<String> = s
+        .phase
+        .atoms
+        .iter()
+        .enumerate()
+        .filter(|(i, a)| near(a.xyz) && s.phase.body_of(*i).is_none())
+        .map(|(_, a)| a.label.clone())
+        .collect();
+    let p = s.p;
+    drop_atoms(project, p, &labels)?;
+    Ok(labels)
+}
+
+fn drop_atoms(project: &mut Project, p: usize, labels: &[String]) -> Result<(), String> {
+    if labels.is_empty() {
+        return Ok(());
+    }
+    let ph = &project.phases[p];
+    let gone: Vec<usize> = (0..ph.atoms.len()).filter(|&i| labels.contains(&ph.atoms[i].label)).collect();
+    let bodies_gone: Vec<usize> = (0..ph.bodies.len()).filter(|&b| ph.bodies[b].atoms.iter().any(|a| labels.contains(a))).collect();
+    if let Some(&b) = bodies_gone.iter().find(|&&b| !ph.bodies[b].atoms.iter().all(|a| labels.contains(a))) {
+        return Err(format!("phase {}: rigid body {} would lose only some of its atoms", ph.name, ph.bodies[b].name));
+    }
+    let shifted = |i: usize, gone: &[usize]| (!gone.contains(&i)).then(|| i - gone.iter().filter(|&&g| g < i).count());
+    let rename = |name: &str| -> Option<String> {
+        let Ok(id) = ParamId::parse(name) else { return Some(name.to_string()) };
+        Some(
+            match id {
+                ParamId::Pos(q, a, k) if q == p => ParamId::Pos(q, shifted(a, &gone)?, k),
+                ParamId::Frac(q, a) if q == p => ParamId::Frac(q, shifted(a, &gone)?),
+                ParamId::Uiso(q, a) if q == p => ParamId::Uiso(q, shifted(a, &gone)?),
+                ParamId::Uij(q, a, k) if q == p => ParamId::Uij(q, shifted(a, &gone)?, k),
+                ParamId::RbOrigin(q, b, k) if q == p => ParamId::RbOrigin(q, shifted(b, &bodies_gone)?, k),
+                ParamId::RbRot(q, b, k) if q == p => ParamId::RbRot(q, shifted(b, &bodies_gone)?, k),
+                other => other,
+            }
+            .name(),
+        )
+    };
+    let refine = project.refine.iter().filter_map(|n| rename(n)).collect();
+    let constraints = std::mem::take(&mut project.constraints)
+        .into_iter()
+        .filter_map(|mut c| {
+            c.vars = c.vars.iter().map(|v| rename(v)).collect::<Option<Vec<_>>>()?;
+            Some(c)
+        })
+        .collect();
+    let limits = std::mem::take(&mut project.limits.params).into_iter().filter_map(|(n, l)| Some((rename(&n)?, l))).collect();
+    project.refine = refine;
+    project.constraints = constraints;
+    project.limits.params = limits;
+    project.last_fit = None;
+    let name = project.phases[p].name.clone();
+    for g in project.cages.iter_mut().filter(|g| g.phase == name) {
+        g.atoms.retain(|a| !labels.contains(a));
+    }
+    project.cages.retain(|g| !g.atoms.is_empty());
+    let ph = &mut project.phases[p];
+    ph.atoms.retain(|a| !labels.contains(&a.label));
+    ph.bodies.retain(|b| !b.atoms.iter().any(|a| labels.contains(a)));
+    Ok(())
+}
+
+/// The pose of `guest` in `cage` as its rigid body has it now (a turn refined on top of the
+/// quaternion is not part of it). A single atom has its offset only.
+pub fn pose_of(project: &Project, phase: &str, guest: &str, cage: &str) -> Result<Pose, String> {
+    let g = &project.cages[group_of(project, phase, guest, cage)?];
+    let s = site(project, phase, cage)?;
+    let body = s.phase.bodies.iter().find(|b| b.atoms == g.atoms);
+    let at = match body {
+        Some(b) => b.origin,
+        None => s.phase.atoms.iter().find(|a| g.atoms.first() == Some(&a.label)).ok_or_else(|| format!("{phase}/{guest}: no atoms"))?.xyz,
+    };
+    let v = s.cell.vectors();
+    let d: [f64; 3] = std::array::from_fn(|k| at[k] - s.centre[k]);
+    Ok(Pose { offset: std::array::from_fn(|k| (0..3).map(|i| d[i] * v[i][k]).sum()), quaternion: body.map_or([1.0, 0.0, 0.0, 0.0], |b| b.orient) })
+}
+
+/// Move `guest` in `cage` to `pose`: the body's origin and orientation are rewritten and a turn
+/// refined earlier is dropped. Each atom keeps its number per cell, so θ stays.
+pub fn apply_pose(project: &mut Project, phase: &str, guest: &str, cage: &str, pose: &Pose) -> Result<(), String> {
+    let labels = project.cages[group_of(project, phase, guest, cage)?].atoms.clone();
+    let s = site(project, phase, cage)?;
+    let origin = s.origin(pose).map_err(|e| format!("{phase}/{guest}_{cage}: {e}"))?;
+    let (p, ops) = (s.p, s.ops.clone());
+    let ph = &mut project.phases[p];
+    match ph.bodies.iter_mut().find(|b| b.atoms == labels) {
+        Some(body) => {
+            let before = body.clone();
+            (body.origin, body.orient, body.rotation) = (origin, pose.quaternion, [0.0; 3]);
+            if let Err(e) = body.prepare() {
+                *body = before;
+                return Err(e);
+            }
+            ph.place_bodies()?;
+        }
+        None if labels.len() == 1 => {
+            ph.atoms.iter_mut().find(|a| a.label == labels[0]).expect("group atoms exist").xyz = origin;
+        }
+        None => return Err(format!("phase {phase}: guest {guest} in {cage} has no rigid body to move")),
+    }
+    for a in ph.atoms.iter_mut().filter(|a| labels.contains(&a.label)) {
+        let mult = expand_site(&ops, a.xyz, SITE_TOLERANCE).len() as u32;
+        a.occ *= a.mult as f64 / mult as f64;
+        a.mult = mult;
+    }
+    Ok(())
+}

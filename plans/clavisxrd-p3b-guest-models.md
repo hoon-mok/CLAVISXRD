@@ -136,7 +136,7 @@ Serial in one session by default (all engine todos share `model.rs`, `routines.r
   QA scenarios (name the exact tool + invocation): happy = cli, `python3 tools/golden/check_fixtures.py`; failure = the removed-file run above exits non-zero and names the file. Evidence .litclaude/evidence/clavisxrd-p3b-guest-models/task-1.txt
   Commit: Y | test(golden): guest-model goldens and ClathRiet cases 03 to 05
 
-- [ ] 2. Guest molecules and placement
+- [x] 2. Guest molecules and placement
   What to do / Must NOT do:
   - `src/refine/guests.rs`: `Molecule {name, elements, xyz}`, `from_pdb(text)`, `library()`, `centre(framework, cage)`, `Pose {offset, quaternion}`, `place_guest`, `remove_guest`, `apply_pose` (rewrites the body's origin and orientation, occupancies kept). Hydrogens get Uiso 0.045, others 0.03 (ClathRiet `place`).
   - sH centres derived in a test from the reference sH framework (centroid of each cage's oxygens) and compared with the constants.

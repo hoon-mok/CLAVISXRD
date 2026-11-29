@@ -60,6 +60,7 @@ impl Lab {
             .map(|(cage, numbers)| CageGroup {
                 phase: phase.name.clone(),
                 cage: cage.into(),
+                guest: None,
                 atoms: numbers
                     .split(' ')
                     .map(|n| phase.atoms.iter().find(|a| a.label.starts_with("Rb") && a.label.ends_with(n)).unwrap().label.clone())

@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
+
+//! P3-B Todo 2: guest molecules placed at cage centres against GSAS-II
+//! (`fixtures/golden/guests/a_*`), ClathRiet's occupancy rule and the cage centres.
+
+mod common;
+
+use clavisxrd::refine::forward::Forward;
+use clavisxrd::refine::guests::{apply_pose, centre, library, place_guest, pose_of, remove_guest, remove_placeholders, Molecule, Pose};
+use clavisxrd::refine::model::Project;
+use clavisxrd::symmetry::{expand_site, space_group};
+use serde_json::Value;
+
+fn text(name: &str) -> String {
+    std::fs::read_to_string(common::root().join("fixtures/golden/guests").join(name)).unwrap()
+}
+
+fn json(name: &str) -> Value {
+    serde_json::from_str(&text(name)).unwrap()
+}
+
+fn floats<const N: usize>(v: &Value) -> [f64; N] {
+    let v: Vec<f64> = v.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+    v.try_into().unwrap()
+}
+
+/// A molecule of the goldens, as GSAS-II had it.
+fn golden_molecule(name: &str) -> Molecule {
+    let m = &json("molecules.json")["molecules"][name];
+    let elements = m["elements"].as_array().unwrap().iter().map(|e| e.as_str().unwrap().to_string()).collect();
+    let xyz = m["xyz"].as_array().unwrap().iter().map(floats::<3>).collect();
+    Molecule::new(name, elements, xyz).unwrap()
+}
+
+/// The golden with its guests taken out again: the water framework alone.
+fn framework(truth: &Project, record: &Value) -> Project {
+    let mut p = truth.clone();
+    let phase = p.phases[0].name.clone();
+    for g in record["guests"].as_array().unwrap() {
+        remove_guest(&mut p, &phase, g["guest"].as_str().unwrap(), g["cage"].as_str().unwrap()).unwrap();
+    }
+    p
+}
+
+#[test]
+fn golden_a_rebuilt_from_the_framework_matches_gsas() {
+    let record = json("a_truth.json");
+    let truth = Project::from_json(&text("a_truth.json")).unwrap();
+    let mut p = framework(&truth, &record);
+    assert!(p.phases[0].bodies.is_empty() && p.cages.is_empty());
+    assert!(p.phases[0].atoms.iter().all(|a| a.element == "O" || a.element == "H"), "only water is left");
+
+    for g in record["guests"].as_array().unwrap() {
+        let pose = Pose { offset: floats(&g["offset"]), quaternion: floats(&g["orient"]) };
+        let (guest, cage) = (g["guest"].as_str().unwrap(), g["cage"].as_str().unwrap());
+        place_guest(&mut p, "sI", cage, &golden_molecule(guest), g["theta"].as_f64().unwrap(), &pose, false).unwrap();
+    }
+    assert_eq!(p.phases[0].atoms.len(), truth.phases[0].atoms.len());
+    let mut worst: f64 = 0.0;
+    // The coordinates GSAS-II wrote, not the ones the reader recomputes from the bodies.
+    let stored = record["phases"][0]["atoms"].as_array().unwrap();
+    for ((a, b), raw) in p.phases[0].atoms.iter().zip(&truth.phases[0].atoms).zip(stored) {
+        assert_eq!((&a.label, &a.element, a.mult, a.uiso), (&b.label, &b.element, b.mult, b.uiso));
+        assert!((a.occ - b.occ).abs() < 1e-12, "{}: occupancy {} vs {}", a.label, a.occ, b.occ);
+        worst = a.xyz.iter().zip(floats::<3>(&raw["xyz"])).map(|(x, y)| (x - y).abs()).fold(worst, f64::max);
+    }
+    assert!(worst < 1e-9, "atom positions differ from GSAS-II by {worst}");
+    assert_eq!(p.cages, truth.cages);
+
+    let [lo, hi] = p.histogram.limits;
+    let rows: Vec<Vec<f64>> = common::csv("guests/a_forward.csv").into_iter().filter(|r| r[0] >= lo && r[0] <= hi).collect();
+    let gsas: Vec<f64> = rows.iter().map(|r| r[1]).collect();
+    let calc = Forward::new(&p, rows.iter().map(|r| r[0]).collect()).unwrap().calc(&p).unwrap();
+    let rwp = common::pattern_rwp(&calc.ycalc, &gsas);
+    println!("golden a rebuilt: positions within {worst:.1e}, Rwp(rust, gsas) = {:.5} %", 100.0 * rwp);
+    assert!(rwp < 5e-4, "forward pattern is {:.4} % from GSAS-II", 100.0 * rwp);
+}
+
+#[test]
+fn occupancy_is_theta_times_cages_over_multiplicity() {
+    let truth = Project::from_json(&text("a_truth.json")).unwrap();
+    let host = framework(&truth, &json("a_truth.json"));
+    let ops = space_group(&host.phases[0].space_group).unwrap().full_ops();
+    println!("| guest | cage | theta | atom | m | occupancy |");
+    for molecule in library() {
+        for (cage, cages) in [("SC", 2.0), ("LC", 6.0)] {
+            for theta in [0.0, 0.37, 1.0] {
+                let mut p = host.clone();
+                let labels = place_guest(&mut p, "sI", cage, &molecule, theta, &Pose::default(), false).unwrap();
+                assert_eq!(labels.len(), molecule.elements.len());
+                for (label, element) in labels.iter().zip(&molecule.elements) {
+                    let a = p.phases[0].atoms.iter().find(|a| a.label == *label).unwrap();
+                    let m = expand_site(&ops, a.xyz, 1e-4).len();
+                    assert_eq!(a.mult as usize, m, "{label}");
+                    assert!((a.occ - theta * cages / m as f64).abs() < 1e-12, "{label}: {} for θ {theta}", a.occ);
+                    assert_eq!(a.uiso, Some(if element == "H" { 0.045 } else { 0.03 }), "{label}");
+                    if theta == 0.37 && label == &labels[0] {
+                        println!("| {} | {cage} | {theta} | {label} | {m} | {:.5} |", molecule.name, a.occ);
+                    }
+                }
+                let group = p.cages.last().unwrap();
+                assert_eq!((group.guest.as_deref(), group.cage.as_str(), group.cages_per_cell), (Some(molecule.name.as_str()), cage, cages));
+                assert_eq!(p.phases[0].bodies.len(), usize::from(labels.len() > 1), "one body for a molecule, none for an atom");
+            }
+        }
+    }
+}
+
+/// Centroid of the `n` host oxygens nearest to a cage centre, and the distance gap after them.
+fn cage_centroid(reference: &str, at: [f64; 3], n: usize) -> ([f64; 3], f64) {
+    let s = common::structure(reference);
+    let ops = space_group(s.space_group.as_deref().unwrap()).unwrap().full_ops();
+    let vectors = s.cell.vectors();
+    let mut near: Vec<(f64, [f64; 3])> = Vec::new();
+    for site in s.sites.iter().filter(|x| x.element == "O" && !x.label.starts_with("Rb")) {
+        for image in expand_site(&ops, site.frac, 1e-4) {
+            for shift in 0..27 {
+                let d: [f64; 3] = std::array::from_fn(|k| image[k] + [-1.0, 0.0, 1.0][(shift / 3usize.pow(k as u32)) % 3] - at[k]);
+                let cart: [f64; 3] = std::array::from_fn(|k| (0..3).map(|i| d[i] * vectors[i][k]).sum());
+                near.push((cart.iter().map(|x| x * x).sum::<f64>().sqrt(), d));
+            }
+        }
+    }
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mean: [f64; 3] = std::array::from_fn(|k| at[k] + near[..n].iter().map(|x| x.1[k]).sum::<f64>() / n as f64);
+    (mean, near[n].0 - near[n - 1].0)
+}
+
+#[test]
+fn cage_centres_are_the_centroids_of_their_oxygens() {
+    println!("| framework | cage | oxygens | centre | centroid | off |");
+    for (reference, framework, cage, n) in [
+        ("sI-CH4", "sI", "SC", 20),
+        ("sI-CH4", "sI", "LC", 24),
+        ("sII-THF", "sII", "SC", 20),
+        ("sII-THF", "sII", "LC", 28),
+        ("sH-Xe-NH", "sH", "SC", 20),
+        ("sH-Xe-NH", "sH", "MC", 20),
+        ("sH-Xe-NH", "sH", "LC", 36),
+    ] {
+        let c = centre(framework, cage).unwrap();
+        let (centroid, gap) = cage_centroid(reference, c, n);
+        let off = c.iter().zip(&centroid).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        println!("| {framework} | {cage} | {n} | {c:.4?} | {centroid:.4?} | {off:.1e} |");
+        assert!(gap > 0.5, "{framework}/{cage}: the {n} oxygens are not a separate shell (gap {gap:.3} Å)");
+        assert!(off < 1e-3, "{framework}/{cage}: constant {c:?}, centroid {centroid:?}");
+    }
+    assert!(centre("sI", "MC").unwrap_err().contains("MC"));
+    assert!(centre("TBAB", "cation").is_err());
+}
+
+#[test]
+fn bad_input_is_refused_by_name_and_changes_nothing() {
+    let one = "HETATM    1  C1  UNL     1       0.000   0.000   0.000  1.00  0.00           C\n";
+    println!("one atom: {}", Molecule::from_pdb("X", one).unwrap_err());
+    assert!(Molecule::from_pdb("X", one).unwrap_err().contains("at least two atoms"));
+
+    let unknown = format!("{one}HETATM    2  Q1  UNL     1       1.000   0.000   0.000  1.00  0.00          Qq\n");
+    println!("unknown element: {}", Molecule::from_pdb("X", &unknown).unwrap_err());
+    assert!(Molecule::from_pdb("X", &unknown).unwrap_err().contains("Qq"));
+
+    let truth = Project::from_json(&text("a_truth.json")).unwrap();
+    let host = framework(&truth, &json("a_truth.json"));
+    let mut p = host.clone();
+    let r22 = golden_molecule("R22");
+    for (theta, cage, want) in [(1.2, "LC", "between 0 and 1"), (0.5, "MC", "MC"), (f64::NAN, "LC", "between 0 and 1")] {
+        let e = place_guest(&mut p, "sI", cage, &r22, theta, &Pose::default(), false).unwrap_err();
+        println!("θ {theta} in {cage}: {e}");
+        assert!(e.contains(want), "{e}");
+        assert_eq!(p, host, "a refused placement leaves the project as it was");
+    }
+    place_guest(&mut p, "sI", "LC", &r22, 0.5, &Pose::default(), false).unwrap();
+    let again = place_guest(&mut p, "sI", "LC", &r22, 0.5, &Pose::default(), false).unwrap_err();
+    println!("placed twice: {again}");
+    assert!(again.contains("R22") && again.contains("LC"));
+    assert!(remove_guest(&mut p, "sI", "N2", "LC").unwrap_err().contains("N2"));
+}
+
+#[test]
+fn pdb_text_is_read_and_mass_centred() {
+    let pdb = "\u{feff}REMARK two atoms\n\
+               ATOM      1  N1  N2  A   1       1.000   2.000   3.000  1.00  0.00           N\n\
+               ATOM      2  N2  N2  A   1       1.000   2.000   4.100  1.00  0.00\n\
+               CONECT    1    2\nEND\n";
+    let m = Molecule::from_pdb("N2", pdb).unwrap();
+    assert_eq!(m.elements, ["N", "N"]);
+    assert!((m.xyz[0][2] + 0.55).abs() < 1e-12 && (m.xyz[1][2] - 0.55).abs() < 1e-12 && m.xyz[0][0].abs() < 1e-12);
+    let names: Vec<String> = library().into_iter().map(|m| m.name).collect();
+    assert_eq!(names, ["CH4", "CO2", "N2", "THF", "R22", "EtOH", "Xe", "NH"]);
+}
+
+#[test]
+fn a_pose_applied_later_equals_a_placement_at_that_pose() {
+    let record = json("a_truth.json");
+    let host = framework(&Project::from_json(&text("a_truth.json")).unwrap(), &record);
+    let g = &record["guests"][0];
+    let pose = Pose { offset: floats(&g["offset"]), quaternion: floats(&g["orient"]) };
+    let (r22, xe) = (golden_molecule("R22"), golden_molecule("Xe"));
+
+    let mut direct = host.clone();
+    place_guest(&mut direct, "sI", "LC", &r22, 0.9, &pose, false).unwrap();
+    let mut moved = host.clone();
+    place_guest(&mut moved, "sI", "LC", &r22, 0.9, &Pose::default(), false).unwrap();
+    moved.phases[0].bodies[0].rotation = [3.0, -2.0, 1.0];
+    apply_pose(&mut moved, "sI", "R22", "LC", &pose).unwrap();
+    assert_eq!(moved, direct);
+    let back = pose_of(&moved, "sI", "R22", "LC").unwrap();
+    assert!(back.offset.iter().zip(&pose.offset).all(|(a, b)| (a - b).abs() < 1e-12) && back.quaternion == direct.phases[0].bodies[0].orient);
+
+    // A single atom leaves the centre for a general site: 2 sites become 48, θ stays.
+    place_guest(&mut moved, "sI", "SC", &xe, 0.8, &Pose::default(), false).unwrap();
+    apply_pose(&mut moved, "sI", "Xe", "SC", &Pose { offset: [0.3, 0.1, -0.2], ..Pose::default() }).unwrap();
+    let a = moved.phases[0].atoms.last().unwrap();
+    assert_eq!(a.mult, 48);
+    assert!((a.mult as f64 * a.occ / 2.0 - 0.8).abs() < 1e-12, "θ {}", a.mult as f64 * a.occ / 2.0);
+    let zero = Pose { quaternion: [0.0; 4], ..Pose::default() };
+    assert!(apply_pose(&mut moved, "sI", "R22", "LC", &zero).unwrap_err().contains("quaternion"));
+}
+
+#[test]
+fn placeholders_at_the_cage_centre_are_replaced_when_asked() {
+    let truth = Project::from_json(&text("a_truth.json")).unwrap();
+    let mut p = framework(&truth, &json("a_truth.json"));
+    let xe = library().into_iter().find(|m| m.name == "Xe").unwrap();
+    place_guest(&mut p, "sI", "LC", &xe, 1.0, &Pose::default(), false).unwrap();
+    place_guest(&mut p, "sI", "SC", &xe, 1.0, &Pose::default(), false).unwrap();
+    p.refine = vec!["0::Afrac:0".into(), format!("0::Afrac:{}", p.phases[0].atoms.len() - 2), format!("0::AUiso:{}", p.phases[0].atoms.len() - 1)];
+    let n = p.phases[0].atoms.len();
+
+    let labels = place_guest(&mut p, "sI", "LC", &golden_molecule("R22"), 0.9, &Pose::default(), true).unwrap();
+    assert_eq!(p.phases[0].atoms.len(), n - 1 + labels.len(), "the LC placeholder went, the SC one stayed");
+    assert!(p.phases[0].atoms.iter().any(|a| a.label == "Xe_SC") && p.phases[0].atoms.iter().all(|a| a.label != "Xe_LC"));
+    assert_eq!(p.refine, ["0::Afrac:0".to_string(), format!("0::AUiso:{}", n - 2)], "names follow the atoms that moved up");
+    assert_eq!(remove_placeholders(&mut p, "sI", "SC").unwrap(), ["Xe_SC"]);
+    assert_eq!(p.cages.len(), 1);
+}

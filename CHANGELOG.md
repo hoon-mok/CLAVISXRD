@@ -4,6 +4,9 @@
 
 - The tour goes all the way to a finished fit: it loads the sample pattern, adds sII THF as a phase and runs the
   staged recipe, each with one button, and the results stop shows that fit.
+- Engine: guest molecules (`refine::guests`). A molecule from PDB text or the built-in list (CH4, CO2, N2, THF, R22,
+  EtOH, Xe, neohexane) is placed at a cage centre of sI, sII or sH as one rigid body with occupancy θ·cages/m, moved
+  to another pose, or taken out again. Cage groups may name their guest.
 
 ## 0.1.4 (2026-11-29)
 

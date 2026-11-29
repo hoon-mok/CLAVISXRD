@@ -325,6 +325,7 @@ mod tests {
         let group = |cage: &str, label: &str, n: f64| CageGroup {
             phase: p.phases[0].name.clone(),
             cage: cage.into(),
+            guest: None,
             atoms: vec![label.into()],
             cages_per_cell: n,
         };

@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
+"""The built-in guest molecules of ``src/refine/guests.rs``: ``fixtures/structures/guests.json``.
+
+Each molecule is a list of elements and mass-centred Cartesian coordinates (Å). Where they come
+from:
+
+- CH4, THF: one molecule of the committed reference structures (cubic cells, so Cartesian is the
+  cell edge times the fractional coordinate);
+- CO2: linear with C=O 1.16 Å, along z;
+- neohexane, Xe: ``fixtures/golden/guests/molecules.json`` (neohexane of the sH reference);
+- R22, N2: the molecules ClathRiet 0.2.0 places in its examples 03 and 04, as recorded in
+  ``fixtures/golden/clathriet/validation.json``; N2 is laid along z;
+- EtOH: the anti conformer built here from standard bond lengths and angles.
+
+Run with ``python make_guest_library.py`` (needs numpy only).
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "fixtures/structures/guests.json"
+MASS = {"C": 12.011, "F": 18.998403, "H": 1.00794, "Cl": 35.453, "N": 14.0067, "O": 15.999, "Xe": 131.293}
+
+
+def centred(elements: list[str], xyz) -> list[list[float]]:
+    xyz = np.asarray(xyz, float)
+    xyz = xyz - np.average(xyz, axis=0, weights=[MASS[e] for e in elements])
+    return [[round(float(v), 6) for v in row] for row in xyz]
+
+
+def cif_molecule(name: str, labels: list[str]) -> tuple[list[str], np.ndarray]:
+    """Elements and Cartesian coordinates of the named atoms of a cubic reference structure."""
+    text = (ROOT / "fixtures/structures" / name).read_text(encoding="utf-8")
+    edge = next(float(line.split()[1]) for line in text.splitlines() if line.startswith("_cell_length_a"))
+    rows = {}
+    for line in text.splitlines():
+        part = line.split()
+        if len(part) >= 5 and part[0] in labels:
+            rows[part[0]] = (part[1], [edge * float(v) for v in part[2:5]])
+    missing = [label for label in labels if label not in rows]
+    if missing:
+        raise SystemExit(f"{name}: no atom {missing}")
+    return [rows[label][0] for label in labels], np.array([rows[label][1] for label in labels])
+
+
+def bonded(a, b, c, length: float, angle: float, dihedral: float) -> np.ndarray:
+    """The position bonded to ``c`` at ``length``, with angle b-c-new and dihedral a-b-c-new (degrees)."""
+    a, b, c = (np.asarray(v, float) for v in (a, b, c))
+    bc = (c - b) / np.linalg.norm(c - b)
+    n = np.cross(b - a, bc)
+    n /= np.linalg.norm(n)
+    m = np.cross(n, bc)
+    t, p = np.radians(angle), np.radians(dihedral)
+    local = np.array([-length * np.cos(t), length * np.sin(t) * np.cos(p), length * np.sin(t) * np.sin(p)])
+    return c + local[0] * bc + local[1] * m + local[2] * n
+
+
+def ethanol() -> tuple[list[str], np.ndarray]:
+    c1 = np.zeros(3)
+    c2 = np.array([1.512, 0.0, 0.0])
+    o = bonded([0.0, 1.0, 0.0], c1, c2, 1.431, 107.8, 180.0)
+    ho = bonded(c1, c2, o, 0.971, 108.0, 180.0)
+    methyl = [bonded(o, c2, c1, 1.094, 110.5, d) for d in (180.0, 60.0, -60.0)]
+    methylene = [bonded(ho, o, c2, 1.094, 110.0, d) for d in (60.0, -60.0)]
+    return ["C", "C", "O", "H", "H", "H", "H", "H", "H"], np.array([c1, c2, o, ho, *methyl, *methylene])
+
+
+def main() -> int:
+    golden = json.loads((ROOT / "fixtures/golden/guests/molecules.json").read_text())["molecules"]
+    clathriet = json.loads((ROOT / "fixtures/golden/clathriet/validation.json").read_text())["molecules"]
+    thf = ["RbO11", "RbC12", "RbC13", "RbC14", "RbC17", "RbH15", "RbH16", "RbH18", "RbH19", "RbH20", "RbH21", "RbH22", "RbH23"]
+    n2 = float(np.linalg.norm(np.subtract(*clathriet["N2"]["xyz"])))
+    rows = [
+        ("CH4", "methane", *cif_molecule("sI-CH4.cif", ["LMC", "LMH1", "LMH2", "LMH3", "LMH4"]), "fixtures/structures/sI-CH4.cif"),
+        ("CO2", "carbon dioxide", ["C", "O", "O"], np.array([[0, 0, 0], [0, 0, 1.16], [0, 0, -1.16]]), "linear, C=O 1.16 A, along z"),
+        ("N2", "nitrogen", ["N", "N"], np.array([[0, 0, n2 / 2], [0, 0, -n2 / 2]]), "ClathRiet 0.2.0 N2.pdb, along z"),
+        ("THF", "tetrahydrofuran", *cif_molecule("sII-THF.cif", thf), "fixtures/structures/sII-THF.cif"),
+        ("R22", "chlorodifluoromethane", clathriet["R22"]["elements"], np.array(clathriet["R22"]["xyz"]), "ClathRiet 0.2.0 R22.pdb"),
+        ("EtOH", "ethanol", *ethanol(), "anti conformer from standard bond lengths and angles"),
+        ("Xe", "xenon", ["Xe"], np.zeros((1, 3)), "single atom"),
+        ("NH", "neohexane", golden["NH"]["elements"], np.array(golden["NH"]["xyz"]), "fixtures/structures/sH-Xe-NH.cif"),
+    ]
+    out = {"mass": MASS, "molecules": [{"name": name, "title": title, "elements": list(el), "xyz": centred(el, xyz), "source": source}
+                                       for name, title, el, xyz, source in rows]}
+    OUT.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+    for m in out["molecules"]:
+        xyz = np.array(m["xyz"])
+        bonds = sorted(float(np.linalg.norm(xyz[i] - xyz[j])) for i in range(len(xyz)) for j in range(i))
+        print(f"{m['name']:5} {len(xyz):2} atoms, shortest distances {[round(b, 3) for b in bonds[:4]]}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
