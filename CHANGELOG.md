@@ -32,6 +32,15 @@
   the MD poses, each with "Use this pose"; a search leaves the project as it is and undo takes a used pose back. The
   structure routine has a switch "Refine guest orientation", and the limits table a row for the guest atom shift.
   Results name the guest of each cage and the sum of a shared cage. None of this is offered on phones.
+- Lab record (README, "Guest models and start positions"): ClathRiet's examples 04 (R22 + N2 in sII) and 05 (Xe +
+  neohexane in sH) are inside the target; 03 (R22 + N2 in sI) is a recorded gap in the sI fraction, at a lower Rwp.
+  On the lab's EtOH60 model the searched start ends at Rwp 5.05 %, the MD start at 5.26 % and the cage centre at
+  5.30 %, with occupancies that differ by more than their σ.
+- Fixed before release: a pose applied to a guest now updates the occupancy tie rows to the new site
+  multiplicities; a guest left alone in a cage it shared is free to refine; a PDB reads the element from the name
+  columns, stops at the first model and takes at most 200 atoms.
+- README: the rule for minor phases (cell, size and microstrain fixed below 3 % of the Bragg intensity; atoms fixed
+  below a weight fraction of 0.10).
 
 ## 0.1.4 (2026-11-29)
 

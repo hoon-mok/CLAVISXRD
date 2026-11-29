@@ -136,7 +136,9 @@ Beside the staged recipe there are three routines that check every step they tak
 
 **Profile.** With an instrument file the routines never refine U, V, W, X or Y. Without one, set the profile source to the sample (`set_profile_source`): the widths are then seeded from single peaks, refined on a fixed schedule and fixed. Such a profile contains the sample's own broadening, so the result and the saved `.instprm` file both say that it is not a calibrated instrument profile.
 
-**Known differences from ClathRiet.** Host hydrogens follow their oxygen by its shift, where ClathRiet rebuilds them from the hydrogen-bond network. Guest molecules keep the orientation of the input. After the structure stages the routine refines Zero and the cells once more against the structure, which ClathRiet does not. Mixed guests in one cage and cage-population models are refused by name; they belong to the next plan.
+**Known differences from ClathRiet.** Host hydrogens follow their oxygen by its shift, where ClathRiet rebuilds them from the hydrogen-bond network. Guest molecules keep the orientation of the input unless the orientation switch is on. After the structure stages the routine refines Zero and the cells once more against the structure, which ClathRiet does not.
+
+**Minor phases.** A phase with less than 3 % of the Bragg intensity keeps its cell, size and microstrain fixed, and a phase with a weight fraction below 0.10 keeps its atoms fixed (`Options.minor_phase_share`, `min_weight_fraction`). Too little of the pattern belongs to such a phase to carry those values.
 
 **Lab patterns against ClathRiet 0.2.0.** The `structure` routine ran on ClathRiet's own examples with the same start models (`tests/robust_clathriet.rs`; the patterns stay outside the repository). The target was an Rwp at most 1 percentage point above ClathRiet's and a main-phase weight fraction within 3 points.
 
@@ -155,6 +157,42 @@ Beside the staged recipe there are three routines that check every step they tak
 | 08 in situ, 160 min | 1.00 | 1.16 | sI 0.660 | 0.494 | gap |
 
 All eleven results are `needs_review`. ClathRiet marks its own 20 min frame as unresolved, so that row is only recorded. The two gaps are fraction differences at a lower Rwp. At 30 min the first sI peaks are very broad; ClathRiet keeps a narrow profile for them and reports less sI, while here the fraction rises steadily from frame to frame. At 160 min the pattern is weak, the sI microstrain is refused at its limit, and the little intensity left is shared differently between sI and ice. Which program is nearer the truth for these two frames is open. A single pattern takes 20 to 50 s natively; the TBPB semiclathrate takes about 5 minutes.
+
+## Guest models and start positions
+
+A guest is a molecule from the built-in list (CH₄, CO₂, N₂, THF, R22, EtOH, Xe, neohexane) or from a PDB file, placed in a cage of sI, sII or sH as one rigid body (`src/refine/guests.rs`). Two guests may share a cage: each has its own θ, the report adds the sum of the cage, and a sum above one molecule per cage is rejected. The templates `SC_only`, `SC_LC` and `pure` build ClathRiet's R22 + N₂ models. sH runs with its three cages.
+
+Where a guest starts is a choice per guest:
+
+| start | what it does | when it helps |
+|---|---|---|
+| cage centre | mass centre on the cage centre, orientation as given | small or freely rotating guests; the default |
+| search | Monte Carlo with simulated annealing over offset (0.8 Å) and orientation, scored by Rwp with the scales solved at every pose (`src/refine/search.rs`) | one or two rigid guests whose orientation shows in the pattern |
+| from MD | the most typical pose in a trajectory: the medoid of the molecule's poses in its cage, with their spread (`src/md_thermal/pose.rs`) | a guest that sits in a preferred pose in the simulation |
+
+The search is seeded (seed 1, four restarts of 300 moves), so a run repeats exactly, and it can be stopped with the best pose kept. It never accepts a pose with a guest atom within 2.0 Å of a host oxygen. It is a way to find a start, no proof of a position: the result says how many restarts reached each pose, and a pose reached by one restart of four is weak evidence. The structure routine can then refine origin and orientation (`Options.refine_orientation`, off by default, as in ClathRiet); a stage that moves a guest atom more than 1.0 Å or against the cage wall is undone.
+
+**Lab patterns against ClathRiet 0.2.0** (`tests/guests_clathriet.rs`; patterns outside the repository). Target: Rwp at most 1 point above ClathRiet's, main phase within 3 points, guest θ within 0.10 of ClathRiet's or the lab's value. Large cages are full by the model.
+
+| case, start | Rwp (%) | ClathRiet, lab | main phase | ClathRiet, lab | θ small cages | ClathRiet, lab | target |
+|---|---|---|---|---|---|---|---|
+| 03 R22 + N₂ sI, centre, best of three orientations | 7.57 | 11.42, 8.63 | sI 0.386 | 0.434, 0.392 | N₂ 0.234 ± 0.025 | 0.415, 0.290 | gap (fraction) |
+| 03 R22 + N₂ sI, search | 6.99 | 11.42, 8.63 | sI 0.383 | 0.434, 0.392 | N₂ 0.304 ± 0.022 | 0.415, 0.290 | gap (fraction) |
+| 04 R22 + N₂ sII, centre, best of three orientations | 4.40 | 3.84, 3.93 | sII 0.381 | 0.371, 0.376 | N₂ 0.796 ± 0.008 | 0.787, 0.797 | inside |
+| 04 R22 + N₂ sII, search | 3.93 | 3.84, 3.93 | sII 0.388 | 0.371, 0.376 | N₂ 0.801 ± 0.007 | 0.787, 0.797 | inside |
+| 05 Xe + neohexane sH | 6.09 | 6.23, 7.00 | sH 0.178 | 0.175, 0.175 | Xe SC 0.877 ± 0.010, MC 0.902 ± 0.011 | SC 0.892, 0.902; MC 0.913, 0.922 | inside |
+
+All results are `needs_review`. Case 03 is the one recorded gap: its sI fraction is 0.05 below ClathRiet's, at a much lower Rwp, and within 0.01 of the lab's own reference refinement; ClathRiet's run on this pattern ends at 11.42 %. Which fraction is right is open. Refining the orientation afterwards changes little (03: Rwp 7.09 from the centre; 04 and 05 unchanged). A case takes 15 to 45 s natively.
+
+**EtOH60, three starts** (`tests/guests_etoh60.rs`, the lab's CO₂ + EtOH sI model with its guests rebuilt as library molecules at the lab's θ: CO₂ in SC 0.734, CO₂ in LC 0.419, EtOH in LC 0.581). No target was set; the table is the record.
+
+| start | Rwp (%) | θ CO₂ SC | θ CO₂ LC | θ EtOH LC | held | seconds (start + fit) |
+|---|---|---|---|---|---|---|
+| cage centre | 5.30 | 0.638 ± 0.011 | 0.336 ± 0.022 | 0.619 ± 0.025 | 1 | 0 + 124 |
+| search, seed 1 | 5.05 | 0.660 ± 0.010 | 0.377 ± 0.012 | 0.594 ± 0.012 | 3 | 26 + 84 |
+| MD pose | 5.26 | 0.642 ± 0.010 | 0.458 ± 0.013 | 0.541 ± 0.018 | 16 | 1 + 135 |
+
+The searched start gives the lowest Rwp and the smallest σ; the MD start lies between it and the centre. θ of CO₂ in the large cage runs from 0.34 to 0.46 with the start, more than the σ of any one fit, so for this sample the start position is part of the answer. The search's best pose was reached by one restart of four: three guests at once are at the edge of the default search. In the MD runs CO₂ in the small cage sits 0.02 Å from the centre; EtOH has no preferred pose (11 % of its poses lie near the typical one) and the result says so. The routine ends near 5 % where the lab's hand refinement of this pattern has 2.85 %; that difference was not examined here.
 
 ## Data in and out
 

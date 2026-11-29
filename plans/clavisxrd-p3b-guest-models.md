@@ -230,7 +230,7 @@ Serial in one session by default (all engine todos share `model.rs`, `routines.r
   QA scenarios (name the exact tool + invocation): happy = browser, agent-browser session `p3b` on 4318: load golden (a)'s pattern and framework, add R22 to LC and N2 to SC with `SC_only`, run Search (seed shown), see progress and at least one ranked pose, use it, run `structure`, see θ per guest and status; Korean strings; failure = add a guest with θ 1.2 → the error line names the atom; stop a search → the best pose so far is listed; phone 390 px → no Guests block, no search. Screenshots looked at. Evidence .litclaude/evidence/clavisxrd-p3b-guest-models/task-9/ (qa.txt, screenshots). Cleanup: session closed, preview stopped, `node .litclaude/tmp/portfree.mjs 4318 <qa.txt>`.
   Commit: Y | feat(web): guests per cage, start position and orientation switch
 
-- [ ] 10. Lab examples and documents
+- [x] 10. Lab examples and documents
   What to do / Must NOT do:
   - `tests/guests_clathriet.rs`: 03 and 04 built from the framework with `hypothesis SC_only` and the `r22` orientation preset (best of three by Rwp, as ClathRiet), then `structure`; 05 from its complete model; table ours against ClathRiet 0.2.0. Also for each: the search start (default settings, seed 1) and, printed only, orientation refinement on.
   - Target: Rwp ≤ ClathRiet + 1.0 pp, main phase fraction within 3 points, θ (N2 SC; Xe SC and MC) within 0.10 of ClathRiet's or the lab reference's value, no gate-violating value.
