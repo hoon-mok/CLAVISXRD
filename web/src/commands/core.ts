@@ -3,12 +3,14 @@
 import { isKeyProvider, takesSignIn } from "../agent/agent";
 import type { SignInWindow } from "../agent/oauth";
 import { PROVIDERS, type ProviderId } from "../agent/providers";
-import { App, BOTTOMS, newSeries, PLOT_MODES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotMode, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
+import { App, BOTTOMS, newSeries, PLOT_DIFFS, PLOT_MODES, PLOT_SCALES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotDiff, type PlotMode, type PlotScale, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
+import { correlationCsv, strongest } from "../correlation";
 import { Cancelled, type BuildRequest, type Engine, type FitResult, type HostAverage, type MdPose, type Molecule, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
 import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
 import { DEFAULT_LIMITS, emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Limit, type Phase, type ProfileSource, type Project } from "../project";
+import { PRESETS, type Preset } from "../prefs";
 import type { Settings } from "../settings";
 import { tiffPreview } from "../tiff";
 import { builderError, quantities } from "../workflow";
@@ -26,6 +28,8 @@ export interface Host {
   sample(name: string): Promise<File>;
   applySettings(patch: Partial<Settings>): void;
   resetSettings(): void;
+  /** Panel sizes back to the stylesheet's, and the stored layout forgotten. */
+  resetLayout(): void;
   startTour(): void;
   /** The plot as a file. */
   figure(format: string, width: string, layout: string, style: string): Promise<{ blob: Blob; name: string }>;
@@ -1644,6 +1648,59 @@ export function createCommands(app: App, host: Host) {
 
   define("reset_zoom", "gView", "Show the whole range of the plot.", { keywords: "zoom 확대" }, () => {
     app.zoomReset++;
+    app.changed();
+    return {};
+  });
+
+  const scaleName = { linear: "plScaleLinear", sqrt: "plScaleSqrt", log: "plScaleLog" } as const;
+  define<{ scale: PlotScale }>("set_plot_scale", "gView", "Intensity axis of the plot: linear, square root (sqrt) or logarithmic (log).", {
+    args: obj({ scale: str("Axis", { enum: [...PLOT_SCALES] }) }, ["scale"]),
+    keywords: "intensity scale log sqrt 세기 축 로그 제곱근",
+    entries: (a) => PLOT_SCALES.map((x) => ({ title: t("cmdScale", { name: t(scaleName[x]) }), hint: a.plotScale === x ? t("current") : undefined, args: { scale: x } })),
+  }, (a) => {
+    app.plotScale = a.scale;
+    app.changed();
+    return { scale: a.scale };
+  });
+  const diffName = { plain: "plDiffPlain", weighted: "plWeighted" } as const;
+  define<{ diff: PlotDiff }>("set_plot_diff", "gView", "The difference curve of the plot: plain (obs − calc) or weighted ((obs − calc) / σ).", {
+    args: obj({ diff: str("Difference", { enum: [...PLOT_DIFFS] }) }, ["diff"]),
+    keywords: "difference residual weighted sigma 차이 잔차",
+    entries: (a) => PLOT_DIFFS.map((x) => ({ title: t("cmdDiff", { name: t(diffName[x]) }), hint: a.plotDiff === x ? t("current") : undefined, args: { diff: x } })),
+  }, (a) => {
+    app.plotDiff = a.diff;
+    app.changed();
+    return { diff: a.diff };
+  });
+  define("toggle_cumulative_chi2", "gView", "Show or hide the cumulative χ² over the pattern, as a share of the whole on a right axis.", { keywords: "cumulative chi 누적" }, () => {
+    app.cumulative = !app.cumulative;
+    app.changed();
+    return { cumulative: app.cumulative };
+  });
+  const presetName = { brand: "presetBrand", gsas: "presetGsas", fullprof: "presetFullprof" } as const;
+  define<{ preset: Preset }>("set_plot_preset", "gView", "Colours and markers of the plot: brand (the page's own), gsas (blue crosses, green line, red background, cyan difference) or fullprof (red points, black line, blue difference, green ticks).", {
+    args: obj({ preset: str("Preset", { enum: [...PRESETS] }) }, ["preset"]),
+    keywords: "colour color preset gsas fullprof 색",
+    entries: (a) => PRESETS.map((x) => ({ title: t("cmdPlotPreset", { name: t(presetName[x]) }), hint: a.settings.preset === x ? t("current") : undefined, args: { preset: x } })),
+  }, (a) => {
+    host.applySettings({ preset: a.preset });
+    return { preset: a.preset };
+  });
+  const fitted = (a: App): Key | null => (a.fit.result ? null : "whyNoResult");
+  define("show_covariance", "gView", "Open the correlation matrix of the last fit: the covariance of the values of its last stage, scaled by their σ. Returns the names and the strongest pairs.", { available: fitted, keywords: "covariance correlation matrix 공분산 상관" }, () => {
+    const c = app.fit.result!.correlation;
+    app.bottom = "covariance";
+    app.changed();
+    return { values: c.names.length, of: c.total, names: c.names, strongest: strongest(c, 0.5, 20) };
+  });
+  define("export_covariance", "gExport", "Save the correlation matrix of the last fit as CSV, with the value and σ of every row.", { available: fitted, keywords: "covariance correlation csv 공분산 상관 저장" }, () =>
+    save(correlationCsv(app.fit.result!.correlation), "text/csv", `${base()}_correlation.csv`),
+  );
+  define("reset_layout", "gSettings", "Put the panel sizes and the chosen tabs back to their defaults.", { keywords: "layout panel reset 배치 패널 초기화" }, () => {
+    host.resetLayout();
+    app.view = "plot";
+    app.side = "inspect";
+    app.bottom = "results";
     app.changed();
     return {};
   });

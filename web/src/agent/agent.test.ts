@@ -14,7 +14,7 @@ import cimd from "../../public/.well-known/oauth-cimd?raw";
 import { HF_CLIENT, type SignInWindow } from "./oauth";
 import { BASE, CHECK, KEY_PROVIDERS, readReply } from "./providers";
 
-const settings: Settings = { theme: "system", lang: "en", motion: "auto", ticks: true, scene: true, lens: true, toured: true };
+const settings: Settings = { theme: "system", lang: "en", motion: "auto", ticks: true, scene: true, lens: true, preset: "brand", toured: true };
 const KEY = "sk-test-0123456789";
 
 interface Sent {

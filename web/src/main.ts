@@ -18,16 +18,18 @@ import { initPalette } from "./palette";
 import { points } from "./project";
 import { fetchSample, SAMPLES } from "./samples";
 import { startScene } from "./scene";
+import { loadLayout, saveLayout, SIZES, type Layout } from "./prefs";
 import { defaults as defaultSettings, load as loadSettings, motionReduced, onSystemMotion, save as saveSettings } from "./settings";
 import { openSignIn } from "./signin";
 import { startTour, type Step } from "./tour";
 import { TOUR_PHASE, tourActions } from "./tour-actions";
 import { moveWithKeys, splitter } from "./ui/keys";
+import { plotKeyCommand } from "./ui/plot-keys";
 import { delegate, h, render, type VNode } from "./ui/vdom";
 import { agentView } from "./views/agent";
 import { btn, segmented, tabs, type Ctx } from "./views/common";
 import { imageView, logView, mdView, posesView, structureView } from "./views/data";
-import { fitView, paramsView, resultsView } from "./views/fit";
+import { covarianceView, fitView, paramsView, resultsView } from "./views/fit";
 import { inspectView, settingsView } from "./views/inspect";
 import { cssVar, Plot, plotModel } from "./views/plot";
 import { seriesView } from "./views/series";
@@ -39,6 +41,27 @@ const phone = matchMedia("(max-width: 767px)");
 
 const app = new App(loadSettings());
 const reduced = () => motionReduced(app.settings);
+
+/* ---------- Layout: panel sizes and tabs, kept between visits ---------- */
+
+const SIZE_VARS = { tree: "--w-tree", side: "--w-side", bottom: "--h-bottom" } as const;
+const stored: Layout = loadLayout({ view: VIEWS, sideTab: SIDES, bottomTab: BOTTOMS });
+// A project is not kept between visits, so only the views that need none come back.
+if (stored.view === "plot" || stored.view === "settings") app.view = stored.view;
+if (stored.sideTab) app.side = stored.sideTab as typeof app.side;
+if (stored.bottomTab) app.bottom = stored.bottomTab as typeof app.bottom;
+/** Sizes someone set by hand; the others stay the stylesheet's. */
+const sized: Layout = { tree: stored.tree, side: stored.side, bottom: stored.bottom };
+let keptLayout = "";
+function keepLayout() {
+  // The phone layout has one side tab and no splitters; it is not what a desk visit should restore.
+  if (phone.matches) return;
+  const now: Layout = { ...sized, view: app.view, sideTab: app.side, bottomTab: app.bottom };
+  const text = JSON.stringify(now);
+  if (text === keptLayout) return;
+  keptLayout = text;
+  saveLayout(now);
+}
 
 const host: Host = {
   pick: (accept) => {
@@ -71,6 +94,15 @@ const host: Host = {
     applySettings();
   },
   resetSettings: () => host.applySettings({ ...defaultSettings(), theme: "system", toured: app.settings.toured }),
+  resetLayout: () => {
+    const space = $("workspace");
+    for (const k of ["tree", "side", "bottom"] as const) {
+      delete sized[k];
+      space.style.removeProperty(SIZE_VARS[k]);
+    }
+    keptLayout = "";
+    saveLayout(null);
+  },
   startTour: () => runTour(),
   figure: async (format, width, layout, style) => {
     const d = plot.figure();
@@ -179,13 +211,20 @@ function plotTools(): VNode[] {
   const tof = !!app.store.project.histogram.instrument.tof;
   return [
     segmented("axis", t("plAxis"), app.axis, [["tth", tof ? "TOF" : "2θ"], ["q", "Q"], ["d", "d"]], (axis) => ({ id: "set_axis", args: { axis } }), "xrd-seg--row"),
+    segmented("plotscale", t("plScale"), app.plotScale, [["linear", t("plScaleLin")], ["sqrt", t("plScaleSqrt")], ["log", t("plScaleLog")]], (scale) => ({ id: "set_plot_scale", args: { scale } }), "xrd-seg--row"),
+    ...(app.calculated && app.plotMode === "fit"
+      ? [
+          segmented("plotdiff", t("plDiffMode"), app.plotDiff, [["plain", t("plDiffDelta")], ["weighted", t("plDiffWeighted")]], (diff) => ({ id: "set_plot_diff", args: { diff } }), "xrd-seg--row"),
+          h("button", { type: "button", class: "ui-btn ui-btn--sm", id: "plot-cumulative", "aria-pressed": String(app.cumulative), title: t("plCumulative"), cmd: { id: "toggle_cumulative_chi2", args: {} } }, t("plCumToggle")),
+        ]
+      : []),
     ...(app.calculated ? [segmented("plotmode", t("plMode"), app.plotMode, [["fit", t("plModeFit")], ["background", t("plModeBkg")]], (plot) => ({ id: "show_view", args: { plot } }), "xrd-seg--row")] : []),
     btn(ctx, "reset_zoom", {}, t("plReset")),
   ];
 }
 
 const SIDE = { inspect: inspectView, params: paramsView, fit: fitView, agent: agentView } as const;
-const BOTTOM = { results: resultsView, series: seriesView, poses: posesView, md: mdView, log: logView } as const;
+const BOTTOM = { results: resultsView, covariance: covarianceView, series: seriesView, poses: posesView, md: mdView, log: logView } as const;
 
 let lastShown = "";
 let lastLine: unknown = null;
@@ -194,6 +233,7 @@ function drawAll() {
   if (!sides.some((s) => s === app.side)) app.side = "inspect";
   const bottoms = phone.matches ? BOTTOMS.filter((b) => b !== "poses" && b !== "series") : BOTTOMS;
   if (!bottoms.some((b) => b === app.bottom)) app.bottom = "results";
+  keepLayout();
   render($("tree"), treeView(ctx));
   render($("toolbar"), toolbar());
   render($("view-tabs"), tabs(t("viewsAria"), VIEWS, app.view, "view", "view-panel", "view"));
@@ -240,7 +280,7 @@ function drawPlot() {
   const curves = model.series.length;
   const name = { tth: "2θ", q: "Q", d: "d", tof: "TOF" }[model.axis];
   $("plot-coord").textContent = isEmpty ? t("plotEmpty") : `${t(curves === 1 ? "plotCurves1" : "plotCurvesN", { n: curves, axis: name })}${app.calculated && !app.fresh && !app.fit.running ? ` · ${t("plStale")}` : ""}${app.mdError ? ` · MD: ${app.mdError}` : ""}`;
-  plot.draw(model, { ticks: app.settings.ticks, reset: app.zoomReset, key: plotKey(model) });
+  plot.draw(model, { ticks: app.settings.ticks, reset: app.zoomReset, key: plotKey(model), preset: app.settings.preset });
 }
 
 const ids = new WeakMap<object, number>();
@@ -254,7 +294,7 @@ function plotKey(model: ReturnType<typeof plotModel>): string {
   };
   const p = app.store.project;
   return JSON.stringify([
-    model.axis, model.lambda, id(points(p)), id(app.calculated), id(app.mdSim), id(app.boxPattern), app.settings.ticks, app.settings.lang, document.documentElement.dataset.theme ?? "", matchMedia("(prefers-color-scheme: dark)").matches,
+    model.axis, model.yScale, model.weighted, !!model.cumulative, model.lambda, id(points(p)), id(app.shownPattern), id(app.calculated), id(app.mdSim), id(app.boxPattern), app.settings.ticks, app.settings.lang, document.documentElement.dataset.theme ?? "", matchMedia("(prefers-color-scheme: dark)").matches,
     model.series.map((s) => [s.id, s.label, s.scale, s.ticks[0]?.x ?? 0, s.ticks.length]),
   ]);
 }
@@ -398,9 +438,30 @@ function wire() {
   wireFigure();
   const resized = () => app.changed();
   const space = $("workspace");
-  splitter($("split-tree"), space, "--w-tree", { min: 180, max: 480, sign: 1, vertical: false }, resized);
-  splitter($("split-side"), space, "--w-side", { min: 260, max: 620, sign: -1, vertical: false }, resized);
-  splitter($("split-bottom"), space, "--h-bottom", { min: 120, max: 640, sign: -1, vertical: true }, resized);
+  for (const k of ["tree", "side", "bottom"] as const) if (sized[k] !== undefined) space.style.setProperty(SIZE_VARS[k], `${sized[k]}px`);
+  const split = (k: "tree" | "side" | "bottom", sign: 1 | -1) =>
+    splitter($(`split-${k}`), space, SIZE_VARS[k], { min: SIZES[k][0], max: SIZES[k][1], sign, vertical: k === "bottom" }, () => {
+      const v = parseFloat(space.style.getPropertyValue(SIZE_VARS[k]));
+      if (Number.isFinite(v)) sized[k] = v;
+      resized();
+    });
+  split("tree", 1);
+  split("side", -1);
+  split("bottom", -1);
+  // The single keys of the plot: only while the plot itself has the focus.
+  const plotView = $("plot-view");
+  $("plot").tabIndex = 0;
+  plotView.addEventListener("pointerdown", (e) => {
+    if (!(e.target as Element).closest("button, input, select, textarea, label, a")) $("plot").focus({ preventScroll: true });
+  });
+  document.addEventListener("keydown", (e) => {
+    const el = document.activeElement as HTMLElement | null;
+    const typing = !!el && (el.matches("input, textarea, select") || el.isContentEditable);
+    const cmd = plotKeyCommand(e, { inPlot: app.view === "plot" && !!el && plotView.contains(el), typing }, { scale: app.plotScale, diff: app.plotDiff, axis: app.axis, mode: app.plotMode });
+    if (!cmd) return;
+    e.preventDefault();
+    void run(cmd.id, cmd.args as Args);
+  });
   new ResizeObserver(resized).observe($("plot-view"));
   const palette = initPalette(() => paletteEntries(reg, app).map((e) => ({ ...e, run: () => void run(e.command, e.args, "palette") })));
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);

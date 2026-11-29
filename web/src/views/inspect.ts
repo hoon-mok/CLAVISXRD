@@ -116,10 +116,11 @@ function histogram(c: Ctx): Child[] {
           ])
         : empty(t("whyNoData")),
       h("div", { class: "xrd-row" }, btn(c, "load_data"), btn(c, "load_sample", { name: "pure_THF_0026.dat" }, t("sampleThf"))),
-      h("div", { class: "xrd-pair" }, field(`${t("inLow")} (${unit})`, number(hist.limits[0], limit(0))), field(`${t("inHigh")} (${unit})`, number(hist.limits[1], limit(1)))),
     ),
+    block(t("hgLimits"), h("div", { class: "xrd-pair" }, field(`${t("inLow")} (${unit})`, number(hist.limits[0], limit(0))), field(`${t("inHigh")} (${unit})`, number(hist.limits[1], limit(1))))),
+    h("div", { class: "xrd-wide", key: "hg-background" }, block(t("hgBackground"), field(t("inBackground"), number(hist.background.coeffs.length, { id: "set_histogram", args: (v: number) => ({ background_terms: v }) }, { min: 1, max: 36, step: 1 })))),
     block(
-      t("inInstrument"),
+      t("hgInstrument"),
       radiation === "tof"
         ? facts([[t("inRadiation"), t("radTof")], ["difC", fmt(inst.tof?.difC)], ["2θ", fmt(inst.tof?.["2-theta"])]])
         : [
@@ -138,11 +139,13 @@ function histogram(c: Ctx): Child[] {
             hist.profile_source === "sample-derived" ? t("psSampleHint") : hist.profile_source === "standard" && (hist.calibration ?? null),
           ),
         ),
+    ),
+    block(
+      t("hgSample"),
       field(
         t("inGeometry"),
         select(hist.geometry, [["Debye-Scherrer", t("geoDS")], ["Bragg-Brentano", t("geoBB")]], { id: "set_histogram", args: (v: string) => ({ geometry: v }) }, { disabled: radiation === "tof" }),
       ),
-      h("div", { class: "xrd-wide" }, field(t("inBackground"), number(hist.background.coeffs.length, { id: "set_histogram", args: (v: number) => ({ background_terms: v }) }, { min: 1, max: 36, step: 1 }))),
     ),
   ];
 }
@@ -454,12 +457,28 @@ export function settingsView(c: Ctx): VNode {
       h("p", { class: "ui-meta" }, t("motionHint")),
       sw("lens", t("lens"), t("lensHint")),
     ),
-    block(t("setPlot"), sw("ticks", t("ticks"), t("ticksHint")), sw("scene", t("scene"), t("sceneHint"))),
+    block(
+      t("setPlot"),
+      sw("ticks", t("ticks"), t("ticksHint")),
+      sw("scene", t("scene"), t("sceneHint")),
+      segmented("preset", t("plPreset"), s.preset, [["brand", t("presetBrand")], ["gsas", t("presetGsas")], ["fullprof", t("presetFullprof")]], (preset) => ({ id: "set_plot_preset", args: { preset } })),
+      h("p", { class: "ui-meta" }, t("presetHint")),
+    ),
     block(
       t("setHelp"),
-      h("div", { class: "xrd-row" }, btn(c, "start_tour", {}, t("tourStart")), btn(c, "reset_settings", {}, t("reset"))),
+      h("div", { class: "xrd-row" }, btn(c, "start_tour", {}, t("tourStart")), btn(c, "reset_settings", {}, t("reset")), btn(c, "reset_layout", {}, t("resetLayout"))),
+      h("p", { class: "ui-meta" }, t("layoutHint")),
       h("h4", { class: "ui-field__label" }, t("shortcuts")),
       h("dl", { class: "xrd-keys" }, h("dt", null, h("kbd", { class: "xrd-kbd" }, "Ctrl K"), " ", h("kbd", { class: "xrd-kbd" }, "⌘K")), h("dd", null, t("scPalette")), h("dt", null, ["→", "←", "Esc"].map((x) => h("kbd", { class: "xrd-kbd" }, x))), h("dd", null, t("scTour"))),
+      h("h4", { class: "ui-field__label" }, t("scPlotKeys")),
+      h("p", { class: "ui-meta" }, t("scPlotKeysHint")),
+      h(
+        "dl",
+        { class: "xrd-keys", id: "plot-keys" },
+        ([["n", "keyLog"], ["s", "keySqrt"], ["q", "keyQ"], ["t", "keyD"], ["w", "keyWeighted"], ["X", "keyCum"], ["b", "keyBkg"]] as const).flatMap(([k, name]) => [h("dt", null, h("kbd", { class: "xrd-kbd" }, k)), h("dd", null, t(name))]),
+        h("dt", null, h("kbd", { class: "xrd-kbd" }, "Shift"), " + ", t("keyDrag")),
+        h("dd", null, t("keyPan")),
+      ),
       c.app.engine && h("p", { class: "ui-meta" }, `CLAVISXRD ${c.app.engine.version}`),
     ),
   );

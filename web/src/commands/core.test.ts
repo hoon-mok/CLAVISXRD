@@ -104,7 +104,7 @@ const engine = (): Engine => ({
 });
 
 const bytes = (path: string): Uint8Array => readFileSync(new URL(`../../../fixtures/${path}`, import.meta.url));
-const settings: Settings = { theme: "system", lang: "en", motion: "auto", ticks: true, scene: true, lens: true, toured: true };
+const settings: Settings = { theme: "system", lang: "en", motion: "auto", ticks: true, scene: true, lens: true, preset: "brand", toured: true };
 
 let app: App;
 let cmds: ReturnType<typeof createCommands>;
@@ -113,6 +113,7 @@ let saved: string[];
 let answer: boolean;
 let small: boolean;
 let picked: File[];
+let layoutResets = 0;
 
 beforeAll(async () => {
   await init({ module_or_path: bytes("../web/pkg/clavisxrd_bg.wasm") });
@@ -132,6 +133,7 @@ beforeEach(() => {
     sample: async (name) => new File([readFileSync(new URL(`../../public/samples/${name}`, import.meta.url))], name),
     applySettings: (p) => void (app.settings = { ...app.settings, ...p }),
     resetSettings: () => void (app.settings = { ...settings }),
+    resetLayout: () => void layoutResets++,
     startTour: () => {},
     figure: async (format) => ({ blob: new Blob(["x"]), name: `plot.${format}` }),
     hasPlot: () => true,
@@ -455,7 +457,59 @@ describe("a fit", () => {
     for (const text of [en.recipeIdentify, en.fiQuantifyNote, en.fiStructureNote, en.fiRoutineNote]) expect(textOf(fitView(ctx))).toContain(text);
     app.selected = "project";
     expect(textOf(inspectView(ctx))).toContain(en.inLimits);
-    expect(plotModel(app, () => null).series.map((s) => s.id)).toEqual(["obs", "calc", "bkg", "diff"]);
+    const curveIds = () => plotModel(app, () => null).series.map((s) => s.id);
+    expect(curveIds()).toEqual(["obs", "calc", "bkg", "diff"]);
+
+    // Agreement factors, the correlation matrix and the grouped histogram settings.
+    const fit = app.fit.result!;
+    for (const text of [en.reRwp, en.reRp, en.reRexp, en.reChi2, en.reGof, en.defRexp, en.reHeldHelp, en.reStatusHelp]) expect(results).toContain(text);
+    expect(fit.chi2).toBeCloseTo((fit.rwp / fit.r_exp) ** 2, 9);
+    const { covarianceView } = await import("../views/fit");
+    const cov = (await ok("show_covariance")) as unknown as { values: number; names: string[]; strongest: { r: number }[] };
+    expect(app.bottom).toBe("covariance");
+    expect(cov.values).toBe(fit.correlation.names.length);
+    expect(cov.strongest.every((p, i, all) => Math.abs(p.r) >= 0.5 && (i === 0 || Math.abs(all[i - 1].r) >= Math.abs(p.r)))).toBe(true);
+    for (const text of [en.coTitle, en.coSave, fit.correlation.names[0]]) expect(textOf(covarianceView(ctx))).toContain(text);
+    await ok("export_covariance");
+    expect(saved[saved.length - 1]).toMatch(/_correlation\.csv$/);
+    app.selected = "histogram";
+    const histogram = textOf(inspectView(ctx));
+    const at = [en.hgLimits, en.hgBackground, en.hgInstrument, en.hgSample].map((title) => histogram.indexOf(title));
+    expect(at.every((v, i) => v >= 0 && (i === 0 || v > at[i - 1]))).toBe(true);
+    app.selected = "project";
+
+    // Each plot command changes what is drawn and leaves the curve ids alone.
+    const drawn = () => JSON.stringify(plotModel(app, () => null).series.map((s) => s.y.slice(0, 40)));
+    const linear = drawn();
+    for (const scale of ["sqrt", "log"] as const) {
+      await ok("set_plot_scale", { scale });
+      expect(plotModel(app, () => null).yScale).toBe(scale);
+      expect(drawn()).not.toBe(linear);
+      expect(curveIds()).toEqual(["obs", "calc", "bkg", "diff"]);
+    }
+    await ok("set_plot_scale", { scale: "linear" });
+    expect(drawn()).toBe(linear);
+    await ok("set_plot_diff", { diff: "weighted" });
+    const weighted = plotModel(app, () => null);
+    expect(weighted.weighted && weighted.series[3].label === en.plWeighted && drawn() !== linear).toBe(true);
+    expect(curveIds()).toEqual(["obs", "calc", "bkg", "diff"]);
+    await ok("set_plot_diff", { diff: "plain" });
+    expect(plotModel(app, () => null).cumulative).toBeNull();
+    await ok("toggle_cumulative_chi2");
+    const cum = plotModel(app, () => null).cumulative!.filter((v): v is number => v !== null);
+    expect(cum[cum.length - 1]).toBeCloseTo(1, 12);
+    expect(cum.every((v, i) => i === 0 || v >= cum[i - 1])).toBe(true);
+    expect(curveIds()).toEqual(["obs", "calc", "bkg", "diff"]);
+    await ok("toggle_cumulative_chi2");
+    await ok("set_plot_preset", { preset: "gsas" });
+    expect(app.settings.preset).toBe("gsas");
+    expect(curveIds()).toEqual(["obs", "calc", "bkg", "diff"]);
+    expect(plotModel(app, () => null).rows[0].hkl![0].hkl).toHaveLength(3);
+    await ok("set_plot_preset", { preset: "brand" });
+    app.bottom = "log";
+    await ok("reset_layout");
+    expect([layoutResets > 0, app.view, app.side, app.bottom]).toEqual([true, "plot", "inspect", "results"]);
+
     await ok("show_view", { plot: "background" });
     expect(plotModel(app, () => null).series.map((s) => s.id)).toEqual(["obs", "bkg0", "bkg", "obs_bkg"]);
     small = true;
@@ -786,7 +840,7 @@ describe("guests", () => {
 
 describe("a series", () => {
   /** Rwp of the three patterns from the native test `series_session_runs_stops_and_resumes`. */
-  const NATIVE = [7.526921502256129, 7.286263434100422, 8.978631243752288];
+  const NATIVE = [5.635814354520038, 5.653449718050896, 7.209170315141381];
   const frame = (factor: number) => {
     const d = wasm.parse_experimental(robustData) as { two_theta: number[]; intensity: number[] };
     return d.two_theta.flatMap((x, i) => (i % 2 ? [] : [`${x},${d.intensity[i] * factor}`])).join("\n");

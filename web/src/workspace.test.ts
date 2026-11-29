@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from "vitest";
+import { BOTTOMS, SIDES, VIEWS } from "./app";
+import { correlationCsv, strongest } from "./correlation";
+import { cleanLayout } from "./prefs";
+import { plotKeyCommand, type PlotState } from "./ui/plot-keys";
+import { curveColor, fromScale, PRESETS, tickAt, toScale } from "./views/plot";
+
+const tabs = { view: VIEWS, sideTab: SIDES, bottomTab: BOTTOMS };
+
+describe("the stored layout", () => {
+  it("restores sizes and tabs", () => {
+    expect(cleanLayout({ v: 1, tree: 300, side: 400, bottom: 250, view: "structure", sideTab: "fit", bottomTab: "covariance" }, tabs)).toEqual({ tree: 300, side: 400, bottom: 250, view: "structure", sideTab: "fit", bottomTab: "covariance" });
+  });
+  it("clamps a size to the range of its splitter", () => {
+    expect(cleanLayout({ v: 1, tree: 5, side: 9000, bottom: 120.4 }, tabs)).toEqual({ tree: 180, side: 620, bottom: 120 });
+  });
+  it("falls back to the defaults on a broken value", () => {
+    for (const broken of [null, "x", 3, [], { v: 2, tree: 300 }, { tree: 300 }]) expect(cleanLayout(broken, tabs)).toEqual({});
+    expect(cleanLayout({ v: 1, tree: "wide", side: NaN, view: "nowhere", sideTab: 4, bottomTab: "results" }, tabs)).toEqual({ bottomTab: "results" });
+  });
+});
+
+describe("the keys of the plot", () => {
+  const state: PlotState = { scale: "linear", diff: "plain", axis: "tth", mode: "fit" };
+  const plot = { inPlot: true, typing: false };
+  it("maps each key to its command and back again", () => {
+    expect(plotKeyCommand({ key: "n" }, plot, state)).toEqual({ id: "set_plot_scale", args: { scale: "log" } });
+    expect(plotKeyCommand({ key: "n" }, plot, { ...state, scale: "log" })).toEqual({ id: "set_plot_scale", args: { scale: "linear" } });
+    expect(plotKeyCommand({ key: "s" }, plot, state)).toEqual({ id: "set_plot_scale", args: { scale: "sqrt" } });
+    expect(plotKeyCommand({ key: "q" }, plot, state)).toEqual({ id: "set_axis", args: { axis: "q" } });
+    expect(plotKeyCommand({ key: "t" }, plot, { ...state, axis: "d" })).toEqual({ id: "set_axis", args: { axis: "tth" } });
+    expect(plotKeyCommand({ key: "w" }, plot, state)).toEqual({ id: "set_plot_diff", args: { diff: "weighted" } });
+    expect(plotKeyCommand({ key: "X" }, plot, state)).toEqual({ id: "toggle_cumulative_chi2", args: {} });
+    expect(plotKeyCommand({ key: "b" }, plot, state)).toEqual({ id: "show_view", args: { plot: "background" } });
+  });
+  it("does nothing while a field has the focus, outside the plot, or with a modifier", () => {
+    for (const key of ["n", "s", "q", "t", "w", "X", "b"]) {
+      expect(plotKeyCommand({ key }, { inPlot: true, typing: true }, state)).toBeNull();
+      expect(plotKeyCommand({ key }, { inPlot: false, typing: false }, state)).toBeNull();
+      expect(plotKeyCommand({ key, ctrlKey: true }, plot, state)).toBeNull();
+      expect(plotKeyCommand({ key, metaKey: true }, plot, state)).toBeNull();
+    }
+    expect(plotKeyCommand({ key: "x" }, plot, state)).toBeNull();
+  });
+});
+
+describe("the plot's scales, ticks and colours", () => {
+  it("turns an intensity into its axis value and back", () => {
+    for (const scale of ["linear", "sqrt", "log"] as const) {
+      const there = toScale(scale, 1);
+      const back = fromScale(scale);
+      for (const v of [1, 4, 250, 1e5]) expect(back(there(v))).toBeCloseTo(v, 6);
+    }
+    expect(toScale("sqrt", 1)(-9)).toBe(-3);
+    expect(toScale("log", 2)(0)).toBeCloseTo(Math.log10(2), 12);
+  });
+  it("finds the tick under the pointer in its own row only", () => {
+    const rows = [
+      { label: "sI", color: "", dash: [], ticks: [10, 20], hkl: [{ x: 10, hkl: [1, 1, 0], d: 8.4 }, { x: 20, hkl: [2, 0, 0], d: 5.9 }] },
+      { label: "unexplained", color: "", dash: [], ticks: [15] },
+    ];
+    const pos = (x: number) => x * 10;
+    expect(tickAt(rows, 400, 203, 400 - 28 + 5, pos)).toEqual({ label: "sI", hkl: [2, 0, 0], d: 5.9 });
+    expect(tickAt(rows, 400, 150, 400 - 28 + 5, pos)).toBeNull();
+    expect(tickAt(rows, 400, 150, 400 - 14 + 5, pos)).toBeNull();
+    expect(tickAt(rows, 400, 200, 100, pos)).toBeNull();
+  });
+  it("keeps every preset colour readable on the light and the dark surface", () => {
+    const channel = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16) / 255));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    // --c-surface of the brand tokens, light and dark.
+    const surface = ["#eceef3", "#1a1b26"];
+    for (const preset of Object.values(PRESETS)) {
+      for (const pair of [...Object.values(preset.curves), ...(preset.ticks ? [preset.ticks] : [])]) {
+        pair.forEach((colour, i) => expect(contrast(colour, surface[i]), `${colour} on ${surface[i]}`).toBeGreaterThanOrEqual(3));
+      }
+    }
+    expect(curveColor("brand", "obs", "#123456", false)).toBe("#123456");
+    expect(curveColor("gsas", "obs", "#123456", true)).toBe(PRESETS.gsas.curves.obs[1]);
+    expect(curveColor("gsas", "md", "#123456", true)).toBe("#123456");
+  });
+});
+
+describe("the correlation matrix as pairs and as CSV", () => {
+  const c = { names: ["a", "b,c", "d"], values: [1, 2, 3], sigma: [0.1, 0.2, 0.3], matrix: [[1, 0.9, -0.2], [0.9, 1, -0.7], [-0.2, -0.7, 1]], total: 3 };
+  it("lists the strongest pairs first", () => {
+    expect(strongest(c)).toEqual([{ a: "a", b: "b,c", r: 0.9 }, { a: "b,c", b: "d", r: -0.7 }]);
+  });
+  it("writes one row per value with its name quoted when needed", () => {
+    const lines = correlationCsv(c).trim().split("\n");
+    expect(lines[0]).toBe('name,value,sigma,a,"b,c",d');
+    expect(lines[2]).toBe('"b,c",2,0.2,0.900000,1.000000,-0.700000');
+    expect(lines).toHaveLength(4);
+  });
+  it("writes a name a spreadsheet would run as a formula with a leading apostrophe, and leaves numbers alone", () => {
+    const lines = correlationCsv({ names: ['=HYPERLINK("x")', "-a"], values: [-1, 2], sigma: [0.1, 0.2], matrix: [[1, -0.5], [-0.5, 1]], total: 2 }).trim().split("\n");
+    expect(lines[0]).toBe('name,value,sigma,"\'=HYPERLINK(""x"")",\'-a');
+    expect(lines[2]).toBe("'-a,2,0.2,-0.500000,1.000000");
+  });
+});

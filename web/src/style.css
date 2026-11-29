@@ -840,6 +840,11 @@
 .xrd-plot__head .ui-coord {
   margin-right: auto;
 }
+/* The count and the figure button share the first line; the tools take the next one whole. */
+.xrd-plot__head #plot-tools {
+  order: 3;
+  flex-basis: 100%;
+}
 .xrd-seg--row {
   display: flex;
   gap: 0;
@@ -884,6 +889,100 @@
 }
 #plot[hidden] {
   display: none;
+}
+#plot:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+.xrd-plot__readout {
+  display: block;
+  min-height: 20px;
+  padding: 0 var(--sp-8);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#plot-cumulative[aria-pressed="true"] {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+/* Agreement factors: the definition of each shows under the pointer or with the focus. */
+.xrd-factors > div {
+  position: relative;
+}
+.xrd-factors > div:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+.xrd-factors .xrd-factors__def {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: 0;
+  width: max-content;
+  max-width: min(360px, 80vw);
+  padding: var(--sp-4) var(--sp-8);
+  border: 1px solid var(--c-line-strong);
+  background: var(--c-surface);
+  color: var(--c-ink-2);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+}
+.xrd-factors > div:hover .xrd-factors__def,
+.xrd-factors > div:focus .xrd-factors__def {
+  display: block;
+}
+
+/* Correlation matrix: two flat colours in four steps each, with the number in every cell. */
+.xrd-cov {
+  display: grid;
+  gap: var(--sp-16);
+}
+.xrd-cov__matrix {
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.xrd-cov__matrix th,
+.xrd-cov__matrix td {
+  padding: 2px var(--sp-8);
+  border: 1px solid var(--c-line);
+  text-align: right;
+  white-space: nowrap;
+}
+.xrd-cov__matrix tbody th {
+  text-align: left;
+  font-weight: 400;
+}
+.xrd-cov__cell[data-s="d"] {
+  color: var(--c-ink-3);
+}
+.xrd-cov__cell[data-s="p1"] {
+  background: color-mix(in srgb, var(--c-accent) 10%, transparent);
+}
+.xrd-cov__cell[data-s="p2"] {
+  background: color-mix(in srgb, var(--c-accent) 20%, transparent);
+}
+.xrd-cov__cell[data-s="p3"] {
+  background: color-mix(in srgb, var(--c-accent) 32%, transparent);
+}
+.xrd-cov__cell[data-s="p4"] {
+  background: color-mix(in srgb, var(--c-accent) 45%, transparent);
+}
+.xrd-cov__cell[data-s="n1"] {
+  background: color-mix(in srgb, var(--c-negative) 10%, transparent);
+}
+.xrd-cov__cell[data-s="n2"] {
+  background: color-mix(in srgb, var(--c-negative) 20%, transparent);
+}
+.xrd-cov__cell[data-s="n3"] {
+  background: color-mix(in srgb, var(--c-negative) 32%, transparent);
+}
+.xrd-cov__cell[data-s="n4"] {
+  background: color-mix(in srgb, var(--c-negative) 45%, transparent);
 }
 .xrd-scene {
   border-top: 0;

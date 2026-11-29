@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Parameter table, fit panel and results.
 import { RECIPE_NAME, RECIPES, ROUTINES, type RecipeKind } from "../app";
+import { strongest } from "../correlation";
 import type { Checked, StageCheck } from "../engine";
 import { t, type Key } from "../i18n";
 import { hasPseudo, parameters, sigmas, type Param } from "../params";
@@ -175,11 +176,17 @@ export function resultsView(c: Ctx): VNode {
     h(
       "div",
       { class: "xrd-results__top" },
-      k && h("p", { class: `ui-callout ${k.status === "stable_candidate" ? "ui-callout--positive" : "ui-callout--warning"}`, role: "status" }, t(k.status === "stable_candidate" ? "stStable" : "stReview")),
+      k && h("p", { class: `ui-callout ${k.status === "stable_candidate" ? "ui-callout--positive" : "ui-callout--warning"}`, role: "status", title: t("reStatusHelp") }, t(k.status === "stable_candidate" ? "stStable" : "stReview")),
+      k && h("p", { class: "ui-meta" }, t("reStatusHelp")),
+      factors([
+        [t("reRwp"), `${r.rwp.toFixed(3)} %`, "defRwp"],
+        [t("reRp"), `${r.rp.toFixed(3)} %`, "defRp"],
+        [t("reRexp"), r.r_exp > 0 ? `${r.r_exp.toFixed(3)} %` : "–", "defRexp"],
+        [t("reChi2"), Number.isFinite(r.chi2) ? r.chi2.toFixed(3) : "–", "defChi2"],
+        [t("reGof"), r.gof.toFixed(3), "defGof"],
+      ]),
       readouts([
         ...(k ? [[t("reStatus"), t(k.status === "stable_candidate" ? "stStableShort" : "stReviewShort")] as [string, string]] : []),
-        [t("reRwp"), `${r.rwp.toFixed(3)} %`],
-        [t("reGof"), r.gof.toFixed(3)],
         ...r.occupancy.cages.map((x) => [`${t("reTheta")} ${x.guest ? `${x.guest} ` : ""}${x.cage}`, pm(x.theta, x.sigma)] as [string, string]),
         ...r.occupancy.hydration.map((x) => [t("reHydration"), pm(x.number, x.sigma)] as [string, string]),
         [t("reState"), r.cancelled ? t("reStopped") : r.converged ? t("reConverged") : t("reNotConverged")],
@@ -189,7 +196,9 @@ export function resultsView(c: Ctx): VNode {
     h(
       "div",
       { class: "xrd-results__grid" },
-      k && k.held.length > 0 && table(t("reHeld"), [t("fiStage"), t("reBlocks"), t("reGate"), t("reReason")], k.held.map((x) => row(x.stage, x.blocks.join(" "), h("code", null, x.code), x.reason))),
+      k &&
+        k.held.length > 0 &&
+        h("div", { key: "held" }, table(t("reHeld"), [t("fiStage"), t("reBlocks"), t("reGate"), t("reReason")], k.held.map((x) => row(x.stage, x.blocks.join(" "), h("code", null, x.code), x.reason))), h("p", { class: "ui-meta" }, t("reHeldHelp"))),
       k && k.unexplained.length > 0 && table(t("reUnexplained"), ["2θ (°)", t("reResidual")], k.unexplained.map((u) => row(num(u.two_theta.toFixed(3)), num(u.weighted_residual.toFixed(1))))),
       k && checkBlock(c, k),
       table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reGof"), t("reCycles"), t("reState")], r.stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.gof.toFixed(3)), num(s.cycles), stageState(s)))),
@@ -231,6 +240,59 @@ function checkBlock(c: Ctx, k: Checked): VNode {
     ]),
     k.notes.length > 0 && h("ul", { class: "xrd-list", "aria-label": t("reNotes") }, k.notes.map((n) => h("li", null, n))),
     h("div", { class: "xrd-row" }, btn(c, "show_view", { view: "plot", plot: "background" }, t("reShowBkg"))),
+  );
+}
+
+/** The agreement factors in one row; each shows its definition under the pointer or with the focus. */
+function factors(rows: [string, string, Key][]): VNode {
+  return h(
+    "dl",
+    { class: "xrd-readouts xrd-factors", id: "factors" },
+    rows.map(([k, v, def]) => h("div", { tabindex: "0", title: t(def) }, h("dt", null, k), h("dd", null, v), h("dd", { class: "xrd-factors__def" }, t(def)))),
+  );
+}
+
+/** How the values of the last stage correlate: the matrix, and its strongest pairs as a table. */
+export function covarianceView(c: Ctx): VNode {
+  const r = c.app.fit.result;
+  if (!r) return empty(t("coEmpty"));
+  const m = r.correlation;
+  const n = m.names.length;
+  if (n < 2) return h("div", { key: "covariance" }, empty(t("coOne")));
+  const shade = (v: number) => `${v < 0 ? "n" : "p"}${Math.min(4, Math.floor(Math.abs(v) * 5))}`;
+  const value = (i: number) => pm(m.values[i], m.sigma[i]);
+  const pairs = strongest(m);
+  return h(
+    "div",
+    { key: "covariance", class: "xrd-cov" },
+    block(
+      t("coTitle"),
+      h("p", { class: "ui-meta" }, t("coNote", { n }), m.total > n ? ` ${t("coCut", { n, total: m.total })}` : ""),
+      h("div", { class: "xrd-row" }, btn(c, "export_covariance", {}, t("coSave"))),
+      h(
+        "div",
+        { class: "ui-table-wrap xrd-cov__scroll", tabindex: "0", role: "region", "aria-label": t("coTitle") },
+        h(
+          "table",
+          { class: "xrd-cov__matrix", id: "covariance-matrix" },
+          h("thead", null, h("tr", null, h("th", null, ""), h("th", null, ""), m.names.map((name, j) => h("th", { scope: "col", title: name }, String(j + 1))))),
+          h(
+            "tbody",
+            null,
+            m.names.map((name, i) =>
+              h(
+                "tr",
+                { key: name },
+                h("th", { scope: "row" }, `${i + 1} ${name}`),
+                h("td", { class: "is-num" }, value(i)),
+                m.matrix[i].map((v, j) => h("td", { class: "xrd-cov__cell", "data-s": i === j ? "d" : shade(v), title: t("coCell", { a: name, va: value(i), b: m.names[j], vb: value(j), r: v.toFixed(3) }) }, i === j ? "1" : v.toFixed(2))),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+    pairs.length ? table(t("coStrong"), [t("coPairA"), t("coPairB"), t("coR")], pairs.map((p) => row(p.a, p.b, num(p.r.toFixed(3))))) : block(t("coStrong"), h("p", { class: "ui-meta" }, t("coNone"))),
   );
 }
 

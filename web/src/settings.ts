@@ -6,6 +6,8 @@ import type { Lang } from "./i18n";
 export type Theme = "system" | "dark" | "light";
 export type Motion = "auto" | "on" | "off";
 
+import { PRESETS, type Preset } from "./prefs";
+
 export interface Settings {
   theme: Theme;
   lang: Lang;
@@ -13,6 +15,7 @@ export interface Settings {
   ticks: boolean;
   scene: boolean;
   lens: boolean;
+  preset: Preset;
   /** The first-visit tour offer was answered (started or dismissed). */
   toured: boolean;
 }
@@ -40,6 +43,7 @@ export function defaults(): Settings {
     ticks: true,
     scene: true,
     lens: true,
+    preset: "brand",
     toured: false,
   };
 }
@@ -55,6 +59,7 @@ export function load(): Settings {
       ticks: typeof raw.ticks === "boolean" ? raw.ticks : base.ticks,
       scene: typeof raw.scene === "boolean" ? raw.scene : base.scene,
       lens: typeof raw.lens === "boolean" ? raw.lens : base.lens,
+      preset: PRESETS.includes(raw.preset as Preset) ? (raw.preset as Preset) : base.preset,
       toured: raw.toured === true,
     };
   } catch {

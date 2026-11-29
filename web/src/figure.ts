@@ -35,6 +35,8 @@ export interface FigData {
   series: FigSeries[];
   xmin: number;
   xmax: number;
+  /** What the y values are when they are not intensities as measured, for the CSV header. */
+  yNote?: string;
 }
 export interface FigOpts {
   width: "single" | "double";
@@ -205,6 +207,7 @@ export function figureCsv(d: FigData) {
   const lines = [
     "# CLAVISXRD export",
     `# x axis: ${AXES[d.axis].csv} (${AXES[d.axis].unit})${Number.isFinite(d.lambda) ? `; wavelength ${d.lambda.toFixed(6)} Angstrom` : ""}`,
+    ...(d.yNote ? [`# y values: ${d.yNote}`] : []),
     ...d.series.filter((s) => s.scale != null).map((s) => `# ${s.label}: calculated intensity multiplied by ${s.scale!.toPrecision(6)} for display`),
     [AXES[d.axis].csv, ...d.series.map((s) => q(s.label))].join(","),
   ];

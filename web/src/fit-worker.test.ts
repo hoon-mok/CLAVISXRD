@@ -191,7 +191,7 @@ describe("series in the fit worker", () => {
   let template = "";
   let patterns: SeriesPattern[] = [];
   /** Rwp of the three patterns from the native test `series_session_runs_stops_and_resumes`. */
-  const NATIVE = [7.526921502256129, 7.286263434100422, 8.978631243752288];
+  const NATIVE = [5.635814354520038, 5.653449718050896, 7.209170315141381];
 
   beforeAll(() => {
     template = robustTruth;

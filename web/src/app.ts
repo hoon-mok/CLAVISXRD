@@ -10,7 +10,7 @@ import type { BuilderError } from "./workflow";
 
 export const VIEWS = ["plot", "structure", "image", "settings"] as const;
 export const SIDES = ["inspect", "params", "fit", "agent"] as const;
-export const BOTTOMS = ["results", "series", "poses", "md", "log"] as const;
+export const BOTTOMS = ["results", "covariance", "series", "poses", "md", "log"] as const;
 export type View = (typeof VIEWS)[number];
 export type Side = (typeof SIDES)[number];
 export type Bottom = (typeof BOTTOMS)[number];
@@ -81,6 +81,10 @@ export const ROUTINES: readonly RecipeKind[] = ["identify", "quantify", "structu
 export const RECIPE_NAME = { hydrate_default: "recipeHydrate", flagged: "recipeFlagged", identify: "recipeIdentify", quantify: "recipeQuantify", structure: "recipeStructure", irf: "recipeIrf" } as const;
 export const PLOT_MODES = ["fit", "background"] as const;
 export type PlotMode = (typeof PLOT_MODES)[number];
+export const PLOT_SCALES = ["linear", "sqrt", "log"] as const;
+export type PlotScale = (typeof PLOT_SCALES)[number];
+export const PLOT_DIFFS = ["plain", "weighted"] as const;
+export type PlotDiff = (typeof PLOT_DIFFS)[number];
 export interface Running {
   job: Job<unknown>;
   what: string;
@@ -167,6 +171,10 @@ export class App {
   recipe: RecipeKind = "hydrate_default";
   /** The fit curves, or the background against the pattern. */
   plotMode: PlotMode = "fit";
+  /** The intensity axis; the difference as obs − calc or divided by σ; the running χ² over the pattern. */
+  plotScale: PlotScale = "linear";
+  plotDiff: PlotDiff = "plain";
+  cumulative = false;
   maxCycles = 20;
   axis: "tth" | "q" | "d" = "tth";
   view: View = "plot";
