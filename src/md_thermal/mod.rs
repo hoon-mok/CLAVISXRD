@@ -9,6 +9,7 @@
 
 pub mod apply;
 pub mod average_f;
+pub mod pose;
 pub mod uiso;
 
 use serde::{Deserialize, Serialize};

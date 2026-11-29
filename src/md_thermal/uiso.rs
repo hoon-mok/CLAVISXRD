@@ -294,7 +294,7 @@ fn nearest_pose(poses: &[(Vec<Vec3>, Vec<Mat3>)], x: &[Vec3]) -> usize {
 }
 
 /// Cartesian form of a fractional rotation.
-fn cartesian_rotation(r: &Mat3, cell: &Cell) -> Mat3 {
+pub(crate) fn cartesian_rotation(r: &Mat3, cell: &Cell) -> Mat3 {
     // x_cart = Aᵀ f with the cell vectors as rows of A; f = B x with the reciprocal rows B.
     matmul(&transpose(&cell.vectors()), &matmul(r, &cell.reciprocal()))
 }

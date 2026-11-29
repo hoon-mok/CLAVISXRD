@@ -131,8 +131,7 @@ pub struct OnHost {
     limit: [i32; 3],
     fixed: Vec<Complex>,
     bodies: Vec<Body>,
-    /// What each (guest residue, cage kind) met so far is matched to.
-    matched: BTreeMap<(String, usize), Option<Match>>,
+    matched: Matches,
     pub frames: usize,
     pub warnings: Vec<String>,
 }
@@ -308,31 +307,11 @@ impl OnHost {
 
     /// Add the guests of a frame, each around the tracked centre of its cage.
     pub fn add_frame(&mut self, setup: &Setup, frame: &Frame) -> Result<(), String> {
-        let p = setup.place(frame, true)?;
-        for (g, x) in p.guests.iter().enumerate() {
-            let (cage, _) = setup.cage_of(super::mean(x));
-            let c = &setup.cages[cage];
-            let offset = add(c.centre, setup.cage_offset(cage, &p.water));
-            let first = wrapped(sub(x[0], offset), setup.repeat);
-            let local: Vec<Vec3> = x.iter().map(|v| mul(&c.to_standard, add(first, sub(*v, x[0])))).collect();
-            let key = (setup.guests[g].residue.clone(), c.kind);
-            if !self.matched.contains_key(&key) {
-                let at: Vec<Vec3> = local.iter().map(|f| cartesian(&p.cell, *f)).collect();
-                let found = setup.model_of(g, c.kind, &at);
-                let kind = &setup.reference.kinds[c.kind].cage;
-                if found.is_none() {
-                    self.warnings.push(format!("{} in {kind}: no such guest in the reference; left out", key.0));
-                }
-                self.matched.insert(key.clone(), found);
+        for (i, heavy) in guests_on_models(setup, frame, &mut self.matched, &mut self.warnings)? {
+            let name = self.reference.guests[i].name.clone();
+            if self.bodies.iter().any(|b| b.name == name) {
+                self.add_pose(&name, &heavy)?;
             }
-            let Some((i, order)) = self.matched[&key].clone() else { continue };
-            let model = &self.reference.guests[i];
-            if self.bodies.iter().all(|b| b.name != model.name) {
-                continue;
-            }
-            let (name, back) = (model.name.clone(), model.back);
-            let heavy: Vec<Vec3> = order.iter().map(|&k| cartesian(&p.cell, mul(&back, local[k]))).collect();
-            self.add_pose(&name, &heavy)?;
         }
         self.frames += 1;
         Ok(())
@@ -367,9 +346,41 @@ impl OnHost {
     }
 }
 
-/// `all` moved as a rigid body so that `model` (its first atoms) lies on `target`, by least squares
-/// with the unit quaternion of Horn (1987).
-fn lay(model: &[Vec3], all: &[Vec3], target: &[Vec3]) -> Vec<Vec3> {
+/// What each (guest residue, cage kind) met so far is matched to.
+pub(crate) type Matches = BTreeMap<(String, usize), Option<Match>>;
+
+/// The guest molecules of a frame that have a model in the reference: the model's index and the
+/// molecule's heavy atoms in the model's order, Cartesian (Å) around the centre of the model's
+/// cage, each taken around the tracked centre of its own cage.
+pub(crate) fn guests_on_models(setup: &Setup, frame: &Frame, matched: &mut Matches, warnings: &mut Vec<String>) -> Result<Vec<(usize, Vec<Vec3>)>, String> {
+    let p = setup.place(frame, true)?;
+    let mut out = Vec::new();
+    for (g, x) in p.guests.iter().enumerate() {
+        let (cage, _) = setup.cage_of(super::mean(x));
+        let c = &setup.cages[cage];
+        let offset = add(c.centre, setup.cage_offset(cage, &p.water));
+        let first = wrapped(sub(x[0], offset), setup.repeat);
+        let local: Vec<Vec3> = x.iter().map(|v| mul(&c.to_standard, add(first, sub(*v, x[0])))).collect();
+        let key = (setup.guests[g].residue.clone(), c.kind);
+        if !matched.contains_key(&key) {
+            let at: Vec<Vec3> = local.iter().map(|f| cartesian(&p.cell, *f)).collect();
+            let found = setup.model_of(g, c.kind, &at);
+            let kind = &setup.reference.kinds[c.kind].cage;
+            if found.is_none() {
+                warnings.push(format!("{} in {kind}: no such guest in the reference; left out", key.0));
+            }
+            matched.insert(key.clone(), found);
+        }
+        let Some((i, order)) = matched[&key].clone() else { continue };
+        let back = setup.reference.guests[i].back;
+        out.push((i, order.iter().map(|&k| cartesian(&p.cell, mul(&back, local[k]))).collect()));
+    }
+    Ok(out)
+}
+
+/// The rotation (as a matrix and as the unit quaternion r, i, j, k) that lays `model` on `target`
+/// about their centroids, by least squares after Horn (1987).
+pub(crate) fn horn(model: &[Vec3], target: &[Vec3]) -> (super::Mat3, [f64; 4]) {
     let (c, t) = (super::mean(model), super::mean(target));
     let mut s = [[0.0; 3]; 3];
     for (m, y) in model.iter().zip(target) {
@@ -394,6 +405,13 @@ fn lay(model: &[Vec3], all: &[Vec3], target: &[Vec3]) -> Vec<Vec3> {
         [2.0 * (x * y + w * z), w * w - x * x + y * y - z * z, 2.0 * (y * z - w * x)],
         [2.0 * (x * z - w * y), 2.0 * (y * z + w * x), w * w - x * x - y * y + z * z],
     ];
+    (r, [w, x, y, z])
+}
+
+/// `all` moved as a rigid body so that `model` (its first atoms) lies on `target`.
+fn lay(model: &[Vec3], all: &[Vec3], target: &[Vec3]) -> Vec<Vec3> {
+    let (c, t) = (super::mean(model), super::mean(target));
+    let (r, _) = horn(model, target);
     all.iter().map(|p| add(t, mul(&r, sub(*p, c)))).collect()
 }
 

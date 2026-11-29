@@ -185,7 +185,7 @@ Serial in one session by default (all engine todos share `model.rs`, `routines.r
   QA scenarios (name the exact tool + invocation): happy = cli, the test above with `--nocapture` (table of seeds, RMSD, Rwp, seconds); failure = a target group without a rigid body is refused by name. Evidence .litclaude/evidence/clavisxrd-p3b-guest-models/task-5.txt
   Commit: Y | feat(refine): Monte Carlo and simulated-annealing pose search
 
-- [ ] 6. Pose from an MD trajectory
+- [x] 6. Pose from an MD trajectory
   What to do / Must NOT do:
   - `src/md_thermal/pose.rs`: `Poses::new(project, phase, reference, guests)`, `add_frame`, `finish() -> Vec<MdPose {guest, cage, pose, spread, share, n}>`; mapping reused from `average_f.rs` (`add_pose` path), medoid over a deterministic sample.
   - `tests/md_pose.rs`: synthetic multi-frame GRO (from `tools/golden/make_golden_md.py` extended with a guest that prefers a known off-centre pose with thermal scatter) recovers the pose within 0.1 Å; with `CLAVISXRD_ETOH60`, the EtOH and CO2 poses per cage are printed with spread and share.
