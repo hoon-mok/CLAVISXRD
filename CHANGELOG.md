@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4 (2026-11-29)
 
 Refinement that checks itself, after ClathRiet 0.2.0 (the same group's GSAS-II driver).
 
