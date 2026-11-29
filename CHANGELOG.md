@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 (2026-11-29)
 
 - Engine: the instrument profile from a standard (`refine::irf`, routine `irf`). Zero, U, V, W, X and Y from the
   pattern of LaB6 or another standard as the only phase, in a fixed order of checked stages; the profile is then
