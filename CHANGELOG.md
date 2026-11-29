@@ -12,6 +12,8 @@
   passes one molecule per cage is rejected as `cage_sum`, naming the cage and both guests. Blocks may name one guest
   (`guest_occ@0/LC/N2`), and a guest Uiso limit is judged on the atoms of the block's cage and guest only. The checked
   routines no longer refuse such a project; they take the shared cage one guest at a time.
+- Engine: structure H with its three cages runs through the checked routines. A cage marked full with one guest
+  alone in it (neohexane in the large cage) keeps θ = 1 and gets no occupancy stage.
 - Engine: pose search (`refine::search`). Monte Carlo with simulated annealing over the offset from the cage centre
   and the orientation of a guest, scored by Rwp with the scales solved at every pose; seeded, so a run repeats; a
   stopped run keeps its best pose; symmetry-equivalent poses are listed once; no pose brings a guest atom within

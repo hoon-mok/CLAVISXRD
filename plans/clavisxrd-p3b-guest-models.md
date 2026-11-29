@@ -162,7 +162,7 @@ Serial in one session by default (all engine todos share `model.rs`, `routines.r
   QA scenarios (name the exact tool + invocation): happy = cli, the test above; failure = the Σθ = 1.1 case prints `cage_sum` with the cage and both guests. Evidence .litclaude/evidence/clavisxrd-p3b-guest-models/task-3.txt
   Commit: Y | feat(refine): mixed guests in one cage, cage-sum gate, per-group limits
 
-- [ ] 4. sH with three cages
+- [x] 4. sH with three cages
   What to do / Must NOT do:
   - `routines.rs`, `cages.rs`: MC in the per-cage stages, tie and report; hydration number for 34 H2O; a rigid LC guest at θ fixed 1 when the hypothesis says so.
   - `tests/guests_sh.rs` on golden (d) with noise added as in `make_golden_refine.py`.

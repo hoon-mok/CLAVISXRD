@@ -404,7 +404,9 @@ fn per_cage(e: &mut Engine, label: &str, g: usize, f: &str, res: Outcome) -> Res
         let group = &e.project.cages[k];
         let split = group.guest.is_some() && shared.iter().any(|(c, _)| *c == group.cage);
         let target = if split { format!("{}/{}", group.cage, guest_name(group)) } else { group.cage.clone() };
-        if !cages.contains(&target) {
+        // A full cage has no occupancy to refine: it gets no stage of its own for that.
+        let moves = !vary_list(&e.project, &guest_blocks(g, f, Some(&target)))?.is_empty();
+        if moves && !cages.contains(&target) {
             cages.push(target);
         }
     }

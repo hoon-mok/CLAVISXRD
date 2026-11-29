@@ -114,6 +114,13 @@ pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, S
         let in_cage = |p: usize, i: usize| -> bool {
             target.is_none() || project.cages.iter().any(|g| named(g, p) && g.atoms.contains(&project.phases[p].atoms[i].label))
         };
+        // A cage marked full with one guest alone in it holds θ = 1: its occupancy is not refined.
+        let filled = |p: usize, i: usize| -> bool {
+            let ph = &project.phases[p];
+            project.cages.iter().any(|g| {
+                g.full && g.phase == ph.name && g.atoms.contains(&ph.atoms[i].label) && !project.cages.iter().any(|o| !std::ptr::eq(o, g) && o.phase == g.phase && o.cage == g.cage)
+            })
+        };
         let phases = || project.phases.iter().enumerate().filter(move |(p, _)| only.is_none_or(|o| o == *p));
         match base {
             "background" | "hist_scale" | "bkg_peaks" if only.is_some() => return Err(format!("block {block:?} is not per phase")),
@@ -137,7 +144,7 @@ pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, S
                 for (p, ph) in phases() {
                     let iso = |i: &usize| ph.atoms[*i].adp == "I";
                     match base {
-                        "guest_occ" => v.extend(guests(project, p)?.into_iter().filter(|&i| in_cage(p, i)).map(|i| ParamId::Frac(p, i))),
+                        "guest_occ" => v.extend(guests(project, p)?.into_iter().filter(|&i| in_cage(p, i) && !filled(p, i)).map(|i| ParamId::Frac(p, i))),
                         "guest_uiso" => v.extend(guest_uiso(project, p)?.into_iter().filter(|&i| in_cage(p, i)).map(|i| ParamId::Uiso(p, i))),
                         _ => {
                             let (o, h) = host(project, p)?;
