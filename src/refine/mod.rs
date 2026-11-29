@@ -26,4 +26,5 @@ pub mod routines;
 pub mod rigid;
 pub mod search;
 pub mod search_session;
+pub mod series;
 pub mod session;

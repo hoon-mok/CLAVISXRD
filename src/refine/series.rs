@@ -1,0 +1,440 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
+// A template refined on every pattern of a series, with a summary and a resume, follows the
+// series runner of the lab's own GSAS-II driver script (J. Mok and co-workers).
+
+//! A series: one template project refined on a list of patterns (in-situ frames) with a checked
+//! routine. Every frame gives a summary row. The state is plain data, so a series can stop after
+//! any frame and go on later from the saved state.
+
+use serde::{Deserialize, Serialize};
+
+use crate::refine::lsq::Observed;
+use crate::refine::model::Project;
+use crate::refine::recipe::Progress;
+use crate::refine::routines::{run_routine, Options, Purpose, Status};
+
+/// One pattern of the series. `sigma` empty means counts with Poisson weights.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Frame {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<f64>,
+    pub x: Vec<f64>,
+    pub y: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sigma: Vec<f64>,
+}
+
+/// Where a frame starts from: the template as it is, or the template with scales, cells,
+/// occupancies and Uiso of the last frame in which no value was refused by a gate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Carry {
+    #[default]
+    Template,
+    Previous,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SeriesOptions {
+    /// `quantify` or `structure`.
+    pub routine: Purpose,
+    pub carry: Carry,
+    pub options: Options,
+    /// Keep every frame's fitted project in the state.
+    pub keep_projects: bool,
+}
+
+impl Default for SeriesOptions {
+    fn default() -> Self {
+        SeriesOptions { routine: Purpose::Quantify, carry: Carry::Template, options: Options::default(), keep_projects: false }
+    }
+}
+
+/// The summary of one frame.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Row {
+    pub index: usize,
+    pub name: String,
+    pub time: Option<f64>,
+    /// `stable_candidate`, `needs_review` or `failed`.
+    pub status: String,
+    pub rwp: Option<f64>,
+    pub gof: Option<f64>,
+    pub held: usize,
+    /// Why the frame failed.
+    pub message: Option<String>,
+    /// Weight fraction per phase, in the template's order.
+    pub fractions: Vec<(String, f64)>,
+    /// θ per `phase/cage/guest`.
+    pub theta: Vec<(String, f64)>,
+    pub cells: Vec<(String, [f64; 6])>,
+    /// Set by the caller that owns a clock.
+    pub seconds: Option<f64>,
+}
+
+/// Everything a series needs to go on, as plain data.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SeriesState {
+    pub template: String,
+    /// One fingerprint per frame, in order.
+    pub frames: Vec<String>,
+    pub options: SeriesOptions,
+    pub rows: Vec<Row>,
+    /// The fitted project of each finished frame, when asked for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub projects: Vec<Option<Project>>,
+    /// The last frame's result that may be carried.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried: Option<Project>,
+}
+
+pub struct Series {
+    template: Project,
+    frames: Vec<Frame>,
+    state: SeriesState,
+}
+
+/// FNV-1a, 64 bit: a fingerprint that tells a changed input from the one a series started with.
+fn fingerprint(bytes: impl Iterator<Item = u8>) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in bytes {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")
+}
+
+fn of_template(p: &Project) -> Result<String, String> {
+    Ok(fingerprint(serde_json::to_string(p).map_err(|e| format!("template: {e}"))?.bytes()))
+}
+
+fn of_frame(f: &Frame) -> String {
+    let numbers = f.x.iter().chain(&f.y).chain(&f.sigma).flat_map(|v| v.to_le_bytes());
+    format!("{}:{}:{}", f.name, f.x.len(), fingerprint(f.name.bytes().chain(numbers)))
+}
+
+/// The points of a frame inside the template's limits.
+fn observed(template: &Project, f: &Frame) -> Result<Observed, String> {
+    if f.y.len() != f.x.len() || !(f.sigma.is_empty() || f.sigma.len() == f.x.len()) {
+        return Err(format!("{} positions, {} intensities and {} σ", f.x.len(), f.y.len(), f.sigma.len()));
+    }
+    let [lo, hi] = template.histogram.limits;
+    let keep: Vec<usize> = (0..f.x.len()).filter(|&i| (lo..=hi).contains(&f.x[i])).collect();
+    let sigma: Vec<f64> = keep.iter().map(|&i| if f.sigma.is_empty() { f.y[i].max(1.0).sqrt() } else { f.sigma[i] }).collect();
+    let (x, y): (Vec<f64>, Vec<f64>) = keep.iter().map(|&i| (f.x[i], f.y[i])).unzip();
+    if x.len() < 20 {
+        return Err(format!("{} points between {lo} and {hi}; a pattern needs at least 20", x.len()));
+    }
+    if x.iter().chain(&y).any(|v| !v.is_finite()) || sigma.iter().any(|s| !(s.is_finite() && *s > 0.0)) {
+        return Err("a position or intensity is not a number, or a σ is not positive".into());
+    }
+    if x.windows(2).any(|w| w[1] <= w[0]) {
+        return Err("the positions do not rise".into());
+    }
+    Ok(Observed::from_sigma(x, y, &sigma))
+}
+
+/// The template with what `Carry::Previous` takes from `last`.
+fn carried(template: &Project, last: &Project) -> Project {
+    let mut p = template.clone();
+    p.histogram.scale = last.histogram.scale;
+    for (ph, from) in p.phases.iter_mut().zip(&last.phases) {
+        (ph.scale, ph.cell) = (from.scale, from.cell);
+        for at in &mut ph.atoms {
+            if let Some(src) = from.atoms.iter().find(|a| a.label == at.label) {
+                (at.occ, at.uiso) = (src.occ, src.uiso);
+            }
+        }
+    }
+    p
+}
+
+impl Series {
+    pub fn new(template: Project, frames: Vec<Frame>, options: SeriesOptions) -> Result<Self, String> {
+        if !matches!(options.routine, Purpose::Quantify | Purpose::Structure) {
+            return Err(format!("a series runs quantify or structure, not {}", options.routine.name()));
+        }
+        if frames.is_empty() {
+            return Err("a series needs at least one pattern".into());
+        }
+        if let Some(i) = (1..frames.len()).find(|&i| frames[..i].iter().any(|f| f.name == frames[i].name)) {
+            return Err(format!("pattern {} ({}) has the name of an earlier one", i + 1, frames[i].name));
+        }
+        let state = SeriesState { template: of_template(&template)?, frames: frames.iter().map(of_frame).collect(), options, rows: Vec::new(), projects: Vec::new(), carried: None };
+        Ok(Series { template, frames, state })
+    }
+
+    /// Go on from a saved state. The template and the patterns must be the ones it was saved with.
+    pub fn resume(state: SeriesState, template: Project, frames: Vec<Frame>) -> Result<Self, String> {
+        if of_template(&template)? != state.template {
+            return Err("the template is not the one this series was started with".into());
+        }
+        if frames.len() != state.frames.len() {
+            return Err(format!("the series was started with {} patterns, {} given", state.frames.len(), frames.len()));
+        }
+        if let Some(i) = (0..frames.len()).find(|&i| of_frame(&frames[i]) != state.frames[i]) {
+            return Err(format!("pattern {} ({}) is not the one this series was started with", i + 1, frames[i].name));
+        }
+        if state.rows.len() > frames.len() {
+            return Err(format!("the state has {} rows for {} patterns", state.rows.len(), frames.len()));
+        }
+        Ok(Series { template, frames, state })
+    }
+
+    pub fn state(&self) -> &SeriesState {
+        &self.state
+    }
+
+    pub fn total(&self) -> usize {
+        self.frames.len()
+    }
+
+    /// The fitted project of a finished frame, when the series keeps them.
+    pub fn project(&self, index: usize) -> Option<&Project> {
+        self.state.projects.get(index).and_then(Option::as_ref)
+    }
+
+    /// The seconds frame `index` took, from the caller's clock.
+    pub fn stamp(&mut self, index: usize, seconds: f64) {
+        if let Some(row) = self.state.rows.get_mut(index) {
+            row.seconds = Some(seconds);
+        }
+    }
+
+    /// Refine the next frame. None when every frame has its row. A frame that cannot be refined
+    /// is recorded as failed and the series goes on; a frame stopped through `progress` leaves no
+    /// row, so that it runs again.
+    pub fn advance(&mut self, progress: &mut dyn FnMut(&Progress) -> bool) -> Option<Row> {
+        let index = self.state.rows.len();
+        let frame = self.frames.get(index)?;
+        let o = &self.state.options;
+        let mut project = match (o.carry, &self.state.carried) {
+            (Carry::Previous, Some(last)) => carried(&self.template, last),
+            _ => self.template.clone(),
+        };
+        let mut row = Row {
+            index,
+            name: frame.name.clone(),
+            time: frame.time,
+            status: "failed".into(),
+            rwp: None,
+            gof: None,
+            held: 0,
+            message: None,
+            fractions: Vec::new(),
+            theta: Vec::new(),
+            cells: Vec::new(),
+            seconds: None,
+        };
+        let mut stopped = false;
+        let mut watch = |p: &Progress| {
+            let go = progress(p);
+            stopped |= !go;
+            go
+        };
+        let out = observed(&self.template, frame).and_then(|obs| run_routine(&mut project, &obs, o.routine, &o.options, &mut watch));
+        if stopped {
+            return None;
+        }
+        let mut kept = None;
+        match out {
+            Ok((run, checked)) => {
+                row.status = if checked.status == Status::StableCandidate { "stable_candidate" } else { "needs_review" }.into();
+                (row.rwp, row.gof, row.held) = (Some(run.fit.rwp), Some(run.fit.gof), checked.held.len());
+                row.fractions = run.weight_fractions.iter().map(|w| (w.phase.clone(), w.fraction)).collect();
+                row.theta = run.occupancy.cages.iter().map(|c| (format!("{}/{}/{}", c.phase, c.cage, c.guest.as_deref().unwrap_or("")), c.theta)).collect();
+                row.cells = project.phases.iter().map(|ph| (ph.name.clone(), ph.cell)).collect();
+                // A stage that only did not settle left valid values; a refused value did not.
+                if checked.held.iter().all(|h| matches!(h.code.as_str(), "unstable" | "plateau" | "not_adopted")) {
+                    self.state.carried = Some(project.clone());
+                }
+                kept = Some(project);
+            }
+            Err(e) => row.message = Some(e),
+        }
+        if self.state.options.keep_projects {
+            self.state.projects.push(kept);
+        }
+        self.state.rows.push(row.clone());
+        Some(row)
+    }
+
+    /// The rows as CSV: fixed columns, then one weight fraction per phase, one θ per cage group
+    /// and a, b, c per phase, all in the template's order.
+    pub fn csv(&self) -> String {
+        let quote = |s: &str| if s.contains([',', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
+        let number = |v: Option<f64>| v.map_or(String::new(), |v| v.to_string());
+        let phases: Vec<&String> = self.template.phases.iter().map(|ph| &ph.name).collect();
+        let groups: Vec<String> = self.template.cages.iter().map(|g| format!("{}/{}/{}", g.phase, g.cage, g.guest.as_deref().unwrap_or(""))).collect();
+        let mut head: Vec<String> = ["index", "name", "time", "status", "Rwp", "GOF", "held", "seconds", "message"].map(String::from).to_vec();
+        head.extend(phases.iter().map(|p| quote(&format!("wfrac:{p}"))));
+        head.extend(groups.iter().map(|g| quote(&format!("theta:{g}"))));
+        head.extend(phases.iter().flat_map(|p| ["a", "b", "c"].map(|k| quote(&format!("{k}:{p}")))));
+        let mut out = head.join(",") + "\n";
+        for r in &self.state.rows {
+            let mut cols = vec![(r.index + 1).to_string(), quote(&r.name), number(r.time), r.status.clone(), number(r.rwp), number(r.gof), r.held.to_string(), number(r.seconds), quote(r.message.as_deref().unwrap_or(""))];
+            cols.extend(phases.iter().map(|p| number(r.fractions.iter().find(|f| f.0 == **p).map(|f| f.1))));
+            cols.extend(groups.iter().map(|g| number(r.theta.iter().find(|t| t.0 == *g).map(|t| t.1))));
+            for p in &phases {
+                let cell = r.cells.iter().find(|c| c.0 == **p).map(|c| c.1);
+                cols.extend((0..3).map(|k| number(cell.map(|c| c[k]))));
+            }
+            out += &(cols.join(",") + "\n");
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::refine::forward::Forward;
+    use crate::refine::quant::weight_fractions;
+    use std::path::PathBuf;
+
+    /// The two-phase model (sI and ice) the robust goldens were simulated with.
+    fn template() -> Project {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures/golden/robust/truth.json");
+        Project::from_json(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    /// Five frames with the ice scale rising: the pattern of the model plus seeded counting noise.
+    /// Returns the frames and the sI weight fraction of each.
+    fn ramp() -> (Vec<Frame>, Vec<f64>) {
+        let base = template();
+        let [lo, hi] = base.histogram.limits;
+        let x: Vec<f64> = (0..).map(|i| lo + 0.02 * i as f64).take_while(|v| *v <= hi).collect();
+        let mut seed: u64 = 20261129;
+        let mut uniform = move || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+        };
+        let mut frames = Vec::new();
+        let mut truth = Vec::new();
+        // Ice from 1.5 to 10 wt %.
+        for (k, ice) in [0.2, 0.4, 0.7, 1.0, 1.5].into_iter().enumerate() {
+            let mut model = base.clone();
+            let total = 1.0 + ice;
+            (model.phases[0].scale, model.phases[1].scale) = (1.0 / total, ice / total);
+            truth.push(weight_fractions(&model, None).unwrap()[0].fraction);
+            let calc = Forward::new(&model, x.clone()).unwrap().calc(&model).unwrap().ycalc;
+            let y: Vec<f64> = calc.iter().map(|c| c + c.max(1.0).sqrt() * (-2.0 * uniform().ln()).sqrt() * (std::f64::consts::TAU * uniform()).cos()).collect();
+            let sigma = calc.iter().map(|c| c.max(1.0).sqrt()).collect();
+            frames.push(Frame { name: format!("frame_{:02}", k + 1), time: Some(10.0 * k as f64), x: x.clone(), y, sigma });
+        }
+        (frames, truth)
+    }
+
+    fn all(mut s: Series) -> Series {
+        while s.advance(&mut |_| true).is_some() {}
+        s
+    }
+
+    fn options(carry: Carry) -> SeriesOptions {
+        SeriesOptions { carry, ..SeriesOptions::default() }
+    }
+
+    #[test]
+    fn series_recovers_a_known_ramp_with_both_carries() {
+        let (frames, truth) = ramp();
+        let by_template = all(Series::new(template(), frames.clone(), options(Carry::Template)).unwrap());
+        let by_previous = all(Series::new(template(), frames.clone(), options(Carry::Previous)).unwrap());
+        println!("| frame | sI simulated | carry template | Rwp | carry previous | Rwp | status |");
+        for (k, want) in truth.iter().enumerate() {
+            let (a, b) = (&by_template.state().rows[k], &by_previous.state().rows[k]);
+            println!("| {} | {want:.4} | {:.4} | {:.3} | {:.4} | {:.3} | {} / {} |", a.name, a.fractions[0].1, a.rwp.unwrap(), b.fractions[0].1, b.rwp.unwrap(), a.status, b.status);
+            // A series is as exact as its routine: with more ice `quantify` reads sI too high
+            // (0.81 for 0.72 at 27 wt % ice on this model), because the background is fixed after
+            // the Le Bail stage and takes up peak tails.
+            for r in [a, b] {
+                assert!((r.fractions[0].1 - want).abs() < 0.02, "{}: {} against {want}", r.name, r.fractions[0].1);
+            }
+        }
+        // With the template as the start, a frame is one run of the routine on that pattern.
+        for (k, f) in frames.iter().enumerate() {
+            let mut p = template();
+            let (run, checked) = run_routine(&mut p, &observed(&template(), f).unwrap(), Purpose::Quantify, &Options::default(), &mut |_| true).unwrap();
+            let row = &by_template.state().rows[k];
+            assert_eq!((row.rwp, row.gof, row.held), (Some(run.fit.rwp), Some(run.fit.gof), checked.held.len()));
+            assert_eq!(row.fractions, run.weight_fractions.iter().map(|w| (w.phase.clone(), w.fraction)).collect::<Vec<_>>());
+            assert_eq!(row.cells[0].1, p.phases[0].cell);
+        }
+        assert!(by_template.state().projects.is_empty() && by_template.project(0).is_none());
+        // The other mode started its later frames from an earlier result.
+        assert!(by_template.state().carried.is_some());
+        assert!((1..5).any(|k| by_previous.state().rows[k].rwp != by_template.state().rows[k].rwp));
+        let last = by_previous.state().carried.as_ref().unwrap();
+        let start = carried(&template(), last);
+        assert_eq!((start.phases[1].scale, start.phases[0].cell, start.histogram.scale), (last.phases[1].scale, last.phases[0].cell, last.histogram.scale));
+        assert_eq!((&start.histogram.background, &start.phases[0].size), (&template().histogram.background, &template().phases[0].size));
+    }
+
+    #[test]
+    fn series_stops_and_resumes_with_the_same_rows() {
+        let (frames, _) = ramp();
+        let o = SeriesOptions { carry: Carry::Previous, keep_projects: true, ..SeriesOptions::default() };
+        let whole = all(Series::new(template(), frames.clone(), o.clone()).unwrap());
+        let mut first = Series::new(template(), frames.clone(), o).unwrap();
+        first.advance(&mut |_| true).unwrap();
+        first.advance(&mut |_| true).unwrap();
+        // A frame stopped inside leaves no row and runs again after the resume.
+        assert!(first.advance(&mut |_| false).is_none());
+        assert_eq!(first.state().rows.len(), 2);
+        let saved = serde_json::to_string(first.state()).unwrap();
+        let resumed = all(Series::resume(serde_json::from_str(&saved).unwrap(), template(), frames.clone()).unwrap());
+        assert_eq!(resumed.state().rows, whole.state().rows);
+        assert_eq!(resumed.csv(), whole.csv());
+        assert!(resumed.project(4).is_some());
+
+        let state = || serde_json::from_str::<SeriesState>(&saved).unwrap();
+        let err = |r: Result<Series, String>| r.map(|_| ()).unwrap_err();
+        let mut other = template();
+        other.phases[0].cell[0] += 0.01;
+        let changed_template = err(Series::resume(state(), other, frames.clone()));
+        let mut moved = frames.clone();
+        moved[3].y[100] += 1.0;
+        let changed_frame = err(Series::resume(state(), template(), moved));
+        let fewer = err(Series::resume(state(), template(), frames[..4].to_vec()));
+        println!("template: {changed_template}\nframe: {changed_frame}\ncount: {fewer}");
+        assert_eq!(changed_template, "the template is not the one this series was started with");
+        assert_eq!(changed_frame, "pattern 4 (frame_04) is not the one this series was started with");
+        assert_eq!(fewer, "the series was started with 5 patterns, 4 given");
+    }
+
+    #[test]
+    fn series_records_a_bad_frame_and_goes_on() {
+        let (mut frames, _) = ramp();
+        frames.truncate(3);
+        frames[1].y.iter_mut().for_each(|v| *v = f64::NAN);
+        let mut s = Series::new(template(), frames, options(Carry::Previous)).unwrap();
+        let rows: Vec<Row> = std::iter::from_fn(|| s.advance(&mut |_| true)).collect();
+        s.stamp(0, 1.5);
+        println!("{}", s.csv());
+        assert_eq!(rows.iter().map(|r| r.status.as_str() != "failed").collect::<Vec<_>>(), [true, false, true]);
+        assert_eq!(rows[1].message.as_deref(), Some("a position or intensity is not a number, or a σ is not positive"));
+        // The failed frame gave nothing to carry: frame 3 starts from frame 1.
+        assert!(rows[2].rwp.is_some());
+        let csv = s.csv();
+        let lines: Vec<&str> = csv.lines().collect();
+        assert_eq!(lines.len(), 4);
+        assert_eq!(lines[0], "index,name,time,status,Rwp,GOF,held,seconds,message,wfrac:sI-CH4,wfrac:Ih,theta:sI-CH4/SC/,theta:sI-CH4/LC/,a:sI-CH4,b:sI-CH4,c:sI-CH4,a:Ih,b:Ih,c:Ih");
+        assert!(lines[1].starts_with("1,frame_01,0,") && lines[1].contains(",1.5,"));
+        assert!(lines[2].starts_with("2,frame_02,10,failed,,,0,,\"a position or intensity is not a number, or a σ is not positive\","));
+    }
+
+    #[test]
+    fn series_refuses_what_it_cannot_run() {
+        let (frames, _) = ramp();
+        let err = |r: Result<Series, String>| r.map(|_| ()).unwrap_err();
+        let routine = err(Series::new(template(), frames.clone(), SeriesOptions { routine: Purpose::Identify, ..SeriesOptions::default() }));
+        let none = err(Series::new(template(), Vec::new(), SeriesOptions::default()));
+        let twice = err(Series::new(template(), vec![frames[0].clone(), frames[0].clone()], SeriesOptions::default()));
+        println!("{routine}\n{none}\n{twice}");
+        assert!(routine.contains("quantify or structure, not identify"));
+        assert!(none.contains("at least one pattern"));
+        assert!(twice.contains("pattern 2 (frame_01) has the name of an earlier one"));
+    }
+}

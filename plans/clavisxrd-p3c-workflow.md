@@ -149,7 +149,7 @@ Serial in one session by default (the engine todos share `routines.rs`, `gates.r
   QA scenarios (name the exact tool + invocation): happy = cli, the two tests; failure = a pattern with too few peaks (range cut to one reflection) ends `needs_review` with the profile held, no crash. Evidence .litclaude/evidence/clavisxrd-p3c-workflow/task-3.txt
   Commit: Y | feat(refine): instrument profile from a standard
 
-- [ ] 4. Series
+- [x] 4. Series
   What to do / Must NOT do:
   - `src/refine/series.rs` per Must have 3: `Series::new(template, frames, options)`, `advance(progress) -> Option<Row>` (one frame), `state()`, `resume(state, template, frames)`, `csv()`.
   - Tests: a synthetic series of five frames with a known sI fraction ramp recovers the ramp within 0.02 with both carry modes; `carry: template` gives for each frame exactly the result of a single run; stop after frame 2, serialize, resume: rows 3 to 5 equal an uninterrupted run; a resume with a changed template or frame list is refused by name; a frame of garbage points is recorded as failed and the series continues; the CSV has one row per frame and the columns in a fixed order.
