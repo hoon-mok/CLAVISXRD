@@ -87,10 +87,10 @@ pub enum SearchEvent {
 }
 
 /// xoshiro256** (Blackman and Vigna), seeded through SplitMix64.
-struct Rng([u64; 4]);
+pub(crate) struct Rng([u64; 4]);
 
 impl Rng {
-    fn new(seed: u64) -> Self {
+    pub(crate) fn new(seed: u64) -> Self {
         let mut z = seed;
         Rng(std::array::from_fn(|_| {
             z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -140,7 +140,7 @@ impl Rng {
     }
 
     /// A rotation drawn uniformly, as a unit quaternion.
-    fn rotation(&mut self) -> [f64; 4] {
+    pub(crate) fn rotation(&mut self) -> [f64; 4] {
         loop {
             let q = [self.gauss(), self.gauss(), self.gauss(), self.gauss()];
             let n = q.iter().map(|x| x * x).sum::<f64>().sqrt();

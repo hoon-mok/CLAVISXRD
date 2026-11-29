@@ -92,7 +92,7 @@ pub fn references() -> Vec<ReferenceInfo> {
         .collect()
 }
 
-fn reference(id: &str) -> Result<Structure, String> {
+pub(crate) fn reference(id: &str) -> Result<Structure, String> {
     let (_, _, cif) = REFERENCES.iter().find(|r| r.0 == id).ok_or_else(|| format!("unknown reference {id:?}"))?;
     parse_cif(cif)
 }

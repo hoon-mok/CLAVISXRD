@@ -162,7 +162,7 @@ Serial in one session by default (the engine todos share `routines.rs`, `gates.r
   QA scenarios (name the exact tool + invocation): happy = cli, the tests; failure = resume with a changed frame list names the first differing frame. Evidence .litclaude/evidence/clavisxrd-p3c-workflow/task-4.txt
   Commit: Y | feat(refine): series of patterns on one template, with resume and summary
 
-- [ ] 5. Structure builder
+- [x] 5. Structure builder
   What to do / Must NOT do:
   - `src/refine/builder.rs` per Must have 4, on `guests::place_guest`, `hypothesis` and the recount of todo 2.
   - Tests: sI + R22 (LC 0.9) + N2 (SC 0.6) built from nothing equals golden `a_truth`'s phase of P3-B in atoms, bodies, groups and rows (pose given); sH + Xe (SC, MC) + neohexane (LC, full) runs through `structure` on golden `d`; refusals by name: cage `MC` in sI, Σθ 1.2, TBPB with a guest, neohexane in an sI small cage ("no orientation of 200 keeps 2.0 Å").
