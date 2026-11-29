@@ -148,7 +148,7 @@ Serial in one session by default (all engine todos share `model.rs`, `routines.r
   QA scenarios (name the exact tool + invocation): happy = cli, the test above; failure = a PDB with one atom, an element without a mass and θ = 1.2 each return an error naming the cause, project unchanged. Evidence .litclaude/evidence/clavisxrd-p3b-guest-models/task-2.txt
   Commit: Y | feat(refine): guest molecules and placement at cage centres
 
-- [ ] 3. Mixed guests in one cage and the per-group gate
+- [x] 3. Mixed guests in one cage and the per-group gate
   What to do / Must NOT do:
   - `cages.rs`: groups carry an optional `guest` name; `occupancy` reports rows per guest and cage plus the cage sum with σ; `hydrate_constraints` writes Σ m·f = cages for a cage a hypothesis marks as full.
   - `guests.rs`: `hypothesis(project, phase, name, molecules)` for `SC_only`, `SC_LC`, `pure`.

@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::refine::background::{diagnostics, bragg_mask, initial, Diagnostics, UpdateOpts};
-use crate::refine::cages::{check_groups, groups, host, hydrate_constraints, is_h, occupancy, H_GUEST_U, H_HOST_U};
+use crate::refine::cages::{check_groups, check_shared, groups, guest_name, host, hydrate_constraints, is_h, occupancy, shared_cages, H_GUEST_U, H_HOST_U};
 use crate::refine::engine::{BackgroundRecord, Engine, Held, Outcome, StageOpts};
 use crate::refine::gates::{convergence_class, warnings as limit_warnings, Convergence, HostReference, State, Tracker};
 use crate::refine::lebail::LeBail;
@@ -353,11 +353,15 @@ fn preflight(e: &mut Engine, rec: &mut Checked) -> Result<Riding, String> {
         rec.notes.push(format!("{converted} anisotropic atoms converted to Uiso = mean U"));
     }
     for (p, ph) in e.project.phases.iter().enumerate() {
-        let mut seen = BTreeSet::new();
-        for (k, _) in groups(&e.project, p)? {
-            if !seen.insert(e.project.cages[k].cage.clone()) {
-                return Err(format!("phase {}: two guest groups share the cage {}; mixed guests in one cage are not supported yet", ph.name, e.project.cages[k].cage));
-            }
+        for (cage, members) in shared_cages(&e.project, p)? {
+            let names: Vec<&str> = members.iter().map(|&(k, _)| guest_name(&e.project.cages[k])).collect();
+            let full = members.iter().any(|&(k, _)| e.project.cages[k].full);
+            rec.notes.push(format!(
+                "{} share the cage {cage} of {}; {}",
+                names.join(" and "),
+                ph.name,
+                if full { "their occupancies add up to one" } else { "their sum is free and may not pass one" }
+            ));
         }
         let (o, h) = host(&e.project, p)?;
         let count = |idx: &[usize]| idx.iter().map(|&i| ph.atoms[i].mult as f64 * ph.atoms[i].occ).sum::<f64>();
@@ -393,7 +397,17 @@ fn guest_blocks(g: usize, f: &str, cage: Option<&str>) -> Vec<String> {
 /// When the phase-wide guest block does not settle and the phase has several cages, each cage on
 /// its own, so that one guest that runs away does not hold the others.
 fn per_cage(e: &mut Engine, label: &str, g: usize, f: &str, res: Outcome) -> Result<Outcome, String> {
-    let cages: Vec<String> = groups(&e.project, g)?.into_iter().map(|(k, _)| e.project.cages[k].cage.clone()).collect();
+    // A cage that several guests share is taken one guest at a time, as `LC/N2`.
+    let shared = shared_cages(&e.project, g)?;
+    let mut cages: Vec<String> = Vec::new();
+    for (k, _) in groups(&e.project, g)? {
+        let group = &e.project.cages[k];
+        let split = group.guest.is_some() && shared.iter().any(|(c, _)| *c == group.cage);
+        let target = if split { format!("{}/{}", group.cage, guest_name(group)) } else { group.cage.clone() };
+        if !cages.contains(&target) {
+            cages.push(target);
+        }
+    }
     if res.strict || res.skipped || cages.len() < 2 || e.cancelled {
         return Ok(res);
     }
@@ -413,8 +427,12 @@ fn per_cage(e: &mut Engine, label: &str, g: usize, f: &str, res: Outcome) -> Res
 fn tie_guest_uiso(project: &mut Project, p: usize) -> Result<bool, String> {
     let max = project.limits.guest_uiso.max.unwrap_or(0.2);
     let mut species: BTreeMap<Vec<String>, Vec<Vec<usize>>> = BTreeMap::new();
-    for (_, idx) in groups(project, p)? {
-        let mut key: Vec<String> = idx.iter().map(|&i| project.phases[p].atoms[i].element.clone()).collect();
+    for (k, idx) in groups(project, p)? {
+        // One species: the guest's name when the groups carry one, the same atoms otherwise.
+        let mut key: Vec<String> = match &project.cages[k].guest {
+            Some(name) => vec![format!("guest {name}")],
+            None => idx.iter().map(|&i| project.phases[p].atoms[i].element.clone()).collect(),
+        };
         key.sort();
         species.entry(key).or_default().push(idx);
     }
@@ -680,6 +698,7 @@ pub fn run_routine(
     progress: &mut dyn FnMut(&Progress) -> bool,
 ) -> Result<(Run, Checked), String> {
     check_groups(project)?;
+    check_shared(project)?;
     if let (true, Some(ph)) = (purpose != Purpose::Identify, project.phases.iter().find(|ph| ph.atoms.is_empty())) {
         return Err(format!("phase {} has no atoms: fractions need atoms in every phase; a phase without atoms can only be fitted by Le Bail", ph.name));
     }

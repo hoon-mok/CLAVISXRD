@@ -45,7 +45,7 @@ fn methane_hydrate() -> (Phase, Vec<CageGroup>) {
         .atoms
         .iter()
         .filter(|a| a.element == "C")
-        .map(|a| CageGroup { phase: "sI".into(), cage: a.label.clone(), guest: None, atoms: vec![a.label.clone()], cages_per_cell: 1.0 })
+        .map(|a| CageGroup { phase: "sI".into(), cage: a.label.clone(), guest: None, atoms: vec![a.label.clone()], cages_per_cell: 1.0, full: false })
         .collect();
     (phase, groups)
 }

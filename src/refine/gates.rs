@@ -7,7 +7,7 @@
 //! physical; a stage counts as settled only after two consecutive calls that changed nothing.
 
 use crate::cell::Cell;
-use crate::refine::cages::{guests, host, is_h};
+use crate::refine::cages::{guest_name, guests, host, is_h};
 use crate::refine::forward::SCALE_FLOOR;
 use crate::refine::lsq::Fit;
 use crate::refine::model::{Limit, Limits, Project};
@@ -242,6 +242,23 @@ impl Check<'_> {
             None => b == base,
         })
     }
+
+    /// Whether the stage refined `base` for the guest atom `label` of phase `p`: a block of one
+    /// cage (`base@p/cage`) or of one guest in it (`base@p/cage/guest`) covers that group's atoms.
+    fn refined_guest(&self, base: &str, p: usize, project: &Project, label: &str) -> bool {
+        let phase = &project.phases[p].name;
+        self.blocks.iter().any(|b| {
+            let Some((name, rest)) = b.split_once('@') else { return b == base };
+            let mut part = rest.split('/');
+            if name != base || part.next().and_then(|q| q.parse().ok()) != Some(p) {
+                return false;
+            }
+            let (cage, guest) = (part.next(), part.next());
+            cage.is_none_or(|c| {
+                project.cages.iter().any(|g| g.phase == *phase && g.cage == c && guest.is_none_or(|n| g.guest.as_deref() == Some(n)) && g.atoms.iter().any(|a| a == label))
+            })
+        })
+    }
 }
 
 fn over(limit: &Limit, v: f64, code: &str, what: String) -> Result<(), Reject> {
@@ -306,7 +323,12 @@ pub fn validate(project: &Project, fit: &Fit, c: &Check) -> Result<(), Reject> {
             if !u.is_finite() || u < 0.0 {
                 return reject("uiso_negative", format!("Uiso of {label} is {u:.4}"));
             }
-            if guest.contains(&i) && !is_h(&a.element) && c.refined("guest_uiso", p) {
+            // A value tied to a refined one moved with it, so it is judged as well.
+            let moved = || {
+                let id = ParamId::Uiso(p, i).name();
+                fit.names.contains(&id) || fit.dependent.iter().any(|d| d.name == id)
+            };
+            if guest.contains(&i) && !is_h(&a.element) && c.refined("guest_uiso", p) && (c.refined_guest("guest_uiso", p, project, &a.label) || moved()) {
                 over(&lim.guest_uiso, u, "guest_uiso", format!("guest Uiso (Å²) of {label}"))?;
             }
             if host_o.contains(&i) && (c.refined("host_o", p) || c.refined("host_u", p)) {
@@ -316,17 +338,24 @@ pub fn validate(project: &Project, fit: &Fit, c: &Check) -> Result<(), Reject> {
                 over(&lim.host_h_uiso, u, "host_h_uiso", format!("host H Uiso (Å²) of {label}"))?;
             }
         }
-        let mut theta: Vec<(&str, f64)> = Vec::new();
+        let mut theta: Vec<(&str, Vec<(&str, f64)>)> = Vec::new();
         for g in project.cages.iter().filter(|g| g.phase == *name) {
             let Some(a) = ph.atoms.iter().find(|a| g.atoms.first() == Some(&a.label)) else { continue };
-            let t = a.mult as f64 * a.occ / g.cages_per_cell;
+            let t = (guest_name(g), a.mult as f64 * a.occ / g.cages_per_cell);
             match theta.iter_mut().find(|(c, _)| *c == g.cage) {
-                Some((_, sum)) => *sum += t,
-                None => theta.push((&g.cage, t)),
+                Some((_, parts)) => parts.push(t),
+                None => theta.push((&g.cage, vec![t])),
             }
         }
-        if let Some((cage, t)) = theta.iter().find(|(_, t)| *t > 1.0 + THETA_SLACK) {
-            return reject("cage_theta", format!("cage occupancy above 1 in {name}/{cage}: θ = {t:.4}"));
+        for (cage, parts) in &theta {
+            let sum: f64 = parts.iter().map(|(_, t)| t).sum();
+            if let Some((_, t)) = parts.iter().find(|(_, t)| *t > 1.0 + THETA_SLACK) {
+                return reject("cage_theta", format!("cage occupancy above 1 in {name}/{cage}: θ = {t:.4}"));
+            }
+            if sum > 1.0 + THETA_SLACK {
+                let terms: Vec<String> = parts.iter().map(|(g, t)| format!("{g} {t:.4}")).collect();
+                return reject("cage_sum", format!("more than one molecule per cage in {name}/{cage}: {} = {sum:.4}", terms.join(" + ")));
+            }
         }
         if let (Some(reference), true) = (c.host, c.refined("host_o", p) || c.refined("host_x", p)) {
             let cell = Cell::from_parameters(ph.cell[0], ph.cell[1], ph.cell[2], ph.cell[3], ph.cell[4], ph.cell[5])
@@ -538,8 +567,7 @@ mod tests {
         assert_eq!(code(&|p, _| p.phases[0].atoms[host_o[0]].uiso = Some(1.5)), "host_o_uiso_max");
         assert_eq!(code(&|p, _| p.phases[0].atoms[host_o[0]].occ = 1.01), "occupancy");
         // θ: two guests sharing one cage count together, 0.7 + 0.7 molecules here.
-        assert_eq!(code(&|p, _| p.cages.push(p.cages[0].clone())), "cage_theta");
-        // A host O moved by more than 0.5 Å, and one moved onto another site.
+        assert_eq!(code(&|p, _| p.cages.push(p.cages[0].clone())), "cage_sum");        // A host O moved by more than 0.5 Å, and one moved onto another site.
         let free = host_o.iter().copied().find(|&i| base.free_coordinates(0, i).unwrap().len() >= 2).unwrap();
         let k = base.free_coordinates(0, free).unwrap()[0];
         assert_eq!(code(&|p, _| p.phases[0].atoms[free].xyz[k] += 0.06), "host_shift");
@@ -557,9 +585,12 @@ mod tests {
         assert!(run(&|p, _| p.phases[0].atoms[guest].uiso = Some(0.25), &all, false).is_ok());
         assert!(run(&|p, _| p.phases[0].atoms[guest].uiso = Some(0.25), &["guest_occ".to_string()], true).is_ok());
         assert!(run(&|p, _| p.phases[0].mustrain.value = 40000.0, &["mustrain@1".to_string()], true).is_ok());
-        // A block of one cage is a block of its phase: the limit holds there too.
-        let one_cage = ["guest_uiso@0/SC".to_string()];
+        // A block of one cage is judged on the atoms of that cage.
+        let cage = |i: usize| base.cages.iter().find(|g| g.atoms.contains(&base.phases[0].atoms[i].label)).unwrap().cage.clone();
+        let other = guests(&base, 0).unwrap().into_iter().find(|&i| cage(i) != cage(guest) && base.phases[0].atoms[i].element != "H").unwrap();
+        let one_cage = [format!("guest_uiso@0/{}", cage(guest))];
         assert_eq!(run(&|p, _| p.phases[0].atoms[guest].uiso = Some(0.25), &one_cage, true).unwrap_err().code, "guest_uiso_max");
+        assert!(run(&|p, _| p.phases[0].atoms[other].uiso = Some(0.25), &one_cage, true).is_ok());
     }
 
     #[test]

@@ -235,9 +235,45 @@ pub fn place_guest(
     if !single {
         next.phases[p].bodies.push(body);
     }
-    next.cages.push(CageGroup { phase: phase.into(), cage: cage.into(), guest: Some(molecule.name.clone()), atoms: labels.clone(), cages_per_cell: cages });
+    next.cages.push(CageGroup { phase: phase.into(), cage: cage.into(), guest: Some(molecule.name.clone()), atoms: labels.clone(), cages_per_cell: cages, full: false });
     *project = next;
     Ok(labels)
+}
+
+type Template = &'static [(&'static str, &'static str, f64)];
+/// Guest, cage and starting θ of the mixed-guest models ClathRiet builds for R22 with N2
+/// (`HYPOTHESES`). In `SC_LC` the two guests of the large cage fill it.
+const HYPOTHESES: [(&str, Template); 3] = [
+    ("SC_only", &[("R22", "LC", 1.0), ("N2", "SC", 0.5)]),
+    ("SC_LC", &[("R22", "LC", 0.8), ("N2", "SC", 0.5), ("N2", "LC", 0.2)]),
+    ("pure", &[("R22", "LC", 1.0)]),
+];
+
+/// Build the guests of `phase` after a named template: each molecule at its cage centre in place
+/// of whatever sits there, the cage groups, and the hydrate equations that are not there yet. A
+/// cage two guests share is marked full, which adds Σθ = 1 for it. `molecules` must hold the
+/// template's guests by name. On an error the project is as it was.
+pub fn hypothesis(project: &mut Project, phase: &str, name: &str, molecules: &[Molecule]) -> Result<(), String> {
+    let names = || HYPOTHESES.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ");
+    let (_, template) = HYPOTHESES.iter().find(|(n, _)| *n == name).ok_or_else(|| format!("no hypothesis {name:?}; there are {}", names()))?;
+    let mut next = project.clone();
+    for &(guest, cage, theta) in template.iter() {
+        let molecule = molecules.iter().find(|m| m.name == guest).ok_or_else(|| format!("hypothesis {name}: no molecule {guest} given"))?;
+        place_guest(&mut next, phase, cage, molecule, theta, &Pose::default(), true)?;
+    }
+    for &(guest, cage, _) in template.iter() {
+        if template.iter().filter(|(_, c, _)| *c == cage).count() > 1 {
+            let g = group_of(&next, phase, guest, cage)?;
+            next.cages[g].full = true;
+        }
+    }
+    for row in crate::refine::cages::hydrate_constraints(&next)? {
+        if !next.constraints.iter().any(|c| c.kind == row.kind && c.vars == row.vars) {
+            next.constraints.push(row);
+        }
+    }
+    *project = next;
+    Ok(())
 }
 
 /// Take `guest` out of `cage`: its atoms, rigid body and cage group. Constraints and limits that

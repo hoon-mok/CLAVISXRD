@@ -66,6 +66,7 @@ impl Lab {
                     .map(|n| phase.atoms.iter().find(|a| a.label.starts_with("Rb") && a.label.ends_with(n)).unwrap().label.clone())
                     .collect(),
                 cages_per_cell: if cage == "SC" { 2.0 } else { 6.0 },
+                full: false,
             })
             .collect()
     }

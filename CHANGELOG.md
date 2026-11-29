@@ -7,6 +7,11 @@
 - Engine: guest molecules (`refine::guests`). A molecule from PDB text or the built-in list (CH4, CO2, N2, THF, R22,
   EtOH, Xe, neohexane) is placed at a cage centre of sI, sII or sH as one rigid body with occupancy θ·cages/m, moved
   to another pose, or taken out again. Cage groups may name their guest.
+- Engine: two guests may share a cage. `guests::hypothesis` builds ClathRiet's `SC_only`, `SC_LC` and `pure` models;
+  a cage marked full gets the equation Σθ = 1, and the occupancy report adds the cage sum with its σ. A free sum that
+  passes one molecule per cage is rejected as `cage_sum`, naming the cage and both guests. Blocks may name one guest
+  (`guest_occ@0/LC/N2`), and a guest Uiso limit is judged on the atoms of the block's cage and guest only. The checked
+  routines no longer refuse such a project; they take the shared cage one guest at a time.
 
 ## 0.1.4 (2026-11-29)
 

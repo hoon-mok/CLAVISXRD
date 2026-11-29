@@ -331,6 +331,9 @@ pub struct CageGroup {
     /// Atom labels, the reference (heavy) atom first.
     pub atoms: Vec<String>,
     pub cages_per_cell: f64,
+    /// The guests of this cage fill it: with another group in the cage, Σθ = 1 is an equation.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub full: bool,
 }
 
 /// A value of the last refinement, by its GSAS-II name.

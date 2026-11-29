@@ -84,6 +84,23 @@ pub fn check_groups(project: &Project) -> Result<(), String> {
     Ok(())
 }
 
+/// Guests that share a cage must be different molecules: no atom in two groups, and no guest
+/// named twice in one cage.
+pub fn check_shared(project: &Project) -> Result<(), String> {
+    let mut seen: Vec<(usize, usize)> = Vec::new();
+    for (k, g) in project.cages.iter().enumerate() {
+        let (p, idx) = members(project, g)?;
+        if let Some(&i) = idx.iter().find(|&&i| seen.contains(&(p, i))) {
+            return Err(format!("cage {}/{}: atom {} is in two cage groups", g.phase, g.cage, project.phases[p].atoms[i].label));
+        }
+        seen.extend(idx.into_iter().map(|i| (p, i)));
+        if g.guest.is_some() && project.cages[..k].iter().any(|o| o.phase == g.phase && o.cage == g.cage && o.guest == g.guest) {
+            return Err(format!("cage {}/{}: guest {} is there twice", g.phase, g.cage, guest_name(g)));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn is_h(element: &str) -> bool {
     element == "H" || element == "D"
 }
@@ -138,12 +155,33 @@ pub fn host(project: &Project, p: usize) -> Result<(Vec<usize>, Vec<usize>), Str
     Ok((pick(&|e| e == "O" || e == "Wa"), pick(&is_h)))
 }
 
+/// The cages of phase `p` that several groups share: the cage name and, per group, its index in
+/// `project.cages` and its reference atom.
+pub fn shared_cages(project: &Project, p: usize) -> Result<Vec<(String, Vec<(usize, usize)>)>, String> {
+    let mut out: Vec<(String, Vec<(usize, usize)>)> = Vec::new();
+    for (k, idx) in groups(project, p)? {
+        let cage = &project.cages[k].cage;
+        match out.iter_mut().find(|(c, _)| c == cage) {
+            Some((_, members)) => members.push((k, idx[0])),
+            None => out.push((cage.clone(), vec![(k, idx[0])])),
+        }
+    }
+    out.retain(|(_, members)| members.len() > 1);
+    Ok(out)
+}
+
+/// What a group is called in messages and blocks: its guest, or its reference atom without one.
+pub fn guest_name(g: &CageGroup) -> &str {
+    g.guest.as_deref().or(g.atoms.first().map(String::as_str)).unwrap_or("")
+}
+
 /// The equations of a hydrate model. Atoms of one guest molecule keep one population mult·frac;
 /// isotropic heavy guest atoms share one Uiso per cage and their H ride at 1.5×; host O share one
-/// Uiso per phase and host H ride at 1.2×.
+/// Uiso per phase and host H ride at 1.2×. Guests that share a cage marked full add up to one
+/// molecule per cage.
 pub fn hydrate_constraints(project: &Project) -> Result<Vec<Constraint>, String> {
     check_groups(project)?;
-    let mut rows = Vec::new();
+    let (mut rows, mut sums) = (Vec::new(), Vec::new());
     let mut tie = |r: ParamId, o: ParamId, a: f64, b: f64| {
         rows.push(Constraint { kind: "equation".into(), vars: vec![r.name(), o.name()], mults: vec![a, -b], total: Some(0.0) })
     };
@@ -165,6 +203,16 @@ pub fn hydrate_constraints(project: &Project) -> Result<Vec<Constraint>, String>
                 }
             }
         }
+        for (_, members) in shared_cages(project, p)? {
+            if members.iter().any(|&(k, _)| project.cages[k].full) {
+                sums.push(Constraint {
+                    kind: "equation".into(),
+                    vars: members.iter().map(|&(_, i)| ParamId::Frac(p, i).name()).collect(),
+                    mults: members.iter().map(|&(_, i)| atoms[i].mult as f64).collect(),
+                    total: Some(project.cages[members[0].0].cages_per_cell),
+                });
+            }
+        }
         let (o, h) = host(project, p)?;
         let iso = |v: Vec<usize>| v.into_iter().filter(|&i| atoms[i].adp == "I").collect::<Vec<_>>();
         let (o, h) = (iso(o), iso(h));
@@ -177,6 +225,7 @@ pub fn hydrate_constraints(project: &Project) -> Result<Vec<Constraint>, String>
             }
         }
     }
+    rows.extend(sums);
     Ok(rows)
 }
 
@@ -184,6 +233,8 @@ pub fn hydrate_constraints(project: &Project) -> Result<Vec<Constraint>, String>
 pub struct CageRow {
     pub phase: String,
     pub cage: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guest: Option<String>,
     /// Guest molecules per cage.
     pub theta: f64,
     /// None when the occupancy was not refined.
@@ -203,9 +254,23 @@ pub struct HydrationRow {
     pub guests_per_cell: f64,
 }
 
+/// The guests of a cage that several share, added up.
+#[derive(Debug, Clone, Serialize)]
+pub struct CageSum {
+    pub phase: String,
+    pub cage: String,
+    pub guests: Vec<String>,
+    /// Guest molecules per cage, all guests together.
+    pub theta: f64,
+    pub sigma: Option<f64>,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Occupancy {
     pub cages: Vec<CageRow>,
+    /// One row per cage with more than one guest.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sums: Vec<CageSum>,
     pub hydration: Vec<HydrationRow>,
     pub warnings: Vec<String>,
 }
@@ -248,6 +313,7 @@ pub fn occupancy(project: &Project, fit: Option<&Fit>) -> Result<Occupancy, Stri
             out.cages.push(CageRow {
                 phase: ph.name.clone(),
                 cage: g.cage.clone(),
+                guest: g.guest.clone(),
                 theta: n / g.cages_per_cell,
                 sigma: d.as_ref().zip(fit).map(|(d, f)| f.propagate(d) / g.cages_per_cell),
                 population: n,
@@ -258,6 +324,17 @@ pub fn occupancy(project: &Project, fit: Option<&Fit>) -> Result<Occupancy, Stri
         }
         if !any {
             continue;
+        }
+        for (cage, members) in shared_cages(project, p)? {
+            let cages = project.cages[members[0].0].cages_per_cell;
+            let d: Vec<(usize, f64)> = members.iter().filter_map(|&(_, i)| gradient(p, i, atoms[i].mult as f64 / cages)).flatten().collect();
+            out.sums.push(CageSum {
+                phase: ph.name.clone(),
+                cage,
+                guests: members.iter().map(|&(k, _)| guest_name(&project.cages[k]).to_string()).collect(),
+                theta: members.iter().map(|&(_, i)| atoms[i].mult as f64 * atoms[i].occ).sum::<f64>() / cages,
+                sigma: fit.filter(|_| !d.is_empty()).map(|f| f.propagate(&d)),
+            });
         }
         if guests <= 0.0 {
             out.warnings.push(format!("phase {}: no guests, so no hydration number", ph.name));
@@ -328,6 +405,7 @@ mod tests {
             guest: None,
             atoms: vec![label.into()],
             cages_per_cell: n,
+            full: false,
         };
         p.cages = vec![group("SC", "GS", 2.0), group("LC", "GL", 6.0)];
         p

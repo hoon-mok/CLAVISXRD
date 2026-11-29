@@ -200,7 +200,7 @@ fn routines_refuse_what_they_cannot_do() {
         assert_eq!(p, before);
     };
     check(&|p| p.phases[0].atoms.clear(), Purpose::Quantify, "");
-    check(&|p| p.cages.push(p.cages[0].clone()), Purpose::Structure, "mixed guests in one cage are not supported yet");
+    check(&|p| p.cages.push(p.cages[0].clone()), Purpose::Structure, "is in two cage groups");
     check(&|p| p.phases.clear(), Purpose::Identify, "");
     assert_eq!(Purpose::from_name("structure"), Some(Purpose::Structure));
     assert_eq!(Purpose::from_name("hydrate_default"), None);

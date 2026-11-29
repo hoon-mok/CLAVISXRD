@@ -11,7 +11,7 @@ use crate::refine::cages::{check_groups, guest_uiso, guests, host, occupancy, Oc
 use crate::refine::constraints::ConstraintMap;
 use crate::refine::forward::Forward;
 use crate::refine::lsq::{agreement, refine, Controls, Cycle, Fit, Observed};
-use crate::refine::model::{laue_ties, Project};
+use crate::refine::model::{laue_ties, CageGroup, Project};
 use crate::refine::params::{Inst, ParamId};
 use crate::refine::quant::{weight_fractions, WeightRow};
 
@@ -89,7 +89,8 @@ pub fn hydrate_default() -> Recipe {
 }
 
 /// The parameters of `blocks`, as the golden generator's flags. `name@p` keeps a per-phase block
-/// to phase index p, and `guest_occ@p/SC` or `guest_uiso@p/SC` a guest block to one cage.
+/// to phase index p, `guest_occ@p/SC` or `guest_uiso@p/SC` a guest block to one cage, and
+/// `guest_occ@p/LC/N2` to one guest of a cage that several share.
 pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, String> {
     let mut v = Vec::new();
     for block in blocks {
@@ -104,18 +105,14 @@ pub fn vary_list(project: &Project, blocks: &[String]) -> Result<Vec<ParamId>, S
             }
             None => (block.as_str(), None, None),
         };
-        if let Some(c) = cage {
-            let known = only.is_some_and(|p| project.cages.iter().any(|g| g.phase == project.phases[p].name && g.cage == c));
-            if !known || !matches!(base, "guest_occ" | "guest_uiso") {
-                return Err(format!("block {block:?}: no such cage group"));
-            }
+        let target = cage.map(|c| c.split_once('/').map_or((c, None), |(c, g)| (c, Some(g))));
+        let named = |g: &CageGroup, p: usize| target.is_some_and(|(c, guest)| g.phase == project.phases[p].name && g.cage == c && guest.is_none_or(|n| g.guest.as_deref() == Some(n)));
+        if target.is_some() && !(only.is_some_and(|p| project.cages.iter().any(|g| named(g, p))) && matches!(base, "guest_occ" | "guest_uiso")) {
+            return Err(format!("block {block:?}: no such cage group"));
         }
-        // Atoms of the cage the block names, or every atom when it names none.
+        // Atoms of the cage (and guest) the block names, or every atom when it names none.
         let in_cage = |p: usize, i: usize| -> bool {
-            cage.is_none_or(|c| {
-                let ph = &project.phases[p];
-                project.cages.iter().any(|g| g.phase == ph.name && g.cage == c && g.atoms.contains(&ph.atoms[i].label))
-            })
+            target.is_none() || project.cages.iter().any(|g| named(g, p) && g.atoms.contains(&project.phases[p].atoms[i].label))
         };
         let phases = || project.phases.iter().enumerate().filter(move |(p, _)| only.is_none_or(|o| o == *p));
         match base {
