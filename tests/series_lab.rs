@@ -54,24 +54,26 @@ fn frames() -> Option<(Project, Vec<Frame>, String)> {
     (!frames.is_empty()).then(|| (Project::from_json(&start.to_string()).unwrap(), frames, phase))
 }
 
-fn run(template: &Project, frames: &[Frame], carry: Carry) -> (Series, Vec<f64>) {
+/// The series run to its end, with the seconds and the held stages (`stage code`) of every frame.
+fn run(template: &Project, frames: &[Frame], carry: Carry) -> (Series, Vec<f64>, Vec<String>) {
     let o = SeriesOptions { routine: Purpose::Structure, carry, ..SeriesOptions::default() };
     let mut s = Series::new(template.clone(), frames.to_vec(), o).unwrap();
-    let mut seconds = Vec::new();
+    let (mut seconds, mut held) = (Vec::new(), Vec::new());
     loop {
         let clock = std::time::Instant::now();
-        let Some(row) = s.advance(&mut |_| true) else { break };
+        let Some((row, fitted)) = s.advance_fitted(&mut |_| true) else { break };
         seconds.push(clock.elapsed().as_secs_f64());
         s.stamp(row.index, *seconds.last().unwrap());
+        held.push(fitted.map_or(String::new(), |f| f.checked.held.iter().map(|h| format!("{} {}", h.stage, h.code)).collect::<Vec<_>>().join(", ")));
     }
-    (s, seconds)
+    (s, seconds, held)
 }
 
 #[test]
 fn series_lab_in_situ_frames() {
     let Some((template, frames, phase)) = frames() else { return };
-    let (by_template, t_template) = run(&template, &frames, Carry::Template);
-    let (by_previous, t_previous) = run(&template, &frames, Carry::Previous);
+    let (by_template, t_template, held) = run(&template, &frames, Carry::Template);
+    let (by_previous, t_previous, _) = run(&template, &frames, Carry::Previous);
     let fraction = |r: &clavisxrd::refine::series::Row| r.fractions.iter().find(|f| f.0 == phase).map_or(f64::NAN, |f| f.1);
     println!("| frame | carry template: Rwp | {phase} | status | held | s | carry previous: Rwp | {phase} | status | held | s |");
     let mut worse = 0;
@@ -96,6 +98,9 @@ fn series_lab_in_situ_frames() {
             }
         }
         worse += (b.rwp.unwrap_or(f64::INFINITY) > a.rwp.unwrap_or(f64::INFINITY) + 0.2) as usize;
+    }
+    for (f, h) in frames.iter().zip(&held) {
+        println!("held, {}: {h}", f.name);
     }
     println!("carry previous is more than 0.2 points worse on {worse} of {} frames", frames.len());
     println!("a frame without a refused value, to carry from: {}", by_previous.state().carried.is_some());
