@@ -77,8 +77,9 @@
   --w-side: 380px;
   --h-bottom: 280px;
   display: grid;
-  grid-template-columns: var(--w-tree) 12px minmax(0, 1fr) 12px var(--w-side);
-  grid-template-rows: minmax(320px, 1fr) 12px var(--h-bottom);
+  /* A size kept from a larger window never takes the plot's room in a smaller one. */
+  grid-template-columns: min(var(--w-tree), 30vw) 12px minmax(0, 1fr) 12px min(var(--w-side), 40vw);
+  grid-template-rows: minmax(320px, 1fr) 12px min(var(--h-bottom), 50vh);
   grid-template-areas: "tree s1 view s2 side" "tree s1 s3 s2 side" "tree s1 bottom s2 side";
   height: max(720px, calc(100vh - 190px));
 }

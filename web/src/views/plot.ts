@@ -151,6 +151,11 @@ export function plotModel(app: App, pattern: (id: string) => SimResult | null): 
     );
     if (calc.unexplained?.length) rows.push({ label: t("plUnexplained"), color: "--c-negative", dash: [], ticks: calc.unexplained.map(toX) });
   }
+  // Before a fit the readout still gives the measured value.
+  if (!raw && pts && pts.intensity.length === base.length) {
+    const none = pts.intensity.map(() => null);
+    raw = { obs: pts.intensity, calc: none, diff: none };
+  }
   for (const o of overlays) {
     const k = displayScale(o.sim.y, top);
     const y = (o.sim.two_theta !== base ? resample(o.sim.two_theta, o.sim.y, base) : o.sim.y).map((v) => T(v * k));
