@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.7 (2026-11-29)
 
 - Web: the switch "Refine background with the structure" in the fit panel for the structure routine
   (`set_refine_background`), off at first; the result notes that the background was refined.
