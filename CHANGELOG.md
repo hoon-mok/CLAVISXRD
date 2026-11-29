@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Engine: the width stages that `quantify` runs against the structures (`R03_…`) leave out a phase with a few
+  percent of the intensity also when the profile is taken from the sample. A size these stages cannot settle
+  is noted and no longer held, as in the Le Bail part, and a stage that settles in the second round ends what
+  the first round held of it. No refined value changes; a result that was "needs review" for these entries
+  alone is now a stable candidate, and such a pattern can be carried from in a series.
+
 ## 0.1.8 (2026-11-30)
 
 - Engine: `quantify` refines size and microstrain once more against the structures when the project has two or

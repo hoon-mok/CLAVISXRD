@@ -659,6 +659,12 @@ fn structure_blocks(e: &mut Engine, s: &mut Structure, minor: &BTreeSet<usize>) 
     Ok(())
 }
 
+/// Whether a held entry belongs to the stage `label`: the stage itself or one of its recovery
+/// stages (`<label>_scales_fixed`, `<label>_split1`, …).
+fn of_stage(stage: &str, label: &str) -> bool {
+    stage.strip_prefix(label).is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
+}
+
 /// Whether the held entry of `stage` is over once the loop has settled the block with label tail
 /// `tail` (`_<phase>_guest_F`, `_<phase>_host_XU`, …): entries of that block from earlier loops
 /// (`L<nn>…`) and from the stages before the loop (`S<nn>…`), with their recovery suffixes. An
@@ -840,6 +846,15 @@ pub fn run_routine(
         Purpose::Irf => {}
         Purpose::Quantify => {
             e.step("scales", 2, parts);
+            // With a profile taken from the sample no phase was set aside as minor; a phase with a
+            // few percent of the intensity still cannot carry a width of its own.
+            let mut trace = minor.clone();
+            if e.project.histogram.profile_source == ProfileSource::SampleDerived && e.project.phases.len() > 1 {
+                if let Some(lebail) = e.lebail.as_mut() {
+                    let shares = lebail.shares(&e.project)?;
+                    trace.extend((0..shares.len()).filter(|&p| shares[p] < o.minor_phase_share));
+                }
+            }
             rietveld_init(&mut e, &mut rec)?;
             // Where two phases overlap, extracted intensities fit almost any peak width: the sample
             // broadening of the Le Bail part can be far off, and with it the fractions. Against the
@@ -848,9 +863,25 @@ pub fn run_routine(
                 let names: Vec<String> = e.project.phases.iter().map(|ph| ph.name.clone()).collect();
                 let before = e.last.as_ref().map(|f| f.rwp);
                 for round in 1..=2 {
-                    for p in (0..names.len()).filter(|p| !minor.contains(p)) {
-                        e.rietveld_stage(&format!("R03_{round}_{}_microstrain", names[p]), &one(format!("mustrain@{p}")))?;
-                        e.rietveld_stage(&format!("R03_{round}_{}_size", names[p]), &one(format!("size@{p}")))?;
+                    for p in (0..names.len()).filter(|p| !trace.contains(p)) {
+                        for (kind, block) in [("microstrain", "mustrain"), ("size", "size")] {
+                            let label = format!("R03_{round}_{}_{kind}", names[p]);
+                            e.rietveld_stage(&label, &one(format!("{block}@{p}")))?;
+                            let held_now = e.held.iter().any(|h| of_stage(&h.stage, &label));
+                            if !held_now {
+                                // Settled in this round: what the round before held of it is over.
+                                let earlier = format!("R03_{}_{}_{kind}", round - 1, names[p]);
+                                e.held.retain(|h| !of_stage(&h.stage, &earlier));
+                            } else if kind == "size" {
+                                // As in the Le Bail part: a size the pattern cannot tell is an
+                                // answer, not a block to review. The stage went back to its start.
+                                e.held.retain(|h| !of_stage(&h.stage, &label));
+                                let note = format!("crystallite size of {} cannot be told against the structures: kept at its last accepted value", names[p]);
+                                if !rec.notes.contains(&note) {
+                                    rec.notes.push(note);
+                                }
+                            }
+                        }
                     }
                 }
                 if let (Some(a), Some(b)) = (before, e.last.as_ref().map(|f| f.rwp)) {
@@ -975,7 +1006,14 @@ pub fn run_routine(
 
 #[cfg(test)]
 mod tests {
-    use super::settled_over;
+    use super::{of_stage, settled_over};
+
+    /// A held entry is counted to its stage by the whole label, never by a longer phase name.
+    #[test]
+    fn a_held_entry_belongs_to_its_stage_and_its_recovery_stages() {
+        assert!(of_stage("R03_1_sI_size", "R03_1_sI_size") && of_stage("R03_1_sI_size_scales_fixed", "R03_1_sI_size"));
+        assert!(!of_stage("R03_1_sI-CH4_size", "R03_1_sI_size") && !of_stage("R03_2_sI_size", "R03_1_sI_size") && !of_stage("R03_1_sI_sizes", "R03_1_sI_size"));
+    }
 
     /// A block the loop settles takes its held entries with it, those from before the loop too;
     /// another block, one cage of it, or a stage outside the numbered ones does not go.

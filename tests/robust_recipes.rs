@@ -167,6 +167,31 @@ fn a_block_that_passes_its_limit_is_held_and_named() {
     assert!(guest_u.iter().all(|(_, u)| *u <= 0.035 + 1e-12), "{guest_u:?}");
 }
 
+/// The widths refined once more against the structures: a phase with a few percent of the
+/// intensity is left out with a profile from the sample too, and a size the limits refuse is
+/// noted, not held.
+#[test]
+fn quantify_width_stages_skip_a_trace_phase_and_note_a_refused_size() {
+    let (start, obs) = load("syn_two_phase");
+    let main = start.phases[0].name.clone();
+    let mut p = start.clone();
+    p.histogram.profile_source = ProfileSource::SampleDerived;
+    let wide = Options { minor_phase_share: 0.05, ..Options::default() };
+    let (r, _) = run_routine(&mut p, &obs, Purpose::Quantify, &wide, &mut |_| true).unwrap();
+    let widths: Vec<&str> = r.stages.iter().map(|s| s.stage.as_str()).filter(|n| n.starts_with("R03_")).collect();
+    println!("{widths:?}");
+    assert!(widths.iter().any(|n| n.starts_with(&format!("R03_1_{main}_"))), "{widths:?}");
+    assert!(widths.iter().all(|n| !n.contains("_Ih_")), "{widths:?}");
+
+    let mut q = start.clone();
+    q.limits.size.max = Some(0.02);
+    let (_, c) = routine(&mut q, &obs, Purpose::Quantify);
+    println!("{:?}\n{:?}", c.held, c.notes);
+    assert!(c.held.iter().all(|h| !(h.stage.starts_with("R03_") && h.stage.contains("_size"))), "{:?}", c.held);
+    assert!(c.notes.iter().any(|n| n.contains("cannot be told against the structures")), "{:?}", c.notes);
+    assert!(q.phases.iter().all(|ph| ph.size.value <= 0.02 || ph.size.value == 1.0), "no size past its limit was kept");
+}
+
 /// Without a calibration the routine refines the profile on the sample, says so, and still
 /// finds the occupancies.
 #[test]
