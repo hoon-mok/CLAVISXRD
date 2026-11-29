@@ -9,6 +9,7 @@ import tofStart from "../../../fixtures/golden/tof/fit/start.json?raw";
 import tofData from "../../../fixtures/golden/tof/fit/data.csv?raw";
 import data from "../../../fixtures/golden/refine/syn_si_ch4/data.csv?raw";
 import cif from "../../../fixtures/structures/sI-CH4.cif?raw";
+import thfCif from "../../../fixtures/structures/sII-THF.cif?raw";
 import cu1 from "../../../fixtures/golden/instrument_cu1.instprm?raw";
 import pnt from "../../../fixtures/golden/tof/instrument_pnt.instprm?raw";
 import { App } from "../app";
@@ -18,12 +19,13 @@ import { en, ko } from "../i18n";
 import { engineNames, flaggedRecipe, guestAtoms, parameters, setParameter, type Recipe } from "../params";
 import { parseProject, type Project } from "../project";
 import type { Settings } from "../settings";
+import { TOUR_RECIPE, tourActions } from "../tour-actions";
 import { createCommands, paletteEntries, referenceOverlays, type Host } from "./core";
 
 const engine = (): Engine => ({
   version: wasm.version(),
   references: () => wasm.list_references(),
-  referenceCif: async (id) => (id === "sI-CH4" ? cif : Promise.reject(new Error(`no structure for ${id}`))),
+  referenceCif: async (id) => (id === "sI-CH4" ? cif : id === "sII-THF" ? thfCif : Promise.reject(new Error(`no structure for ${id}`))),
   simulateReference: (id, req) => wasm.simulate(id, req) as SimResult,
   parseStructure: (c, block) => wasm.parse_structure(c, block),
   simulateStructure: (handle, req) => wasm.simulate_structure(handle, req) as SimResult,
@@ -482,6 +484,32 @@ describe("a fit", () => {
     expect(app.store.project.constraints).toEqual([]);
     expect(app.store.project.cages).toEqual([]);
   }, 60_000);
+});
+
+describe("the tour", () => {
+  const actions = () => tourActions(app, (id, args) => ok(id, args));
+
+  it("goes from an empty page to a finished fit with its three actions", async () => {
+    const a = actions();
+    expect(await a.pattern()).toContain("pure_THF_0026.dat");
+    expect(await a.phase()).toContain("THF");
+    expect(app.store.project.phases).toHaveLength(1);
+    const t0 = performance.now();
+    const line = await a.fit();
+    console.log(`tour fit (${TOUR_RECIPE}): ${line}, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+    expect(line).toMatch(/Rwp \d+\.\d\d %/);
+    expect(app.fit.result!.rwp).toBeLessThan(15);
+    expect(app.fit.result!.stages.length).toBeGreaterThan(3);
+  }, 120_000);
+
+  it("runs the fit from an empty page, loading what is missing, and adds nothing twice", async () => {
+    const a = actions();
+    await a.fit();
+    expect(app.store.project.phases).toHaveLength(1);
+    await a.phase();
+    await a.pattern();
+    expect(app.store.project.phases).toHaveLength(1);
+  }, 120_000);
 });
 
 describe("files", () => {

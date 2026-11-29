@@ -21,6 +21,7 @@ import { startScene } from "./scene";
 import { defaults as defaultSettings, load as loadSettings, motionReduced, onSystemMotion, save as saveSettings } from "./settings";
 import { openSignIn } from "./signin";
 import { startTour, type Step } from "./tour";
+import { TOUR_PHASE, tourActions } from "./tour-actions";
 import { moveWithKeys, splitter } from "./ui/keys";
 import { delegate, h, render, type VNode } from "./ui/vdom";
 import { agentView } from "./views/agent";
@@ -298,16 +299,22 @@ function runTour() {
     if (!r.ok) throw new Error(r.error.message);
     return t("logLoaded", { name });
   };
+  const hands = tourActions(app, async (id, args) => {
+    const r = await reg.run(id, args ?? {});
+    if (!r.ok) throw new Error(r.error.message);
+    return r.value;
+  });
   // Phones have no parameter, fit or agent panel to show.
   const wide: Step[] = [
     { title: "t4Title", body: "t4Body", target: () => $("side"), before: select({ side: "params" }) },
-    { title: "t5Title", body: "t5Body", target: () => $("side"), before: select({ side: "fit" }) },
+    { title: "t5Title", body: "t5Body", target: () => $("side"), before: select({ side: "fit" }), actions: [{ label: "tourFitRun", primary: true, run: hands.fit }] },
   ];
+  const overlayOn = async () => ((await run("set_overlay", { id: TOUR_PHASE, on: true })) ? t("tourRefDone") : t("whyEngine"));
   const agent: Step = { title: "t7Title", body: "t7Body", target: () => $("side"), before: select({ side: "agent" }) };
   const steps: Step[] = [
     { title: "t0Title", body: "t0Body", before: select({ view: "plot", side: "inspect", select: "project" }) },
     { title: "t1Title", body: "t1Body", target: () => $("open-files"), actions: [{ label: "tourSamplePattern", primary: true, run: load(SAMPLES.pattern) }, { label: "tourSampleGro", run: load(SAMPLES.gro) }] },
-    { title: "t2Title", body: "t2Body", target: () => $("tree"), actions: [{ label: "tourRefOn", primary: true, run: async () => ((await run("set_overlay", { id: "sII-THF", on: true })) ? t("tourRefDone") : t("whyEngine")) }] },
+    { title: "t2Title", body: "t2Body", target: () => $("tree"), actions: phone.matches ? [{ label: "tourRefOn", primary: true, run: overlayOn }] : [{ label: "tourPhaseAdd", primary: true, run: hands.phase }, { label: "tourRefOn", run: overlayOn }] },
     { title: "t3Title", body: "t3Body", target: () => $("view"), before: select({ view: "plot" }) },
     ...(phone.matches ? [] : wide),
     { title: "t6Title", body: "t6Body", target: () => $("bottom"), before: select({ bottom: "results" }) },

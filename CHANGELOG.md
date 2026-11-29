@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The tour goes all the way to a finished fit: it loads the sample pattern, adds sII THF as a phase and runs the
+  staged recipe, each with one button, and the results stop shows that fit.
+
 ## 0.1.4 (2026-11-29)
 
 Refinement that checks itself, after ClathRiet 0.2.0 (the same group's GSAS-II driver).
