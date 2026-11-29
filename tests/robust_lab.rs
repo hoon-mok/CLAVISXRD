@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 
-//! P3-A Todo 12: the `structure` routine on the lab examples of ClathRiet 0.2.0, against the numbers
-//! of its docs/VALIDATION.md (fixtures/golden/clathriet/validation.json). The patterns are local
+//! P3-A Todo 12: the `structure` routine on the lab examples of the lab's GSAS-II driver script 0.2.0, against the numbers
+//! of its docs/VALIDATION.md (fixtures/golden/lab/validation.json). The patterns are local
 //! only; a case skips when its file is absent. One set of limits and settings for every case.
 
 mod common;
@@ -16,7 +16,7 @@ use clavisxrd::refine::routines::{run_routine, Options, Purpose, Status};
 use common::root;
 use serde_json::Value;
 
-/// Rwp may be this many percentage points above ClathRiet's.
+/// Rwp may be this many percentage points above the lab script's.
 const RWP_PP: f64 = 1.0;
 /// The main phase's weight fraction may differ by this much.
 const FRACTION: f64 = 0.03;
@@ -24,7 +24,7 @@ const FRACTION: f64 = 0.03;
 const KNOWN_GAPS: &[(&str, &str)] = &[
     (
         "08_insitu 30 min",
-        "early sI peaks are very broad; ClathRiet keeps a narrow profile for them and reports less sI, here the fraction rises steadily from frame to frame at a lower Rwp",
+        "early sI peaks are very broad; the lab script keeps a narrow profile for them and reports less sI, here the fraction rises steadily from frame to frame at a lower Rwp",
     ),
     (
         "08_insitu 160 min",
@@ -150,12 +150,12 @@ fn judge(label: &str, out: Option<Result<(), String>>, recorded_only: bool, fail
     }
 }
 
-const HEAD: &str = "| case | Rwp | ClathRiet Rwp | main phase | ClathRiet | status | checks | work | target |";
+const HEAD: &str = "| case | Rwp | script Rwp | main phase | script | status | checks | work | target |";
 
 #[test]
 fn single_patterns() {
     assert!(KNOWN_GAPS.len() <= 2);
-    let v = json("fixtures/golden/clathriet/validation.json");
+    let v = json("fixtures/golden/lab/validation.json");
     let mut failed = Vec::new();
     println!("{HEAD}");
     for case in ["01_CH4", "02_THF", "07_TBPB"] {
@@ -168,7 +168,7 @@ fn single_patterns() {
 
 #[test]
 fn in_situ_frames() {
-    let v = json("fixtures/golden/clathriet/validation.json");
+    let v = json("fixtures/golden/lab/validation.json");
     let series = &v["cases"]["08_insitu"];
     let start = series["start"].as_str().unwrap();
     let dir = root().join(json(start)["histogram"]["data"]["path"].as_str().unwrap()).parent().unwrap().to_path_buf();

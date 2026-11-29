@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
-// The scale start and the Σ = 1 constraint follow ClathRiet 0.2.0 (`steps.py` `_nnls_scales`,
+// The scale start and the Σ = 1 constraint follow the lab's GSAS-II driver script 0.2.0 (`steps.py` `_nnls_scales`,
 // `_phase_scale_sum`; J. Mok and co-workers). The solver is the active-set method of Lawson and
 // Hanson, Solving Least Squares Problems (1974), chapter 23.
 
 //! Start values of the phase scales by weighted non-negative least squares.
 //!
-//! Le Bail scales carry no phase ratio, and a wrong ratio can trap the scale refinement: ClathRiet
+//! Le Bail scales carry no phase ratio, and a wrong ratio can trap the scale refinement: the lab script
 //! reports a sH : ice ratio of 1 : 7 where the data say 1 : 85. The observation minus the background
 //! is therefore fitted by each phase's pattern at unit scale, with no scale allowed below zero.
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 // The seed values, the 19-step schedule with its forbidden pairs, the usability filters, the
-// robust subset and the subtraction of fixed sample broadening follow ClathRiet 0.2.0
+// robust subset and the subtraction of fixed sample broadening follow the lab's GSAS-II driver script 0.2.0
 // (`schedule.py`, `physics.py`, `steps.py`, `backend/gsas.py`; J. Mok and co-workers).
 
 //! A profile for a sample measured without a LaB6 standard: U, V, W, X and Y are seeded from the

@@ -1,6 +1,6 @@
 # Owner's GSAS-II runner, reference papers and third-party code (local only, 779 MB)
 2026-11-08_PXRD-GSAS-EXPANSION/
-# ClathRiet and PXRD reference zips from J. Mok (local only, 945 MB)
+# Driver script and PXRD reference zips from J. Mok (local only, 945 MB)
 REF_Mok-Clathriet/
 .DS_Store
 # Build outputs
@@ -16,5 +16,5 @@ __pycache__/
 REF_Notion-extra/
 # New resources and requests from the owner (local only, never committed)
 REF_Inbox/
-# Notion files fetched 2026-11-28: ClathRiet v2 and feedback (local only)
+# Notion files fetched 2026-11-28: the driver script v2 and feedback (local only)
 REF_Notion-2026-11-28/

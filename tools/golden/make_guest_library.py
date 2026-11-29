@@ -10,8 +10,8 @@ from:
   cell edge times the fractional coordinate);
 - CO2: linear with C=O 1.16 Å, along z;
 - neohexane, Xe: ``fixtures/golden/guests/molecules.json`` (neohexane of the sH reference);
-- R22, N2: the molecules ClathRiet 0.2.0 places in its examples 03 and 04, as recorded in
-  ``fixtures/golden/clathriet/validation.json``; N2 is laid along z;
+- R22, N2: the molecules the lab's GSAS-II driver script 0.2.0 places in its examples 03 and 04, as recorded in
+  ``fixtures/golden/lab/validation.json``; N2 is laid along z;
 - EtOH: the anti conformer built here from standard bond lengths and angles.
 
 Run with ``python make_guest_library.py`` (needs numpy only).
@@ -73,15 +73,15 @@ def ethanol() -> tuple[list[str], np.ndarray]:
 
 def main() -> int:
     golden = json.loads((ROOT / "fixtures/golden/guests/molecules.json").read_text())["molecules"]
-    clathriet = json.loads((ROOT / "fixtures/golden/clathriet/validation.json").read_text())["molecules"]
+    lab = json.loads((ROOT / "fixtures/golden/lab/validation.json").read_text())["molecules"]
     thf = ["RbO11", "RbC12", "RbC13", "RbC14", "RbC17", "RbH15", "RbH16", "RbH18", "RbH19", "RbH20", "RbH21", "RbH22", "RbH23"]
-    n2 = float(np.linalg.norm(np.subtract(*clathriet["N2"]["xyz"])))
+    n2 = float(np.linalg.norm(np.subtract(*lab["N2"]["xyz"])))
     rows = [
         ("CH4", "methane", *cif_molecule("sI-CH4.cif", ["LMC", "LMH1", "LMH2", "LMH3", "LMH4"]), "fixtures/structures/sI-CH4.cif"),
         ("CO2", "carbon dioxide", ["C", "O", "O"], np.array([[0, 0, 0], [0, 0, 1.16], [0, 0, -1.16]]), "linear, C=O 1.16 A, along z"),
-        ("N2", "nitrogen", ["N", "N"], np.array([[0, 0, n2 / 2], [0, 0, -n2 / 2]]), "ClathRiet 0.2.0 N2.pdb, along z"),
+        ("N2", "nitrogen", ["N", "N"], np.array([[0, 0, n2 / 2], [0, 0, -n2 / 2]]), "The lab's GSAS-II driver script 0.2.0 N2.pdb, along z"),
         ("THF", "tetrahydrofuran", *cif_molecule("sII-THF.cif", thf), "fixtures/structures/sII-THF.cif"),
-        ("R22", "chlorodifluoromethane", clathriet["R22"]["elements"], np.array(clathriet["R22"]["xyz"]), "ClathRiet 0.2.0 R22.pdb"),
+        ("R22", "chlorodifluoromethane", lab["R22"]["elements"], np.array(lab["R22"]["xyz"]), "The lab's GSAS-II driver script 0.2.0 R22.pdb"),
         ("EtOH", "ethanol", *ethanol(), "anti conformer from standard bond lengths and angles"),
         ("Xe", "xenon", ["Xe"], np.zeros((1, 3)), "single atom"),
         ("NH", "neohexane", golden["NH"]["elements"], np.array(golden["NH"]["xyz"]), "fixtures/structures/sH-Xe-NH.cif"),

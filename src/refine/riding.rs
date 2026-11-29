@@ -4,7 +4,7 @@
 //! Water hydrogens that follow their oxygen.
 //!
 //! When a host oxygen moves in a refinement, its hydrogens are moved by the same shift, so that
-//! each water keeps its shape. ClathRiet rebuilds the hydrogen positions from the oxygen network
+//! each water keeps its shape. The lab script rebuilds the hydrogen positions from the oxygen network
 //! with its GSAS-II plugin; this simpler rule is a difference of method and is named in the result.
 
 use crate::cell::Cell;

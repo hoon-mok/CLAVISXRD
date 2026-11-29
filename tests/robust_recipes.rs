@@ -76,7 +76,7 @@ fn structure_recovers_the_simulated_occupancies() {
     assert!((p.histogram.instrument.zero - 0.015).abs() < 0.003 && (p.phases[0].cell[0] - 11.90).abs() < 5e-4);
     // Nothing is held for a physical reason and nothing is warned about. The loop itself ends
     // as a plateau: Rwp stands still while occupancy and Uiso of a guest, which trade against each
-    // other, still move by more than 1e-4 per loop; ClathRiet reports its lab examples the same way.
+    // other, still move by more than 1e-4 per loop; the lab script reports its lab examples the same way.
     assert!(c.warnings.is_empty(), "{:?}", c.warnings);
     assert!(c.held.iter().all(|h| h.code == "plateau"), "{:?}", c.held);
     assert_eq!(c.status, if c.held.is_empty() { Status::StableCandidate } else { Status::NeedsReview });

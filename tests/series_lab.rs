@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 
 //! P3-C Todo 4: the lab's in-situ frames (example 08, local patterns) as a series. With the
-//! template as every frame's start a row is the single run of `tests/robust_clathriet.rs`; with
+//! template as every frame's start a row is the single run of `tests/robust_lab.rs`; with
 //! the previous frame carried the table shows what that changes. The frames skip when absent.
 
 mod common;
@@ -20,7 +20,7 @@ fn json(rel: &str) -> Value {
 
 /// The frames of the validation list that are on disk, in order of time, with the template.
 fn frames() -> Option<(Project, Vec<Frame>, String)> {
-    let v = json("fixtures/golden/clathriet/validation.json");
+    let v = json("fixtures/golden/lab/validation.json");
     let series = &v["cases"]["08_insitu"];
     let start = json(series["start"].as_str().unwrap());
     let data = &start["histogram"]["data"];

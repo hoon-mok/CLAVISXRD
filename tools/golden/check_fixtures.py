@@ -98,7 +98,7 @@ GUEST_CASES = {
     "c": ("c_start.json", "c_data.csv", "c_forward.csv", "c_start_forward.csv", "c_refine.json"),
     "d": ("d_truth.json", "d_start.json", "d_data.csv", "d_forward.csv"),
 }
-CLATHRIET_ROWS = {"03_R22_N2_sI": "cr03_r22n2_si", "04_R22_N2_sII": "cr04_r22n2_sii", "05_Xe_NH_sH": "cr05_xe_nh_sh",
+LAB_ROWS = {"03_R22_N2_sI": "cr03_r22n2_si", "04_R22_N2_sII": "cr04_r22n2_sii", "05_Xe_NH_sH": "cr05_xe_nh_sh",
                   "07_TBPB": "cr07_tbpb", "08_insitu": "cr08_insitu"}
 
 
@@ -144,34 +144,34 @@ def check_guests(guests: Path, errors: list[str]) -> int:
     return n
 
 
-def check_clathriet(clathriet: Path, errors: list[str]) -> int:
+def check_lab(lab: Path, errors: list[str]) -> int:
     """Lab cases: no lab file in the repository, patterns under .litclaude/local-data, and a
     validation row for every start model."""
-    for path in sorted(clathriet.rglob("*")):
+    for path in sorted(lab.rglob("*")):
         if path.suffix in (".dat", ".xye", ".xy", ".csv", ".gpx", ".pdb"):
-            errors.append(f"clathriet/{path.name}: lab files must stay in .litclaude/local-data")
-    validation = json.loads((clathriet / "validation.json").read_text(encoding="utf-8")) if (clathriet / "validation.json").is_file() else {}
+            errors.append(f"lab/{path.name}: lab files must stay in .litclaude/local-data")
+    validation = json.loads((lab / "validation.json").read_text(encoding="utf-8")) if (lab / "validation.json").is_file() else {}
     n = 0
-    for row, case in CLATHRIET_ROWS.items():
-        path = clathriet / case / "start.json"
+    for row, case in LAB_ROWS.items():
+        path = lab / case / "start.json"
         if not path.is_file():
-            errors.append(f"clathriet: missing {case}/start.json")
+            errors.append(f"lab: missing {case}/start.json")
             continue
         data = json.loads(path.read_text(encoding="utf-8"))["histogram"]["data"]
         if not data["path"].startswith(".litclaude/local-data/"):
-            errors.append(f"clathriet/{case}: the pattern must stay in .litclaude/local-data")
-        if validation.get("cases", {}).get(row, {}).get("start") != f"fixtures/golden/clathriet/{case}/start.json":
-            errors.append(f"clathriet/validation.json: row {row} does not name {case}/start.json")
+            errors.append(f"lab/{case}: the pattern must stay in .litclaude/local-data")
+        if validation.get("cases", {}).get(row, {}).get("start") != f"fixtures/golden/lab/{case}/start.json":
+            errors.append(f"lab/validation.json: row {row} does not name {case}/start.json")
         n += 1
     for row in ("03_R22_N2_sI", "04_R22_N2_sII", "05_Xe_NH_sH"):
         if not validation.get("cases", {}).get(row, {}).get("theta"):
-            errors.append(f"clathriet/validation.json: row {row} has no guest occupancy")
+            errors.append(f"lab/validation.json: row {row} has no guest occupancy")
     molecules = validation.get("molecules", {})
     for name, atoms in (("R22", 5), ("N2", 2)):
         if len(molecules.get(name, {}).get("xyz", [])) != atoms:
-            errors.append(f"clathriet/validation.json: molecule {name} missing")
+            errors.append(f"lab/validation.json: molecule {name} missing")
     if len(molecules.get("r22_rotations", [])) != 3:
-        errors.append("clathriet/validation.json: the three R22 start orientations are missing")
+        errors.append("lab/validation.json: the three R22 start orientations are missing")
     return n
 
 
@@ -246,7 +246,7 @@ def main() -> int:
         if len(md["cases"]) != 2:
             errors.append(f"expected 2 MD cases, md manifest lists {len(md['cases'])}")
 
-    for sub in ("aniso", "neutron", "refs", "tof", "gpx", "md_thermal", "robust", "clathriet", "guests", "irf", "sites"):
+    for sub in ("aniso", "neutron", "refs", "tof", "gpx", "md_thermal", "robust", "lab", "guests", "irf", "sites"):
         sub_manifest = golden / sub / "manifest.json"
         if not sub_manifest.is_file():
             errors.append(f"{sub}/manifest.json missing")
@@ -267,7 +267,7 @@ def main() -> int:
                  "bkgpeaks.json", "bkgpeaks_forward.csv", "data.csv"):
         if not (golden / "robust" / name).is_file():
             errors.append(f"robust: missing {name}")
-    n_cases += check_clathriet(golden / "clathriet", errors)
+    n_cases += check_lab(golden / "lab", errors)
     n_cases += check_guests(golden / "guests", errors)
 
     n_cases += check_refine(root, golden / "refine", errors)

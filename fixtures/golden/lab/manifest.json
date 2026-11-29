@@ -1,0 +1,14 @@
+{
+ "generator": "tools/golden/make_golden_robust.py lab",
+ "gsas2": {
+  "version": 5848
+ },
+ "sha256": {
+  "fixtures/golden/lab/cr03_r22n2_si/start.json": "9493829b28e80ba051f672a419a4384785f1b04806aac2b7f002f04dd55a2e41",
+  "fixtures/golden/lab/cr04_r22n2_sii/start.json": "f0ec3500e23953f1d1a61840e9de1e795259f33d92ca12c56225ab95d879b00c",
+  "fixtures/golden/lab/cr05_xe_nh_sh/start.json": "899c95a19f2e100228c3c6ecb03f3c316b96c8a0a6d332e48e9a443d478de4a2",
+  "fixtures/golden/lab/cr07_tbpb/start.json": "7d2f1d071d3fdf4c78d9b99941e132328a8cc8bbda5a7cf770f9d6fce424e9ba",
+  "fixtures/golden/lab/cr08_insitu/start.json": "f7e5e3a10a1607bd791586f39da6c98d9cc01a5b5bf8350e6b8bb662d8e0a7b3",
+  "fixtures/golden/lab/validation.json": "0c7fabafda193a998f74897b76137e5bdbf74fc7dff14b653b9ec45d72cd2232"
+ }
+}

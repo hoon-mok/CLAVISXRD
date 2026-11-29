@@ -94,7 +94,7 @@
      -0.559981
     ]
    ],
-   "source": "ClathRiet 0.2.0 N2.pdb, along z"
+   "source": "The lab's GSAS-II driver script 0.2.0 N2.pdb, along z"
   },
   {
    "name": "THF",
@@ -220,7 +220,7 @@
      -0.547538
     ]
    ],
-   "source": "ClathRiet 0.2.0 R22.pdb"
+   "source": "The lab's GSAS-II driver script 0.2.0 R22.pdb"
   },
   {
    "name": "EtOH",

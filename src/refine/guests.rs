@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 
 //! Guest molecules: a molecule from PDB text or the built-in list, placed in a cage as one
-//! residue rigid body with a cage group, after ClathRiet 0.2.0 `guests.py`.
+//! residue rigid body with a cage group, after the lab's GSAS-II driver script 0.2.0 `guests.py`.
 //!
 //! Every atom of a molecule gets the occupancy θ·cages/m, with θ the cage occupancy, `cages` the
 //! number of that cage per cell and m the multiplicity of the atom's site, so that the space-group
@@ -18,7 +18,7 @@ use crate::refine::rigid::RigidBody;
 use crate::scatter::Species;
 use crate::symmetry::{expand_site, space_group, SymOp};
 
-/// Uiso (Å²) a placed guest atom starts with, as ClathRiet `place`.
+/// Uiso (Å²) a placed guest atom starts with, as the lab script `place`.
 pub const GUEST_H_UISO: f64 = 0.045;
 pub const GUEST_UISO: f64 = 0.03;
 
@@ -26,7 +26,7 @@ const LIBRARY: &str = include_str!("../../fixtures/structures/guests.json");
 const SITE_TOLERANCE: f64 = 1e-4;
 
 type Centres = &'static [(&'static str, [f64; 3])];
-/// Cage centres in fractional coordinates. sI and sII as ClathRiet `CENTERS`; sH from the reference
+/// Cage centres in fractional coordinates. sI and sII as the lab script `CENTERS`; sH from the reference
 /// framework. `tests/guests_place.rs` derives all of them as the centroid of the cage's oxygens.
 const CENTRES: [(&str, Centres); 3] = [
     ("sI", &[("SC", [0.5, 0.5, 0.5]), ("LC", [1.0, 0.25, 0.5])]),
@@ -256,7 +256,7 @@ pub fn place_guest(
 }
 
 type Template = &'static [(&'static str, &'static str, f64)];
-/// Guest, cage and starting θ of the mixed-guest models ClathRiet builds for R22 with N2
+/// Guest, cage and starting θ of the mixed-guest models the lab script builds for R22 with N2
 /// (`HYPOTHESES`). In `SC_LC` the two guests of the large cage fill it.
 const HYPOTHESES: [(&str, Template); 3] = [
     ("SC_only", &[("R22", "LC", 1.0), ("N2", "SC", 0.5)]),
@@ -307,7 +307,7 @@ pub fn remove_guest(project: &mut Project, phase: &str, guest: &str, cage: &str)
 }
 
 /// Take out the atoms of `phase` that sit on the centre of a `cage` and belong to no rigid body:
-/// the one-atom-per-cage stand-ins of a ClathRiet input model. Returns their labels.
+/// the one-atom-per-cage stand-ins of an input model of the lab script. Returns their labels.
 pub fn remove_placeholders(project: &mut Project, phase: &str, cage: &str) -> Result<Vec<String>, String> {
     let s = site(project, phase, cage)?;
     let images = expand_site(&s.ops, s.centre, SITE_TOLERANCE);

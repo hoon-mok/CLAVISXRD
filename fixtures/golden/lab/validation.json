@@ -1,5 +1,5 @@
 {
- "source": "ClathRiet 0.2.0 docs/VALIDATION.md",
+ "source": "The lab's GSAS-II driver script 0.2.0 docs/VALIDATION.md",
  "cases": {
   "01_CH4": {
    "line": 10,
@@ -22,7 +22,7 @@
     "sII": 0.995
    },
    "start": "fixtures/golden/refine/ra02_thf/start.json",
-   "note": "ClathRiet keeps the guest orientation of the input (VALIDATION.md:18)"
+   "note": "The lab script keeps the guest orientation of the input (VALIDATION.md:18)"
   },
   "03_R22_N2_sI": {
    "line": 12,
@@ -47,8 +47,8 @@
    "fixed_theta": [
     "R22/LC"
    ],
-   "start": "fixtures/golden/clathriet/cr03_r22n2_si/start.json",
-   "note": "the reference run refines the guest orientation; ClathRiet takes the best of three start orientations by Rwp (VALIDATION.md:18)"
+   "start": "fixtures/golden/lab/cr03_r22n2_si/start.json",
+   "note": "the reference run refines the guest orientation; the lab script takes the best of three start orientations by Rwp (VALIDATION.md:18)"
   },
   "04_R22_N2_sII": {
    "line": 13,
@@ -73,7 +73,7 @@
    "fixed_theta": [
     "R22/LC"
    ],
-   "start": "fixtures/golden/clathriet/cr04_r22n2_sii/start.json"
+   "start": "fixtures/golden/lab/cr04_r22n2_sii/start.json"
   },
   "05_Xe_NH_sH": {
    "line": 14,
@@ -99,7 +99,7 @@
    "fixed_theta": [
     "NH/LC"
    ],
-   "start": "fixtures/golden/clathriet/cr05_xe_nh_sh/start.json"
+   "start": "fixtures/golden/lab/cr05_xe_nh_sh/start.json"
   },
   "07_TBPB": {
    "line": 16,
@@ -110,11 +110,11 @@
    "fraction": {
     "TBPB_38H2O": 0.991
    },
-   "start": "fixtures/golden/clathriet/cr07_tbpb/start.json",
+   "start": "fixtures/golden/lab/cr07_tbpb/start.json",
    "note": "the manual reference used another 2theta range (VALIDATION.md:19)"
   },
   "08_insitu": {
-   "start": "fixtures/golden/clathriet/cr08_insitu/start.json",
+   "start": "fixtures/golden/lab/cr08_insitu/start.json",
    "frames": {
     "0": {
      "line": 27,
@@ -177,7 +177,7 @@
   }
  },
  "molecules": {
-  "source": "ClathRiet 0.2.0 examples 03 and 04, structure/R22.pdb and N2.pdb (mass-centred, guests.py:36-52)",
+  "source": "The lab's GSAS-II driver script 0.2.0 examples 03 and 04, structure/R22.pdb and N2.pdb (mass-centred, guests.py:36-52)",
   "R22": {
    "elements": [
     "C",

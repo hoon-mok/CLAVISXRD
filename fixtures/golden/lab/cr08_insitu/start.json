@@ -3,7 +3,7 @@
  "name": "cr08_insitu",
  "histogram": {
   "data": {
-   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_152min_20s_0339.xye",
+   "path": ".litclaude/local-data/lab/cr08_insitu/ice_200K_CO2_30bar_152min_20s_0339.xye",
    "columns": [
     1,
     2,
@@ -646,7 +646,7 @@
  },
  "frames": {
   "0": {
-   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_0min_20s_0181.xye",
+   "path": ".litclaude/local-data/lab/cr08_insitu/ice_200K_CO2_30bar_0min_20s_0181.xye",
    "columns": [
     1,
     2,
@@ -661,7 +661,7 @@
    "sha256": "e8d5e27b0d88e041523fdd45121cc08b9a1b9d859c98124fb7a4774efba7a827"
   },
   "20": {
-   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_20min_20s_0201.xye",
+   "path": ".litclaude/local-data/lab/cr08_insitu/ice_200K_CO2_30bar_20min_20s_0201.xye",
    "columns": [
     1,
     2,
@@ -676,7 +676,7 @@
    "sha256": "e97e9313ba968d1e6f740d1a0a9bebff80cab3359f782b15fc1666aa7a653b77"
   },
   "30": {
-   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_30min_20s_0213.xye",
+   "path": ".litclaude/local-data/lab/cr08_insitu/ice_200K_CO2_30bar_30min_20s_0213.xye",
    "columns": [
     1,
     2,
@@ -691,7 +691,7 @@
    "sha256": "aa35e2246b8322acef2825b353e632c044b43f063c29044f2be44acf52e2e878"
   },
   "48": {
-   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_48min_20s_0231.xye",
+   "path": ".litclaude/local-data/lab/cr08_insitu/ice_200K_CO2_30bar_48min_20s_0231.xye",
    "columns": [
     1,
     2,
@@ -706,7 +706,7 @@
    "sha256": "8af6a61a37da4e7143cfc8a42a5cc0fa81cdc2ac19e7ed467f470c9f7953a03c"
   },
   "128": {
-   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_128min_20s_0313.xye",
+   "path": ".litclaude/local-data/lab/cr08_insitu/ice_200K_CO2_30bar_128min_20s_0313.xye",
    "columns": [
     1,
     2,
@@ -721,7 +721,7 @@
    "sha256": "7a2ebe52e935741a6c5786045b148ab96262f2ab8ac875ca2b829c546c528f1a"
   },
   "134": {
-   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_134min_20s_0319.xye",
+   "path": ".litclaude/local-data/lab/cr08_insitu/ice_200K_CO2_30bar_134min_20s_0319.xye",
    "columns": [
     1,
     2,
@@ -736,7 +736,7 @@
    "sha256": "fc47e925a64a9a9dae3d7c391a849705f82d62d4c97902650dc694ff5f3e57b3"
   },
   "152": {
-   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_152min_20s_0339.xye",
+   "path": ".litclaude/local-data/lab/cr08_insitu/ice_200K_CO2_30bar_152min_20s_0339.xye",
    "columns": [
     1,
     2,
@@ -751,7 +751,7 @@
    "sha256": "ddab674a2034d7407d691de047cb2b348e3e1d1a13e3ee1a718b895f45723776"
   },
   "160": {
-   "path": ".litclaude/local-data/clathriet/cr08_insitu/ice_200K_CO2_30bar_160min_20s_0347.xye",
+   "path": ".litclaude/local-data/lab/cr08_insitu/ice_200K_CO2_30bar_160min_20s_0347.xye",
    "columns": [
     1,
     2,

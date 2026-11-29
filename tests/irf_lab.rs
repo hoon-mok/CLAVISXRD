@@ -73,7 +73,7 @@ fn irf_lab_three_beamtimes() {
     let (mut ran, mut gaps) = (0, Vec::new());
     for name in ["lab6_2019", "lab6_2022", "lab6_2025"] {
         let case = &lab["cases"][name];
-        let path = root().join(".litclaude/local-data/clathriet").join(name).join(case["pattern"].as_str().unwrap());
+        let path = root().join(".litclaude/local-data/lab").join(name).join(case["pattern"].as_str().unwrap());
         let Some(obs) = observed(&path, range) else { continue };
         ran += 1;
         let mut p = start.clone();

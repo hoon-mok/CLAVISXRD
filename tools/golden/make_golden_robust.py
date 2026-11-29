@@ -12,14 +12,14 @@ microstrain broadening and seeded Poisson noise:
 - ``lebail.json`` and ``lebail_<phase>.csv``: ``DoLeBail`` after 1 and after 10 cycles;
 - ``bkgpeaks.json`` and ``bkgpeaks_forward.csv``: the truth plus two background peaks.
 
-and ``fixtures/golden/clathriet/``: start models of the ClathRiet 0.2.0 examples whose patterns
-stay on this computer (``.litclaude/local-data/clathriet/``), with ``validation.json`` holding the
-numbers of ClathRiet's ``docs/VALIDATION.md`` and, for the mixed-guest examples 03 and 04, the
-molecules and start orientations ClathRiet places. An example missing from the release folder
+and ``fixtures/golden/lab/``: start models of the examples of the lab's GSAS-II driver script 0.2.0 whose patterns
+stay on this computer (``.litclaude/local-data/lab/``), with ``validation.json`` holding the
+numbers of the lab script's ``docs/VALIDATION.md`` and, for the mixed-guest examples 03 and 04, the
+molecules and start orientations the lab script places. An example missing from the release folder
 keeps its committed start model.
 
 Usage (repo root):
-  node .litclaude/tmp/sh.mjs g2.sh make_golden_robust.py [robust] [clathriet <ClathRiet_release folder>]
+  node .litclaude/tmp/sh.mjs g2.sh make_golden_robust.py [robust] [lab <release folder>]
 """
 from __future__ import annotations
 
@@ -38,8 +38,8 @@ import make_golden_refine as R  # noqa: E402
 
 ROOT = R.ROOT
 OUT = ROOT / "fixtures/golden/robust"
-CR_OUT = ROOT / "fixtures/golden/clathriet"
-LOCAL = ROOT / ".litclaude/local-data/clathriet"
+CR_OUT = ROOT / "fixtures/golden/lab"
+LOCAL = ROOT / ".litclaude/local-data/lab"
 
 SEED = 20261128
 PHASES = {"sI-CH4": 1.0, "Ih": 0.3}
@@ -233,40 +233,40 @@ def manifest(folder: Path, what: str):
                                     "sha256": {str(p.relative_to(ROOT)): R.sha256(p) for p in files}})
 
 
-# ---------------------------------------------------------------- ClathRiet examples
+# ---------------------------------------------------------------- lab examples
 
 def tbpb_cation(label: str) -> bool:
     return label == "P1" or label.startswith("C") or (label.startswith("H") and label[2:3].isalpha())
 
 
-# ClathRiet VALIDATION.md rows (version 0.2.0). Rwp in %, fractions as weight fraction.
+# The lab script VALIDATION.md rows (version 0.2.0). Rwp in %, fractions as weight fraction.
 VALIDATION = {
-    "source": "ClathRiet 0.2.0 docs/VALIDATION.md",
+    "source": "The lab's GSAS-II driver script 0.2.0 docs/VALIDATION.md",
     "cases": {
         "01_CH4": {"line": 10, "Rwp": 4.70, "GOF": 1.16, "calls": 365, "reference_Rwp": 5.57,
                    "fraction": {"sI": 0.878}, "start": "fixtures/golden/refine/ra01_ch4/start.json"},
         "02_THF": {"line": 11, "Rwp": 7.25, "GOF": 4.55, "calls": 320, "reference_Rwp": 5.68,
                    "fraction": {"sII": 0.995}, "start": "fixtures/golden/refine/ra02_thf/start.json",
-                   "note": "ClathRiet keeps the guest orientation of the input (VALIDATION.md:18)"},
+                   "note": "The lab script keeps the guest orientation of the input (VALIDATION.md:18)"},
         "03_R22_N2_sI": {"line": 12, "Rwp": 11.42, "GOF": 8.46, "calls": 274, "reference_Rwp": 8.63,
                          "fraction": {"sI": 0.434}, "reference_fraction": {"sI": 0.392}, "hypothesis": "SC_only",
                          "theta": {"R22/LC": 1.0, "N2/SC": 0.415}, "reference_theta": {"N2/SC": 0.290},
-                         "fixed_theta": ["R22/LC"], "start": "fixtures/golden/clathriet/cr03_r22n2_si/start.json",
-                         "note": "the reference run refines the guest orientation; ClathRiet takes the best of three "
+                         "fixed_theta": ["R22/LC"], "start": "fixtures/golden/lab/cr03_r22n2_si/start.json",
+                         "note": "the reference run refines the guest orientation; the lab script takes the best of three "
                                  "start orientations by Rwp (VALIDATION.md:18)"},
         "04_R22_N2_sII": {"line": 13, "Rwp": 3.84, "GOF": 2.06, "calls": 171, "reference_Rwp": 3.93,
                           "fraction": {"sII": 0.371}, "reference_fraction": {"sII": 0.376}, "hypothesis": "SC_only",
                           "theta": {"R22/LC": 1.0, "N2/SC": 0.787}, "reference_theta": {"N2/SC": 0.797},
-                          "fixed_theta": ["R22/LC"], "start": "fixtures/golden/clathriet/cr04_r22n2_sii/start.json"},
+                          "fixed_theta": ["R22/LC"], "start": "fixtures/golden/lab/cr04_r22n2_sii/start.json"},
         "05_Xe_NH_sH": {"line": 14, "Rwp": 6.23, "GOF": 35.5, "calls": 521, "reference_Rwp": 7.00,
                         "fraction": {"sH": 0.175}, "reference_fraction": {"sH": 0.175},
                         "theta": {"Xe/SC": 0.892, "Xe/MC": 0.913, "NH/LC": 1.0},
                         "reference_theta": {"Xe/SC": 0.902, "Xe/MC": 0.922}, "fixed_theta": ["NH/LC"],
-                        "start": "fixtures/golden/clathriet/cr05_xe_nh_sh/start.json"},
+                        "start": "fixtures/golden/lab/cr05_xe_nh_sh/start.json"},
         "07_TBPB": {"line": 16, "Rwp": 3.05, "GOF": 0.87, "calls": 249, "reference_Rwp": 2.61,
-                    "fraction": {"TBPB_38H2O": 0.991}, "start": "fixtures/golden/clathriet/cr07_tbpb/start.json",
+                    "fraction": {"TBPB_38H2O": 0.991}, "start": "fixtures/golden/lab/cr07_tbpb/start.json",
                     "note": "the manual reference used another 2theta range (VALIDATION.md:19)"},
-        "08_insitu": {"start": "fixtures/golden/clathriet/cr08_insitu/start.json", "frames": {
+        "08_insitu": {"start": "fixtures/golden/lab/cr08_insitu/start.json", "frames": {
             "0": {"line": 27, "Rwp": 4.50, "fraction": {"sI": 0.041}},
             "20": {"line": 28, "Rwp": 9.49, "fraction": {"sI": 0.008}, "unresolved": True},
             "30": {"line": 29, "Rwp": 6.77, "fraction": {"sI": 0.263}},
@@ -312,7 +312,7 @@ def residue_bodies(proj) -> dict[str, list[dict]]:
 
 
 def read_pdb(path: Path) -> dict:
-    """Elements and mass-centred Cartesian coordinates of a molecule PDB, as ClathRiet ``guests.read_pdb``."""
+    """Elements and mass-centred Cartesian coordinates of a molecule PDB, as the lab script ``guests.read_pdb``."""
     mass = {"C": 12.011, "F": 18.998403, "H": 1.00794, "Cl": 35.453, "N": 14.0067, "O": 15.999}
     rows = []
     for line in path.read_text(encoding="utf-8-sig").splitlines():
@@ -325,14 +325,14 @@ def read_pdb(path: Path) -> dict:
     return {"elements": elements, "xyz": xyz.tolist()}
 
 
-# ClathRiet guests.py: the three R22 start orientations (Euler x, y, z in degrees, fixed axes) and
+# The lab script guests.py: the three R22 start orientations (Euler x, y, z in degrees, fixed axes) and
 # the axis the N2 bond is laid along.
 R22_SEEDS = ([31, 47, 19], [110, 25, 73], [63, 122, 151])
 N2_AXIS = [0.38, 0.53, 0.76]
 
 
 def euler_xyz(angles_deg) -> list[list[float]]:
-    """Rotation matrix Rz Ry Rx, the fixed-axis convention ClathRiet uses (SciPy ``from_euler("xyz")``)."""
+    """Rotation matrix Rz Ry Rx, the fixed-axis convention the lab script uses (SciPy ``from_euler("xyz")``)."""
     x, y, z = np.radians(angles_deg)
     rx = np.array([[1, 0, 0], [0, np.cos(x), -np.sin(x)], [0, np.sin(x), np.cos(x)]])
     ry = np.array([[np.cos(y), 0, np.sin(y)], [0, 1, 0], [-np.sin(y), 0, np.cos(y)]])
@@ -340,7 +340,7 @@ def euler_xyz(angles_deg) -> list[list[float]]:
     return (rz @ ry @ rx).tolist()
 
 
-def clathriet_case(case: str, ex: Path, gpx_rel: str, groups: dict, frameworks: dict, tmp: Path, frames: bool,
+def lab_case(case: str, ex: Path, gpx_rel: str, groups: dict, frameworks: dict, tmp: Path, frames: bool,
                    proxy: str | None = None) -> dict:
     analysis = json.loads((ex / "1D/analysis.json").read_text())
     inp = analysis["input"]
@@ -416,7 +416,7 @@ def clathriet_case(case: str, ex: Path, gpx_rel: str, groups: dict, frameworks: 
     return {"case": case, "start_Rwp": rwp}
 
 
-def clathriet(release: Path, tmp: Path):
+def lab_examples(release: Path, tmp: Path):
     ex = release / "examples"
     CR_OUT.mkdir(parents=True, exist_ok=True)
     before = json.loads((CR_OUT / "validation.json").read_text()) if (CR_OUT / "validation.json").is_file() else {}
@@ -441,7 +441,7 @@ def clathriet(release: Path, tmp: Path):
             print(f"skipped: {folder} not present, {case} kept as committed")
             continue
         try:
-            built[case] = clathriet_case(case, ex / folder, gpx, groups, frameworks, tmp, frames, proxy)
+            built[case] = lab_case(case, ex / folder, gpx, groups, frameworks, tmp, frames, proxy)
         except Exception as e:  # a case that cannot be built is recorded, the others go on
             VALIDATION["cases"][row]["blocked"] = str(e)
             built.pop(case, None)
@@ -450,7 +450,7 @@ def clathriet(release: Path, tmp: Path):
     if (pdb / "R22.pdb").is_file():
         same = all((ex / "04_R22_N2_sII/structure" / f).read_bytes() == (pdb / f).read_bytes() for f in ("R22.pdb", "N2.pdb"))
         VALIDATION["molecules"] = {
-            "source": "ClathRiet 0.2.0 examples 03 and 04, structure/R22.pdb and N2.pdb (mass-centred, guests.py:36-52)"
+            "source": "The lab's GSAS-II driver script 0.2.0 examples 03 and 04, structure/R22.pdb and N2.pdb (mass-centred, guests.py:36-52)"
                       + ("" if same else "; example 04 ships other files, these are those of 03"),
             "R22": read_pdb(pdb / "R22.pdb"), "N2": read_pdb(pdb / "N2.pdb"),
             "r22_orientations_deg": [list(s) for s in R22_SEEDS],
@@ -464,7 +464,7 @@ def clathriet(release: Path, tmp: Path):
     order = [c[1] for c in cases]
     VALIDATION["built"] = [built[c] for c in order if c in built]
     dump(CR_OUT / "validation.json", VALIDATION)
-    manifest(CR_OUT, "clathriet")
+    manifest(CR_OUT, "lab")
 
 
 def main(argv: list[str]) -> int:
@@ -472,8 +472,8 @@ def main(argv: list[str]) -> int:
         tmp = Path(t)
         if not argv or "robust" in argv:
             robust(tmp)
-        if "clathriet" in argv:
-            clathriet(Path(argv[argv.index("clathriet") + 1]), tmp)
+        if "lab" in argv:
+            lab_examples(Path(argv[argv.index("lab") + 1]), tmp)
     return 0
 
 

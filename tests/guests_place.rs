@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 
 //! P3-B Todo 2: guest molecules placed at cage centres against GSAS-II
-//! (`fixtures/golden/guests/a_*`), ClathRiet's occupancy rule and the cage centres.
+//! (`fixtures/golden/guests/a_*`), the lab script's occupancy rule and the cage centres.
 
 mod common;
 

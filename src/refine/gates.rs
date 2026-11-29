@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 // Convergence classes, the change-based stability rule and the acceptance gates follow
-// ClathRiet 0.2.0 (`gates.py`, `engine.py` validate, `physics.py`; J. Mok and co-workers).
+// the lab's GSAS-II driver script 0.2.0 (`gates.py`, `engine.py` validate, `physics.py`; J. Mok and co-workers).
 
 //! Acceptance gates of the checked routines. A least-squares call is kept only when its result is
 //! physical; a stage counts as settled only after two consecutive calls that changed nothing.

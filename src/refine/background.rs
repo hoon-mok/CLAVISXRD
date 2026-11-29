@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 // The Bragg-aware update, the broad-feature search, the splice, the envelope and the diagnostics
-// are ported from ClathRiet 0.2.0 (`background.py`, `steps.py`; J. Mok and co-workers). The
+// are ported from the lab's GSAS-II driver script 0.2.0 (`background.py`, `steps.py`; J. Mok and co-workers). The
 // smoother is Eilers' Whittaker smoother (Anal. Chem. 75 (2003) 3631); the first estimate is the
 // improved asymmetrically reweighted penalised least squares baseline of Ye et al. (Appl. Opt. 59
 // (2020) 10933), which GSAS-II uses for its automatic background.
@@ -470,7 +470,7 @@ pub struct Pattern<'a> {
     pub shl: f64,
 }
 
-/// Settings of the update (ClathRiet's `profile.sample_lebail` step).
+/// Settings of the update (the lab script's `profile.sample_lebail` step).
 #[derive(Debug, Clone, Copy)]
 pub struct UpdateOpts {
     pub terms: usize,
@@ -592,7 +592,7 @@ mod tests {
     }
 
     /// A silica-like halo at 22°, a cell hump at 5.7° and dense narrow reflections on the halo
-    /// (ClathRiet `tests/test_background.py`).
+    /// (the lab script `tests/test_background.py`).
     fn synthetic() -> Synthetic {
         let mut rng = Noise(20261128);
         let x: Vec<f64> = (0..).map(|i| 3.0 + 0.026 * i as f64).take_while(|v| *v < 60.0).collect();

@@ -130,7 +130,7 @@ class Case:
         self.model: R.Model | None = None
 
     def place(self, guest: str, cage: str, theta: float, pose, body: bool = True) -> dict:
-        """Add a molecule to a cage, as ClathRiet's ``place`` does: one atom row per body atom with
+        """Add a molecule to a cage, as the lab script's ``place`` does: one atom row per body atom with
         occupancy theta * cages / m."""
         offset, orient = pose
         elements, xyz = MOLECULES[guest]

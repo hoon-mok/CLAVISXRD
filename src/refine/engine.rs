@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 // The stage transaction, its split-and-rejoin recovery and the scale policy of a Rietveld stage
-// follow ClathRiet 0.2.0 (`engine.py`; J. Mok and co-workers).
+// follow the lab's GSAS-II driver script 0.2.0 (`engine.py`; J. Mok and co-workers).
 
 //! Stage runner of the checked routines. Every least-squares call is a transaction: keep a
 //! checkpoint, refine, judge the result at the gates, and keep it or go back. A stage repeats

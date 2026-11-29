@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 // The step order of the three routines, the structure blocks with their recoveries, the global
-// loop and the status classes follow ClathRiet 0.2.0 (`steps.py`, `pipeline.py`, its default
+// loop and the status classes follow the lab's GSAS-II driver script 0.2.0 (`steps.py`, `pipeline.py`, its default
 // recipes; J. Mok and co-workers).
 
 //! The checked routines: `identify` (do these phases explain the pattern?), `quantify` (how much
@@ -74,7 +74,7 @@ pub fn recipes() -> Vec<crate::refine::recipe::Recipe> {
         .to_vec()
 }
 
-/// Settings of the routines; the defaults are those of ClathRiet 0.2.0's recipes.
+/// Settings of the routines; the defaults are those of the recipes of the lab's driver script (0.2.0).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Options {
@@ -104,7 +104,7 @@ pub struct Options {
     /// Rwp change (percentage points) over two loops below which the loop stops as a plateau.
     pub rwp_plateau: f64,
     /// Refine the origin and the orientation of guest molecules that are rigid bodies (structure
-    /// routine only). Off, the bodies stay where the model has them, as in ClathRiet.
+    /// routine only). Off, the bodies stay where the model has them, as in the lab script.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub refine_orientation: bool,
     /// Refine the Chebyshev terms of the background with the scales once the structure blocks
@@ -412,7 +412,7 @@ fn preflight(e: &mut Engine, rec: &mut Checked) -> Result<Riding, String> {
     if !riding.unpaired.is_empty() {
         rec.warnings.push(format!("{} host hydrogens have no oxygen within 1.3 Å and stay where they are", riding.unpaired.len()));
     }
-    rec.notes.push("host hydrogens follow their oxygen by its shift; ClathRiet rebuilds them from the oxygen network".into());
+    rec.notes.push("host hydrogens follow their oxygen by its shift; the lab script rebuilds them from the oxygen network".into());
     Ok(riding)
 }
 
@@ -642,7 +642,7 @@ fn structure_blocks(e: &mut Engine, s: &mut Structure, minor: &BTreeSet<usize>) 
     }
     let cells: Vec<String> = (0..n).filter(|p| !minor.contains(p)).map(|p| format!("cells@{p}")).collect();
     e.rietveld_stage("S09_cells", &cells)?;
-    // Not in ClathRiet: the zero shift and the sample broadening were set against extracted
+    // Not in the lab script: the zero shift and the sample broadening were set against extracted
     // intensities, which give way to a misplaced or misshapen peak. Against the structure they
     // are confirmed once more; on the simulated sI pattern this takes Rwp from 5.52 to the fit
     // of a joint refinement.

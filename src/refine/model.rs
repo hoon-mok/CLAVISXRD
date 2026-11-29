@@ -392,7 +392,7 @@ impl Limit {
     }
 }
 
-/// Limits of the checked routines. The defaults are ClathRiet 0.2.0's: guest Uiso at most 0.2 Å²
+/// Limits of the checked routines. The defaults are those of the lab's driver script (0.2.0): guest Uiso at most 0.2 Å²
 /// with a warning above 0.15, host O Uiso warned above 0.1, microstrain at most 30000 with a warning
 /// above 10000, crystallite size between 0.0101 and 9.99 µm, host O within 0.5 Å of its start site.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -411,7 +411,7 @@ pub struct Limits {
     #[serde(default = "Limits::host_shift")]
     pub host_shift_max: f64,
     /// Å: how far an atom of a guest molecule may move from its start when its origin or
-    /// orientation is refined. Not from ClathRiet, which does not refine them.
+    /// orientation is refined. Not from the lab script, which does not refine them.
     #[serde(default = "Limits::guest_shift")]
     pub guest_shift_max: f64,
     /// By parameter name, as `0::AUiso:9`; these come before the classes.

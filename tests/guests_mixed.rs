@@ -86,7 +86,7 @@ fn lc_occupancies_match_gsas_with_and_without_the_sum() {
 }
 
 /// The hypothesis templates build the groups, the starting occupancies and the equation of a
-/// shared cage, as ClathRiet does for its examples 03 and 04.
+/// shared cage, as the lab script does for its examples 03 and 04.
 #[test]
 fn hypotheses_build_the_groups_and_the_sum_equation() {
     let (mut host, _) = start("b_start_with_sum.json");

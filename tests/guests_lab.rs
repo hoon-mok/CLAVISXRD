@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 
-//! P3-B Todo 10: the lab examples with guest molecules of ClathRiet 0.2.0 (03 R22 + N2 in sI,
+//! P3-B Todo 10: the lab examples with guest molecules of the lab's GSAS-II driver script 0.2.0 (03 R22 + N2 in sI,
 //! 04 R22 + N2 in sII, 05 Xe + neohexane in sH) against the numbers of its docs/VALIDATION.md
-//! (fixtures/golden/clathriet/validation.json). 03 and 04 are built from the framework with the
-//! `SC_only` model; R22 starts at the cage centre in the best of ClathRiet's three orientations,
+//! (fixtures/golden/lab/validation.json). 03 and 04 are built from the framework with the
+//! `SC_only` model; R22 starts at the cage centre in the best of the lab script's three orientations,
 //! or where the pose search puts it. The patterns are local only; a case skips when its file is
 //! absent. One set of limits and settings for every case.
 
@@ -22,18 +22,18 @@ use clavisxrd::refine::search::{Search, SearchOptions, Target};
 use common::root;
 use serde_json::Value;
 
-/// Rwp may be this many percentage points above ClathRiet's.
+/// Rwp may be this many percentage points above the lab script's.
 const RWP_PP: f64 = 1.0;
 /// The main phase's weight fraction may differ by this much.
 const FRACTION: f64 = 0.03;
-/// A refined cage occupancy may differ by this much from ClathRiet's or the lab reference's.
+/// A refined cage occupancy may differ by this much from the lab script's or the lab reference's.
 const THETA: f64 = 0.10;
 /// Rows outside the target after diagnosis, with the suspected cause. The plan allows one case.
 const KNOWN_GAPS: &[(&str, &str)] = &[
     ("03_R22_N2_sI centre, best of three orientations", GAP_03),
     ("03_R22_N2_sI search, seed 1", GAP_03),
 ];
-const GAP_03: &str = "ClathRiet's own run stops at Rwp 11.42 with sI 0.434, while the lab's reference refinement of this pattern (Rwp 8.63) has sI 0.392; the fraction here lies within 0.01 of the reference at a lower Rwp than both";
+const GAP_03: &str = "The lab script's own run stops at Rwp 11.42 with sI 0.434, while the lab's reference refinement of this pattern (Rwp 8.63) has sI 0.392; the fraction here lies within 0.01 of the reference at a lower Rwp than both";
 
 fn json(rel: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(root().join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))).unwrap()
@@ -97,7 +97,7 @@ fn case(label: &'static str, validation: &Value) -> Option<Case> {
     Some(Case { label, theirs, start: Project::from_json(&start.to_string()).unwrap(), obs, phase })
 }
 
-/// Hold the occupancies ClathRiet holds: their cages are full.
+/// Hold the occupancies the lab script holds: their cages are full.
 fn hold_fixed(p: &mut Project, theirs: &Value) {
     for key in theirs["fixed_theta"].as_array().unwrap() {
         let cage = key.as_str().unwrap().split('/').nth(1).unwrap();
@@ -186,11 +186,11 @@ fn judge(label: String, out: Result<(), String>, failed: &mut Vec<String>) {
     }
 }
 
-const HEAD: &str = "| case and start | Rwp | ClathRiet Rwp, lab | main phase | ClathRiet, lab | θ (ClathRiet, lab) | status | work | target |";
+const HEAD: &str = "| case and start | Rwp | script Rwp, lab | main phase | script, lab | θ (script, lab) | status | work | target |";
 
 /// 03 and 04: the framework with stand-in atoms becomes the `SC_only` model.
 fn mixed(label: &'static str) {
-    let v = json("fixtures/golden/clathriet/validation.json");
+    let v = json("fixtures/golden/lab/validation.json");
     let Some(c) = case(label, &v) else { return };
     let m = &v["molecules"];
     let molecule = |name: &str| Molecule::new(name, serde_json::from_value(m[name]["elements"].clone()).unwrap(), serde_json::from_value(m[name]["xyz"].clone()).unwrap()).unwrap();
@@ -252,7 +252,7 @@ fn r22_and_n2_in_sii() {
 /// 05: the complete model, neohexane as a rigid body filling the large cage.
 #[test]
 fn xe_and_neohexane_in_sh() {
-    let v = json("fixtures/golden/clathriet/validation.json");
+    let v = json("fixtures/golden/lab/validation.json");
     let label = "05_Xe_NH_sH";
     let Some(c) = case(label, &v) else { return };
     let mut built = c.start.clone();
