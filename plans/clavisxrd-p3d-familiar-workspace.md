@@ -127,7 +127,7 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, the background test and `p3c.sh webtest` pass; failure = both new assertions fail on the commit before. Evidence .litclaude/evidence/clavisxrd-p3d-familiar-workspace/task-4.txt
   Commit: Y | fix: log of a reverted background trial and the time left
 
-- [ ] 5. Speed: measure, keep results identical
+- [x] 5. Speed: measure, keep results identical
   What to do / Must NOT do:
   - from row 1's bench, list the three largest costs of `structure`. Remove only repeated work inside `routines.rs` / `engine.rs` whose removal leaves every result identical (for example a confirming call after a call that changed nothing).
   Failure/decision branch: if no such saving of at least 10 % exists, change nothing and record the table and the named cost (numerical derivatives in the shared core) as the input for a later plan.
@@ -137,7 +137,7 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, the comparison script reports identical result JSON for the three routines; failure = a deliberate one-digit change in a saved result makes the comparison fail. Evidence .litclaude/evidence/clavisxrd-p3d-familiar-workspace/task-5.txt
   Commit: Y | perf(refine): drop repeated calls that change nothing (or docs only when the branch is taken)
 
-- [ ] 6. Result surface: Rp, Rexp, χ², covariance
+- [x] 6. Result surface: Rp, Rexp, χ², covariance
   What to do / Must NOT do:
   - PIN whether `fit_result` carries `rp` and the covariance with parameter names. Add what is missing in the WASM result (`src/wasm_*.rs`, result structs of the routines): `rp`, `r_exp` = Rwp / GOF, `chi2` = GOF², the correlation matrix (covariance scaled by σ) with the GSAS-II parameter names, capped at 200 parameters with the count stated when larger. Commands: `show_covariance`, `export_covariance` (CSV). No new engine mathematics.
   References: `src/refine/lsq.rs:271-311,506`, `src/wasm_fit.rs`, `web/src/engine-wasm.ts`, `web/src/commands/core.ts`, `tools/wasm_smoke.mjs`.
@@ -146,7 +146,7 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `p3c.sh wasm` prints the new PASS lines; failure = `show_covariance` before any fit returns the message that a fit is needed. Evidence .litclaude/evidence/clavisxrd-p3d-familiar-workspace/task-6.txt
   Commit: Y | feat: Rp, Rexp, chi-squared and the correlation matrix in the result
 
-- [ ] 7. Plot: scales, difference modes, hover, keys, presets
+- [x] 7. Plot: scales, difference modes, hover, keys, presets
   What to do / Must NOT do:
   - in `views/plot.ts` and commands (`set_plot_scale {linear|sqrt|log}`, `set_plot_diff {plain|weighted}`, `toggle_cumulative_chi2`, `set_plot_preset {brand|gsas|fullprof}`): intensity axis linear, square root, log; difference as obs−calc or (obs−calc)/σ; cumulative χ² as an overlay on a right axis; hkl, d and phase on hover of a tick; a cursor readout line (x, observed, calculated, difference); pan with shift-drag beside the existing x-drag zoom. Keys when the plot has focus and no input is active: `n` log, `s` sqrt, `q` Q, `t` d, `w` weighted difference, `X` cumulative χ², `b` background subtracted (the existing obs−bkg mode). Presets as flat colour and marker sets: brand (default), GSAS-II-like (blue `+`, green line, red background, cyan difference), FullProf-like (red points, black line, blue difference, green ticks), each checked for contrast in light and dark. Series ids unchanged. The figure export follows the current modes. Settings lists the keys.
   References: `web/src/views/plot.ts:17,84-107,186-265`, `web/src/main.ts:181-183,357-382`, `web/src/ui/keys.ts`, `web/src/commands/core.test.ts:458-478`, `web/src/strings.ts`.
@@ -155,7 +155,7 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = browser, agent-browser session `p3d` on 4318: fit the fixture, press n, s, q, t, w, X, b, hover a tick, switch presets, screenshots per mode; failure = with the cursor in the parameter filter the keys type text and the plot does not change. Evidence .litclaude/evidence/clavisxrd-p3d-familiar-workspace/task-7.txt
   Commit: Y | feat(web): plot scales, weighted difference, cumulative chi-squared, hkl on hover, keys and presets
 
-- [ ] 8. Results and inspector
+- [x] 8. Results and inspector
   What to do / Must NOT do:
   - Results tab: one row Rwp, Rp, Rexp, χ², GOF with a one-line definition under each on hover or focus. A "Covariance" view (bottom tab, viewing allowed on phones) drawing the correlation matrix as a flat two-colour scale with the parameter names, value and σ on hover or focus, a table fallback for keyboard users, and "Save CSV". Inspector of the histogram: its controls grouped and titled Limits, Background, Instrument Parameters, Sample Parameters, in that order, with the existing controls moved, none removed; ids of controls kept. Short explanations for "held", "gate", "stable candidate" and "needs review" where they first appear (title and visible help text, en + ko).
   References: `web/src/views/fit.ts:162-216`, `web/src/views/inspect.ts:119-146`, `web/src/app.ts:11-13`, `web/src/main.ts:187-196`, `web/src/i18n.test.ts`.
@@ -164,7 +164,7 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = browser, session `p3d`: fit, open Covariance, hover a cell, save CSV, open the histogram inspector; failure = Covariance before a fit shows the empty state, and at 390 px no fit control appears. Evidence .litclaude/evidence/clavisxrd-p3d-familiar-workspace/task-8.txt
   Commit: Y | feat(web): agreement factors, covariance view and grouped histogram settings
 
-- [ ] 9. Layout persistence
+- [x] 9. Layout persistence
   What to do / Must NOT do:
   - `settings.ts`: store the three panel sizes and the selected view, side and bottom tabs (key versioned, values clamped to the existing ranges, try/catch around storage, phone layout unaffected). Command `reset_layout`.
   References: `web/src/settings.ts:9-18,65-67`, `web/src/main.ts:401-403`, `web/src/ui/keys.ts:47-50`, `web/src/app.ts:172-174`.
@@ -173,7 +173,7 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = browser, session `p3d`: drag, pick tabs, reload, same layout; failure = a broken stored value gives the default layout without an error in the console. Evidence .litclaude/evidence/clavisxrd-p3d-familiar-workspace/task-9.txt
   Commit: Y | feat(web): remember panel sizes and tabs
 
-- [ ] 10. Documents
+- [x] 10. Documents
   What to do / Must NOT do:
   - README section "Coming from GSAS-II or FullProf": a table of where things are (Limits, Background, Instrument Parameters, Controls, Covariance, Sequential refinement against Series; `.sum` factors against the Results row), the plot keys, the presets, what the page does differently (transactions, gates, held values, status) and what it does not have (codewords, excluded regions, per-phase tabs). Only verified statements; the unverified items of this plan stay out. Update "Series" and the `quantify` limit to rows 2 and 3, the feature grid if a cell changes, CHANGELOG "## Unreleased", HANDOFF. Copy `README.md` to `web/pkg/README.md`. Run the prose detector of lit-humanizer on the new text.
   References: `README.md`, `CHANGELOG.md`, `HANDOFF.md`, `web/pkg/README.md`, the lit-humanizer detector.
@@ -183,10 +183,10 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
   Commit: Y | docs: coming from GSAS-II or FullProf, series and quantify notes
 
 ## Final verification wave
-- [ ] F1. Plan compliance audit: each Must have against its evidence file; each Must NOT against `git diff 048a84a --stat`.
-- [ ] F2. Code quality review: `litclaude:quality-reviewer` on the engine diff and on the web diff; every finding fixed or answered in `f2-reviews.md`.
-- [ ] F3. Real Manual-QA: one pass through rows 7 to 9 on a fresh build, light and dark, 1440 and 390 px, with the cleanup receipt; `bash scripts/check.sh` recorded in `final-check.txt`.
-- [ ] F4. Scope fidelity: no edit in the four core files or GSAS-II goldens, no lab file tracked, nothing under `REF_*`, no push, tag or bump.
+- [x] F1. Plan compliance audit: each Must have against its evidence file; each Must NOT against `git diff 048a84a --stat`.
+- [x] F2. Code quality review: `litclaude:quality-reviewer` on the engine diff and on the web diff; every finding fixed or answered in `f2-reviews.md`.
+- [x] F3. Real Manual-QA: one pass through rows 7 to 9 on a fresh build, light and dark, 1440 and 390 px, with the cleanup receipt; `bash scripts/check.sh` recorded in `final-check.txt`.
+- [x] F4. Scope fidelity: no edit in the four core files or GSAS-II goldens, no lab file tracked, nothing under `REF_*`, no push, tag or bump.
 
 ## Commit strategy
 One commit per row, message in English, type prefix as in the history (`feat`, `fix`, `docs`, `test`, `chore`), no AI attribution. `web/pkg/` is rebuilt and committed with any Rust change (`p3c.sh wasm`).
@@ -195,11 +195,11 @@ One commit per row, message in English, type prefix as in the history (`feat`, `
 - [x] C001 | channel: cli | test: new 27 wt % test and tests/robust_recipes.rs | scenario: quantify gives the simulated fraction on strongly overlapped phases, or the switch and the measured limit are recorded
 - [x] C002 | channel: cli | test: src/refine/series.rs tests and tests/series_lab.rs | scenario: carry: previous starts from a pattern that ended at the loop limit and never from one with a gate refusal
 - [x] C003 | channel: cli | test: engine.rs background test and web/src/fit-worker.test.ts | scenario: a reverted trial is logged as not accepted and the time left does not shrink with repeated loop events
-- [ ] C004 | channel: cli | test: tools/routine_bench.mjs and the identity comparison | scenario: routine results are byte-identical before and after row 5 and the cost table exists
-- [ ] C005 | channel: cli | test: tools/wasm_smoke.mjs | scenario: Rp, Rexp, χ² and a symmetric unit-diagonal correlation matrix come out of the WASM result
-- [ ] C006 | channel: browser | test: web vitest plus the row 7 scenario | scenario: a user switches intensity scale, difference mode, cumulative χ² and colour preset with the GSAS-II keys and reads hkl from a tick
-- [ ] C007 | channel: browser | test: web vitest plus the row 8 and 9 scenarios | scenario: a user reads the five agreement factors and the correlation matrix, finds histogram settings under the GSAS-II group names, and gets the same layout back after a reload
-- [ ] C008 | channel: cli | test: tests/refine_synthetic.rs, tests/golden.rs, tests/refine_ra.rs, bash scripts/check.sh | scenario: every existing GSAS-II reference number and the staged recipe are unchanged
+- [x] C004 | channel: cli | test: tools/routine_bench.mjs and the identity comparison | scenario: routine results are byte-identical before and after row 5 and the cost table exists
+- [x] C005 | channel: cli | test: tools/wasm_smoke.mjs | scenario: Rp, Rexp, χ² and a symmetric unit-diagonal correlation matrix come out of the WASM result
+- [x] C006 | channel: browser | test: web vitest plus the row 7 scenario | scenario: a user switches intensity scale, difference mode, cumulative χ² and colour preset with the GSAS-II keys and reads hkl from a tick
+- [x] C007 | channel: browser | test: web vitest plus the row 8 and 9 scenarios | scenario: a user reads the five agreement factors and the correlation matrix, finds histogram settings under the GSAS-II group names, and gets the same layout back after a reload
+- [x] C008 | channel: cli | test: tests/refine_synthetic.rs, tests/golden.rs, tests/refine_ra.rs, bash scripts/check.sh | scenario: every existing GSAS-II reference number and the staged recipe are unchanged
 
 ## Done when
 

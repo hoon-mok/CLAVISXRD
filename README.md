@@ -72,13 +72,49 @@ To run the page on your own computer, see [Build and run](#build-and-run).
 | Project tree (left) | measured pattern, phases, references, CIF overlays, MD files, images and results; a tick draws an overlay; arrow keys move |
 | Plot, Structure, Image, Settings (centre) | observed, calculated, background and difference with one row of reflection ticks per phase; 2θ, Q, d or time of flight; the atoms of a phase or overlay; detector image with integration |
 | Inspector, Parameters, Fit, Agent (right) | properties of the selected item, instrument, constraints and cages; every parameter by its GSAS-II name with value, σ and refine flag; recipe, progress and stop |
-| Results, MD, Log (bottom) | Rwp and GOF of every stage, θ ± σ, hydration number; trajectory tools; every command that ran |
+| Results, Covariance, Series, Poses, MD, Log (bottom) | Rwp, Rp, Rexp, χ² and GOF, the Rwp and GOF of every stage, θ ± σ, hydration number; the correlation matrix; patterns refined one after another; pose search; trajectory tools; every command that ran |
 
 Open or drop files anywhere: `.xy`, `.xye`, `.dat`, `.csv` and `.txt` patterns, `.cif`, `.instprm`, `.gpx`, `.tif` with `.imctrl` and `.bmp`, GROMACS `.gro`, `.trr`, `.xtc` and `.tpr`, and saved projects (`.json`). Ctrl+K (⌘K) finds any command. You can undo an edit, and a command that would lose work asks first.
 
 **A fit:** load a pattern and an instrument file, add a phase (a reference or a CIF), then press Run fit. The fit runs in a worker, so the curves update after every stage and you can stop it. The cases below take up to some seconds each. A full-range synthetic time-of-flight pattern took about 6 minutes, so narrow the range first. Screens under 768 px show and compare patterns; fits and the agent need a wider screen.
 
 **References:** each overlay is scaled to your pattern for display and has a lattice slider. For Kα1+Kα2, Q and the tick marks use Kα1. For hexagonal references the slider scales a and c together.
+
+## Coming from GSAS-II or FullProf
+
+The names you look for in the GSAS-II data tree are here under the same words.
+
+| You look for | Here |
+|---|---|
+| Limits | select the pattern in the tree; the inspector's group **Limits** |
+| Background | the group **Background** under it (number of Chebyshev terms) |
+| Instrument Parameters | the group **Instrument Parameters**: radiation, wavelength, polarisation, profile source; `.instprm` files load and save |
+| Sample Parameters | the group **Sample Parameters** (geometry) |
+| Controls | the **Fit** panel: staged recipe, flagged parameters or a routine |
+| Covariance | the bottom tab **Covariance**: the correlation matrix of the values of the last stage, its strongest pairs, and Save CSV |
+| Sequential refinement | the bottom tab **Series** |
+| Rp, Rwp, Rexp and χ² of a FullProf `.sum` | the first row of **Results**: Rwp, Rp, Rexp, χ² and GOF, each with its definition under the pointer or with the focus |
+
+Here Rexp is Rwp / GOF and χ² is GOF², so χ² = (Rwp / Rexp)². The correlation matrix covers up to 200 values and says so when it was cut.
+
+The plot takes single keys while it has the focus (click it first) and no field is being typed in. Settings lists them.
+
+| Key | Plot |
+|---|---|
+| `n` | logarithmic intensity |
+| `s` | square-root intensity |
+| `q` | x axis in Q |
+| `t` | x axis in d |
+| `w` | difference divided by σ |
+| `X` | cumulative χ² on a right axis, as a share of the whole |
+| `b` | the background against the pattern |
+| Shift + drag | move the shown range (a plain drag selects one) |
+
+The readout under the plot gives x, observed, calculated and difference at the pointer, and over a tick its phase, hkl and d. A pattern without σ is weighted by √I for the weighted difference and the cumulative χ². On a square-root or logarithmic axis the difference is taken between the drawn curves.
+
+Settings has two more colour sets for the plot: blue crosses, a green line, a red background and a cyan difference for people used to GSAS-II, and red points, a black line, a blue difference and green ticks for people used to FullProf. The figure export follows the chosen set and axis. Panel sizes and the chosen tabs come back on the next visit; "Reset layout" in Settings puts them back.
+
+What works differently: every stage of a routine is a transaction. A gate (a limit on Uiso, an occupancy outside 0 to 1, a cage with more than one molecule, a negative width) undoes the stage and lists it as held, and the result is marked "stable candidate" or "needs review". What is absent: FullProf codewords and `.pcr` files, excluded regions, a tab set per phase and a menu bar.
 
 ## The agent panel
 
@@ -188,7 +224,7 @@ Besides the staged recipe there are three routines that check every step they ta
 | routine | what it does | what it reports |
 |---|---|---|
 | `identify` | sets the background, fits the phases you added with extracted intensities (Le Bail) | peaks the phases do not explain, with their size in σ |
-| `quantify` | the same, then the scales with the structures as given | weight fractions |
+| `quantify` | the same, then the scales with the structures as given; with two or more phases, size and microstrain once more against the structures | weight fractions |
 | `structure` | the same, then guest occupancy, guest Uiso, host positions and Uiso, and a loop over all of them | θ per cage, hydration number, weight fractions |
 
 **A stage is a transaction.** The values are saved, the least squares runs, and the result passes a list of gates or is undone. The gates: a finite Rwp and a unique solution; positive scales; a profile that is positive over the whole 2θ range; a cell within 5 % of the input; occupancies between 0 and 1 and no cage filled past 1; host oxygens within 0.5 Å of where they started; and the limits of the project. A stage is repeated until two calls in a row change nothing. A stage of several blocks that does not settle is split; a block that still fails is **held** at its last accepted value and named in the result with the gate that stopped it. No value is ever clipped to pass a gate.

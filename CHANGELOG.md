@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- Engine: `quantify` refines size and microstrain once more against the structures when the project has two or
+  more phases (stages `R03_…`). Extracted intensities accept almost any peak width where phases overlap; on
+  simulated sI with 18, 27 and 37 wt % ice the fractions are now within 0.02 (the last read 0.426 for 0.622).
+  Series and single runs of `quantify` on two-phase patterns give other numbers than 0.1.7 for this reason.
+- Engine: a series with `carry: previous` also starts from a pattern whose loop ran to its limit; a block the
+  loop settles ends its held entries from before the loop. A value refused by a gate still blocks the carry, and
+  the lab's eight in-situ patterns still give the same table under both carries.
+- Engine: a background update that is reverted is logged as not adopted. The time left of a routine counts its
+  parts.
+- WASM: the fit result carries `r_exp` (Rwp / GOF), `chi2` (GOF²) and `correlation` (names, values, σ and the
+  matrix of the last stage, up to 200 values).
+- Web: plot with a linear, square-root or logarithmic intensity axis, the difference as obs − calc or divided by
+  σ, the cumulative χ², a readout at the pointer with hkl and d over a tick, shift-drag to move the range, the
+  single keys `n s q t w X b`, and two more colour sets (`set_plot_scale`, `set_plot_diff`,
+  `toggle_cumulative_chi2`, `set_plot_preset`).
+- Web: Results open with Rwp, Rp, Rexp, χ² and GOF and their definitions; the bottom tab Covariance shows the
+  correlation matrix with Save CSV (`show_covariance`, `export_covariance`); the pattern's inspector is grouped
+  as Limits, Background, Instrument Parameters and Sample Parameters; held, gate and the two statuses are
+  explained where they appear.
+- Web: panel sizes and the chosen tabs are kept between visits (`reset_layout`).
+
 ## 0.1.7 (2026-11-29)
 
 - Web: the switch "Refine background with the structure" in the fit panel for the structure routine
