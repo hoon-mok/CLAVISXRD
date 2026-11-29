@@ -284,6 +284,14 @@ impl<'a, 'b> Engine<'a, 'b> {
 
     /// `cycles` Le Bail extractions with nothing refined. Starts Le Bail mode when it is off.
     pub fn extract(&mut self, label: &str, cycles: usize) -> Result<f64, String> {
+        let row = self.extraction(label, cycles)?;
+        let rwp = row.rwp;
+        self.report(row);
+        Ok(rwp)
+    }
+
+    /// [`Engine::extract`] without its report: the row is the caller's to judge and to send.
+    fn extraction(&mut self, label: &str, cycles: usize) -> Result<StageRow, String> {
         if self.lebail.is_none() {
             self.lebail = Some(LeBail::start(&self.project, self.obs)?);
         }
@@ -293,7 +301,7 @@ impl<'a, 'b> Engine<'a, 'b> {
             return Err(format!("stage {label}: Rwp is not finite"));
         }
         let nobs = self.obs.y.len() as f64;
-        self.report(StageRow {
+        Ok(StageRow {
             stage: label.into(),
             blocks: vec!["lebail".into()],
             vary: Vec::new(),
@@ -307,8 +315,7 @@ impl<'a, 'b> Engine<'a, 'b> {
             singular: Vec::new(),
             scan: Vec::new(),
             check: Some(StageCheck { accepted: true, strict: true, attempts: 1, error: None }),
-        });
-        Ok(a.rwp)
+        })
     }
 
     /// Leave Le Bail mode: the next stages calculate intensities from the structures.
@@ -355,14 +362,15 @@ impl<'a, 'b> Engine<'a, 'b> {
         let before = (self.project.clone(), self.lebail.clone());
         self.project.histogram.background = update.background.clone();
         // A background the extraction cannot be run with is not adopted; the routine goes on.
-        let rwp1 = match self.extract(&format!("lebail_after_bg{k}"), cycles) {
-            Ok(rwp) => rwp,
+        let mut trial = match self.extraction(&format!("lebail_after_bg{k}"), cycles) {
+            Ok(row) => row,
             Err(e) => {
                 (self.project, self.lebail) = before;
                 rec.reverted = Some(e);
                 return Ok(rec);
             }
         };
+        let rwp1 = trial.rwp;
         rec.rwp_before = Some(rwp0);
         rec.rwp_after = Some(rwp1);
         rec.mean_change = update.mean_change;
@@ -373,8 +381,13 @@ impl<'a, 'b> Engine<'a, 'b> {
         if over || !(rwp1 <= rwp0 * (1.0 - min_gain)) {
             (self.project, self.lebail) = before;
             rec.reverted = Some(if over { "over-subtraction".to_string() } else { format!("Le Bail Rwp gain below {:.1} % (relative)", 100.0 * min_gain) });
+            // The trial stays in the log, as what it was: an extraction that was not kept.
+            let error = crate::refine::gates::Reject { code: "not_adopted".into(), message: rec.reverted.clone().expect("set above") };
+            trial.check = Some(StageCheck { accepted: false, strict: false, attempts: 1, error: Some(error) });
+            self.report(trial);
             return Ok(rec);
         }
+        self.report(trial);
         rec.accepted = true;
         Ok(rec)
     }
@@ -535,6 +548,11 @@ mod tests {
         assert!(!second.accepted && second.reverted.unwrap().contains("gain below"));
         assert_eq!(e.project, before.0, "not adopted: unchanged");
         assert_eq!(e.stages.len(), before.1 + 1, "the trial extraction is in the log");
+        let (kept, trial) = (&e.stages[before.1 - 1], e.stages.last().unwrap());
+        assert_eq!((kept.stage.as_str(), kept.check.as_ref().unwrap().accepted), ("lebail_after_bg1", true));
+        let check = trial.check.as_ref().unwrap();
+        assert_eq!((trial.stage.as_str(), check.accepted), ("lebail_after_bg2", false), "a reverted trial is not logged as accepted");
+        assert!(check.error.as_ref().unwrap().message.contains("gain below"));
     }
 
     /// The run stops at the next boundary when the callback says so, with the accepted values kept.

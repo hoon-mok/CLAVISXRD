@@ -68,6 +68,26 @@ export function byParts() {
   };
 }
 
+/**
+ * Time left when part `index` of `of` of a checked routine starts: the mean time of the parts that are
+ * finished, times the parts to go. A part that starts again (the loop) is still that one part: its
+ * estimate runs down and then stops, since nothing says how often it will repeat.
+ */
+export function partClock(now: () => number = () => performance.now()) {
+  const began = now();
+  let [part, partStart, perPart] = [0, began, undefined as number | undefined];
+  return (index: number, of: number): number | undefined => {
+    const t = now();
+    if (index !== part) {
+      perPart = index > 1 ? (t - began) / (index - 1) : undefined;
+      [part, partStart] = [index, t];
+    }
+    if (perPart === undefined) return undefined;
+    const left = perPart * (of - index + 1) - (t - partStart);
+    return left > 0 ? left : undefined;
+  };
+}
+
 export function serve(post: (reply: FitReply) => void): (m: FitMessage) => Promise<void> {
   const cancelled = new Set<number>();
   let running: number | null = null;
@@ -75,16 +95,13 @@ export function serve(post: (reply: FitReply) => void): (m: FitMessage) => Promi
   /** A checked routine is one call: it has its own order, and sends what it has accepted with every part. */
   function routine(m: Extract<FitMessage, { kind: "fit" }>): FitResult {
     const handle = fit_create(m.project);
-    const began = performance.now();
-    let finished = -1;
+    const left = partClock();
     const parts = byParts();
     const stamp = clock(parts.expect);
     return fit_run(handle, JSON.stringify(m.recipe), (e: FitEvent) => {
       if (e.kind === "step") {
-        finished += 1;
         parts.step(e.index, e.of);
-        const eta_ms = finished ? ((performance.now() - began) / finished) * (e.of - e.index + 1) : undefined;
-        post({ id: m.id, event: { ...e, eta_ms } });
+        post({ id: m.id, event: { ...e, eta_ms: left(e.index, e.of) } });
       } else post({ id: m.id, event: stamp(e) });
       // A stop that arrived through `post` (the page ends the worker instead) is seen here.
       if (cancelled.has(m.id)) fit_cancel(handle);

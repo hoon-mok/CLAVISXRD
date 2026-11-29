@@ -8,7 +8,7 @@ import start from "../../fixtures/golden/refine/syn_si_ch4/start.json?raw";
 import data from "../../fixtures/golden/refine/syn_si_ch4/data.csv?raw";
 import robustTruth from "../../fixtures/golden/robust/truth.json?raw";
 import robustData from "../../fixtures/golden/robust/data.csv?raw";
-import { BUSY, ETA_AFTER, byParts, clock, serve, type FitMessage, type FitReply } from "./fit-worker";
+import { BUSY, ETA_AFTER, byParts, clock, partClock, serve, type FitMessage, type FitReply } from "./fit-worker";
 import type { FitEvent, FitResult, SeriesPattern, SeriesResult, SeriesRow } from "./engine";
 import type { Recipe } from "./params";
 
@@ -135,6 +135,23 @@ describe("fit worker", () => {
     const { last } = await send({ kind: "fit", id: 7, project: JSON.stringify(p), recipe: two });
     if (!("ok" in last) || !last.ok) throw new Error(JSON.stringify(last).slice(0, 300));
     expect(last.value.stages.map((s) => s.stage)).toEqual(["background"]);
+  });
+});
+
+describe("the time left of a routine", () => {
+  it("counts parts, so that a loop that starts again does not shorten it", () => {
+    let t = 0;
+    const left = partClock(() => t);
+    const at = (ms: number, index: number, of: number) => ((t = ms), left(index, of));
+    expect(at(0, 1, 4)).toBeUndefined();
+    // One part took 10 s: three to go.
+    expect(at(10_000, 2, 4)).toBe(30_000);
+    expect(at(30_000, 3, 4)).toBe(30_000);
+    // Three parts took 45 s, 15 s each: the loop is one part however often it starts.
+    expect(at(45_000, 4, 4)).toBe(15_000);
+    expect(at(50_000, 4, 4)).toBe(10_000);
+    expect(at(58_000, 4, 4)).toBe(2_000);
+    expect(at(70_000, 4, 4)).toBeUndefined();
   });
 });
 
