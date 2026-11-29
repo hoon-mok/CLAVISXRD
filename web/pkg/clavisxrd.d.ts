@@ -90,6 +90,12 @@ export function apply_md_uiso(project_json: string, table: any): any;
 export function apply_pose(project_json: string, phase: string, guest: string, cage: string, pose_js: any): string;
 
 /**
+ * Project JSON with a new hydrate phase. `request`: `{framework, name?, cell?, guests: [{molecule,
+ * cage, theta, pose?, full?}], hypothesis?}`; `molecules` come before the built-in ones of the same name.
+ */
+export function build_structure(project_json: string, request: any, molecules: any): string;
+
+/**
  * Zip with the files and script that build the project in GSAS-II.
  */
 export function export_bundle(project_json: string): Uint8Array;
@@ -221,6 +227,11 @@ export function parse_structure(cif_text: string, block?: string | null): any;
 export function place_guest(project_json: string, phase: string, cage: string, molecule_js: any, theta: number, pose_js: any, replace: boolean): string;
 
 /**
+ * `[[2θ, FWHM]]` (degrees) of the instrument profile at `points` positions over the limits.
+ */
+export function profile_widths(project_json: string, points: number): any;
+
+/**
  * Check a project JSON and return it as an object.
  */
 export function project_from_json(json: string): any;
@@ -235,6 +246,40 @@ export function project_to_json(project: any): string;
  */
 export function remove_guest(project_json: string, phase: string, guest: string, cage: string): string;
 
+export function series_cancel(handle: number): void;
+
+/**
+ * Keep a series of `patterns` (`[{name, time?, x, y, sigma?}]`) on the project of `template_json`.
+ * `options`: `{routine: "quantify" | "structure", carry: "template" | "previous", options, keep_projects}`.
+ */
+export function series_create(template_json: string, patterns: any, options: any): number;
+
+/**
+ * The summary of a series as CSV, one row per finished pattern.
+ */
+export function series_csv(handle: number): string;
+
+/**
+ * Keep a series that goes on from `state_json` (`series_state`), with the template and patterns it was started with.
+ */
+export function series_resume(state_json: string, template_json: string, patterns: any): number;
+
+/**
+ * Refine the next pattern; returns `{row?, result?, done, of, finished}`. `progress` gets the fit
+ * events of the routine and may call `series_cancel`, which stops inside the pattern without a row.
+ */
+export function series_run(handle: number, progress?: Function | null): any;
+
+/**
+ * Write the seconds pattern `index` (from 0) took into its row.
+ */
+export function series_stamp(handle: number, index: number, seconds: number): void;
+
+/**
+ * The state of a series as JSON text, for `series_resume`.
+ */
+export function series_state(handle: number): string;
+
 export function simulate(ref_id: string, request: any): any;
 
 export function simulate_md(text: string, frame: number, request: any): any;
@@ -244,6 +289,11 @@ export function simulate_md(text: string, frame: number, request: any): any;
  * time-of-flight neutron when `radiation` is "tof" ([`TofRequest`]).
  */
 export function simulate_structure(handle: number, request: any): any;
+
+/**
+ * `{rows, changes}`: the site table of `phase`, and what differs from `before_json` when given.
+ */
+export function site_report(project_json: string, phase: string, before_json?: string | null): any;
 
 export function start(): void;
 
@@ -281,6 +331,7 @@ export interface InitOutput {
     readonly __wbg_trajindexer_free: (a: number, b: number) => void;
     readonly apply_md_uiso: (a: number, b: number, c: any) => [number, number, number];
     readonly apply_pose: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: any) => [number, number, number, number];
+    readonly build_structure: (a: number, b: number, c: any, d: any) => [number, number, number, number];
     readonly export_bundle: (a: number, b: number) => [number, number, number, number];
     readonly export_cif: (a: number, b: number, c: number) => [number, number, number, number];
     readonly export_csv: (a: number, b: number) => [number, number, number, number];
@@ -320,12 +371,21 @@ export interface InitOutput {
     readonly parse_md: (a: number, b: number) => [number, number, number];
     readonly parse_structure: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly place_guest: (a: number, b: number, c: number, d: number, e: number, f: number, g: any, h: number, i: any, j: number) => [number, number, number, number];
+    readonly profile_widths: (a: number, b: number, c: number) => [number, number, number];
     readonly project_from_json: (a: number, b: number) => [number, number, number];
     readonly project_to_json: (a: any) => [number, number, number, number];
     readonly remove_guest: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
+    readonly series_cancel: (a: number) => [number, number];
+    readonly series_create: (a: number, b: number, c: any, d: any) => [number, number, number];
+    readonly series_csv: (a: number) => [number, number, number, number];
+    readonly series_resume: (a: number, b: number, c: number, d: number, e: any) => [number, number, number];
+    readonly series_run: (a: number, b: number) => [number, number, number];
+    readonly series_stamp: (a: number, b: number, c: number) => [number, number];
+    readonly series_state: (a: number) => [number, number, number, number];
     readonly simulate: (a: number, b: number, c: any) => [number, number, number];
     readonly simulate_md: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly simulate_structure: (a: number, b: any) => [number, number, number];
+    readonly site_report: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly start: () => void;
     readonly to_pseudo: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly traj_frames: (a: number, b: number, c: number, d: number) => [number, number, number];

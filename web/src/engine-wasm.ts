@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The engine of the page: the WASM build, with MD patterns, trajectories and fits in workers.
 import init, * as wasm from "../pkg/clavisxrd.js";
-import { Cancelled, type Engine, type FitEvent, type FitResult, type Job, type MdInfo, type Molecule, type Pose, type Progress, type SearchResult, type SimResult, type StructureInfo } from "./engine";
+import { Cancelled, type Engine, type FitEvent, type FitResult, type Job, type MdInfo, type Molecule, type Pose, type Progress, type SearchResult, type SeriesEvent, type SeriesResult, type SimResult, type SiteReport, type StructureInfo } from "./engine";
 import type { FitMessage, FitReply } from "./fit-worker";
 import type { SearchMessage, SearchReply } from "./search-worker";
 import type { MdJob, MdReply } from "./md-worker";
@@ -115,7 +115,13 @@ export async function loadEngine(): Promise<Engine> {
     searchPose: (project, targets, options, on) =>
       searches.call<SearchResult>({ kind: "search", project, targets, options } satisfies Omit<Extract<SearchMessage, { kind: "search" }>, "id">, (r) => "event" in r && "type" in r.event && on(r.event)),
     fit: (project, recipe, on: (e: FitEvent) => void) =>
-      fits.call<FitResult>({ kind: "fit", project, recipe } satisfies Omit<Extract<FitMessage, { kind: "fit" }>, "id">, (r) => "event" in r && "kind" in r.event && on(r.event)),
+      fits.call<FitResult>({ kind: "fit", project, recipe } satisfies Omit<Extract<FitMessage, { kind: "fit" }>, "id">, (r) => "event" in r && on(r.event as FitEvent)),
+    series: (template, patterns, options, state, on) =>
+      fits.call<SeriesResult>({ kind: "series", template, patterns, options, state } satisfies Omit<Extract<FitMessage, { kind: "series" }>, "id">, (r) => "event" in r && on(r.event as SeriesEvent)),
+    seriesCsv: (state, template, patterns) => wasm.series_csv(wasm.series_resume(state, template, patterns)),
+    buildStructure: (json, request, molecules) => JSON.parse(wasm.build_structure(json, request, molecules ?? [])) as Project,
+    siteReport: (json, phase, before) => wasm.site_report(json, phase, before) as SiteReport,
+    profileWidths: (json, points) => wasm.profile_widths(json, points) as [number, number][],
     trajectory: (job: TrajJob, on: (p: Progress) => void) =>
       traj.call(job, (r) => "stage" in r && on({ stage: r.stage, replicate: r.replicate, done: r.done, total: r.total })),
   };

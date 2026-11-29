@@ -89,7 +89,7 @@ try {
   missing = String(e.message ?? e);
 }
 check(missing.includes("_cell_length_b"), "malformed CIF names the missing tag");
-check(refs.length === 7 && refs.some((r) => r.id === "TBAB-P-4"), "list_references includes the semiclathrates and dry ice");
+check(refs.length === 8 && refs.some((r) => r.id === "TBAB-P-4") && refs.some((r) => r.id === "LaB6"), "list_references includes the semiclathrates, dry ice and the LaB6 standard");
 
 const fitDir = new URL("../fixtures/golden/refine/syn_si_ch4/", import.meta.url);
 const fitText = (n) => readFileSync(fileURLToPath(new URL(n, fitDir)), "utf8");
@@ -132,7 +132,7 @@ const twoDir = new URL("../fixtures/golden/refine/syn_two_phase/", import.meta.u
 const two = JSON.parse(readFileSync(fileURLToPath(new URL("start.json", twoDir)), "utf8"));
 Object.assign(two.histogram.instrument, { U: 3, V: -3, W: 5, X: 0.5, Y: 4 });
 two.histogram.data.points = mod.parse_experimental(readFileSync(fileURLToPath(new URL("data.csv", twoDir)), "utf8"));
-check(mod.list_recipes().map((r) => r.name).join() === "hydrate_default,identify,quantify,structure", "list_recipes: the staged recipe and three routines");
+check(mod.list_recipes().map((r) => r.name).join() === "hydrate_default,identify,quantify,structure,irf", "list_recipes: the staged recipe and four routines");
 const steps = [];
 const began = Date.now();
 const quant = mod.fit_run(mod.fit_create(JSON.stringify(two)), JSON.stringify(mod.list_recipes().find((r) => r.name === "quantify")), (e) => e.kind === "step" && steps.push(`${e.name} ${e.index}/${e.of}`));
@@ -284,3 +284,91 @@ check(
 );
 check(fails(() => mod.guest_search_result(4242)).includes("4242") && fails(() => mod.guest_search_create(JSON.stringify(searched), [{ phase: "sI", guest: "CO2", cage: "LC" }])).includes("CO2"), "guest_search: unknown handle and guest");
 check(fails(() => mod.traj_frames("run.trr", trr.subarray(0, 1000))) !== "" && fails(() => mod.traj_index("run.dcd", 10)).includes("dcd"), "trajectory: cut and unknown files refused");
+
+// The instrument profile from the simulated LaB6 pattern, through the fit session.
+const irfDir = new URL("../fixtures/golden/irf/", import.meta.url);
+const irfText = (n) => readFileSync(fileURLToPath(new URL(n, irfDir)), "utf8");
+const standard = JSON.parse(irfText("start.json"));
+standard.histogram.data.points = mod.parse_experimental(irfText("data.csv"));
+const irfRecipe = mod.list_recipes().find((r) => r.name === "irf");
+irfRecipe.options.calibration_date = "2026-11-29";
+const irfBegan = Date.now();
+const irf = mod.fit_run(mod.fit_create(JSON.stringify(standard)), JSON.stringify(irfRecipe));
+const calibrated = irf.project.histogram;
+const irfTruth = JSON.parse(irfText("truth.json")).histogram.instrument;
+check(
+  irf.checked.status === "stable_candidate" && calibrated.calibration === "calibrated on LaB6, 2026-11-29" && Math.abs(calibrated.instrument.W - irfTruth.W) < 0.3 && Math.abs(calibrated.instrument.Y - irfTruth.Y) < 0.3,
+  `irf: ${irf.checked.status}, Rwp ${irf.rwp.toFixed(3)}, W ${calibrated.instrument.W.toFixed(3)} (${irfTruth.W}), Y ${calibrated.instrument.Y.toFixed(3)} (${irfTruth.Y}), "${calibrated.calibration}", ${((Date.now() - irfBegan) / 1000).toFixed(1)} s`,
+);
+const calibratedJson = JSON.stringify(irf.project);
+const widths = mod.profile_widths(calibratedJson, 12);
+check(mod.export_instprm(calibratedJson).includes("calibrated on LaB6, 2026-11-29") && widths.length === 12 && widths.every(([x, w]) => x > 0 && w > 0), `irf: the note is in the .instprm; FWHM ${widths[0][1].toFixed(4)}° at ${widths[0][0].toFixed(1)}°`);
+const twoPhases = structuredClone(standard);
+twoPhases.phases.push({ ...twoPhases.phases[0], name: "other" });
+check(fails(() => mod.fit_run(mod.fit_create(JSON.stringify(twoPhases)), JSON.stringify(irfRecipe))).includes("only phase") && fails(() => mod.profile_widths(calibratedJson, 1)).includes("2 to 2000"), "irf: a second phase and a one-point width curve refused");
+
+// A series of three patterns on one template: one pattern per call, a stop inside the second, then on from the state.
+const robustDir = new URL("../fixtures/golden/robust/", import.meta.url);
+const robustText = (n) => readFileSync(fileURLToPath(new URL(n, robustDir)), "utf8");
+const template = robustText("truth.json");
+const whole = mod.parse_experimental(robustText("data.csv"));
+const half = (v) => v.filter((_, i) => i % 2 === 0);
+const patterns = [1, 0.8, 1.25].map((f, k) => ({ name: `f${k + 1}`, time: k, x: half(whole.two_theta), y: half(whole.intensity).map((v) => v * f) }));
+const seriesBegan = Date.now();
+const series = mod.series_create(template, patterns, { routine: "quantify" });
+const frameEvents = new Set();
+const one = mod.series_run(series, (e) => frameEvents.add(e.kind));
+check(
+  one.row.index === 0 && one.done === 1 && one.of === 3 && !one.finished && one.result.rwp === one.row.rwp && one.result.curves.y_calc.length === patterns[0].x.length && ["step", "stage", "cycle"].every((k) => frameEvents.has(k)),
+  `series_run: one pattern per call (${one.row.name} ${one.row.status}, Rwp ${one.row.rwp.toFixed(3)})`,
+);
+// The routine looks at the stop between two stages, so the one that was running still reports.
+let stagesSeen = 0;
+const halted = mod.series_run(series, (e) => e.kind === "stage" && ++stagesSeen === 2 && mod.series_cancel(series));
+check(halted.row === undefined && halted.done === 1 && !halted.finished && stagesSeen <= 3, `series_cancel: stops inside a pattern, ${stagesSeen - 2} stage after the stop, and leaves it without a row`);
+check(fails(() => mod.series_run(series, () => mod.series_run(series))).includes("already running"), "series_run: already running");
+mod.series_stamp(series, 0, 1.5);
+const savedSeries = mod.series_state(series);
+const resumed = mod.series_resume(savedSeries, template, patterns);
+const restRows = [mod.series_run(resumed), mod.series_run(resumed)];
+const direct = mod.series_create(template, patterns);
+const directRows = [0, 1, 2].map(() => mod.series_run(direct).row);
+const table = mod.series_csv(resumed).trim().split("\n");
+check(
+  restRows[1].finished && mod.series_run(resumed).row === undefined && JSON.stringify(restRows.map((s) => s.row)) === JSON.stringify(directRows.slice(1)) && table.length === 4 && table[0].startsWith("index,name,time,status,Rwp,GOF,held,seconds,message,wfrac:") && table[1].includes(",1.5,"),
+  `series_resume: the rows of an unbroken series (Rwp ${directRows.map((r) => r.rwp.toFixed(3)).join(", ")}), ${((Date.now() - seriesBegan) / 1000).toFixed(1)} s`,
+);
+const changed = structuredClone(patterns);
+changed[2].y[5] += 1;
+check(
+  fails(() => mod.series_run(4242)).includes("unknown series handle 4242") && fails(() => mod.series_csv(4242)).includes("4242") && fails(() => mod.series_resume(savedSeries, template, changed)).includes("pattern 3 (f3) is not the one"),
+  "series: unknown handle and a changed pattern named",
+);
+check(
+  fails(() => mod.series_create(template, [{ name: "a" }])).includes("patterns:") && fails(() => mod.series_create(template, patterns, { routine: "identify" })).includes("quantify or structure") &&
+    fails(() => mod.series_create(template, [])).includes("at least one pattern") && fails(() => mod.series_resume("{", template, patterns)).includes("series state:") && fails(() => mod.series_create(template, patterns, { carry: "next" })).includes("options:"),
+  "series: malformed patterns, options and state named",
+);
+for (let k = 0; k < 4; k++) mod.series_create(template, patterns);
+check(fails(() => mod.series_state(series)).includes("unknown series handle"), "series: four are kept, the oldest goes");
+
+// A phase from a framework and its guests, and where its atoms sit.
+const built = JSON.parse(mod.build_structure(known, { framework: "sII", guests: [{ molecule: "THF", cage: "LC", theta: 1 }] }, []));
+const sII = built.phases.find((ph) => ph.name === "sII");
+check(
+  built.phases.length === JSON.parse(known).phases.length + 1 && sII.atoms.length > 3 && built.cages.some((g) => g.phase === "sII" && g.guest === "THF" && g.cage === "LC") && mod.project_to_json(built) !== "",
+  `build_structure: sII with THF in the large cage (${sII.atoms.length} atoms)`,
+);
+check(
+  fails(() => mod.build_structure(known, { framework: "sIII" })).includes('no framework "sIII"') && fails(() => mod.build_structure(known, { framework: "sI" })).includes('a phase "sI" already') &&
+    fails(() => mod.build_structure(known, { framework: "sII", guests: [{ molecule: "C60", cage: "LC", theta: 1 }] })).includes('no molecule "C60"') && fails(() => mod.build_structure(known, { guests: [] })).includes("request:"),
+  "build_structure: unknown framework, taken name, unknown molecule and malformed request named",
+);
+const report = mod.site_report(known, "sI");
+const hostO = report.rows.find((r) => r.element === "O");
+const moved = mod.site_report(posed, "sI", known);
+check(
+  report.rows.length === JSON.parse(known).phases[0].atoms.length && report.changes.length === 0 && report.rows.every((r) => r.mult > 0 && r.site_symmetry !== "") && hostO.wyckoff !== undefined && Array.isArray(moved.changes),
+  `site_report: ${report.rows.length} atoms; ${hostO.label} on ${hostO.wyckoff} (${hostO.mult} sites, ${hostO.site_symmetry}); ${moved.changes.length} changed after the pose of the search`,
+);
+check(fails(() => mod.site_report(known, "nope")).includes('"nope"') && fails(() => mod.site_report("{", "sI")) !== "", "site_report: unknown phase named");

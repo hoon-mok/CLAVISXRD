@@ -19,7 +19,7 @@ use crate::refine::routines::{run_routine, Checked, Options, Purpose};
 /// Largest number of fits kept; the oldest goes first.
 pub const MAX_FITS: usize = 8;
 /// Largest number of fitted points, and largest estimated reflection count of one phase.
-const MAX_POINTS: usize = 200_000;
+pub(crate) const MAX_POINTS: usize = 200_000;
 const MAX_REFL: f64 = 2.0e6;
 
 struct Job {
@@ -114,6 +114,13 @@ pub fn create(project_json: &str) -> Result<u32, String> {
 
 /// The project of a `clavisxrd.project/v1` JSON and its pattern, checked as a session needs them.
 pub(crate) fn load(project_json: &str) -> Result<(Project, Observed), String> {
+    let project = project(project_json)?;
+    let obs = observed(&project.histogram)?;
+    Ok((project, obs))
+}
+
+/// The project of a `clavisxrd.project/v1` JSON, checked as a session needs it, without its pattern.
+pub(crate) fn project(project_json: &str) -> Result<Project, String> {
     if let Err(e) = serde_json::from_str::<Project>(project_json) {
         return Err(format!("project JSON: {}", named(project_json, &e)));
     }
@@ -133,8 +140,7 @@ pub(crate) fn load(project_json: &str) -> Result<(Project, Observed), String> {
             return Err(format!("phase {}: cell of about {n:.1e} reflections (limit {MAX_REFL:.0e})", ph.name));
         }
     }
-    let obs = observed(h)?;
-    Ok((project, obs))
+    Ok(project)
 }
 
 /// One accepted cycle, scan point or stage, as the progress callback receives it.
@@ -329,7 +335,7 @@ fn snapshot(a: &Accepted, obs: &Observed) -> Result<FitResult, String> {
     build(a.project, &run, obs, None)
 }
 
-fn build(project: &Project, run: &Run, obs: &Observed, checked: Option<Checked>) -> Result<FitResult, String> {
+pub(crate) fn build(project: &Project, run: &Run, obs: &Observed, checked: Option<Checked>) -> Result<FitResult, String> {
     let fit = &run.fit;
     let mut project = project.clone();
     project.histogram.data.points = None;

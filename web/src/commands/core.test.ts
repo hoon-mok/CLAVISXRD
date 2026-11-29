@@ -15,7 +15,7 @@ import thfCif from "../../../fixtures/structures/sII-THF.cif?raw";
 import cu1 from "../../../fixtures/golden/instrument_cu1.instprm?raw";
 import pnt from "../../../fixtures/golden/tof/instrument_pnt.instprm?raw";
 import { App } from "../app";
-import type { Engine, FitEvent, FitResult, Molecule, Pose, SearchResult, SimResult } from "../engine";
+import type { Engine, FitEvent, FitResult, Molecule, Pose, SearchResult, SeriesEvent, SeriesResult, SimResult, SiteReport } from "../engine";
 import { serve, type FitReply } from "../fit-worker";
 import { serve as serveSearch, type SearchReply } from "../search-worker";
 import { en, ko } from "../i18n";
@@ -68,12 +68,27 @@ const engine = (): Engine => ({
     cancel() {},
     done: new Promise<FitResult>((resolve, reject) => {
       void serve((r: FitReply) => {
-        if ("event" in r) on(r.event);
-        else if (r.ok) resolve(r.value);
+        if ("event" in r) on(r.event as FitEvent);
+        else if (r.ok) resolve(r.value as FitResult);
         else reject(new Error(r.error));
       })({ kind: "fit", id: 1, project, recipe });
     }),
   }),
+  series: (template, patterns, options, state, on) => {
+    const settle = {} as { resolve: (v: SeriesResult) => void; reject: (e: Error) => void };
+    const done = new Promise<SeriesResult>((resolve, reject) => Object.assign(settle, { resolve, reject }));
+    const handle = serve((r: FitReply) => {
+      if ("event" in r) on(r.event as SeriesEvent);
+      else if (r.ok) settle.resolve(r.value as SeriesResult);
+      else settle.reject(new Error(r.error));
+    });
+    void handle({ kind: "series", id: 1, template, patterns, options, state });
+    return { done, cancel: () => void handle({ kind: "cancel", id: 1 }) };
+  },
+  seriesCsv: (state, template, patterns) => wasm.series_csv(wasm.series_resume(state, template, patterns)),
+  buildStructure: (json, request, molecules) => JSON.parse(wasm.build_structure(json, request, molecules ?? [])) as Project,
+  siteReport: (json, phase, before) => wasm.site_report(json, phase, before) as SiteReport,
+  profileWidths: (json, points) => wasm.profile_widths(json, points) as [number, number][],
   trajectory: () => ({ cancel() {}, done: Promise.reject(new Error("not here")) }),
 });
 

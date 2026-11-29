@@ -164,11 +164,94 @@ export interface FitResult {
 export type FitEvent =
   | { kind: "cycle"; stage: string; cycle: number; rwp: number; gof: number }
   | { kind: "scan"; phase: string; factor: number; rwp: number }
-  | { kind: "stage"; stage: string; rwp: number; gof: number; cycles: number; converged: boolean; check?: StageCheck }
+  /** The worker's clock adds which stage of an estimated `of` this is, the seconds since the job began and, after three stages, the seconds left. */
+  | { kind: "stage"; stage: string; rwp: number; gof: number; cycles: number; converged: boolean; check?: StageCheck; index?: number; of?: number; elapsed_s?: number; eta_s?: number }
   /** A checked routine starts part `index` of `of`; `eta_ms` is the mean time of the finished parts times the parts left. */
   | { kind: "step"; name: string; index: number; of: number; eta_ms?: number }
   /** The curves after a stage, for the plot. */
   | { kind: "curves"; result: FitResult };
+
+/** One pattern of a series; without `sigma` the intensities are counts. */
+export interface SeriesPattern {
+  name: string;
+  time?: number | null;
+  x: number[];
+  y: number[];
+  sigma?: number[];
+}
+export interface SeriesOptions {
+  routine: "quantify" | "structure";
+  /** Start every pattern from the template, or from the last pattern in which no value was refused. */
+  carry: "template" | "previous";
+  /** Settings of the routine. */
+  options?: Record<string, unknown>;
+  keep_projects?: boolean;
+}
+export interface SeriesRow {
+  index: number;
+  name: string;
+  time?: number | null;
+  status: "stable_candidate" | "needs_review" | "failed";
+  rwp?: number | null;
+  gof?: number | null;
+  /** Blocks the routine held. */
+  held: number;
+  /** Why the pattern failed. */
+  message?: string | null;
+  fractions: [string, number][];
+  /** θ per `phase/cage/guest`. */
+  theta: [string, number][];
+  cells: [string, number[]][];
+  seconds?: number | null;
+}
+export type SeriesEvent =
+  /** An event of the fit of pattern `frame` (from 0); the stage clock runs over the whole series. */
+  | { kind: "fit"; frame: number; event: FitEvent }
+  /** A pattern is done: its row and fit (none for a failed one), and the state to go on from. */
+  | { kind: "frame"; row: SeriesRow; result: FitResult | null; done: number; of: number; state: string; elapsed_s: number };
+export interface SeriesResult {
+  rows: SeriesRow[];
+  done: number;
+  of: number;
+  /** For `Engine.series` to go on, and for `Engine.seriesCsv`. */
+  state: string;
+  csv: string;
+  cancelled: boolean;
+}
+export interface GuestRequest {
+  molecule: string;
+  cage: string;
+  theta: number;
+  pose?: Pose;
+  /** The guests of this cage fill it. */
+  full?: boolean;
+}
+export interface BuildRequest {
+  /** `sI`, `sII`, `sH`, `TBAB` or `TBPB`. */
+  framework: string;
+  name?: string;
+  cell?: number[];
+  guests?: GuestRequest[];
+  hypothesis?: string;
+}
+export interface SiteRow {
+  label: string;
+  element: string;
+  /** Sites per cell at the atom's position, and the number the project stores. */
+  mult: number;
+  stored_mult: number;
+  site_symmetry: string;
+  wyckoff?: string;
+  /** For a guest atom: the nearest cage centre and its distance (Å). */
+  cage?: string;
+  cage_distance?: number;
+  notes?: string[];
+}
+export interface SiteReport {
+  rows: SiteRow[];
+  /** Atoms whose site is another one than in the project given as `before`. */
+  changes: { label: string; moved: number; note: string }[];
+}
 
 export interface UisoRow {
   site: string;
@@ -311,6 +394,15 @@ export interface Engine {
   applyPose(json: string, phase: string, guest: string, cage: string, pose: Pose): Project;
   searchPose(projectJson: string, targets: SearchTarget[], options: Partial<SearchOptions>, on: (e: SearchEvent) => void): Job<SearchResult>;
   fit(projectJson: string, recipe: Recipe, on: (e: FitEvent) => void): Job<FitResult>;
+  /** Refine `patterns` one after another on the project `templateJson`; with `state` it goes on where a stopped series ended. Shares its worker with `fit`: one of them at a time. */
+  series(templateJson: string, patterns: SeriesPattern[], options: Partial<SeriesOptions>, state: string | null, on: (e: SeriesEvent) => void): Job<SeriesResult>;
+  /** The summary table of a series state. */
+  seriesCsv(state: string, templateJson: string, patterns: SeriesPattern[]): string;
+  /** The project with a new hydrate phase built from a framework and its guests. */
+  buildStructure(json: string, request: BuildRequest, molecules?: Molecule[]): Project;
+  siteReport(json: string, phase: string, beforeJson?: string): SiteReport;
+  /** [2θ, FWHM] of the instrument profile over the limits. */
+  profileWidths(json: string, points: number): [number, number][];
   trajectory(job: TrajJob, on: (p: Progress) => void): Job<unknown>;
 }
 

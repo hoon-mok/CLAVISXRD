@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::refine::lsq::Observed;
 use crate::refine::model::Project;
-use crate::refine::recipe::Progress;
-use crate::refine::routines::{run_routine, Options, Purpose, Status};
+use crate::refine::recipe::{Progress, Run};
+use crate::refine::routines::{run_routine, Checked, Options, Purpose, Status};
 
 /// One pattern of the series. `sigma` empty means counts with Poisson weights.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -89,6 +89,14 @@ pub struct SeriesState {
     /// The last frame's result that may be carried.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carried: Option<Project>,
+}
+
+/// A frame as the routine left it, for a caller that shows its fit.
+pub struct Fitted {
+    pub project: Project,
+    pub run: Run,
+    pub checked: Checked,
+    pub obs: Observed,
 }
 
 pub struct Series {
@@ -208,6 +216,11 @@ impl Series {
     /// is recorded as failed and the series goes on; a frame stopped through `progress` leaves no
     /// row, so that it runs again.
     pub fn advance(&mut self, progress: &mut dyn FnMut(&Progress) -> bool) -> Option<Row> {
+        self.advance_fitted(progress).map(|(row, _)| row)
+    }
+
+    /// [`Series::advance`] with the frame's fit beside its row (None for a failed frame).
+    pub fn advance_fitted(&mut self, progress: &mut dyn FnMut(&Progress) -> bool) -> Option<(Row, Option<Fitted>)> {
         let index = self.state.rows.len();
         let frame = self.frames.get(index)?;
         let o = &self.state.options;
@@ -235,13 +248,13 @@ impl Series {
             stopped |= !go;
             go
         };
-        let out = observed(&self.template, frame).and_then(|obs| run_routine(&mut project, &obs, o.routine, &o.options, &mut watch));
+        let out = observed(&self.template, frame).and_then(|obs| run_routine(&mut project, &obs, o.routine, &o.options, &mut watch).map(|(run, checked)| (run, checked, obs)));
         if stopped {
             return None;
         }
-        let mut kept = None;
+        let (mut kept, mut fitted) = (None, None);
         match out {
-            Ok((run, checked)) => {
+            Ok((run, checked, obs)) => {
                 row.status = if checked.status == Status::StableCandidate { "stable_candidate" } else { "needs_review" }.into();
                 (row.rwp, row.gof, row.held) = (Some(run.fit.rwp), Some(run.fit.gof), checked.held.len());
                 row.fractions = run.weight_fractions.iter().map(|w| (w.phase.clone(), w.fraction)).collect();
@@ -251,7 +264,8 @@ impl Series {
                 if checked.held.iter().all(|h| matches!(h.code.as_str(), "unstable" | "plateau" | "not_adopted")) {
                     self.state.carried = Some(project.clone());
                 }
-                kept = Some(project);
+                kept = Some(project.clone());
+                fitted = Some(Fitted { project, run, checked, obs });
             }
             Err(e) => row.message = Some(e),
         }
@@ -259,7 +273,7 @@ impl Series {
             self.state.projects.push(kept);
         }
         self.state.rows.push(row.clone());
-        Some(row)
+        Some((row, fitted))
     }
 
     /// The rows as CSV: fixed columns, then one weight fraction per phase, one θ per cage group

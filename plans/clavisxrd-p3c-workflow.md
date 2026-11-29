@@ -186,7 +186,7 @@ Serial in one session by default (the engine todos share `routines.rs`, `gates.r
   QA scenarios (name the exact tool + invocation): happy = cli, the test; failure = the stored-multiplicity case reports 8 against 6 with its sentence. Evidence .litclaude/evidence/clavisxrd-p3c-workflow/task-6.txt
   Commit: Y | feat(refine): site table with multiplicity, Wyckoff letter and site symmetry
 
-- [ ] 7. WASM, workers and progress
+- [x] 7. WASM, workers and progress
   What to do / Must NOT do:
   - `src/wasm_series.rs` and additions per Must have 7; progress fields per Must have 6 in the fit and series events; `web/src/engine.ts`, `engine-wasm.ts`, the fit worker (series messages, cancel between frames and inside one), `tools/wasm_smoke.mjs`.
   - Tests: smoke cases for `irf`, a three-frame series with stop and resume, `build_structure`, `site_report`, malformed input named; worker vitest: the series through the worker equals the native rows, a cancel lands within one stage, ETA appears after the third stage and never goes negative.

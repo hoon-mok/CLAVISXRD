@@ -396,6 +396,35 @@ export function apply_pose(project_json, phase, guest, cage, pose_js) {
 }
 
 /**
+ * Project JSON with a new hydrate phase. `request`: `{framework, name?, cell?, guests: [{molecule,
+ * cage, theta, pose?, full?}], hypothesis?}`; `molecules` come before the built-in ones of the same name.
+ * @param {string} project_json
+ * @param {any} request
+ * @param {any} molecules
+ * @returns {string}
+ */
+export function build_structure(project_json, request, molecules) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.build_structure(ptr0, len0, request, molecules);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Zip with the files and script that build the project in GSAS-II.
  * @param {string} project_json
  * @returns {Uint8Array}
@@ -984,6 +1013,23 @@ export function place_guest(project_json, phase, cage, molecule_js, theta, pose_
 }
 
 /**
+ * `[[2θ, FWHM]]` (degrees) of the instrument profile at `points` positions over the limits.
+ * @param {string} project_json
+ * @param {number} points
+ * @returns {any}
+ */
+export function profile_widths(project_json, points) {
+    const val2 = +points;
+    const ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.profile_widths(ptr0, len0, val2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Check a project JSON and return it as an object.
  * @param {string} json
  * @returns {any}
@@ -1067,6 +1113,137 @@ export function remove_guest(project_json, phase, guest, cage) {
 }
 
 /**
+ * @param {number} handle
+ */
+export function series_cancel(handle) {
+    const ret = wasm.series_cancel(handle);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
+ * Keep a series of `patterns` (`[{name, time?, x, y, sigma?}]`) on the project of `template_json`.
+ * `options`: `{routine: "quantify" | "structure", carry: "template" | "previous", options, keep_projects}`.
+ * @param {string} template_json
+ * @param {any} patterns
+ * @param {any} options
+ * @returns {number}
+ */
+export function series_create(template_json, patterns, options) {
+    const ptr0 = passStringToWasm0(template_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.series_create(ptr0, len0, patterns, options);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] >>> 0;
+}
+
+/**
+ * The summary of a series as CSV, one row per finished pattern.
+ * @param {number} handle
+ * @returns {string}
+ */
+export function series_csv(handle) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.series_csv(handle);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Keep a series that goes on from `state_json` (`series_state`), with the template and patterns it was started with.
+ * @param {string} state_json
+ * @param {string} template_json
+ * @param {any} patterns
+ * @returns {number}
+ */
+export function series_resume(state_json, template_json, patterns) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(state_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(template_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.series_resume(ptr0, len0, ptr1, len1, patterns);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] >>> 0;
+}
+
+/**
+ * Refine the next pattern; returns `{row?, result?, done, of, finished}`. `progress` gets the fit
+ * events of the routine and may call `series_cancel`, which stops inside the pattern without a row.
+ * @param {number} handle
+ * @param {Function | null} [progress]
+ * @returns {any}
+ */
+export function series_run(handle, progress) {
+    const val1 = +handle;
+    const ret = wasm.series_run(val1, isLikeNone(progress) ? 0 : addToExternrefTable0(progress));
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Write the seconds pattern `index` (from 0) took into its row.
+ * @param {number} handle
+ * @param {number} index
+ * @param {number} seconds
+ */
+export function series_stamp(handle, index, seconds) {
+    const ret = wasm.series_stamp(handle, index, seconds);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
+ * The state of a series as JSON text, for `series_resume`.
+ * @param {number} handle
+ * @returns {string}
+ */
+export function series_state(handle) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.series_state(handle);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * @param {string} ref_id
  * @param {any} request
  * @returns {any}
@@ -1107,6 +1284,35 @@ export function simulate_md(text, frame, request) {
  */
 export function simulate_structure(handle, request) {
     const ret = wasm.simulate_structure(handle, request);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * `{rows, changes}`: the site table of `phase`, and what differs from `before_json` when given.
+ * @param {string} project_json
+ * @param {string} phase
+ * @param {string | null} [before_json]
+ * @returns {any}
+ */
+export function site_report(project_json, phase, before_json) {
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passStringToWasm0(project_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(phase, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(before_json) ? 0 : passStringToWasm0(before_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.site_report(ptr0, len0, ptr1, len1, ptr2, len2);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }

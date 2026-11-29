@@ -13,16 +13,16 @@ use crate::refine::search::{SearchEvent, SearchOptions, Target};
 use crate::refine::search_session;
 use crate::wasm::to_js;
 
-fn fail(e: String) -> JsError {
+pub(crate) fn fail(e: String) -> JsError {
     JsError::new(&e)
 }
 
-fn read<T: DeserializeOwned>(what: &str, v: JsValue) -> Result<T, JsError> {
+pub(crate) fn read<T: DeserializeOwned>(what: &str, v: JsValue) -> Result<T, JsError> {
     serde_wasm_bindgen::from_value(v).map_err(|e| JsError::new(&format!("{what}: {e}")))
 }
 
 /// A molecule handed over by the page, checked like one read from a file.
-fn molecule(m: Molecule) -> Result<Molecule, String> {
+pub(crate) fn molecule(m: Molecule) -> Result<Molecule, String> {
     Ok(Molecule { title: m.title, ..Molecule::new(&m.name, m.elements, m.xyz)? })
 }
 

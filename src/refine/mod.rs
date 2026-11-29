@@ -28,5 +28,6 @@ pub mod search;
 pub mod search_session;
 pub mod builder;
 pub mod series;
+pub mod series_session;
 pub mod session;
 pub mod sites;
