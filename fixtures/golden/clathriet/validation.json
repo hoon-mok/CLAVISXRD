@@ -24,6 +24,83 @@
    "start": "fixtures/golden/refine/ra02_thf/start.json",
    "note": "ClathRiet keeps the guest orientation of the input (VALIDATION.md:18)"
   },
+  "03_R22_N2_sI": {
+   "line": 12,
+   "Rwp": 11.42,
+   "GOF": 8.46,
+   "calls": 274,
+   "reference_Rwp": 8.63,
+   "fraction": {
+    "sI": 0.434
+   },
+   "reference_fraction": {
+    "sI": 0.392
+   },
+   "hypothesis": "SC_only",
+   "theta": {
+    "R22/LC": 1.0,
+    "N2/SC": 0.415
+   },
+   "reference_theta": {
+    "N2/SC": 0.29
+   },
+   "fixed_theta": [
+    "R22/LC"
+   ],
+   "start": "fixtures/golden/clathriet/cr03_r22n2_si/start.json",
+   "note": "the reference run refines the guest orientation; ClathRiet takes the best of three start orientations by Rwp (VALIDATION.md:18)"
+  },
+  "04_R22_N2_sII": {
+   "line": 13,
+   "Rwp": 3.84,
+   "GOF": 2.06,
+   "calls": 171,
+   "reference_Rwp": 3.93,
+   "fraction": {
+    "sII": 0.371
+   },
+   "reference_fraction": {
+    "sII": 0.376
+   },
+   "hypothesis": "SC_only",
+   "theta": {
+    "R22/LC": 1.0,
+    "N2/SC": 0.787
+   },
+   "reference_theta": {
+    "N2/SC": 0.797
+   },
+   "fixed_theta": [
+    "R22/LC"
+   ],
+   "start": "fixtures/golden/clathriet/cr04_r22n2_sii/start.json"
+  },
+  "05_Xe_NH_sH": {
+   "line": 14,
+   "Rwp": 6.23,
+   "GOF": 35.5,
+   "calls": 521,
+   "reference_Rwp": 7.0,
+   "fraction": {
+    "sH": 0.175
+   },
+   "reference_fraction": {
+    "sH": 0.175
+   },
+   "theta": {
+    "Xe/SC": 0.892,
+    "Xe/MC": 0.913,
+    "NH/LC": 1.0
+   },
+   "reference_theta": {
+    "Xe/SC": 0.902,
+    "Xe/MC": 0.922
+   },
+   "fixed_theta": [
+    "NH/LC"
+   ],
+   "start": "fixtures/golden/clathriet/cr05_xe_nh_sh/start.json"
+  },
   "07_TBPB": {
    "line": 16,
    "Rwp": 3.05,
@@ -99,7 +176,193 @@
    }
   }
  },
+ "molecules": {
+  "source": "ClathRiet 0.2.0 examples 03 and 04, structure/R22.pdb and N2.pdb (mass-centred, guests.py:36-52)",
+  "R22": {
+   "elements": [
+    "C",
+    "F",
+    "F",
+    "H",
+    "Cl"
+   ],
+   "xyz": [
+    [
+     0.06380687550389595,
+     0.5847610467254839,
+     0.044462148601068
+    ],
+    [
+     0.06380687550389595,
+     0.5847610467254839,
+     1.4264621486010678
+    ],
+    [
+     1.3668068755038958,
+     0.5847610467254839,
+     -0.415537851398932
+    ],
+    [
+     -0.45919312449610405,
+     1.4917610467254838,
+     -0.325537851398932
+    ],
+    [
+     -0.775193124496104,
+     -0.8672389532745161,
+     -0.547537851398932
+    ]
+   ]
+  },
+  "N2": {
+   "elements": [
+    "N",
+    "N"
+   ],
+   "xyz": [
+    [
+     -0.2825000000000002,
+     0.48349999999999993,
+     0.0
+    ],
+    [
+     0.28249999999999953,
+     -0.4835,
+     0.0
+    ]
+   ]
+  },
+  "r22_orientations_deg": [
+   [
+    31,
+    47,
+    19
+   ],
+   [
+    110,
+    25,
+    73
+   ],
+   [
+    63,
+    122,
+    151
+   ]
+  ],
+  "r22_rotations": [
+   [
+    [
+     0.6448421179673636,
+     0.07708683573405535,
+     0.7604184786365173
+    ],
+    [
+     0.22203694742835509,
+     0.9331009906238676,
+     -0.28288183977317266
+    ],
+    [
+     -0.7313537016191705,
+     0.3512551224584032,
+     0.5845866933780391
+    ]
+   ],
+   [
+    [
+     0.2649787526993964,
+     0.44318543375750963,
+     0.8563719588607746
+    ],
+    [
+     0.8667064471094822,
+     0.27978150220710213,
+     -0.4129676083684961
+    ],
+    [
+     -0.42261826174069944,
+     0.8516507396391465,
+     -0.30997551921944466
+    ]
+   ],
+   [
+    [
+     0.46347783169116963,
+     -0.8809759444453201,
+     0.09523489297273416
+    ],
+    [
+     -0.2569099572541184,
+     -0.030738944534859536,
+     0.965946370743516
+    ],
+    [
+     -0.8480480961564261,
+     -0.4721615217248851,
+     -0.2405783115908456
+    ]
+   ]
+  ],
+  "n2_axis": [
+   0.38,
+   0.53,
+   0.76
+  ],
+  "guest_uiso": {
+   "H": 0.045,
+   "other": 0.03
+  },
+  "hypotheses": {
+   "SC_only": [
+    [
+     "R22",
+     "LC",
+     1.0
+    ],
+    [
+     "N2",
+     "SC",
+     0.5
+    ]
+   ],
+   "SC_LC": [
+    [
+     "R22",
+     "LC",
+     0.8
+    ],
+    [
+     "N2",
+     "SC",
+     0.5
+    ],
+    [
+     "N2",
+     "LC",
+     0.2
+    ]
+   ],
+   "pure_R22": [
+    [
+     "R22",
+     "LC",
+     1.0
+    ]
+   ]
+  }
+ },
  "built": [
+  {
+   "case": "cr03_r22n2_si",
+   "start_Rwp": 61.6542884673713
+  },
+  {
+   "case": "cr04_r22n2_sii",
+   "start_Rwp": 58.73141278190117
+  },
+  {
+   "case": "cr05_xe_nh_sh",
+   "start_Rwp": 67.70454223593532
+  },
   {
    "case": "cr07_tbpb",
    "start_Rwp": 31.275598727413588

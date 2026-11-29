@@ -1,0 +1,467 @@
+{
+ "schema": "clavisxrd.project/v1",
+ "name": "cr03_r22n2_si",
+ "histogram": {
+  "data": {
+   "path": ".litclaude/local-data/clathriet/cr03_r22n2_si/R22_N2_73_27_0018_220310.xye",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    3.00983824,
+    66.4827561
+   ],
+   "local_only": true,
+   "sha256": "886735db469813f2944d35bc585cad49d89ca1df6ef21d3de4e11b28d7914311"
+  },
+  "limits": [
+   3.00983824,
+   66.4827561
+  ],
+  "scale": 1.0,
+  "instrument": {
+   "type": "PXC",
+   "lam": 1.540598,
+   "polariz": 0.981,
+   "azimuth": 0.0,
+   "Zero": -0.0020337954502439954,
+   "U": 14.148351693127895,
+   "V": -11.72253171557578,
+   "W": 7.061899954165043,
+   "X": 0.12981216824285555,
+   "Y": 0.3731131654072018,
+   "Z": 0.0,
+   "SH/L": 0.002
+  },
+  "geometry": "Debye-Scherrer",
+  "gonio_radius": 200.0,
+  "displacement": {
+   "DisplaceX": 0.0,
+   "DisplaceY": 0.0
+  },
+  "absorption": {
+   "Absorption": 0.0
+  },
+  "background": {
+   "type": "chebyschev-1",
+   "coeffs": [
+    2514.062522,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "phases": [
+  {
+   "name": "sI",
+   "space_group": "P m -3 n",
+   "cell": [
+    11.88,
+    11.88,
+    11.88,
+    90.0,
+    90.0,
+    90.0
+   ],
+   "framework": "sI",
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.18382,
+      0.18382,
+      0.18382
+     ],
+     "occ": 1.0,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H11",
+     "type": "H",
+     "xyz": [
+      0.23144653735739337,
+      0.23144653735739337,
+      0.23144653735739337
+     ],
+     "occ": 0.5,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H12",
+     "type": "H",
+     "xyz": [
+      0.11847957952200304,
+      0.2282558936130693,
+      0.16013578600560907
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "O4",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.30883,
+      0.11719
+     ],
+     "occ": 1.0,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H41",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.37657729826162706,
+      0.16425553686314115
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H42",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.30883,
+      0.03469841750841752
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H43",
+     "type": "H",
+     "xyz": [
+      0.06534042047799696,
+      0.26439410638693067,
+      0.14087421399439093
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "O8",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.5,
+      0.25
+     ],
+     "occ": 1.0,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H81",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.43225270173837294,
+      0.20293446313685884
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "SC",
+     "type": "Xe",
+     "xyz": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "occ": 1.0,
+     "mult": 2,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "LC",
+     "type": "Xe",
+     "xyz": [
+      1.0,
+      0.25,
+      0.5
+     ],
+     "occ": 1.0,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.01
+    }
+   ]
+  },
+  {
+   "name": "Ih",
+   "space_group": "P 63/m m c",
+   "cell": [
+    4.5,
+    4.5,
+    7.33,
+    90.0,
+    90.0,
+    120.0
+   ],
+   "framework": null,
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.33333,
+      0.66667,
+      0.0625
+     ],
+     "occ": 1.0,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.01
+    },
+    {
+     "label": "H2",
+     "type": "H",
+     "xyz": [
+      0.45190654628563065,
+      0.5480934537143693,
+      0.018034684449199524
+     ],
+     "occ": 0.5,
+     "mult": 12,
+     "adp": "I",
+     "uiso": 0.012
+    },
+    {
+     "label": "H3",
+     "type": "H",
+     "xyz": [
+      0.33333,
+      0.66667,
+      0.19619713506139153
+     ],
+     "occ": 0.5,
+     "mult": 4,
+     "adp": "I",
+     "uiso": 0.012
+    }
+   ]
+  }
+ ],
+ "cages": [
+  {
+   "phase": "sI",
+   "cage": "SC",
+   "atoms": [
+    "SC"
+   ],
+   "cages_per_cell": 2
+  },
+  {
+   "phase": "sI",
+   "cage": "LC",
+   "atoms": [
+    "LC"
+   ],
+   "cages_per_cell": 6
+  }
+ ],
+ "constraints": [
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:3"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:7"
+   ],
+   "mults": [
+    1.0,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:1"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:2"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:4"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:5"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:6"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "0::AUiso:0",
+    "0::AUiso:8"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "1::AUiso:0",
+    "1::AUiso:1"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  },
+  {
+   "kind": "equation",
+   "vars": [
+    "1::AUiso:0",
+    "1::AUiso:2"
+   ],
+   "mults": [
+    1.2,
+    -1.0
+   ],
+   "total": 0.0
+  }
+ ],
+ "rules": {
+  "guest_h_uiso": 1.5,
+  "host_h_uiso": 1.2,
+  "sigma2_floor": 1.0
+ },
+ "notes": [
+  "sI/SC: theta=1 n=2 atoms=1",
+  "sI/LC: theta=1 n=6 atoms=1",
+  "guest atoms are the Xe placeholder atoms of initial.gpx, one per cage centre"
+ ],
+ "analysis": {
+  "purpose": "structure",
+  "structure": {
+   "model_type": "mixed_rigid_body",
+   "hypothesis": "SC_only",
+   "pure_R22": false,
+   "R22_pdb": "../structure/R22.pdb",
+   "N2_pdb": "../structure/N2.pdb",
+   "max_global_loops": 12
+  },
+  "background": {
+   "mode": "auto"
+  },
+  "temperature_K": null
+ }
+}

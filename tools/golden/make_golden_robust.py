@@ -14,7 +14,9 @@ microstrain broadening and seeded Poisson noise:
 
 and ``fixtures/golden/clathriet/``: start models of the ClathRiet 0.2.0 examples whose patterns
 stay on this computer (``.litclaude/local-data/clathriet/``), with ``validation.json`` holding the
-numbers of ClathRiet's ``docs/VALIDATION.md``.
+numbers of ClathRiet's ``docs/VALIDATION.md`` and, for the mixed-guest examples 03 and 04, the
+molecules and start orientations ClathRiet places. An example missing from the release folder
+keeps its committed start model.
 
 Usage (repo root):
   node .litclaude/tmp/sh.mjs g2.sh make_golden_robust.py [robust] [clathriet <ClathRiet_release folder>]
@@ -246,6 +248,21 @@ VALIDATION = {
         "02_THF": {"line": 11, "Rwp": 7.25, "GOF": 4.55, "calls": 320, "reference_Rwp": 5.68,
                    "fraction": {"sII": 0.995}, "start": "fixtures/golden/refine/ra02_thf/start.json",
                    "note": "ClathRiet keeps the guest orientation of the input (VALIDATION.md:18)"},
+        "03_R22_N2_sI": {"line": 12, "Rwp": 11.42, "GOF": 8.46, "calls": 274, "reference_Rwp": 8.63,
+                         "fraction": {"sI": 0.434}, "reference_fraction": {"sI": 0.392}, "hypothesis": "SC_only",
+                         "theta": {"R22/LC": 1.0, "N2/SC": 0.415}, "reference_theta": {"N2/SC": 0.290},
+                         "fixed_theta": ["R22/LC"], "start": "fixtures/golden/clathriet/cr03_r22n2_si/start.json",
+                         "note": "the reference run refines the guest orientation; ClathRiet takes the best of three "
+                                 "start orientations by Rwp (VALIDATION.md:18)"},
+        "04_R22_N2_sII": {"line": 13, "Rwp": 3.84, "GOF": 2.06, "calls": 171, "reference_Rwp": 3.93,
+                          "fraction": {"sII": 0.371}, "reference_fraction": {"sII": 0.376}, "hypothesis": "SC_only",
+                          "theta": {"R22/LC": 1.0, "N2/SC": 0.787}, "reference_theta": {"N2/SC": 0.797},
+                          "fixed_theta": ["R22/LC"], "start": "fixtures/golden/clathriet/cr04_r22n2_sii/start.json"},
+        "05_Xe_NH_sH": {"line": 14, "Rwp": 6.23, "GOF": 35.5, "calls": 521, "reference_Rwp": 7.00,
+                        "fraction": {"sH": 0.175}, "reference_fraction": {"sH": 0.175},
+                        "theta": {"Xe/SC": 0.892, "Xe/MC": 0.913, "NH/LC": 1.0},
+                        "reference_theta": {"Xe/SC": 0.902, "Xe/MC": 0.922}, "fixed_theta": ["NH/LC"],
+                        "start": "fixtures/golden/clathriet/cr05_xe_nh_sh/start.json"},
         "07_TBPB": {"line": 16, "Rwp": 3.05, "GOF": 0.87, "calls": 249, "reference_Rwp": 2.61,
                     "fraction": {"TBPB_38H2O": 0.991}, "start": "fixtures/golden/clathriet/cr07_tbpb/start.json",
                     "note": "the manual reference used another 2theta range (VALIDATION.md:19)"},
@@ -269,7 +286,62 @@ def frame_minutes(name: str) -> str | None:
     return m.group(1) if m else None
 
 
-def clathriet_case(case: str, ex: Path, gpx_rel: str, groups: dict, frameworks: dict, tmp: Path, frames: bool) -> dict:
+def residue_bodies(proj) -> dict[str, list[dict]]:
+    """The residue rigid bodies of each phase in the project JSON form (``src/refine/rigid.rs``)."""
+    from GSASII import GSASIIlattice as G2lat
+    from GSASII import GSASIImath as G2mth
+    data = proj.data["Rigid bodies"]["data"]
+    out = {}
+    for ph in proj.phases():
+        by_id = {a.ranId: a for a in ph.atoms()}
+        bmat = G2lat.cell2AB(ph.data["General"]["Cell"][1:7])[1]
+        amat = G2lat.cell2AB(ph.data["General"]["Cell"][1:7])[0]
+        for obj in ph.data.get("RBModels", {}).get("Residue", []):
+            res = data["Residue"][obj["RBId"]]
+            if obj.get("Invert") or any(t[0] for t in obj["Torsions"]):
+                raise SystemExit(f"{ph.name}/{obj['RBname']}: inverted body or torsion, not in scope")
+            xyz, _ = G2mth.UpdateRBXYZ(bmat, obj, data, "Residue")
+            off = max(float(np.linalg.norm(amat @ (np.asarray(x) - np.asarray(by_id[i].coordinates))))
+                      for x, i in zip(xyz, obj["Ids"]))
+            out.setdefault(ph.name, []).append({
+                "name": str(obj["RBname"]), "atoms": [by_id[i].label for i in obj["Ids"]],
+                "xyz": np.asarray(res["rbXYZ"], float).tolist(), "sym_axis": [float(v) for v in res["symAxis"]],
+                "origin": [float(v) for v in obj["Orig"][0]], "orient": [float(v) for v in obj["Orient"][0]],
+                "stored_atoms_off_by_A": off})
+    return out
+
+
+def read_pdb(path: Path) -> dict:
+    """Elements and mass-centred Cartesian coordinates of a molecule PDB, as ClathRiet ``guests.read_pdb``."""
+    mass = {"C": 12.011, "F": 18.998403, "H": 1.00794, "Cl": 35.453, "N": 14.0067, "O": 15.999}
+    rows = []
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        if line[:6].strip() in ("ATOM", "HETATM"):
+            el = line[76:78].strip().capitalize() or "".join(c for c in line[12:16].strip() if c.isalpha()).capitalize()
+            rows.append((el, [float(line[30:38]), float(line[38:46]), float(line[46:54])]))
+    elements = [r[0] for r in rows]
+    xyz = np.array([r[1] for r in rows], float)
+    xyz -= np.average(xyz, axis=0, weights=[mass[e] for e in elements])
+    return {"elements": elements, "xyz": xyz.tolist()}
+
+
+# ClathRiet guests.py: the three R22 start orientations (Euler x, y, z in degrees, fixed axes) and
+# the axis the N2 bond is laid along.
+R22_SEEDS = ([31, 47, 19], [110, 25, 73], [63, 122, 151])
+N2_AXIS = [0.38, 0.53, 0.76]
+
+
+def euler_xyz(angles_deg) -> list[list[float]]:
+    """Rotation matrix Rz Ry Rx, the fixed-axis convention ClathRiet uses (SciPy ``from_euler("xyz")``)."""
+    x, y, z = np.radians(angles_deg)
+    rx = np.array([[1, 0, 0], [0, np.cos(x), -np.sin(x)], [0, np.sin(x), np.cos(x)]])
+    ry = np.array([[np.cos(y), 0, np.sin(y)], [0, 1, 0], [-np.sin(y), 0, np.cos(y)]])
+    rz = np.array([[np.cos(z), -np.sin(z), 0], [np.sin(z), np.cos(z), 0], [0, 0, 1]])
+    return (rz @ ry @ rx).tolist()
+
+
+def clathriet_case(case: str, ex: Path, gpx_rel: str, groups: dict, frameworks: dict, tmp: Path, frames: bool,
+                   proxy: str | None = None) -> dict:
     analysis = json.loads((ex / "1D/analysis.json").read_text())
     inp = analysis["input"]
     main_path = (ex / "1D" / inp["path"]).resolve()
@@ -309,6 +381,7 @@ def clathriet_case(case: str, ex: Path, gpx_rel: str, groups: dict, frameworks: 
     shutil.copy2(ex / gpx_rel, gpx)
     proj = G2sc.G2Project(gpxfile=str(gpx))
     n_rb = sum(len(ph.data.get("RBModels", {}).get("Residue", [])) for ph in proj.phases())
+    bodies = residue_bodies(proj) if proxy is None and not frames and case != "cr07_tbpb" else {}
     R.strip_project(proj)
     h = proj.add_powder_histogram(str(ROOT / main["path"]), str(instprm), phases="all", fmthint="xye")
     if analysis.get("temperature_K") is not None:
@@ -320,9 +393,17 @@ def clathriet_case(case: str, ex: Path, gpx_rel: str, groups: dict, frameworks: 
     proj.save()
     model.reload()
     notes = R.normalise_groups(model)
-    if n_rb:
+    if proxy:
+        notes.append(f"guest atoms are the {proxy} placeholder atoms of initial.gpx, one per cage centre")
+    if bodies:
+        notes += [f"{p}/{b['name']}: residue rigid body kept; its stored atoms lie {b.pop('stored_atoms_off_by_A'):.1e} A "
+                  "from the body's positions" for p, rows in bodies.items() for b in rows]
+    elif n_rb:
         notes.append(f"{n_rb} residue rigid bodies removed; guest atoms kept at their start positions")
     start = project_json(model, case, main, notes)
+    for ph in start["phases"]:
+        if ph["name"] in bodies:
+            ph["bodies"] = bodies[ph["name"]]
     start["analysis"] = {k: analysis[k] for k in ("purpose", "structure", "background", "temperature_K") if k in analysis}
     if frames:
         start["frames"] = refs
@@ -338,21 +419,50 @@ def clathriet_case(case: str, ex: Path, gpx_rel: str, groups: dict, frameworks: 
 def clathriet(release: Path, tmp: Path):
     ex = release / "examples"
     CR_OUT.mkdir(parents=True, exist_ok=True)
-    done = []
-    try:
-        done.append(clathriet_case("cr07_tbpb", ex / "07_TBPB_semiclathrate", "structure/initial_with_Ih.gpx",
-                                   {"TBPB_38H2O": {"cation": tbpb_cation}}, {"TBPB_38H2O": "TBPB", "Ih": None}, tmp, False))
-    except Exception as e:  # a case that cannot be built is recorded, the others go on
-        VALIDATION["cases"]["07_TBPB"]["blocked"] = str(e)
-        print("CASE_BLOCKED cr07_tbpb", e)
-    try:
-        done.append(clathriet_case("cr08_insitu", ex / "08_insitu_ice_to_CO2_hydrate", "structure/initial_clathriet.gpx",
-                                   {"sI": {"SC": R.startswith("CO2_SC"), "LC": R.startswith("CO2_LC")}},
-                                   {"sI": "sI", "Ih": None}, tmp, True))
-    except Exception as e:
-        VALIDATION["cases"]["08_insitu"]["blocked"] = str(e)
-        print("CASE_BLOCKED cr08_insitu", e)
-    VALIDATION["built"] = done
+    before = json.loads((CR_OUT / "validation.json").read_text()) if (CR_OUT / "validation.json").is_file() else {}
+    built = {row["case"]: row for row in before.get("built", [])}
+    xe = {"sH": {"SC": R.named("SC"), "MC": R.named("MC"), "LC": R.startswith("NH_LC")}}
+    cases = [
+        ("03_R22_N2_sI", "cr03_r22n2_si", "03_R22_N2_sI", "structure/initial.gpx",
+         {"sI": {"SC": R.named("SC"), "LC": R.named("LC")}}, {"sI": "sI", "Ih": None}, False, "Xe"),
+        ("04_R22_N2_sII", "cr04_r22n2_sii", "04_R22_N2_sII", "structure/initial.gpx",
+         {"sII": {"SC": R.named("SC"), "LC": R.named("LC")}}, {"sII": "sII", "Ih": None}, False, "Kr"),
+        ("05_Xe_NH_sH", "cr05_xe_nh_sh", "05_Xe_NH_sH", "structure/initial.gpx", xe, {"sH": "sH", "Ih": None}, False, None),
+        ("07_TBPB", "cr07_tbpb", "07_TBPB_semiclathrate", "structure/initial_with_Ih.gpx",
+         {"TBPB_38H2O": {"cation": tbpb_cation}}, {"TBPB_38H2O": "TBPB", "Ih": None}, False, None),
+        ("08_insitu", "cr08_insitu", "08_insitu_ice_to_CO2_hydrate", "structure/initial_clathriet.gpx",
+         {"sI": {"SC": R.startswith("CO2_SC"), "LC": R.startswith("CO2_LC")}}, {"sI": "sI", "Ih": None}, True, None),
+    ]
+    for row, case, folder, gpx, groups, frameworks, frames, proxy in cases:
+        if not (ex / folder).is_dir():
+            # An example that is not in this release folder keeps what an earlier run committed.
+            if "blocked" in before.get("cases", {}).get(row, {}):
+                VALIDATION["cases"][row]["blocked"] = before["cases"][row]["blocked"]
+            print(f"skipped: {folder} not present, {case} kept as committed")
+            continue
+        try:
+            built[case] = clathriet_case(case, ex / folder, gpx, groups, frameworks, tmp, frames, proxy)
+        except Exception as e:  # a case that cannot be built is recorded, the others go on
+            VALIDATION["cases"][row]["blocked"] = str(e)
+            built.pop(case, None)
+            print(f"CASE_BLOCKED {case}", e)
+    pdb = ex / "03_R22_N2_sI/structure"
+    if (pdb / "R22.pdb").is_file():
+        same = all((ex / "04_R22_N2_sII/structure" / f).read_bytes() == (pdb / f).read_bytes() for f in ("R22.pdb", "N2.pdb"))
+        VALIDATION["molecules"] = {
+            "source": "ClathRiet 0.2.0 examples 03 and 04, structure/R22.pdb and N2.pdb (mass-centred, guests.py:36-52)"
+                      + ("" if same else "; example 04 ships other files, these are those of 03"),
+            "R22": read_pdb(pdb / "R22.pdb"), "N2": read_pdb(pdb / "N2.pdb"),
+            "r22_orientations_deg": [list(s) for s in R22_SEEDS],
+            "r22_rotations": [euler_xyz(s) for s in R22_SEEDS], "n2_axis": N2_AXIS,
+            "guest_uiso": {"H": 0.045, "other": 0.03},
+            "hypotheses": {"SC_only": [["R22", "LC", 1.0], ["N2", "SC", 0.5]],
+                           "SC_LC": [["R22", "LC", 0.8], ["N2", "SC", 0.5], ["N2", "LC", 0.2]],
+                           "pure_R22": [["R22", "LC", 1.0]]}}
+    elif "molecules" in before:
+        VALIDATION["molecules"] = before["molecules"]
+    order = [c[1] for c in cases]
+    VALIDATION["built"] = [built[c] for c in order if c in built]
     dump(CR_OUT / "validation.json", VALIDATION)
     manifest(CR_OUT, "clathriet")
 

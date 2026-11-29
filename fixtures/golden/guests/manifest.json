@@ -1,0 +1,27 @@
+{
+ "generator": "tools/golden/make_golden_guests.py",
+ "gsas2": {
+  "version": 5848
+ },
+ "sha256": {
+  "fixtures/golden/guests/a_data.csv": "e91c766c92e1e8f85802c0b9b0ed09792ec047af02ab7517a33fc0bb9e3d093a",
+  "fixtures/golden/guests/a_forward.csv": "ce64e8d511a9796f9185c27da1cf708133095eb6181ef2a8adc5a0594b3d9291",
+  "fixtures/golden/guests/a_truth.json": "823a69228e8e25e94ac9c58fc4fb00bfc891177bc72c3579c313f5c4f62240e5",
+  "fixtures/golden/guests/b_data.csv": "7d7ba209dc115b04dc47269a889534b95d875fb22fdb88a0e5ac28c4cd5a83a7",
+  "fixtures/golden/guests/b_forward.csv": "b253c093633542f2b3709f82f91a6a6dfcb21b87af58b90eec83a8b93e06236a",
+  "fixtures/golden/guests/b_refine.json": "6de46721b65c9ad57fc3992837ee434a91085693bd60dfdd9ea519d08eb74e98",
+  "fixtures/golden/guests/b_start_free_sum.json": "53af72d1a879a6507a19d9439c42960f9f4f09e77be460940623a44e6e1fde98",
+  "fixtures/golden/guests/b_start_with_sum.json": "fb1ac1cd7db0af98c742f54485a64e26673454e0fb769198ca5ae3d4124b8ef5",
+  "fixtures/golden/guests/b_truth.json": "76276e83ec468b1d3aebef3f1d54898e0c2539cc4a80e0810ca2b59ec8e274ef",
+  "fixtures/golden/guests/c_data.csv": "59c15bd87235188cf9da5dc2f876c1fdb31616f357088dd0b8132d658eddfb98",
+  "fixtures/golden/guests/c_forward.csv": "ce64e8d511a9796f9185c27da1cf708133095eb6181ef2a8adc5a0594b3d9291",
+  "fixtures/golden/guests/c_refine.json": "d32d0a213bdffdfe485620959364e951c90f8ac7da639ce01a038dd7031bccdb",
+  "fixtures/golden/guests/c_start.json": "5118aefca1aefbbc911435ed383cf51fee4330813a813dc7806c75fffdfc9388",
+  "fixtures/golden/guests/c_start_forward.csv": "ff15f939a117d3750d876a9c6430cc905b1864ecf60cc6314ca4974eef8fa5c4",
+  "fixtures/golden/guests/d_data.csv": "e58acc4e140dfab0e9cf769fe32b643b1c691d63dd97a4324a0efbf62140c509",
+  "fixtures/golden/guests/d_forward.csv": "4702c77d2679763051f96a26941702e3f8818092dd7e720cb6b6ec7905d83900",
+  "fixtures/golden/guests/d_start.json": "2357688810b836703571485e5a1bda75ea8f4029e7a43da96b0d974674ec0c5b",
+  "fixtures/golden/guests/d_truth.json": "8cba6846eb797deb5d1da9c2e91bc09c99488fb3200e306e23688578ebffd6c5",
+  "fixtures/golden/guests/molecules.json": "78f2210760822e42f1c153dab59ac7b36f382b0bfe0ce7c93c848fedbac80e08"
+ }
+}

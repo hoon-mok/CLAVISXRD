@@ -92,6 +92,89 @@ def check_refine(root: Path, refine: Path, errors: list[str]) -> int:
     return len(m["cases"])
 
 
+GUEST_CASES = {
+    "a": ("a_truth.json", "a_data.csv", "a_forward.csv"),
+    "b": ("b_truth.json", "b_data.csv", "b_forward.csv", "b_start_with_sum.json", "b_start_free_sum.json", "b_refine.json"),
+    "c": ("c_start.json", "c_data.csv", "c_forward.csv", "c_start_forward.csv", "c_refine.json"),
+    "d": ("d_truth.json", "d_start.json", "d_data.csv", "d_forward.csv"),
+}
+CLATHRIET_ROWS = {"03_R22_N2_sI": "cr03_r22n2_si", "04_R22_N2_sII": "cr04_r22n2_sii", "05_Xe_NH_sH": "cr05_xe_nh_sh",
+                  "07_TBPB": "cr07_tbpb", "08_insitu": "cr08_insitu"}
+
+
+def check_guests(guests: Path, errors: list[str]) -> int:
+    """Guest-model goldens (plan P3-B): every file of every case, bodies that name their atoms, and
+    the records the tests read."""
+    if not (guests / "molecules.json").is_file():
+        errors.append("guests: missing molecules.json")
+    n = 0
+    for case, names in GUEST_CASES.items():
+        missing = [name for name in names if not (guests / name).is_file()]
+        errors.extend(f"guests: missing {name}" for name in missing)
+        if missing:
+            continue
+        for name in names:
+            path = guests / name
+            if name.endswith("_data.csv") and not csv_ok(path, "two_theta,intensity,sigma"):
+                errors.append(f"guests/{name}: bad or empty")
+            elif name.endswith("forward.csv") and not csv_ok(path, "two_theta,ycalc,ybkg"):
+                errors.append(f"guests/{name}: bad or empty")
+            elif name.endswith((".json",)) and name.split("_")[1].startswith(("truth", "start")):
+                p = json.loads(path.read_text(encoding="utf-8"))
+                labels = {a["label"] for a in p["phases"][0]["atoms"]}
+                placed = [a for b in p["phases"][0].get("bodies", []) for a in b["atoms"]]
+                grouped = [a for g in p["cages"] for a in g["atoms"]]
+                if not p["phases"][0].get("bodies"):
+                    errors.append(f"guests/{name}: no rigid body")
+                if not set(placed) <= labels or not set(grouped) <= labels:
+                    errors.append(f"guests/{name}: a body or cage group names an atom the phase lacks")
+                if any("guest" not in g for g in p["cages"]):
+                    errors.append(f"guests/{name}: a cage group without its guest name")
+        n += 1
+    if (guests / "b_refine.json").is_file():
+        runs = json.loads((guests / "b_refine.json").read_text(encoding="utf-8"))["runs"]
+        if set(runs) != {"with_sum", "free_sum"}:
+            errors.append("guests/b_refine.json: runs with_sum and free_sum expected")
+        elif abs(sum(r["theta"] for r in runs["with_sum"]["theta"] if r["cage"] == "LC") - 1.0) > 1e-9:
+            errors.append("guests/b_refine.json: the LC populations of the constrained run do not sum to one")
+    if (guests / "c_refine.json").is_file():
+        c = json.loads((guests / "c_refine.json").read_text(encoding="utf-8"))
+        if not c["calls"] or not c["start_Rwp"] > c["best"]["Rwp"] or "settled" not in c:
+            errors.append("guests/c_refine.json: no refinement record")
+    return n
+
+
+def check_clathriet(clathriet: Path, errors: list[str]) -> int:
+    """Lab cases: no lab file in the repository, patterns under .litclaude/local-data, and a
+    validation row for every start model."""
+    for path in sorted(clathriet.rglob("*")):
+        if path.suffix in (".dat", ".xye", ".xy", ".csv", ".gpx", ".pdb"):
+            errors.append(f"clathriet/{path.name}: lab files must stay in .litclaude/local-data")
+    validation = json.loads((clathriet / "validation.json").read_text(encoding="utf-8")) if (clathriet / "validation.json").is_file() else {}
+    n = 0
+    for row, case in CLATHRIET_ROWS.items():
+        path = clathriet / case / "start.json"
+        if not path.is_file():
+            errors.append(f"clathriet: missing {case}/start.json")
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))["histogram"]["data"]
+        if not data["path"].startswith(".litclaude/local-data/"):
+            errors.append(f"clathriet/{case}: the pattern must stay in .litclaude/local-data")
+        if validation.get("cases", {}).get(row, {}).get("start") != f"fixtures/golden/clathriet/{case}/start.json":
+            errors.append(f"clathriet/validation.json: row {row} does not name {case}/start.json")
+        n += 1
+    for row in ("03_R22_N2_sI", "04_R22_N2_sII", "05_Xe_NH_sH"):
+        if not validation.get("cases", {}).get(row, {}).get("theta"):
+            errors.append(f"clathriet/validation.json: row {row} has no guest occupancy")
+    molecules = validation.get("molecules", {})
+    for name, atoms in (("R22", 5), ("N2", 2)):
+        if len(molecules.get(name, {}).get("xyz", [])) != atoms:
+            errors.append(f"clathriet/validation.json: molecule {name} missing")
+    if len(molecules.get("r22_rotations", [])) != 3:
+        errors.append("clathriet/validation.json: the three R22 start orientations are missing")
+    return n
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(Path(__file__).resolve().parents[2]))
@@ -163,7 +246,7 @@ def main() -> int:
         if len(md["cases"]) != 2:
             errors.append(f"expected 2 MD cases, md manifest lists {len(md['cases'])}")
 
-    for sub in ("aniso", "neutron", "refs", "tof", "gpx", "md_thermal", "robust", "clathriet"):
+    for sub in ("aniso", "neutron", "refs", "tof", "gpx", "md_thermal", "robust", "clathriet", "guests"):
         sub_manifest = golden / sub / "manifest.json"
         if not sub_manifest.is_file():
             errors.append(f"{sub}/manifest.json missing")
@@ -184,14 +267,8 @@ def main() -> int:
                  "bkgpeaks.json", "bkgpeaks_forward.csv", "data.csv"):
         if not (golden / "robust" / name).is_file():
             errors.append(f"robust: missing {name}")
-    for path in sorted((golden / "clathriet").rglob("*")):
-        if path.suffix in (".dat", ".xye", ".xy", ".csv", ".gpx", ".pdb"):
-            errors.append(f"clathriet/{path.name}: lab files must stay in .litclaude/local-data")
-    for path in sorted((golden / "clathriet").glob("*/start.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))["histogram"]["data"]
-        if not data["path"].startswith(".litclaude/local-data/"):
-            errors.append(f"clathriet/{path.parent.name}: the pattern must stay in .litclaude/local-data")
-        n_cases += 1
+    n_cases += check_clathriet(golden / "clathriet", errors)
+    n_cases += check_guests(golden / "guests", errors)
 
     n_cases += check_refine(root, golden / "refine", errors)
 
