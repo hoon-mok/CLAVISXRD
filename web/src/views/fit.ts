@@ -6,7 +6,7 @@ import { t, type Key } from "../i18n";
 import { hasPseudo, parameters, sigmas, type Param } from "../params";
 import { points } from "../project";
 import { h, type Child, type VNode } from "../ui/vdom";
-import { block, bOf, btn, empty, facts, field, fmt, num, number, pm, row, table, type Ctx } from "./common";
+import { block, bOf, btn, empty, facts, field, fmt, num, number, pm, row, select, span, stageLine, table, type Ctx } from "./common";
 
 /** Rows of the parameter table that are drawn at once. */
 const MAX_ROWS = 400;
@@ -44,13 +44,7 @@ export function paramsView(c: Ctx): VNode {
   );
 }
 
-const STEP_NAME: Record<string, Key> = { lebail: "step_lebail", scales: "step_scales", structure: "step_structure", loop: "step_loop" };
-
-/** `40 s` or `3 min`. */
-function span(ms: number): string {
-  const s = Math.round(ms / 1000);
-  return s < 90 ? `${Math.max(s, 1)} s` : `${Math.round(s / 60)} min`;
-}
+const STEP_NAME: Record<string, Key> = { lebail: "step_lebail", scales: "step_scales", structure: "step_structure", loop: "step_loop", standard: "step_standard" };
 
 /** Whether a stage of a checked routine was kept, and whether it settled. */
 function stageState(s: { converged: boolean; check?: StageCheck }): string {
@@ -62,7 +56,8 @@ export function fitView(c: Ctx): VNode {
   const { app } = c;
   const why = c.reg.available("run_fit");
   const last = app.fit.events[app.fit.events.length - 1];
-  const stages = app.fit.events.filter((e) => e.kind === "stage");
+  const stages = app.fit.events.flatMap((e) => (e.kind === "stage" ? [e] : []));
+  const hist = app.store.project.histogram;
   const cycles = app.fit.events.flatMap((e) => (e.kind === "cycle" ? [e.rwp] : []));
   const step = app.fit.events.filter((e) => e.kind === "step").pop();
   const routine = ROUTINES.includes(app.recipe);
@@ -72,6 +67,7 @@ export function fitView(c: Ctx): VNode {
     identify: t("fiIdentifyNote"),
     quantify: t("fiQuantifyNote"),
     structure: t("fiStructureNote"),
+    irf: t("fiIrfNote"),
   };
   return h(
     "div",
@@ -97,6 +93,9 @@ export function fitView(c: Ctx): VNode {
           h("span", { class: "xrd-switch__text" }, h("span", null, t("fiOrient")), h("small", { class: "ui-meta" }, t("fiOrientHint"))),
           h("input", { type: "checkbox", role: "switch", checked: app.refineOrientation, cmd: { id: "set_refine_orientation", args: (on: boolean) => ({ on }) } }),
         ),
+      app.recipe === "irf" &&
+        app.store.project.phases.length > 0 &&
+        field(t("fiStandard"), select(String(Math.min(app.standard, app.store.project.phases.length - 1)), app.store.project.phases.map((ph, i) => [String(i), ph.name]), { id: "set_recipe", args: (v: string) => ({ standard: Number(v) }) }), t("fiStandardHint")),
       routine ? h("p", { class: "ui-meta" }, t("fiRoutineNote")) : field(t("fiCycles"), number(app.maxCycles, { id: "set_recipe", args: (v: number) => ({ max_cycles: v }) }, { min: 1, max: 100, step: 1 })),
       h("div", { class: "xrd-row" }, btn(c, "run_fit", {}, t("runFit"), "ui-btn--primary"), btn(c, "stop_fit", {}, t("stopFit")), btn(c, "calculate", {}, t("fiCalc"))),
       why && !app.fit.running && h("p", { class: "ui-callout", role: "status" }, t(why)),
@@ -106,11 +105,41 @@ export function fitView(c: Ctx): VNode {
       t("fiProgress"),
       app.fit.running && step && h("p", { class: "ui-meta", role: "status" }, t("fiStep", { index: step.index, of: step.of, name: STEP_NAME[step.name] ? t(STEP_NAME[step.name]) : step.name }), step.eta_ms ? ` · ${t("fiEta", { time: span(step.eta_ms) })}` : ""),
       app.fit.running && last
-        ? h("p", { role: "status", class: "xrd-busy" }, last.kind === "cycle" ? `${t("fiRunning", { stage: last.stage, cycle: last.cycle })}, Rwp ${last.rwp.toFixed(3)} %` : last.kind === "scan" ? t("fiScan", { phase: last.phase, factor: last.factor.toFixed(4) }) : last.kind === "stage" ? `${last.stage}: Rwp ${last.rwp.toFixed(3)} %` : "")
+        ? h("p", { role: "status", class: "xrd-busy" }, last.kind === "cycle" ? `${t("fiRunning", { stage: last.stage, cycle: last.cycle })}, Rwp ${last.rwp.toFixed(3)} %` : last.kind === "scan" ? t("fiScan", { phase: last.phase, factor: last.factor.toFixed(4) }) : last.kind === "stage" ? stageLine(last) : "")
         : !app.fit.events.length && h("p", { class: "ui-meta" }, t("fiIdle")),
+      app.fit.running && stages.length > 0 && last?.kind !== "stage" && h("p", { class: "ui-meta" }, stageLine(stages[stages.length - 1])),
       spark(cycles),
       stages.length > 0 && table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reCycles"), t("reState")], stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.cycles), stageState(s)))),
     ),
+    app.widths &&
+      hist.profile_source === "standard" &&
+      block(
+        t("fiProfile"),
+        h("p", { class: "ui-callout ui-callout--positive", role: "status" }, hist.calibration ?? t("psStandard")),
+        facts((["Zero", "U", "V", "W", "X", "Y"] as const).map((k) => [k, fmt(hist.instrument[k] as number, 5)])),
+        widthCurve(app.widths),
+        h("div", { class: "xrd-row" }, btn(c, "export_instprm", {}, t("fiSaveInstprm"), "ui-btn--primary")),
+      ),
+  );
+}
+
+/** FWHM of the instrument profile over the fitted range. */
+function widthCurve(w: [number, number][]): Child {
+  if (w.length < 2) return null;
+  const [x0, x1] = [w[0][0], w[w.length - 1][0]];
+  const top = Math.max(...w.map((p) => p[1])) * 1.08;
+  const X = (v: number) => 48 + ((v - x0) / (x1 - x0)) * 300;
+  const Y = (v: number) => 140 - (v / top) * 116;
+  const marks = [x0, (x0 + x1) / 2, x1];
+  return h(
+    "svg",
+    { class: "xrd-chart xrd-chart--side", viewBox: "0 0 360 172", role: "img", "aria-label": t("fiWidthAria", { from: w[0][1].toFixed(4), at: x0.toFixed(1), to: w[w.length - 1][1].toFixed(4), end: x1.toFixed(1) }) },
+    h("line", { x1: 48, x2: 348, y1: 140, y2: 140, class: "axis" }),
+    h("line", { x1: 48, x2: 48, y1: 24, y2: 140, class: "axis" }),
+    [top / 1.08, 0].map((v, k) => h("text", { x: 42, y: Y(v) + 4, "text-anchor": "end", key: `y${k}` }, v.toFixed(3))),
+    marks.map((v, k) => h("text", { x: X(v), y: 160, "text-anchor": k === 0 ? "start" : k === 2 ? "end" : "middle", key: `x${k}` }, `${v.toFixed(0)}°`)),
+    h("text", { x: 348, y: 12, "text-anchor": "end" }, t("fiWidthAxis")),
+    h("polyline", { class: "line", points: w.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(" ") }),
   );
 }
 
@@ -186,7 +215,7 @@ function checkBlock(c: Ctx, k: Checked): VNode {
   return block(
     t("reCheck"),
     facts([
-      [t("reProfile"), t(k.profile_source === "sample-derived" ? "psSample" : "psInstrument")],
+      [t("reProfile"), t(k.profile_source === "sample-derived" ? "psSample" : k.profile_source === "standard" ? "psStandard" : "psInstrument")],
       [t("reHeldAt"), k.fixed.map(([name, v]) => `${name} ${fmt(v, 4)}`).join(", ")],
       ...(k.loops ? [[t("reLoops"), end ? `${k.loops}: ${t(end)}` : String(k.loops)] as [string, Child]] : []),
       [t("reBackground"), d.flags.length ? d.flags.join("; ") : t("reBkgPassed")],

@@ -27,6 +27,24 @@ export function pm(v: number, sigma: number | null | undefined): string {
   return `${v.toFixed(places)} ± ${sigma.toFixed(places)}`;
 }
 
+/** `40 s` or `3 min`. */
+export function span(ms: number): string {
+  const s = Math.round(ms / 1000);
+  return s < 90 ? `${Math.max(s, 1)} s` : `${Math.round(s / 60)} min`;
+}
+
+/** A finished stage with the worker's clock: which of how many, its Rwp and GOF, the time so far and the time left. */
+export function stageLine(e: { stage: string; rwp: number; gof: number; index?: number; of?: number; elapsed_s?: number; eta_s?: number }): string {
+  const parts = [
+    e.index === undefined ? e.stage : e.of === undefined ? t("fiStageAt", { index: e.index, stage: e.stage }) : t("fiStageOf", { index: e.index, of: e.of, stage: e.stage }),
+    `Rwp ${e.rwp.toFixed(3)} %`,
+    `GOF ${e.gof.toFixed(2)}`,
+  ];
+  if (e.elapsed_s !== undefined) parts.push(span(e.elapsed_s * 1000));
+  if (e.eta_s !== undefined) parts.push(t("fiEta", { time: span(e.eta_s * 1000) }));
+  return parts.join(" · ");
+}
+
 /** A button of a command; disabled with the reason while the command cannot run. */
 export function btn(c: Ctx, id: string, args: Cmd["args"] = {}, label?: string, cls = "", props: Props = {}): VNode {
   const why = c.reg.available(id);

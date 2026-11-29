@@ -3,14 +3,15 @@
 import { isKeyProvider, takesSignIn } from "../agent/agent";
 import type { SignInWindow } from "../agent/oauth";
 import { PROVIDERS, type ProviderId } from "../agent/providers";
-import { App, BOTTOMS, PLOT_MODES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotMode, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
-import { Cancelled, type Engine, type FitResult, type HostAverage, type MdPose, type Molecule, type Pose, type RankedPose, type SearchResult, type SimResult, type StructureInfo, type UisoTable } from "../engine";
+import { App, BOTTOMS, newSeries, PLOT_MODES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotMode, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
+import { Cancelled, type BuildRequest, type Engine, type FitResult, type HostAverage, type MdPose, type Molecule, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
 import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
 import { DEFAULT_LIMITS, emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Limit, type Phase, type ProfileSource, type Project } from "../project";
 import type { Settings } from "../settings";
 import { tiffPreview } from "../tiff";
+import { builderError, quantities } from "../workflow";
 import type { Replicate, TrajIndex } from "../traj-worker";
 import { Registry, type Args, type Command, type Entry, type RunContext } from "./registry";
 import type { ObjectSchema, Schema } from "./schema";
@@ -19,6 +20,8 @@ import type { ObjectSchema, Schema } from "./schema";
 export interface Host {
   /** Let the user choose a file; null when they close the chooser. */
   pick(accept: string): Promise<File | null>;
+  /** Let the user choose several files; none when they close the chooser. */
+  pickMany(accept: string): Promise<File[]>;
   download(data: Blob, name: string): void;
   sample(name: string): Promise<File>;
   applySettings(patch: Partial<Settings>): void;
@@ -82,7 +85,9 @@ export function createCommands(app: App, host: Host) {
   const hasData = needs((a) => !!points(a.store.project), "whyNoData");
   const hasPhase = needs((a) => a.store.project.phases.length > 0, "whyNoPhase");
   const wideOnly = (): Key | null => (host.reducedScreen() ? "phoneNotice" : null);
-  const fitReady = (a: App): Key | null => hasData(a) ?? hasPhase(a) ?? (a.fit.running ? "whyFitRunning" : null);
+  // A fit and a series share one worker: one of them at a time.
+  const jobFree = (a: App): Key | null => (a.fit.running ? "whyFitRunning" : a.series.running ? "whySeriesRunning" : null);
+  const fitReady = (a: App): Key | null => hasData(a) ?? hasPhase(a) ?? jobFree(a);
 
   type Def = Partial<Pick<Command<App>, "keywords" | "entries" | "noAgent" | "destructive" | "available" | "args">>;
   const define = <A>(id: string, group: Key, description: string, def: Def, run: (a: A, ctx: RunContext) => unknown) =>
@@ -146,6 +151,7 @@ export function createCommands(app: App, host: Host) {
       delete p.last_fit;
     });
     app.calculated = null;
+    app.shownPattern = null;
     app.fit.result = null;
     app.view = "plot";
     app.selected = "histogram";
@@ -228,6 +234,8 @@ export function createCommands(app: App, host: Host) {
     app.fit.error = null;
     app.search.result = null;
     app.mdPoses = null;
+    app.shownPattern = app.widths = app.beforeFit = app.builderError = null;
+    app.sites.clear();
     app.selected = "project";
     app.zoomReset++;
   }
@@ -658,6 +666,7 @@ export function createCommands(app: App, host: Host) {
     // Atoms were renumbered: flags and uncertainties under their old names no longer fit.
     next.refine = renumbered ? (before.refine ?? []).filter((n) => !/::[A-Za-z]+\d*:\d+$/.test(n)) : before.refine;
     if (renumbered) delete next.last_fit;
+    if (renumbered) app.beforeFit = null;
     app.store.replace(label, next);
   }
 
@@ -908,16 +917,17 @@ export function createCommands(app: App, host: Host) {
   }
 
   const RECIPE_HELP =
-    "hydrate_default: the staged hydrate recipe. flagged: one stage of the flagged parameters. identify, quantify, structure: checked routines (constant wavelength) that fit the background and a Le Bail model first, keep every stage only inside the limits of set_limit, and report a status with the blocks they held; identify lists the peaks the phases do not explain, quantify gives weight fractions, structure also refines guest occupancy, Uiso and host positions.";
-  define<{ recipe?: RecipeKind; max_cycles?: number }>("set_recipe", "gFit", `Which fit run_fit runs. ${RECIPE_HELP}`, {
+    "hydrate_default: the staged hydrate recipe. flagged: one stage of the flagged parameters. identify, quantify, structure: checked routines (constant wavelength) that fit the background and a Le Bail model first, keep every stage only inside the limits of set_limit, and report a status with the blocks they held; identify lists the peaks the phases do not explain, quantify gives weight fractions, structure also refines guest occupancy, Uiso and host positions. irf: the instrument profile (Zero, U, V, W, X, Y) from the pattern of a line-profile standard such as LaB6, with the phase named by standard as the only phase of the fit; the profile is then marked as calibrated and the routines hold it.";
+  define<{ recipe?: RecipeKind; max_cycles?: number; standard?: number }>("set_recipe", "gFit", `Which fit run_fit runs. ${RECIPE_HELP}`, {
     available: wideOnly,
-    args: obj({ recipe: str("Recipe", { enum: [...RECIPES] }), max_cycles: int("Cycles per stage of hydrate_default and flagged", { minimum: 1, maximum: 100 }) }),
+    args: obj({ recipe: str("Recipe", { enum: [...RECIPES] }), max_cycles: int("Cycles per stage of hydrate_default and flagged", { minimum: 1, maximum: 100 }), standard: int("Phase that is the standard of irf, from 0", { minimum: 0 }) }),
     entries: (a) => RECIPES.map((r) => ({ title: t("cmdRecipe", { name: t(RECIPE_NAME[r]) }), hint: a.recipe === r ? t("current") : undefined, args: { recipe: r } })),
   }, (a) => {
     if (a.recipe) app.recipe = a.recipe;
     if (a.max_cycles) app.maxCycles = a.max_cycles;
+    if (a.standard !== undefined) app.standard = project().phases.indexOf(phaseAt(project(), a.standard));
     app.changed();
-    return { recipe: app.recipe, max_cycles: app.maxCycles };
+    return { recipe: app.recipe, max_cycles: app.maxCycles, standard: app.standard };
   });
 
   const LIMITS = ["guest_uiso", "host_o_uiso", "host_h_uiso", "microstrain", "size"] as const;
@@ -968,8 +978,8 @@ export function createCommands(app: App, host: Host) {
     return { profile_source: a.source };
   });
 
-  define<{ recipe?: RecipeKind }>("run_fit", "gFit", `Run the Rietveld fit and wait for it. Needs a measured pattern and at least one phase. ${RECIPE_HELP}`, {
-    args: obj({ recipe: str("Recipe; the chosen one when left out", { enum: [...RECIPES] }) }),
+  define<{ recipe?: RecipeKind; standard?: number }>("run_fit", "gFit", `Run the Rietveld fit and wait for it. Needs a measured pattern and at least one phase. ${RECIPE_HELP}`, {
+    args: obj({ recipe: str("Recipe; the chosen one when left out", { enum: [...RECIPES] }), standard: int("For irf: the phase that is the standard, from 0; the chosen one when left out", { minimum: 0 }) }),
     available: (a) => wideOnly() ?? fitReady(a),
     keywords: "fit refine rietveld 피팅 정련 실행",
   }, async (a) => {
@@ -987,6 +997,16 @@ export function createCommands(app: App, host: Host) {
     // A checked routine has its own order and its own number of cycles.
     if (!routine) recipe = { ...stagedRecipe(start, recipe), max_cycles: app.maxCycles };
     else if (kind === "structure" && app.refineOrientation) recipe = { ...recipe, options: { ...recipe.options, refine_orientation: true } };
+    // The standard is fitted alone: a pattern of a standard holds no other phase.
+    const standard = kind === "irf" ? phaseAt(start, a.standard ?? app.standard) : null;
+    if (standard) {
+      input = { ...start, phases: [standard], cages: [], constraints: [], refine: [] };
+      recipe = { ...recipe, options: { ...recipe.options, calibration_date: new Date().toISOString().slice(0, 10) } };
+      app.widths = null;
+    }
+    app.beforeFit = bare(start);
+    app.shownPattern = null;
+    app.series.shown = null;
     // Starting over puts another state here; what this fit still sends is then dropped.
     const state = (app.fit = { running: null, events: [], result: null, error: null } as typeof app.fit);
     let last: FitResult | null = null;
@@ -1027,15 +1047,23 @@ export function createCommands(app: App, host: Host) {
     }
     if (app.fit !== state) return { cancelled: true, rwp: null };
     app.fit.running = null;
-    const refined = structuredClone(result.project);
+    let refined = structuredClone(result.project);
+    if (standard) {
+      // The profile goes to the project; its other phases stay as they were.
+      const at = start.phases.indexOf(standard);
+      refined = { ...structuredClone(start), histogram: refined.histogram, last_fit: at === 0 ? refined.last_fit : undefined };
+      refined.phases[at] = result.project.phases[0];
+      if (!result.cancelled) app.widths = engine().profileWidths(JSON.stringify(result.project), 60);
+    }
     refined.histogram.data = start.histogram.data;
     // A routine's own rows (Σ scales = 1, tied guest Uiso, rows of atoms made isotropic) belong to its values.
     if (!routine) refined.constraints = start.constraints;
-    refined.refine = kind === "flagged" ? start.refine : tableNames(refined, refined.refine ?? []);
+    refined.refine = kind === "flagged" || standard ? start.refine : tableNames(refined, refined.refine ?? []);
     if (project() !== start) app.say("warn", t("logFitEdited"));
     app.store.replace("fit", refined);
     app.fit.result = result;
     showResult(result);
+    for (const name of [...app.sites.keys()]) keepSites(name);
     const checked = result.checked;
     const warnings = [...new Set([...result.warnings, ...result.occupancy.warnings, ...(checked?.warnings ?? [])])];
     for (const w of warnings) app.say("warn", w);
@@ -1046,6 +1074,7 @@ export function createCommands(app: App, host: Host) {
       rwp: result.rwp, gof: result.gof, converged: result.converged, cancelled: result.cancelled, occupancy: result.occupancy, warnings,
       ...(result.weight_fractions.length > 1 && { weight_fractions: result.weight_fractions }),
       ...(checked && { status: checked.status, held: checked.held, notes: checked.notes, profile_source: checked.profile_source, unexplained: checked.unexplained, background: checked.background.diagnostics }),
+      ...(standard && { instrument: project().histogram.instrument, calibration: project().histogram.calibration }),
     };
   });
 
@@ -1086,6 +1115,8 @@ export function createCommands(app: App, host: Host) {
   }
 
   define("calculate", "gFit", "Calculate the pattern of the project as it is, without fitting.", { available: fitReady, keywords: "calculate simulate 계산" }, () => {
+    app.shownPattern = null;
+    app.series.shown = null;
     app.calculated = calculate();
     app.view = "plot";
     app.changed();
@@ -1322,10 +1353,238 @@ export function createCommands(app: App, host: Host) {
     return { file: f.name };
   });
 
+  /* ---------- Series, phase builder, sites ---------- */
+
+  /** Fits of finished patterns kept for the plot. */
+  const SERIES_KEPT = 200;
+  const seriesIdle = (a: App): Key | null => (a.series.running ? "whySeriesRunning" : null);
+  const forget = () => {
+    const s = app.series;
+    Object.assign(s, { rows: s.patterns.map(() => null), state: null, template: null, shown: null, error: null, stage: null, frame: null });
+    s.results.clear();
+    app.shownPattern = null;
+  };
+  const seriesRows = (rows: (SeriesRow | null)[]) =>
+    rows.flatMap((r) => (r ? [{ index: r.index, name: r.name, time: r.time ?? null, status: r.status, rwp: r.rwp ?? null, gof: r.gof ?? null, held: r.held, message: r.message ?? null, fractions: r.fractions, theta: r.theta, cells: r.cells }] : []));
+
+  define<{ files?: string[]; times?: number[]; clear?: boolean }>("series_add", "gSeries", "Add measured patterns (.xy, .xye, .dat, .txt, .csv) to the series, in the order they will be refined, and/or give every pattern of the series its time. Adding a pattern or a time forgets the rows of an earlier run.", {
+    args: obj({
+      files: list(str("Name of a file of list_files"), "Pattern files. Left out, the user chooses them.", { minItems: 1, maxItems: 5000 }),
+      times: list(num("Time"), "One time per pattern, in the order of the series (any one unit)", { minItems: 1, maxItems: 5000 }),
+      clear: bool("Forget the patterns and rows of the series first"),
+    }),
+    available: (a) => wideOnly() ?? ready(a) ?? seriesIdle(a),
+    keywords: "series in situ patterns frames times 시리즈 인시츄 패턴 시간",
+  }, async (a, ctx) => {
+    if (a.clear) app.series = { ...newSeries(), routine: app.series.routine, carry: app.series.carry };
+    const s = app.series;
+    let files: File[] = [];
+    if (a.files) {
+      files = a.files.map((name) => {
+        const f = app.shelf.get(name);
+        if (!f) throw new Error(`no file ${name}; the files are ${[...app.shelf.keys()].join(", ") || "none yet"}`);
+        return f;
+      });
+    } else if (!a.times && !a.clear) {
+      if (ctx.source === "agent") throw new Error("name files of list_files; the user adds files by dropping them on the page");
+      files = await host.pickMany(ACCEPT.load_data);
+      for (const f of files) app.shelf.set(f.name, f);
+    }
+    const added: SeriesPattern[] = [];
+    for (const f of files) {
+      if ([...s.patterns, ...added].some((p) => p.name === f.name)) throw new Error(`pattern ${f.name} is in the series already`);
+      try {
+        const d = engine().parseExperimental(await f.text());
+        if (d.two_theta.length < 2) throw new Error("fewer than two points");
+        added.push({ name: f.name, x: d.two_theta, y: d.intensity, ...(d.sigma && { sigma: d.sigma }) });
+      } catch (e) {
+        throw new Error(t("readFail", { name: f.name, err: errText(e) }));
+      }
+    }
+    if (a.times && a.times.length !== s.patterns.length + added.length) throw new Error(`${a.times.length} times for ${s.patterns.length + added.length} patterns: one time per pattern`);
+    s.patterns.push(...added);
+    if (a.times) s.patterns.forEach((p, i) => (p.time = a.times![i]));
+    if (added.length || a.times) forget();
+    if (added.length) app.say("info", t("logSeriesAdded", { n: added.length, total: s.patterns.length }));
+    app.bottom = "series";
+    app.changed();
+    return { patterns: s.patterns.map((p) => ({ name: p.name, time: p.time ?? null, points: p.x.length })) };
+  });
+
+  define<{ routine?: "quantify" | "structure"; carry?: "template" | "previous"; restart?: boolean }>(
+    "series_run",
+    "gSeries",
+    "Refine the patterns of the series one after another and wait: every pattern on the project as it is when the series starts (its phases, instrument, limits and fit range; the project's own pattern is not used), with the routine quantify or structure. carry template starts every pattern from that project; previous starts from the scales, cells, occupancies and Uiso of the last pattern in which no value was refused by a limit. A pattern that cannot be refined is recorded as failed and the series goes on. A stopped series goes on where it ended, with the project it began with, unless restart is set or the routine or carry is another one. The project is not changed.",
+    {
+      args: obj({ routine: str("Routine; quantify at first", { enum: ["quantify", "structure"] }), carry: str("Where a pattern starts from; template at first", { enum: ["template", "previous"] }), restart: bool("Start with the first pattern again") }),
+      available: (a) => wideOnly() ?? hasPhase(a) ?? jobFree(a) ?? (a.series.patterns.length ? null : "whyNoSeries"),
+      keywords: "series run resume in situ 시리즈 실행 이어서",
+    },
+    async (a) => {
+      const s = app.series;
+      const [routine, carry] = [a.routine ?? s.routine, a.carry ?? s.carry];
+      if (a.restart || !s.state || !s.template || routine !== s.routine || carry !== s.carry || s.rows.every(Boolean)) {
+        forget();
+        s.template = bare(project());
+      }
+      Object.assign(s, { routine, carry, error: null, stage: null, frame: null });
+      const total = s.patterns.length;
+      const job = engine().series(s.template!, s.patterns, { routine, carry }, s.state, (e) => {
+        if (app.series !== s) return;
+        if (e.kind === "fit") {
+          s.frame = e.frame;
+          if (e.event.kind === "stage") s.stage = e.event;
+        } else {
+          s.rows[e.row.index] = e.row;
+          s.state = e.state;
+          if (e.result) s.results.set(e.row.index, e.result);
+          if (s.results.size > SERIES_KEPT) s.results.delete(s.results.keys().next().value!);
+          if (e.row.status === "failed") app.say("warn", t("logSeriesFailed", { name: e.row.name, err: e.row.message ?? "" }));
+        }
+        app.changed();
+      });
+      s.running = job;
+      app.bottom = "series";
+      app.say("info", t("logSeriesStart", { n: total - s.rows.filter(Boolean).length, name: t(RECIPE_NAME[routine]) }));
+      let out: SeriesResult | null = null;
+      try {
+        out = await job.done;
+      } catch (e) {
+        if (app.series !== s) return { cancelled: true };
+        Object.assign(s, { running: null, frame: null, stage: null });
+        if (!(e instanceof Cancelled)) {
+          s.error = errText(e);
+          app.say("error", t("logSeriesFail", { err: s.error }));
+          throw e;
+        }
+        // Stopped inside a pattern: the rows that came with the finished ones are the result.
+      }
+      if (app.series !== s) return { cancelled: true };
+      Object.assign(s, { running: null, frame: null, stage: null });
+      if (out) {
+        for (const r of out.rows) s.rows[r.index] = r;
+        s.state = out.state;
+      }
+      const done = s.rows.filter(Boolean).length;
+      app.say("info", t(done === total ? "logSeriesDone" : "logSeriesStop", { done, of: total }));
+      app.changed();
+      return { done, of: total, cancelled: done < total, rows: seriesRows(s.rows) };
+    },
+  );
+
+  define("series_stop", "gSeries", "Stop the running series; the finished patterns keep their rows and series_run goes on after them.", { available: (a) => (a.series.running ? null : "whyNoSeriesRun"), keywords: "stop cancel series 멈추기 시리즈" }, () => {
+    app.series.running?.cancel();
+    return { stopping: true };
+  });
+
+  define("series_csv", "gExport", "Save the summary of the series as CSV: one row per finished pattern with its status, Rwp, GOF, held blocks, seconds, weight fractions, cage occupancies and cell lengths.", {
+    available: (a) => ready(a) ?? (a.series.state && a.series.template ? null : "whyNoSeriesRows"),
+    keywords: "series csv save 시리즈 저장",
+  }, () => {
+    const s = app.series;
+    return save(engine().seriesCsv(s.state!, s.template!, s.patterns), "text/csv", `${base()}_series.csv`);
+  });
+
+  define<{ index?: number; quantity?: string }>("series_show", "gSeries", "Show the fit of one finished pattern of the series in the plot (index from 0; -1 shows the project's own pattern again), or choose the quantity the series chart draws over time: rwp, gof, wfrac:<phase>, theta:<phase/cage/guest>, a:<phase>, b:<phase> or c:<phase>.", {
+    args: obj({ index: int("Pattern, from 0; -1 for the project's own pattern", { minimum: -1 }), quantity: str("Quantity of the chart") }),
+    available: (a) => (a.series.patterns.length ? null : "whyNoSeries"),
+    entries: () => [],
+  }, (a) => {
+    const s = app.series;
+    if (a.quantity !== undefined) {
+      const known = quantities(s.rows).map((q) => q.key);
+      if (!known.includes(a.quantity)) throw new Error(`no quantity ${a.quantity}; there are ${known.join(", ") || "none before a pattern is refined"}`);
+      s.quantity = a.quantity;
+    }
+    if (a.index === -1) {
+      s.shown = app.shownPattern = null;
+      if (app.fit.result) showResult(app.fit.result);
+      else app.calculated = null;
+    } else if (a.index !== undefined) {
+      const [pattern, result] = [s.patterns[a.index], s.results.get(a.index)];
+      if (!pattern) throw new Error(`the series has ${s.patterns.length} patterns; there is no pattern ${a.index}`);
+      if (!result) throw new Error(`pattern ${a.index} (${pattern.name}) has no fit to show: ${s.rows[a.index]?.message ?? "it is not refined yet, or its fit was not kept"}`);
+      s.shown = a.index;
+      app.shownPattern = { name: pattern.name, two_theta: pattern.x, intensity: pattern.y };
+      showResult(result);
+      app.view = "plot";
+    }
+    app.changed();
+    return { shown: s.shown, quantity: s.quantity };
+  });
+
+  const BUILD_FRAMEWORKS = ["sI", "sII", "sH", "TBAB", "TBPB"];
+  define<BuildRequest>(
+    "build_phase",
+    "gProject",
+    "Add a hydrate phase built from a framework: sI, sII or sH with guests, or the semiclathrates TBAB and TBPB as they are. Each guest is a built-in molecule (CH4, CO2, N2, THF, R22, EtOH, Xe, NH) in a cage (SC, MC, LC) with its cage occupancy theta; guests of one cage share it, their theta adding up to at most 1, and full says they fill it. Without a cell the framework's own is used; a cell keeps the framework's symmetry and lies within 0.8 to 1.25 times its own. hypothesis builds a mixed-guest model of R22 and N2 (SC_only, SC_LC, pure) in place of guests. The phase comes with its cage groups and constraints.",
+    {
+      args: obj(
+        {
+          framework: str("Framework", { enum: BUILD_FRAMEWORKS }),
+          name: str("Phase name; the framework's when left out", { minLength: 1, maxLength: 60 }),
+          cell: list(num("Cell value"), "a, b, c (Å), α, β, γ (degrees)", { minItems: 1, maxItems: 6 }),
+          guests: list(obj({ molecule: str("Molecule"), cage: str("Cage", { enum: ["SC", "MC", "LC"] }), theta: num("Cage occupancy, 0 to 1", { minimum: 0, maximum: 1 }), full: bool("The guests of this cage fill it") }, ["molecule", "cage", "theta"]), "Guests", { maxItems: 8 }),
+          hypothesis: str("Mixed-guest model of R22 and N2, in place of guests", { enum: [...TEMPLATES] }),
+        },
+        ["framework"],
+      ),
+      available: (a) => wideOnly() ?? ready(a) ?? searchFree(a),
+      entries: () => [],
+      keywords: "build new phase hydrate builder 새 상 하이드레이트 만들기",
+    },
+    (a) => {
+      const before = project();
+      app.builderError = null;
+      let next: Project;
+      try {
+        if (a.cell && a.cell.length !== 6) throw new Error(`cell: ${a.cell.length} values given; six are needed: a, b, c (Å), α, β, γ (degrees)`);
+        next = engine().buildStructure(bare(before), a, []);
+      } catch (e) {
+        app.builderError = builderError(errText(e), a.guests);
+        app.changed();
+        throw e;
+      }
+      useModel(`build ${a.name ?? a.framework}`, before, next, false);
+      const at = project().phases.length - 1;
+      const ph = project().phases[at];
+      app.selected = `phase:${at}`;
+      app.say("info", t("logBuilt", { phase: ph.name, n: ph.atoms.length }));
+      return { phase: at, name: ph.name, atoms: ph.atoms.length, cell: ph.cell, guests: guestRows(project(), ph) };
+    },
+  );
+
+  /** The site table of a phase, compared with the model before the last fit when that has the phase. */
+  function sitesOf(name: string): SiteReport {
+    const now = bare(project());
+    const had = app.beforeFit && (JSON.parse(app.beforeFit) as Project).phases.some((ph) => ph.name === name);
+    return engine().siteReport(now, name, had ? app.beforeFit! : undefined);
+  }
+  /** Keep the table of a phase with the project as it is; a phase that is gone loses its table. */
+  function keepSites(name: string): SiteReport | null {
+    if (!project().phases.some((ph) => ph.name === name)) {
+      app.sites.delete(name);
+      return null;
+    }
+    const report = sitesOf(name);
+    app.sites.set(name, { revision: app.store.revision, report });
+    return report;
+  }
+  define<{ phase?: number }>("site_report", "gProject", "Where the atoms of a phase sit: the number of sites per cell at each atom's position and the number the project stores, the Wyckoff letter, the site symmetry and, for an atom of a guest, the nearest cage centre and its distance; with the cause as a sentence when a count is not the expected one. After a fit, changes lists the atoms whose site is another one than before it.", {
+    args: obj({ phase: phaseArg }),
+    available: hasPhase,
+    keywords: "sites wyckoff multiplicity symmetry 자리 다중도 대칭",
+  }, (a) => {
+    const ph = phaseAt(project(), a.phase ?? 0);
+    const report = keepSites(ph.name)!;
+    app.changed();
+    return { phase: ph.name, ...report };
+  });
+
   /* ---------- View and settings ---------- */
 
   define<{ view?: View; side?: Side; bottom?: Bottom; select?: string; fold?: string; filter?: string; plot?: PlotMode }>("show_view", "gView", "Switch the centre view, the side panel, the bottom panel, the selected item of the tree, or what the plot shows (fit: the fit curves; background: the pattern, the first and the final background and their difference).", {
-    args: obj({ plot: str("Plot curves", { enum: [...PLOT_MODES] }), view: str("Centre", { enum: [...VIEWS] }), side: str("Side panel", { enum: [...SIDES] }), bottom: str("Bottom panel", { enum: [...BOTTOMS] }), select: str("Tree item: project, histogram, phase:N, a reference id, cif:N, md, image:N, traj:N, results"), fold: str("Tree group to fold or unfold"), filter: str("Text that the parameter table shows only") }),
+    args: obj({ plot: str("Plot curves", { enum: [...PLOT_MODES] }), view: str("Centre", { enum: [...VIEWS] }), side: str("Side panel", { enum: [...SIDES] }), bottom: str("Bottom panel", { enum: [...BOTTOMS] }), select: str("Tree item: project, histogram, phase:N, builder (the form of build_phase), a reference id, cif:N, md, image:N, traj:N, results"), fold: str("Tree group to fold or unfold"), filter: str("Text that the parameter table shows only") }),
     keywords: "view panel 보기 패널",
     entries: () => [
       ...VIEWS.map((v) => ({ title: t("cmdShow", { name: t(`view_${v}`) }), args: { view: v } })),
@@ -1482,6 +1741,10 @@ export function createCommands(app: App, host: Host) {
     app.images = [];
     app.trajectories = [];
     app.fit = { running: null, events: [], result: null, error: null };
+    app.series.running?.cancel();
+    app.series = newSeries();
+    app.shownPattern = app.widths = app.beforeFit = app.builderError = null;
+    app.sites.clear();
     app.search.result = null;
     app.mdPoses = null;
     for (const r of app.refs) {

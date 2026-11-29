@@ -43,7 +43,7 @@ export interface PlotModel {
 /** What the plot shows; colours are names of CSS variables. */
 export function plotModel(app: App, pattern: (id: string) => SimResult | null): PlotModel {
   const p = app.store.project;
-  const pts = points(p);
+  const pts = app.shownPattern ?? points(p);
   const inst = p.histogram.instrument;
   const lambda = inst.lam ?? NaN;
   const difC = inst.tof?.difC ?? NaN;
@@ -71,7 +71,7 @@ export function plotModel(app: App, pattern: (id: string) => SimResult | null): 
   const rows: PlotModel["rows"] = [];
   let yRange: [number, number] | undefined;
 
-  if (pts) add({ id: "obs", label: p.histogram.data.path?.split("/").pop() || t("experimental"), kind: "obs", y: pts.intensity, color: "--c-ink" });
+  if (pts) add({ id: "obs", label: app.shownPattern?.name ?? (p.histogram.data.path?.split("/").pop() || t("experimental")), kind: "obs", y: pts.intensity, color: "--c-ink" });
   if (calc && base.length && calc.x.length) {
     const lo = calc.x[0];
     const hi = calc.x[calc.x.length - 1];

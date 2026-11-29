@@ -450,6 +450,59 @@
   max-width: 720px;
   height: auto;
 }
+.xrd-series {
+  display: grid;
+  gap: var(--sp-16);
+  align-content: start;
+}
+.xrd-series tr[aria-current="true"] > * {
+  background: var(--c-accent-wash);
+}
+.xrd-times {
+  min-height: 0;
+  width: min(100%, 36ch);
+  font-family: var(--font-mono);
+}
+.xrd-chart {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+}
+.xrd-chart .axis {
+  stroke: var(--c-line-strong);
+}
+.xrd-chart .line {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 2;
+}
+.xrd-chart .dot {
+  fill: var(--c-accent);
+}
+.xrd-chart text {
+  fill: var(--c-ink-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.xrd-guest-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9ch 9ch;
+  gap: var(--sp-8);
+  align-items: center;
+  margin-bottom: var(--sp-12);
+}
+.xrd-guest-row .ui-check {
+  grid-column: 1 / -1;
+}
+.xrd-chart--side {
+  max-width: 420px;
+}
+.xrd-line-error {
+  padding: var(--sp-8) var(--sp-12);
+}
+.xrd-mark {
+  margin-left: var(--sp-8);
+}
 .xrd-spark polyline {
   fill: none;
   stroke: var(--c-accent);

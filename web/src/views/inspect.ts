@@ -4,7 +4,8 @@ import { t } from "../i18n";
 import { FRAMEWORKS, guestRows, SEMI } from "../params";
 import { DEFAULT_LIMITS, isTof, points, type Limit, type Project } from "../project";
 import { h, type Child, type VNode } from "../ui/vdom";
-import { block, btn, check, empty, facts, field, fmt, number, segmented, select, table, type Ctx } from "./common";
+import { builderArgs, formRows, GUEST_ROWS } from "../workflow";
+import { block, btn, check, empty, facts, field, fmt, num, number, row, segmented, select, table, type Ctx } from "./common";
 
 const cellText = (cell: number[], scale = 1) => cell.map((v, k) => fmt(k < 3 ? v * scale : v, k < 3 ? 6 : 5)).join(" ");
 
@@ -14,6 +15,7 @@ export function inspectView(c: Ctx): VNode {
   const ph = /^phase:(\d+)$/.exec(id);
   const body: Child =
     id === "histogram" ? histogram(c)
+    : id === "builder" && c.reg.available("build_phase") !== "phoneNotice" ? builder(c)
     : ph && app.store.project.phases[Number(ph[1])] ? phase(c, Number(ph[1]))
     : id.startsWith("image:") && app.image(id) ? image(c, id)
     : id === "md" && app.md ? gro(c)
@@ -132,8 +134,8 @@ function histogram(c: Ctx): Child[] {
           { class: "xrd-wide" },
           field(
             t("inProfileSource"),
-            select(hist.profile_source ?? "instrument", [["instrument", t("psInstrument")], ["sample-derived", t("psSample")]], { id: "set_profile_source", args: (v: string) => ({ source: v }) }),
-            hist.profile_source === "sample-derived" && t("psSampleHint"),
+            select(hist.profile_source ?? "instrument", [["instrument", t("psInstrument")], ["sample-derived", t("psSample")], ...(hist.profile_source === "standard" ? [["standard", t("psStandard")] as [string, string]] : [])], { id: "set_profile_source", args: (v: string) => ({ source: v }) }),
+            hist.profile_source === "sample-derived" ? t("psSampleHint") : hist.profile_source === "standard" && (hist.calibration ?? null),
           ),
         ),
       field(
@@ -178,6 +180,91 @@ function phase(c: Ctx, i: number): Child[] {
       h("div", { class: "xrd-row" }, h("span", { class: "ui-meta" }, t("inPseudo")), (["guests", "water", "both"] as const).map((which) => btn(c, "use_pseudo_atoms", { which }, t(`pseudo_${which}`)))),
     ),
     guests(c, i),
+    sites(c, i),
+  ];
+}
+
+/** Where the atoms of a phase sit, once asked for; the table belongs to the project as it was then. */
+function sites(c: Ctx, i: number): VNode {
+  const ph = c.app.store.project.phases[i];
+  const got = c.app.sites.get(ph.name);
+  const report = got && got.revision === c.app.store.revision ? got.report : null;
+  const changed = new Set(report?.changes.map((x) => x.label));
+  const notes = report?.rows.flatMap((r) => (r.notes ?? []).map((n) => `${r.label}: ${n}`)) ?? [];
+  return h(
+    "div",
+    { key: t("siTitle") },
+    block(
+      t("siTitle"),
+      report
+        ? table(
+            t("siTitle"),
+            [t("stLabel"), t("stType"), t("siSites"), t("siWyckoff"), t("siSymmetry"), t("inCage")],
+            report.rows.map((r) =>
+              row(
+                h("th", { scope: "row" }, r.label, changed.has(r.label) && h("span", { class: "ui-tag ui-tag--warning xrd-mark" }, t("siChanged"))),
+                r.element,
+                num(r.mult === r.stored_mult ? r.mult : t("siStored", { mult: r.mult, stored: r.stored_mult })),
+                r.wyckoff ?? "",
+                r.site_symmetry,
+                r.cage ? `${r.cage} · ${(r.cage_distance ?? 0).toFixed(2)} Å` : "",
+              ),
+            ),
+          )
+        : h("p", { class: "ui-meta" }, t(got ? "siStale" : "siHint")),
+      report && report.changes.length > 0 && h("ul", { class: "xrd-list", "aria-label": t("siChanges") }, report.changes.map((x) => h("li", null, x.note))),
+      notes.length > 0 && h("ul", { class: "xrd-list", "aria-label": t("siNotes") }, notes.map((n) => h("li", null, n))),
+      h("div", { class: "xrd-row" }, btn(c, "site_report", { phase: i }, t(report ? "siAgain" : "siShow"))),
+    ),
+  );
+}
+
+/** The form of a new hydrate phase; a refusal stands on the line it is about. */
+function builder(c: Ctx): Child[] {
+  const err = c.app.builderError;
+  const why = c.reg.available("build_phase");
+  const on = (field: string, k: number | null = null): Child => {
+    if (!err || err.field !== field) return null;
+    if (field === "guest" && formRows[err.row ?? -1] !== k) return null;
+    return h("p", { class: "ui-callout ui-callout--negative xrd-line-error", role: "alert" }, err.message);
+  };
+  const molecules: [string, string][] = [["", t("buNoGuest")], ...c.app.molecules.map((m) => [m.name, m.title ? `${m.name} · ${m.title}` : m.name] as [string, string])];
+  const options = (list: [string, string][]) => list.map(([v, label]) => h("option", { value: v }, label));
+  return [
+    wide(
+      t("buTitle"),
+      h("p", { class: "ui-meta" }, t("buNote")),
+      h(
+        "form",
+        { class: "xrd-form", cmd: { id: "build_phase", args: (f: Record<string, string>) => ({ ...builderArgs(f) }) } },
+        field(t("inFramework"), h("select", { class: "ui-select", name: "framework" }, options(["sI", "sII", "sH", "TBAB", "TBPB"].map((k) => [k, k])))),
+        on("framework"),
+        field(t("inName"), h("input", { class: "ui-input", name: "name", type: "text", maxlength: 60 }), t("buNameHint")),
+        on("name"),
+        field(t("buCell"), h("input", { class: "ui-input xrd-num", name: "cell", type: "text", spellcheck: "false", placeholder: "11.88 11.88 11.88 90 90 90" }), t("buCellHint")),
+        on("cell"),
+        h(
+          "fieldset",
+          { class: "xrd-set-row" },
+          h("legend", { class: "ui-field__label" }, t("buGuests")),
+          Array.from({ length: GUEST_ROWS }, (_, k) => [
+            h(
+              "div",
+              { class: "xrd-guest-row", key: `g${k}` },
+              h("select", { class: "ui-select", name: `molecule${k}`, "aria-label": t("buMoleculeOf", { n: k + 1 }) }, options(molecules)),
+              h("select", { class: "ui-select", name: `cage${k}`, "aria-label": t("buCageOf", { n: k + 1 }) }, options(["SC", "MC", "LC"].map((x) => [x, x]))),
+              h("input", { class: "ui-input xrd-num", name: `theta${k}`, type: "number", min: 0, max: 1, step: "any", value: "1", "aria-label": t("buThetaOf", { n: k + 1 }) }),
+              h("label", { class: "ui-check" }, h("input", { type: "checkbox", name: `full${k}` }), h("span", null, t("buFull"))),
+            ),
+            on("guest", k),
+          ]),
+          h("span", { class: "ui-meta" }, t("buGuestsHint")),
+        ),
+        field(t("buTemplate"), h("select", { class: "ui-select", name: "hypothesis" }, options([["", t("buNoTemplate")], ...(["SC_only", "SC_LC", "pure"] as const).map((n) => [n, t(`tpl_${n}`)] as [string, string])])), t("buTemplateHint")),
+        on("form"),
+        h("button", { class: "ui-btn ui-btn--sm ui-btn--primary", type: "submit", disabled: !!why, title: why ? t(why) : null }, t("buBuild")),
+      ),
+    ),
   ];
 }
 

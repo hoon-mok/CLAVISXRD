@@ -106,12 +106,12 @@ export interface BackgroundDiagnostics {
 }
 /** What a checked routine reports beside the refined values. */
 export interface Checked {
-  purpose: "identify" | "quantify" | "structure";
+  purpose: "identify" | "quantify" | "structure" | "irf";
   status: "stable_candidate" | "needs_review";
   held: Held[];
   warnings: string[];
   notes: string[];
-  profile_source: "instrument" | "sample-derived";
+  profile_source: "instrument" | "sample-derived" | "standard";
   /** Profile values held in the structure stages. */
   fixed: [string, number][];
   background: {

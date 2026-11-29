@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Everything the page shows that is not in the project: overlays, files, jobs, results and the view.
 import { Agent } from "./agent/agent";
-import type { Engine, FitEvent, FitResult, HostAverage, ImageInfo, Integrated, Job, MdInfo, MdPose, Molecule, Progress, SearchEvent, SearchOptions, SearchResult, SearchTarget, SimResult, StructureInfo, Tick, UisoTable } from "./engine";
+import type { Engine, FitEvent, FitResult, HostAverage, ImageInfo, Integrated, Job, MdInfo, MdPose, Molecule, Progress, SearchEvent, SearchOptions, SearchResult, SearchTarget, SeriesPattern, SeriesResult, SeriesRow, SimResult, SiteReport, StructureInfo, Tick, UisoTable } from "./engine";
 import { ProjectStore } from "./project";
 import type { Settings } from "./settings";
 import type { TrajIndex } from "./traj-worker";
 import type { TiffPreview } from "./tiff";
+import type { BuilderError } from "./workflow";
 
 export const VIEWS = ["plot", "structure", "image", "settings"] as const;
 export const SIDES = ["inspect", "params", "fit", "agent"] as const;
-export const BOTTOMS = ["results", "poses", "md", "log"] as const;
+export const BOTTOMS = ["results", "series", "poses", "md", "log"] as const;
 export type View = (typeof VIEWS)[number];
 export type Side = (typeof SIDES)[number];
 export type Bottom = (typeof BOTTOMS)[number];
@@ -74,10 +75,10 @@ export interface Calculated {
   revision: number;
 }
 /** The staged recipe, one stage of the flagged parameters, or a checked routine. */
-export const RECIPES = ["hydrate_default", "flagged", "identify", "quantify", "structure"] as const;
+export const RECIPES = ["hydrate_default", "flagged", "identify", "quantify", "structure", "irf"] as const;
 export type RecipeKind = (typeof RECIPES)[number];
-export const ROUTINES: readonly RecipeKind[] = ["identify", "quantify", "structure"];
-export const RECIPE_NAME = { hydrate_default: "recipeHydrate", flagged: "recipeFlagged", identify: "recipeIdentify", quantify: "recipeQuantify", structure: "recipeStructure" } as const;
+export const ROUTINES: readonly RecipeKind[] = ["identify", "quantify", "structure", "irf"];
+export const RECIPE_NAME = { hydrate_default: "recipeHydrate", flagged: "recipeFlagged", identify: "recipeIdentify", quantify: "recipeQuantify", structure: "recipeStructure", irf: "recipeIrf" } as const;
 export const PLOT_MODES = ["fit", "background"] as const;
 export type PlotMode = (typeof PLOT_MODES)[number];
 export interface Running {
@@ -93,6 +94,28 @@ export interface PoseSearch {
   result: SearchResult | null;
   error: string | null;
 }
+/** Patterns refined one after another on the project as it was when the series began. */
+export interface SeriesRun {
+  patterns: SeriesPattern[];
+  routine: "quantify" | "structure";
+  carry: "template" | "previous";
+  /** One per pattern; null while it waits. */
+  rows: (SeriesRow | null)[];
+  /** The fits of finished patterns, for the plot; the oldest go first. */
+  results: Map<number, FitResult>;
+  running: Job<SeriesResult> | null;
+  /** The project the series began with, and the state to go on from. */
+  template: string | null;
+  state: string | null;
+  /** The pattern in work and the last stage of its fit. */
+  frame: number | null;
+  stage: Extract<FitEvent, { kind: "stage" }> | null;
+  error: string | null;
+  /** The row whose fit the plot shows, and the quantity of the chart. */
+  shown: number | null;
+  quantity: string;
+}
+export const newSeries = (): SeriesRun => ({ patterns: [], routine: "quantify", carry: "template", rows: [], results: new Map(), running: null, template: null, state: null, frame: null, stage: null, error: null, shown: null, quantity: "rwp" });
 export interface LogLine {
   time: string;
   level: "info" | "warn" | "error";
@@ -119,6 +142,19 @@ export class App {
   search: PoseSearch = { running: null, target: null, options: null, step: null, result: null, error: null };
   /** Typical poses of the guests from the trajectories. */
   mdPoses: { phase: string; poses: MdPose[] } | null = null;
+  series: SeriesRun = newSeries();
+  /** A pattern of the series in place of the project's own in the plot. */
+  shownPattern: { name: string; two_theta: number[]; intensity: number[]; sigma?: number[] } | null = null;
+  /** The phase that is the standard of the instrument-profile routine. */
+  standard = 0;
+  /** [2θ, FWHM] of the instrument profile the routine found last. */
+  widths: [number, number][] | null = null;
+  /** Why the phase builder refused its last request, and on which line of its form. */
+  builderError: BuilderError | null = null;
+  /** The site table of a phase by its name, with the project revision it belongs to. */
+  sites = new Map<string, { revision: number; report: SiteReport }>();
+  /** The model before the last fit, to mark the sites it changed. */
+  beforeFit: string | null = null;
   /** The structure routine also refines the origin and the orientation of guest molecules. */
   refineOrientation = false;
   private library: Molecule[] | null = null;

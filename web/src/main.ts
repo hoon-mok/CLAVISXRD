@@ -30,6 +30,7 @@ import { imageView, logView, mdView, posesView, structureView } from "./views/da
 import { fitView, paramsView, resultsView } from "./views/fit";
 import { inspectView, settingsView } from "./views/inspect";
 import { cssVar, Plot, plotModel } from "./views/plot";
+import { seriesView } from "./views/series";
 import { treeView } from "./views/tree";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -48,6 +49,17 @@ const host: Host = {
     return new Promise((resolve) => {
       input.onchange = () => resolve(input.files?.[0] ?? null);
       input.oncancel = () => resolve(null);
+      input.click();
+    });
+  },
+  pickMany: (accept) => {
+    const input = $<HTMLInputElement>("picker");
+    input.accept = accept;
+    input.multiple = true;
+    input.value = "";
+    return new Promise((resolve) => {
+      input.onchange = () => resolve([...(input.files ?? [])]);
+      input.oncancel = () => resolve([]);
       input.click();
     });
   },
@@ -149,10 +161,11 @@ function wireFiles() {
 
 function toolbar(): VNode[] {
   const running = !!app.fit.running;
+  const series = !!app.series.running;
   return [
     btn(ctx, "undo", {}, t("undoBtn"), "ui-btn--quiet"),
     btn(ctx, "redo", {}, t("redoBtn"), "ui-btn--quiet"),
-    running ? btn(ctx, "stop_fit", {}, t("stopFit"), "ui-btn--danger", { key: "stop" }) : btn(ctx, "run_fit", {}, t("runFit"), "ui-btn--primary xrd-run", { key: "run" }),
+    running ? btn(ctx, "stop_fit", {}, t("stopFit"), "ui-btn--danger", { key: "stop" }) : series ? btn(ctx, "series_stop", {}, t("seStop"), "ui-btn--danger", { key: "stop-series" }) : btn(ctx, "run_fit", {}, t("runFit"), "ui-btn--primary xrd-run", { key: "run" }),
     h(
       "details",
       { class: "xrd-menu", key: "save" },
@@ -172,14 +185,14 @@ function plotTools(): VNode[] {
 }
 
 const SIDE = { inspect: inspectView, params: paramsView, fit: fitView, agent: agentView } as const;
-const BOTTOM = { results: resultsView, poses: posesView, md: mdView, log: logView } as const;
+const BOTTOM = { results: resultsView, series: seriesView, poses: posesView, md: mdView, log: logView } as const;
 
 let lastShown = "";
 let lastLine: unknown = null;
 function drawAll() {
   const sides = phone.matches ? (["inspect"] as const) : SIDES;
   if (!sides.some((s) => s === app.side)) app.side = "inspect";
-  const bottoms = phone.matches ? BOTTOMS.filter((b) => b !== "poses") : BOTTOMS;
+  const bottoms = phone.matches ? BOTTOMS.filter((b) => b !== "poses" && b !== "series") : BOTTOMS;
   if (!bottoms.some((b) => b === app.bottom)) app.bottom = "results";
   render($("tree"), treeView(ctx));
   render($("toolbar"), toolbar());

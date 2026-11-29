@@ -13,6 +13,10 @@ import guestData from "../../../fixtures/golden/guests/a_data.csv?raw";
 import cif from "../../../fixtures/structures/sI-CH4.cif?raw";
 import thfCif from "../../../fixtures/structures/sII-THF.cif?raw";
 import cu1 from "../../../fixtures/golden/instrument_cu1.instprm?raw";
+import irfStart from "../../../fixtures/golden/irf/start.json?raw";
+import irfData from "../../../fixtures/golden/irf/data.csv?raw";
+import robustTruth from "../../../fixtures/golden/robust/truth.json?raw";
+import robustData from "../../../fixtures/golden/robust/data.csv?raw";
 import pnt from "../../../fixtures/golden/tof/instrument_pnt.instprm?raw";
 import { App } from "../app";
 import type { Engine, FitEvent, FitResult, Molecule, Pose, SearchResult, SeriesEvent, SeriesResult, SimResult, SiteReport } from "../engine";
@@ -101,6 +105,7 @@ let asked: string[];
 let saved: string[];
 let answer: boolean;
 let small: boolean;
+let picked: File[];
 
 beforeAll(async () => {
   await init({ module_or_path: bytes("../web/pkg/clavisxrd_bg.wasm") });
@@ -112,8 +117,10 @@ beforeEach(() => {
   saved = [];
   answer = true;
   small = false;
+  picked = [];
   const host: Host = {
     pick: async () => null,
+    pickMany: async () => picked,
     download: (_b, name) => saved.push(name),
     sample: async (name) => new File([readFileSync(new URL(`../../public/samples/${name}`, import.meta.url))], name),
     applySettings: (p) => void (app.settings = { ...app.settings, ...p }),
@@ -752,6 +759,232 @@ describe("guests", () => {
     small = true;
     for (const id of ["place_guest", "remove_guest", "search_pose", "apply_pose", "pose_from_md", "set_refine_orientation"]) expect(cmds.reg.available(id), id).toBe("phoneNotice");
     expect(await fails("search_pose", { guest: "R22", cage: "LC" })).toBe(en.phoneNotice);
+  });
+});
+
+describe("a series", () => {
+  /** Rwp of the three patterns from the native test `series_session_runs_stops_and_resumes`. */
+  const NATIVE = [7.526921502256129, 7.286263434100422, 8.978631243752288];
+  const frame = (factor: number) => {
+    const d = wasm.parse_experimental(robustData) as { two_theta: number[]; intensity: number[] };
+    return d.two_theta.flatMap((x, i) => (i % 2 ? [] : [`${x},${d.intensity[i] * factor}`])).join("\n");
+  };
+  async function openRobust() {
+    const p = JSON.parse(robustTruth);
+    p.histogram.data.points = wasm.parse_experimental(robustData);
+    file("robust.json", JSON.stringify(p));
+    await ok("open_project", { file: "robust.json" });
+    [1, 0.8, 1.25].forEach((f, k) => file(`f${k + 1}.csv`, frame(f)));
+  }
+
+  it("needs patterns, one time per pattern and no pattern twice", async () => {
+    await openRobust();
+    expect(await cmds.reg.run("series_run")).toMatchObject({ ok: false, error: { code: "unavailable", message: en.whyNoSeries } });
+    expect(await cmds.reg.run("series_csv")).toMatchObject({ ok: false, error: { code: "unavailable", message: en.whyNoSeriesRows } });
+    expect(await cmds.reg.run("series_stop")).toMatchObject({ ok: false, error: { code: "unavailable", message: en.whyNoSeriesRun } });
+    expect(await cmds.reg.run("series_show", { index: 0 })).toMatchObject({ ok: false, error: { code: "unavailable", message: en.whyNoSeries } });
+    expect(await cmds.reg.run("series_add", {}, "agent")).toMatchObject({ ok: false });
+    expect(await cmds.reg.run("series_add", { files: ["nothing.csv"] })).toMatchObject({ ok: false });
+    picked = [app.shelf.get("f1.csv")!, app.shelf.get("f2.csv")!];
+    const added = (await ok("series_add")) as unknown as { patterns: { name: string; points: number }[] };
+    expect(added.patterns.map((p) => p.name)).toEqual(["f1.csv", "f2.csv"]);
+    expect(app.bottom).toBe("series");
+    expect(await cmds.reg.run("series_add", { files: ["f2.csv"] })).toMatchObject({ ok: false });
+    expect(await cmds.reg.run("series_add", { times: [0, 1, 2] })).toMatchObject({ ok: false });
+    expect(app.series.patterns).toHaveLength(2);
+    await ok("series_add", { times: [0, 30] });
+    expect(app.series.patterns.map((p) => p.time)).toEqual([0, 30]);
+    await ok("series_add", { clear: true });
+    expect(app.series.patterns).toHaveLength(0);
+    small = true;
+    expect(cmds.reg.available("series_add")).toBe("phoneNotice");
+    expect(cmds.reg.available("series_run")).toBe("phoneNotice");
+  });
+
+  it("lists rows as they finish, stops, resumes, shows a pattern and saves the summary", async () => {
+    await openRobust();
+    await ok("series_add", { files: ["f1.csv", "f2.csv", "f3.csv"], times: [0, 10, 20] }, "agent");
+    const { textOf, commandsIn } = await import("../ui/vdom");
+    const { seriesView } = await import("../views/series");
+    const { plotModel } = await import("../views/plot");
+    const { validate } = await import("./schema");
+    const ctx = { app, reg: cmds.reg };
+    expect(textOf(seriesView(ctx))).toContain(en.seQueued);
+    const before = JSON.stringify(app.store.project);
+
+    const real = app.engine!;
+    const seen: { text: string }[] = [];
+    let stop: Promise<unknown> = Promise.resolve(null);
+    let busy = {};
+    app.engine = {
+      ...real,
+      series: (template, patterns, options, state, on) =>
+        real.series(template, patterns, options, state, (e) => {
+          on(e);
+          if (e.kind !== "frame") return;
+          seen.push({ text: textOf(seriesView(ctx)) });
+          // Here the first pattern is refined before the job is handed back; the page's worker answers later.
+          if (seen.length === 1)
+            stop = Promise.resolve().then(() => {
+              busy = { fit: cmds.reg.available("run_fit"), add: cmds.reg.available("series_add") };
+              return cmds.reg.run("series_stop");
+            });
+        }),
+    };
+    const first = (await ok("series_run", { routine: "quantify" })) as unknown as { done: number; of: number; cancelled: boolean };
+    expect(first).toMatchObject({ of: 3, cancelled: true });
+    expect(first.done).toBeGreaterThanOrEqual(1);
+    expect(first.done).toBeLessThan(3);
+    // While it ran: the first row had its Rwp, the others waited, and a fit was refused with the reason.
+    expect(seen[0].text).toContain(NATIVE[0].toFixed(3));
+    expect(seen[0].text).toContain(en.seQueued);
+    expect(busy).toEqual({ fit: "whySeriesRunning", add: "whySeriesRunning" });
+    expect(await stop).toMatchObject({ ok: true, value: { stopping: true } });
+    expect(textOf(seriesView(ctx))).toContain(en.seResume);
+    expect(cmds.reg.available("run_fit")).toBeNull();
+
+    const rest = (await ok("series_run")) as unknown as { done: number; cancelled: boolean; rows: { rwp: number; status: string }[] };
+    expect(rest).toMatchObject({ done: 3, cancelled: false });
+    rest.rows.forEach((r, k) => expect(r.rwp).toBeCloseTo(NATIVE[k], 6));
+    expect(JSON.stringify(app.store.project)).toBe(before);
+    const text = textOf(seriesView(ctx));
+    for (const r of NATIVE) expect(text).toContain(r.toFixed(3));
+    expect(text).not.toContain(en.seQueued);
+    expect(text).toContain(en.seChart);
+
+    const shown = (await ok("series_show", { index: 1 })) as unknown as { shown: number };
+    expect(shown.shown).toBe(1);
+    expect(plotModel(app, () => null).series[0]).toMatchObject({ id: "obs", label: "f2.csv" });
+    expect(app.calculated!.x).toHaveLength(app.series.patterns[1].x.length);
+    const { quantities } = await import("../workflow");
+    const fraction = quantities(app.series.rows).find((q) => q.kind === "fraction")!;
+    expect((await ok("series_show", { quantity: fraction.key })) as unknown).toMatchObject({ quantity: fraction.key });
+    expect(textOf(seriesView(ctx))).toContain(fraction.of);
+    expect(await cmds.reg.run("series_show", { quantity: "wfrac:nothing" })).toMatchObject({ ok: false });
+    expect(await cmds.reg.run("series_show", { index: 9 })).toMatchObject({ ok: false });
+    await ok("series_show", { index: -1 });
+    expect(app.shownPattern).toBeNull();
+
+    await ok("series_csv");
+    expect(saved.some((n) => n.endsWith("_series.csv"))).toBe(true);
+    for (const cmd of commandsIn(seriesView(ctx))) {
+      const c = cmds.reg.get(cmd.id);
+      expect(c, cmd.id).toBeTruthy();
+      if (typeof cmd.args !== "function") expect(validate(c!.args, cmd.args ?? {}), JSON.stringify(cmd)).toEqual([]);
+    }
+    // A new pattern forgets the rows of the run.
+    file("f4.csv", frame(1.1));
+    await ok("series_add", { files: ["f4.csv"] });
+    expect(app.series.rows.filter(Boolean)).toHaveLength(0);
+    expect(app.series.state).toBeNull();
+  }, 600_000);
+});
+
+describe("the instrument profile from a standard", () => {
+  it("is fitted on the standard alone, kept in the project and saved", async () => {
+    const p = JSON.parse(irfStart);
+    p.histogram.data.points = wasm.parse_experimental(irfData);
+    p.phases.push(JSON.parse(start).phases[0]);
+    file("lab6.json", JSON.stringify(p));
+    await ok("open_project", { file: "lab6.json" });
+    const other = JSON.stringify(app.store.project.phases[1]);
+    expect(await cmds.reg.run("run_fit", { recipe: "irf", standard: 5 })).toMatchObject({ ok: false });
+    await ok("set_recipe", { recipe: "irf", standard: 0 });
+    const r = (await ok("run_fit")) as unknown as { status: string; calibration: string; instrument: Record<string, number> };
+    const hist = app.store.project.histogram;
+    expect(r.status).toBe("stable_candidate");
+    expect(hist.profile_source).toBe("standard");
+    expect(hist.calibration).toMatch(/^calibrated on LaB6, \d{4}-\d\d-\d\d$/);
+    expect(r.calibration).toBe(hist.calibration);
+    expect(app.store.project.phases).toHaveLength(2);
+    expect(JSON.stringify(app.store.project.phases[1])).toBe(other);
+    expect(app.widths).toHaveLength(60);
+    expect(app.widths!.every(([x, w]) => x > 0 && w > 0)).toBe(true);
+    expect(app.fit.events.some((e) => e.kind === "stage" && e.index !== undefined)).toBe(true);
+
+    const { textOf } = await import("../ui/vdom");
+    const { fitView } = await import("../views/fit");
+    const text = textOf(fitView({ app, reg: cmds.reg }));
+    for (const part of [en.recipeIrf, en.fiIrfNote, en.fiStandard, en.fiProfile, hist.calibration!, en.fiSaveInstprm]) expect(text).toContain(part);
+    await ok("export_instprm");
+    expect(saved.some((n) => n.endsWith(".instprm"))).toBe(true);
+  }, 600_000);
+});
+
+describe("the phase builder", () => {
+  it("builds a framework with its guests and puts a refusal on its line", async () => {
+    file("syn.csv", data);
+    await ok("load_data", { file: "syn.csv" });
+    const built = (await ok("build_phase", { framework: "sI", guests: [{ molecule: "CO2", cage: "LC", theta: 0.9 }, { molecule: "CH4", cage: "SC", theta: 0.8 }] }, "agent")) as unknown as { phase: number; name: string; atoms: number };
+    expect(built).toMatchObject({ phase: 0, name: "sI" });
+    expect(built.atoms).toBeGreaterThan(10);
+    expect(app.store.project.cages.length).toBeGreaterThan(0);
+    expect(app.selected).toBe("phase:0");
+    await ok("undo");
+    expect(app.store.project.phases).toHaveLength(0);
+    await ok("redo");
+
+    const { textOf, commandsIn } = await import("../ui/vdom");
+    const { inspectView } = await import("../views/inspect");
+    const { treeView } = await import("../views/tree");
+    const { builderArgs } = await import("../workflow");
+    const ctx = { app, reg: cmds.reg };
+    expect(textOf(treeView(ctx))).toContain(en.treeNewPhase);
+    await ok("show_view", { select: "builder" });
+    expect(textOf(inspectView(ctx))).toContain(en.buTitle);
+    expect(commandsIn(inspectView(ctx)).map((c) => c.id)).toContain("build_phase");
+
+    // The form: an empty row is left out, and Σθ of one cage above one is refused on the row of that cage.
+    const form = { framework: "sI", name: "second", cell: "", molecule0: "", cage0: "SC", theta0: "1", molecule1: "CO2", cage1: "LC", theta1: "0.7", molecule2: "CH4", cage2: "LC", theta2: "0.5", molecule3: "", cage3: "SC", theta3: "1", hypothesis: "" };
+    const request = builderArgs(form);
+    expect(request).toEqual({ framework: "sI", name: "second", guests: [{ molecule: "CO2", cage: "LC", theta: 0.7 }, { molecule: "CH4", cage: "LC", theta: 0.5 }] });
+    const refused = await cmds.reg.run("build_phase", { ...request });
+    expect(refused).toMatchObject({ ok: false });
+    expect(!refused.ok && refused.error.message).toContain("more than one molecule per cage");
+    expect(app.builderError).toMatchObject({ field: "guest", row: 1 });
+    expect(app.store.project.phases).toHaveLength(1);
+    expect(textOf(inspectView(ctx))).toContain("more than one molecule per cage");
+
+    expect(await cmds.reg.run("build_phase", { framework: "sI" })).toMatchObject({ ok: false });
+    expect(app.builderError).toMatchObject({ field: "name" });
+    expect(await cmds.reg.run("build_phase", { framework: "sI", name: "third", cell: [20, 20, 20, 90, 90, 90] })).toMatchObject({ ok: false });
+    expect(app.builderError).toMatchObject({ field: "cell" });
+    expect(await cmds.reg.run("build_phase", { framework: "sI", name: "third", cell: [12, 12] })).toMatchObject({ ok: false });
+    expect(app.builderError).toMatchObject({ field: "cell" });
+    await ok("build_phase", { framework: "sI", name: "third", hypothesis: "SC_LC" });
+    expect(app.builderError).toBeNull();
+    expect(app.store.project.phases.map((ph) => ph.name)).toEqual(["sI", "third"]);
+
+    small = true;
+    expect(cmds.reg.available("build_phase")).toBe("phoneNotice");
+    expect(textOf(treeView(ctx))).not.toContain(en.treeNewPhase);
+    expect(textOf(inspectView(ctx))).not.toContain(en.buTitle);
+  }, 120_000);
+});
+
+describe("the sites of a phase", () => {
+  it("are listed on request and belong to the model they were made for", async () => {
+    expect(await cmds.reg.run("site_report")).toMatchObject({ ok: false, error: { code: "unavailable", message: en.whyNoPhase } });
+    await openSynthetic();
+    const { textOf } = await import("../ui/vdom");
+    const { inspectView } = await import("../views/inspect");
+    const ctx = { app, reg: cmds.reg };
+    app.selected = "phase:0";
+    expect(textOf(inspectView(ctx))).toContain(en.siHint);
+    const r = (await ok("site_report", { phase: 0 }, "agent")) as unknown as { phase: string; rows: { label: string; mult: number; site_symmetry: string }[]; changes: unknown[] };
+    const ph = app.store.project.phases[0];
+    expect(r.phase).toBe(ph.name);
+    expect(r.rows.map((x) => x.label)).toEqual(ph.atoms.map((a) => a.label));
+    expect(r.rows.every((x) => x.mult > 0 && x.site_symmetry.length > 0)).toBe(true);
+    expect(r.changes).toEqual([]);
+    const text = textOf(inspectView(ctx));
+    for (const part of [en.siSites, en.siWyckoff, en.siSymmetry, r.rows[0].site_symmetry]) expect(text).toContain(part);
+    expect(await cmds.reg.run("site_report", { phase: 4 })).toMatchObject({ ok: false });
+    // Another model: the table is of the old one until it is asked for again.
+    app.store.edit("move", (p) => void (p.phases[0].atoms[0].uiso = 0.03));
+    expect(textOf(inspectView(ctx))).toContain(en.siStale);
+    await ok("site_report", { phase: 0 });
+    expect(textOf(inspectView(ctx))).not.toContain(en.siStale);
   });
 });
 

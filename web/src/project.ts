@@ -32,8 +32,10 @@ export interface Histogram {
   background: { type: string; coeffs: number[]; peaks?: BackgroundPeak[] };
   /** Where U, V, W, X and Y come from: an instrument file, or this sample itself (no calibration). */
   profile_source?: ProfileSource;
+  /** What the instrument profile was calibrated on, and when. */
+  calibration?: string;
 }
-export type ProfileSource = "instrument" | "sample-derived";
+export type ProfileSource = "instrument" | "sample-derived" | "standard";
 /** A broad peak of the background: position (°), integrated intensity, Gaussian variance (centideg²), Lorentzian width (centideg). */
 export interface BackgroundPeak {
   pos: number;

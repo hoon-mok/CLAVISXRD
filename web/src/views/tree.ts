@@ -45,6 +45,8 @@ export function treeView(c: Ctx): VNode {
   const pts = points(p);
   group("data", t("treeData"), [{ id: "histogram", label: p.histogram.data.path?.split("/").pop() || t("inInstrument"), meta: pts ? t("expCoord", { n: pts.two_theta.length }) : t("inNone") }], t("treeNoData"));
   group("phases", t("treePhases"), p.phases.map((ph, i) => ({ id: `phase:${i}`, label: ph.name, meta: ph.framework ?? "" })), t("treeNoPhases"));
+  // The builder is a wide-screen form; a phone has no item for it.
+  if (!app.folded.has("phases") && c.reg.available("build_phase") !== "phoneNotice") items.push(item({ id: "builder", label: t("treeNewPhase") }, 2));
   group("refs", t("treeRefs"), app.refs.map((r) => ({ id: r.id, label: r.label, on: r.on, color: r.color })), "");
   group("cifs", t("treeCifs"), app.cifs.map((x) => ({ id: x.id, label: x.name, on: x.on, color: x.color })), t("treeNoCifs"));
   const md: Item[] = [];
