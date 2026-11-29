@@ -244,10 +244,10 @@ Serial in one session by default (all engine todos share `model.rs`, `routines.r
   Commit: Y | docs: guest models, start positions and lab comparison
 
 ## Final verification wave
-- [ ] F1. Plan compliance audit
-- [ ] F2. Code quality review
-- [ ] F3. Real Manual-QA
-- [ ] F4. Scope fidelity
+- [x] F1. Plan compliance audit
+- [x] F2. Code quality review
+- [x] F3. Real Manual-QA
+- [x] F4. Scope fidelity
 
 F1: every Must have maps to a passing test or evidence file; `f1-checklist.md`. F2: `litclaude:quality-reviewer` and `security-reviewer` on the diff since `d936c9d` (PDB parser, worker messages, search session); findings fixed test-first or answered in `f2-reviews.md`. F3: the todo 9 browser scenarios and the todo 10 tables rerun on the final build; port 4318 free afterwards. F4: `git diff --stat d936c9d` shows no file outside `src/`, `tests/`, `tools/`, `fixtures/golden/{guests,clathriet}`, `web/`, `scripts/p3b_done.sh`, this plan, docs; P3-A goldens and `hydrate_default` goldens byte-identical; no tag, no push. After F1–F4 and the last commit: `{ echo "commit $(git rev-parse HEAD)"; bash scripts/check.sh; } > .litclaude/evidence/clavisxrd-p3b-guest-models/final-check.txt 2>&1`, then `bash scripts/p3b_done.sh` prints `P3B_DONE` (every row ticked, that log ends in `CHECK_OK` for the current commit, nothing tracked uncommitted).
 
@@ -257,16 +257,16 @@ One Conventional Commit per todo on `main`, as listed, after that todo's checks 
 Stop rules: stop and reread state on resume or after an interruption; stop on a dirty worktree that this plan did not create, a missing source zip, a golden environment that cannot start GSAS-II, a moved number in a P3-A test, the same failure three times in a row, two lab gaps, or any step that would need a push or a write under a `REF_*` folder.
 
 ## Success criteria
-- [ ] C000 | channel: browser | test: web vitest tour case plus the todo 0 agent-browser scenarios | scenario: a new user follows the tour and ends with a finished fit without adding anything by hand
-- [ ] C001 | channel: cli | test: tests/guests_place.rs | scenario: a molecule placed at a cage centre gives GSAS-II's pattern
-- [ ] C002 | channel: cli | test: tests/guests_mixed.rs | scenario: two guests share a cage, their occupancies refine and never sum past one
-- [ ] C003 | channel: cli | test: tests/guests_sh.rs | scenario: sH with three cages runs through the checked routine
-- [ ] C004 | channel: cli | test: tests/guests_search.rs | scenario: the search finds a known pose from the cage centre, repeats with its seed and stops on request
-- [ ] C005 | channel: cli | test: tests/md_pose.rs | scenario: the typical pose of a guest comes out of a trajectory
-- [ ] C006 | channel: cli | test: tests/guests_orientation.rs | scenario: orientation refines when asked and is held when the molecule would leave its cage
-- [ ] C007 | channel: browser | test: web/src/commands/core.test.ts (vitest) plus the todo 9 agent-browser scenarios | scenario: a user adds guests, picks a start position, runs the search, uses a pose and fits
-- [ ] C008 | channel: cli | test: tests/guests_clathriet.rs and tests/guests_etoh60.rs | scenario: lab examples 03, 04, 05 against ClathRiet 0.2.0 and EtOH60 across the three start options, gaps named
-- [ ] C009 | channel: cli | test: tests/robust_recipes.rs, tests/robust_clathriet.rs, tests/refine_synthetic.rs | scenario: single-guest results and existing goldens are unchanged
+- [x] C000 | channel: browser | test: web vitest tour case plus the todo 0 agent-browser scenarios | scenario: a new user follows the tour and ends with a finished fit without adding anything by hand
+- [x] C001 | channel: cli | test: tests/guests_place.rs | scenario: a molecule placed at a cage centre gives GSAS-II's pattern
+- [x] C002 | channel: cli | test: tests/guests_mixed.rs | scenario: two guests share a cage, their occupancies refine and never sum past one
+- [x] C003 | channel: cli | test: tests/guests_sh.rs | scenario: sH with three cages runs through the checked routine
+- [x] C004 | channel: cli | test: tests/guests_search.rs | scenario: the search finds a known pose from the cage centre, repeats with its seed and stops on request
+- [x] C005 | channel: cli | test: tests/md_pose.rs | scenario: the typical pose of a guest comes out of a trajectory
+- [x] C006 | channel: cli | test: tests/guests_orientation.rs | scenario: orientation refines when asked and is held when the molecule would leave its cage
+- [x] C007 | channel: browser | test: web/src/commands/core.test.ts (vitest) plus the todo 9 agent-browser scenarios | scenario: a user adds guests, picks a start position, runs the search, uses a pose and fits
+- [x] C008 | channel: cli | test: tests/guests_clathriet.rs and tests/guests_etoh60.rs | scenario: lab examples 03, 04, 05 against ClathRiet 0.2.0 and EtOH60 across the three start options, gaps named
+- [x] C009 | channel: cli | test: tests/robust_recipes.rs, tests/robust_clathriet.rs, tests/refine_synthetic.rs | scenario: single-guest results and existing goldens are unchanged
 
 ## Done when
 
