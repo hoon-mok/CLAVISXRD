@@ -136,17 +136,29 @@ export interface Curves {
   y_bkg: number[];
   diff: number[];
 }
+/** Correlations of the values the last stage refined; `total` is larger than the matrix when it was cut. */
+export interface Correlation {
+  names: string[];
+  values: number[];
+  sigma: number[];
+  matrix: number[][];
+  total: number;
+}
 export interface FitResult {
   project: Project;
   parameters: { name: string; value: number; sigma: number; refined: boolean }[];
   rwp: number;
   rp: number;
   gof: number;
+  /** Rwp / GOF (%), and GOF². */
+  r_exp: number;
+  chi2: number;
   chisq: number;
   nobs: number;
   converged: boolean;
   cancelled: boolean;
   warnings: string[];
+  correlation: Correlation;
   stages: StageRow[];
   occupancy: {
     cages: { phase: string; cage: string; guest?: string; theta: number; sigma: number | null; population: number; cages_per_cell: number }[];

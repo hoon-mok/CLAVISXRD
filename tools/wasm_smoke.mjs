@@ -110,6 +110,17 @@ check(
   "fit: curves, ticks and occupancy",
 );
 check(Math.abs(mod.fit_result(handle).rwp - fit.rwp) < 1e-12, "fit: fit_result returns the finished run");
+check(fit.rp > 0 && fit.rp < fit.rwp && Math.abs(fit.r_exp - fit.rwp / fit.gof) < 1e-12, `fit: Rp ${fit.rp.toFixed(4)} and Rexp ${fit.r_exp.toFixed(4)} = Rwp / GOF`);
+check(Math.abs(fit.chi2 - (fit.rwp / fit.r_exp) ** 2) < 1e-9 && Math.abs(fit.chi2 - fit.gof ** 2) < 1e-12, `fit: chi2 ${fit.chi2.toFixed(4)} = (Rwp / Rexp)^2`);
+{
+  const c = fit.correlation;
+  const n = c.names.length;
+  const refined = fit.parameters.filter((p) => p.refined).map((p) => p.name);
+  const square = c.matrix.length === n && c.matrix.every((r) => r.length === n);
+  const unit = square && c.matrix.every((r, i) => r[i] === 1);
+  const symmetric = square && c.matrix.every((r, i) => r.every((v, j) => Math.abs(v - c.matrix[j][i]) < 1e-12 && Math.abs(v) <= 1 + 1e-9));
+  check(n > 1 && c.total === n && JSON.stringify(c.names) === JSON.stringify(refined) && c.sigma.length === n && unit && symmetric, `fit: correlation matrix of ${n} values, symmetric with a unit diagonal`);
+}
 const stopped = mod.fit_run(handle, recipe, (e) => e.kind === "stage" && mod.fit_cancel(handle));
 check(stopped.cancelled && stopped.stages.length === 1, "fit: fit_cancel stops the run");
 const fails = (f) => {

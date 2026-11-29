@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use crate::refine::cages::{occupancy, Occupancy};
 use crate::refine::forward::{d_from_a, peak_position, run_reflections, Forward};
-use crate::refine::lsq::{agreement, Observed};
+use crate::refine::lsq::{agreement, Fit, Observed};
 use crate::refine::model::{cell_to_a, Histogram, LastFit, Project, RefinedValue};
 use crate::refine::quant::{weight_fractions, WeightRow};
 use crate::refine::recipe::{run, Accepted, Progress, Recipe, Run, StageCheck, StageRow};
@@ -297,11 +297,17 @@ pub struct FitResult {
     pub rwp: f64,
     pub rp: f64,
     pub gof: f64,
+    /// Rwp / GOF, in percent: the Rwp a model without systematic error would reach.
+    pub r_exp: f64,
+    /// GOF², the reduced χ².
+    pub chi2: f64,
     pub chisq: f64,
     pub nobs: usize,
     pub converged: bool,
     pub cancelled: bool,
     pub warnings: Vec<String>,
+    /// Correlations of the values the last stage refined.
+    pub correlation: Correlation,
     pub stages: Vec<StageRow>,
     pub occupancy: Occupancy,
     pub weight_fractions: Vec<WeightRow>,
@@ -310,6 +316,41 @@ pub struct FitResult {
     /// Status, held blocks, warnings and the background check of a checked routine.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked: Option<Checked>,
+}
+
+/// The covariance of a stage scaled by its σ: 1 on the diagonal, between -1 and 1 elsewhere.
+#[derive(Debug, Clone, Serialize)]
+pub struct Correlation {
+    pub names: Vec<String>,
+    pub values: Vec<f64>,
+    pub sigma: Vec<f64>,
+    pub matrix: Vec<Vec<f64>>,
+    /// How many values the stage refined; more than `names` when the matrix was cut.
+    pub total: usize,
+}
+
+/// The largest correlation matrix a result carries.
+pub const CORRELATION_MAX: usize = 200;
+
+fn correlation(fit: &Fit) -> Correlation {
+    let n = fit.names.len().min(CORRELATION_MAX);
+    let matrix = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| {
+                    let s = fit.sigma[i] * fit.sigma[j];
+                    if i == j {
+                        1.0
+                    } else if s > 0.0 {
+                        fit.covariance[i.min(j)][i.max(j)] / s
+                    } else {
+                        0.0
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    Correlation { names: fit.names[..n].to_vec(), values: fit.values[..n].to_vec(), sigma: fit.sigma[..n].to_vec(), matrix, total: fit.names.len() }
 }
 
 /// The result of the fit's last finished run.
@@ -373,8 +414,11 @@ pub(crate) fn build(project: &Project, run: &Run, obs: &Observed, checked: Optio
         rwp: fit.rwp,
         rp: fit.rp,
         gof: fit.gof,
+        r_exp: if fit.gof > 0.0 { fit.rwp / fit.gof } else { 0.0 },
+        chi2: fit.gof * fit.gof,
         chisq: fit.chisq,
         nobs: fit.nobs,
+        correlation: correlation(fit),
         converged: run.converged,
         cancelled: run.cancelled,
         warnings: project.warnings.iter().chain(&fit.warnings).cloned().collect(),

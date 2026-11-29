@@ -662,10 +662,13 @@ fn structure_blocks(e: &mut Engine, s: &mut Structure, minor: &BTreeSet<usize>) 
 /// Whether the held entry of `stage` is over once the loop has settled the block with label tail
 /// `tail` (`_<phase>_guest_F`, `_<phase>_host_XU`, …): entries of that block from earlier loops
 /// (`L<nn>…`) and from the stages before the loop (`S<nn>…`), with their recovery suffixes. An
-/// entry of one cage (`…@LC`) is another block and stays.
+/// entry of one cage (`…@LC`) is another block and stays, and so does a scale stage that follows
+/// the block (`…_hist_scale`, `…_phase_scales`): the scales are confirmed at the end of each loop.
+/// The number may carry a letter (`S07b_<phase>_<guest>_orientation`).
 fn settled_over(stage: &str, tail: &str) -> bool {
     let numbered = |p: char| stage.starts_with(p) && stage.as_bytes().get(1..3).is_some_and(|d| d.iter().all(u8::is_ascii_digit));
-    (numbered('L') || numbered('S')) && stage.get(3..).and_then(|rest| rest.strip_prefix(tail)).is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
+    let rest = stage.get(3..).map(|r| r.strip_prefix(|c: char| c.is_ascii_lowercase()).unwrap_or(r)).and_then(|r| r.strip_prefix(tail));
+    (numbered('L') || numbered('S')) && rest.is_some_and(|r| r.is_empty() || (r.starts_with('_') && !r.ends_with("_hist_scale") && !r.ends_with("_phase_scales")))
 }
 
 /// The alternating loop: guest displacement and occupancy, host, hydrogens, scales; until two
@@ -711,7 +714,7 @@ fn global_loop(e: &mut Engine, s: &mut Structure, o: &Options, rec: &mut Checked
                 (None, "host") => e.rietveld_stage(&label, &one(format!("host_o@{g}")))?,
                 (None, f) => guest_stage(e, s, &label, g, f)?,
             };
-            if res.strict {
+            if res.strict && !e.cancelled {
                 e.held.retain(|h| !settled_over(&h.stage, &tail));
             }
             let miss = misses.entry(key.clone()).or_insert(0);
@@ -982,9 +985,11 @@ mod tests {
         for gone in ["L01_sI_guest_F", "L02_sI_guest_F_scales_fixed", "S01_sI_guest_F_scales_fixed", "S04_sI_guest_F_scales_fixed_rejoin"] {
             assert!(settled_over(gone, tail), "{gone}");
         }
-        for stays in ["S04_sI_guest_FU_scales_fixed", "S04_sI_guest_F@LC_scales_fixed", "L01_sI_guest_F@LC_scales_fixed", "S01_Ih_guest_F", "P_sI_microstrain", "global_loop:sI:guest_F", "S07b_sI_guest_F"] {
+        for stays in ["S04_sI_guest_FU_scales_fixed", "S04_sI_guest_F@LC_scales_fixed", "L01_sI_guest_F@LC_scales_fixed", "S01_Ih_guest_F", "P_sI_microstrain", "global_loop:sI:guest_F", "L01_sI_guest_F_hist_scale", "L01_sI_guest_F_phase_scales"] {
             assert!(!settled_over(stays, tail), "{stays}");
         }
+        // The orientation stage before the loop carries a letter after its number.
+        assert!(settled_over("S07b_sI_CH4_orientation", "_sI_CH4_orientation") && !settled_over("S07b_sI_CH4_orientation", "_sI_CO2_orientation"));
         assert!(settled_over("S07_sI_host_XU_final", "_sI_host_XU") && !settled_over("S07_sI_host_X", "_sI_host_XU"));
     }
 }
