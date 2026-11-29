@@ -23,7 +23,7 @@ use crate::tof::{self, TofInstrument};
 
 /// Reference structures (guests included): the RA example refinements, then the third-party
 /// CIFs listed in fixtures/structures/PROVENANCE.md.
-const REFERENCES: [(&str, &str, &str); 7] = [
+const REFERENCES: [(&str, &str, &str); 8] = [
     ("sI-CH4", "sI CH4 hydrate (Pm-3n)", include_str!("../fixtures/structures/sI-CH4.cif")),
     ("sII-THF", "sII THF hydrate (Fd-3m)", include_str!("../fixtures/structures/sII-THF.cif")),
     ("sH-Xe-NH", "sH Xe + neohexane hydrate (P6/mmm)", include_str!("../fixtures/structures/sH-Xe-NH.cif")),
@@ -31,6 +31,7 @@ const REFERENCES: [(&str, &str, &str); 7] = [
     ("TBAB-P-4", "TBAB semiclathrate hydrate (P-4)", include_str!("../fixtures/structures/TBAB-P-4.cif")),
     ("TBPB-Pmma", "TBPB semiclathrate hydrate (Pmma)", include_str!("../fixtures/structures/TBPB-Pmma.cif")),
     ("CO2-I", "Dry ice CO2-I, 1.0 GPa (Pa-3)", include_str!("../fixtures/structures/CO2-I.cif")),
+    ("LaB6", "LaB6 line-profile standard, SRM 660 (Pm-3m)", include_str!("../fixtures/structures/LaB6.cif")),
 ];
 
 /// Synthetic instrument profile used for every reference (same as the GSAS-II golden runs).
@@ -623,7 +624,11 @@ pub fn export_instprm(project_json: &str) -> Result<String, JsError> {
     if i.tof.is_some() {
         return Err(JsError::new("a time-of-flight instrument is not written as a constant-wavelength file"));
     }
-    let note = if p.histogram.profile_source == ProfileSource::SampleDerived { SAMPLE_NOTE } else { "written by CLAVISXRD" };
+    let note = match (p.histogram.profile_source, &p.histogram.calibration) {
+        (ProfileSource::SampleDerived, _) => SAMPLE_NOTE,
+        (ProfileSource::Standard, Some(calibrated)) => calibrated,
+        _ => "written by CLAVISXRD",
+    };
     Ok(instprm(i, note))
 }
 
@@ -789,9 +794,9 @@ mod tests {
     }
 
     #[test]
-    fn lists_seven_references() {
+    fn lists_the_references() {
         let ids: Vec<String> = references().into_iter().map(|r| r.id).collect();
-        assert_eq!(ids, ["sI-CH4", "sII-THF", "sH-Xe-NH", "Ih", "TBAB-P-4", "TBPB-Pmma", "CO2-I"]);
+        assert_eq!(ids, ["sI-CH4", "sII-THF", "sH-Xe-NH", "Ih", "TBAB-P-4", "TBPB-Pmma", "CO2-I", "LaB6"]);
     }
 
     #[test]

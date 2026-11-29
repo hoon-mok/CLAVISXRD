@@ -10,6 +10,7 @@ pub mod engine;
 pub mod forward;
 pub mod gates;
 pub mod guests;
+pub mod irf;
 pub mod jacobian;
 pub mod lebail;
 pub mod lsq;

@@ -43,11 +43,14 @@ pub struct StageOpts {
     pub structural: bool,
     /// Profile stage: Rwp has to hold to 0.001 instead of 0.002 percentage points.
     pub profile: bool,
+    /// The phase is a standard: its many sharp peaks over a wide range tell the width terms
+    /// apart, so terms that are forbidden together on a sample may be refined in one call.
+    pub standard: bool,
 }
 
 impl Default for StageOpts {
     fn default() -> Self {
-        StageOpts { repeats: 12, require_stability: true, recover: true, structural: false, profile: false }
+        StageOpts { repeats: 12, require_stability: true, recover: true, structural: false, profile: false, standard: false }
     }
 }
 
@@ -139,7 +142,9 @@ impl<'a, 'b> Engine<'a, 'b> {
         if !refinable || self.cancelled {
             return Ok(Outcome { skipped: true, strict: true, ..Outcome::default() });
         }
-        check_combination(blocks).map_err(|e| format!("stage {label}: {e}"))?;
+        if !o.standard {
+            check_combination(blocks).map_err(|e| format!("stage {label}: {e}"))?;
+        }
         let mut tracker = Tracker::new(blocks.iter().filter_map(|b| Inst::from_key(b)).collect());
         if o.profile {
             tracker.tol.rwp = 0.001;

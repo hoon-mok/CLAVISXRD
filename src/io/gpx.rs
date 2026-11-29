@@ -286,6 +286,7 @@ impl<'a> Reader<'a> {
             background: self.background(part("Background")?)?,
             geometry,
             profile_source: Default::default(),
+            calibration: None,
         };
         let bragg = h.bragg_brentano();
         let used: &[(&str, Option<ParamId>)] = if bragg {

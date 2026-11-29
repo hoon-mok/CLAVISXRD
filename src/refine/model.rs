@@ -209,6 +209,10 @@ pub struct Histogram {
     /// Where U, V, W, X and Y come from in the checked routines.
     #[serde(default, skip_serializing_if = "ProfileSource::is_instrument")]
     pub profile_source: ProfileSource,
+    /// What the profile was calibrated on ("calibrated on LaB6, 2026-11-29"), for a profile from a
+    /// standard.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calibration: Option<String>,
 }
 
 /// `instrument`: the values of an instrument file (a LaB6 calibration), never refined by the
@@ -221,6 +225,9 @@ pub enum ProfileSource {
     Instrument,
     #[serde(rename = "sample-derived")]
     SampleDerived,
+    /// Refined on a standard by the `irf` routine; used like an instrument file afterwards.
+    #[serde(rename = "standard")]
+    Standard,
 }
 
 impl ProfileSource {
@@ -247,6 +254,7 @@ impl Histogram {
             absorption: Absorption::default(),
             background: Background { kind: "chebyschev-1".into(), coeffs: Vec::new(), peaks: Vec::new() },
             profile_source: ProfileSource::Instrument,
+            calibration: None,
         }
     }
 

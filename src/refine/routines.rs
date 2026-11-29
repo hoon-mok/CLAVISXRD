@@ -36,6 +36,8 @@ pub enum Purpose {
     Quantify,
     /// Weight fractions, guest occupancy and displacement, host positions, cells.
     Structure,
+    /// Zero, U, V, W, X and Y of the instrument from the pattern of a standard.
+    Irf,
 }
 
 impl Purpose {
@@ -44,6 +46,7 @@ impl Purpose {
             "identify" => Some(Purpose::Identify),
             "quantify" => Some(Purpose::Quantify),
             "structure" => Some(Purpose::Structure),
+            "irf" => Some(Purpose::Irf),
             _ => None,
         }
     }
@@ -53,13 +56,14 @@ impl Purpose {
             Purpose::Identify => "identify",
             Purpose::Quantify => "quantify",
             Purpose::Structure => "structure",
+            Purpose::Irf => "irf",
         }
     }
 }
 
-/// The three routines as recipes `fit_run` takes: a name, no stages, the default settings.
+/// The routines as recipes `fit_run` takes: a name, no stages, the default settings.
 pub fn recipes() -> Vec<crate::refine::recipe::Recipe> {
-    [Purpose::Identify, Purpose::Quantify, Purpose::Structure]
+    [Purpose::Identify, Purpose::Quantify, Purpose::Structure, Purpose::Irf]
         .map(|p| crate::refine::recipe::Recipe {
             name: p.name().into(),
             stages: Vec::new(),
@@ -108,6 +112,20 @@ pub struct Options {
     /// one estimated under the Le Bail model.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub refine_background: bool,
+    /// `irf`: refine the wavelength in place of the standard's cell, which stays certified.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub free_wavelength: bool,
+    /// `irf`: asked for a free cell of the standard. Refused; the field exists so that the
+    /// request is answered by name.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub free_cell: bool,
+    /// `irf`: intensities from the standard's structure. Off, they are extracted (Le Bail), so
+    /// texture or absorption of the standard does not reach the widths.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub structure_intensities: bool,
+    /// `irf`: the day of the measurement or of the calibration, for the note of the profile.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calibration_date: Option<String>,
 }
 
 impl Default for Options {
@@ -130,6 +148,10 @@ impl Default for Options {
             rwp_plateau: 0.005,
             refine_orientation: false,
             refine_background: false,
+            free_wavelength: false,
+            free_cell: false,
+            structure_intensities: false,
+            calibration_date: None,
         }
     }
 }
@@ -205,7 +227,7 @@ fn update_opts(o: &Options) -> UpdateOpts {
 }
 
 /// Background passes `from..=to`; stops at the first that is not adopted or changes less than 3 σ.
-fn background_passes(e: &mut Engine, o: &Options, declared: &[BackgroundPeak], from: usize, to: usize, rec: &mut Checked) -> Result<(), String> {
+pub(crate) fn background_passes(e: &mut Engine, o: &Options, declared: &[BackgroundPeak], from: usize, to: usize, rec: &mut Checked) -> Result<(), String> {
     if !o.background_update {
         return Ok(());
     }
@@ -755,7 +777,10 @@ pub fn run_routine(
 ) -> Result<(Run, Checked), String> {
     check_groups(project)?;
     check_shared(project)?;
-    if let (true, Some(ph)) = (purpose != Purpose::Identify, project.phases.iter().find(|ph| ph.atoms.is_empty())) {
+    if purpose == Purpose::Irf {
+        crate::refine::irf::check_standard(project, o)?;
+    }
+    if let (true, Some(ph)) = (!matches!(purpose, Purpose::Identify | Purpose::Irf), project.phases.iter().find(|ph| ph.atoms.is_empty())) {
         return Err(format!("phase {} has no atoms: fractions need atoms in every phase; a phase without atoms can only be fitted by Le Bail", ph.name));
     }
     let h = &project.histogram;
@@ -765,7 +790,7 @@ pub fn run_routine(
     if project.phases.is_empty() {
         return Err("the routine needs at least one phase".into());
     }
-    let sample = h.profile_source == ProfileSource::SampleDerived;
+    let sample = h.profile_source == ProfileSource::SampleDerived && purpose != Purpose::Irf;
     let mut rec = Checked::empty(purpose, h.profile_source);
     let mut start = project.clone();
     let step = crate::refine::background::step_of(&obs.x);
@@ -789,12 +814,20 @@ pub fn run_routine(
         Purpose::Identify => 1,
         Purpose::Quantify => 2,
         Purpose::Structure => 4,
+        Purpose::Irf => 1,
     };
-    e.step("lebail", 1, parts);
-    let minor = sample_lebail(&mut e, o, &declared, &mut rec)?;
+    let minor = if purpose == Purpose::Irf {
+        e.step("standard", 1, parts);
+        crate::refine::irf::run_standard(&mut e, o, &declared, &mut rec)?;
+        BTreeSet::new()
+    } else {
+        e.step("lebail", 1, parts);
+        sample_lebail(&mut e, o, &declared, &mut rec)?
+    };
     let mut recovery_notes = Vec::new();
     match purpose {
         Purpose::Identify => rec.unexplained = unexplained(&mut e)?,
+        Purpose::Irf => {}
         Purpose::Quantify => {
             e.step("scales", 2, parts);
             rietveld_init(&mut e, &mut rec)?
@@ -859,6 +892,14 @@ pub fn run_routine(
             }
         }
     }
+    if purpose == Purpose::Irf && !cancelled {
+        rec.notes.extend(crate::refine::irf::cell_to_wavelength(&mut fitted, project.phases[0].cell));
+        let note = crate::refine::irf::calibrated_note(&fitted.phases[0].name, o.calibration_date.as_deref());
+        fitted.histogram.profile_source = ProfileSource::Standard;
+        fitted.histogram.calibration = Some(note.clone());
+        rec.profile_source = ProfileSource::Standard;
+        rec.notes.push(note);
+    }
     let (stages, held) = (std::mem::take(&mut e.stages), std::mem::take(&mut e.held));
     let lebail = e.lebail.take();
     drop(e);
@@ -893,7 +934,7 @@ pub fn run_routine(
     rec.fixed = [("U", i.u), ("V", i.v), ("W", i.w), ("X", i.x), ("Y", i.y)].map(|(k, v)| (k.to_string(), v)).to_vec();
     rec.held = held;
     rec.status = if rec.held.is_empty() && rec.warnings.is_empty() && settled && !cancelled { Status::StableCandidate } else { Status::NeedsReview };
-    let fractions = if purpose == Purpose::Identify { Vec::new() } else { weight_fractions(&fitted, Some(&fit))? };
+    let fractions = if matches!(purpose, Purpose::Identify | Purpose::Irf) { Vec::new() } else { weight_fractions(&fitted, Some(&fit))? };
     let converged = rec.status == Status::StableCandidate;
     *project = fitted;
     Ok((Run { stages, fit, occupancy: occ, weight_fractions: fractions, converged, cancelled }, rec))

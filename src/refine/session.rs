@@ -495,7 +495,7 @@ mod tests {
         assert_ne!(r.project.phases[0].cell, before.phases[0].cell);
         assert_eq!(r.project.histogram.background.coeffs.len(), 36);
         let names: Vec<String> = serde_json::from_value::<Vec<Recipe>>(serde_json::to_value(crate::refine::routines::recipes()).unwrap()).unwrap().into_iter().map(|r| r.name).collect();
-        assert_eq!(names, ["identify", "quantify", "structure"]);
+        assert_eq!(names, ["identify", "quantify", "structure", "irf"]);
     }
 
     fn result_project(h: u32) -> Project {

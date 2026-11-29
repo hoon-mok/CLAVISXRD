@@ -136,7 +136,7 @@ Serial in one session by default (the engine todos share `routines.rs`, `gates.r
   QA scenarios (name the exact tool + invocation): happy = cli, `cargo test --release --test guests_orientation --test guests_search`; failure = a heavy atom at 1.9 Å is still refused. Evidence .litclaude/evidence/clavisxrd-p3c-workflow/task-2.txt
   Commit: Y | fix(guests): contact limits by atom kind, multiplicity after a guest stage
 
-- [ ] 3. Instrument profile from a standard
+- [x] 3. Instrument profile from a standard
   What to do / Must NOT do:
   - `src/refine/irf.rs`, `Purpose::Irf` (`"irf"`), LaB6 as a shipped reference (`fixtures/structures/`, SRM 660 values with their source in the file), stages and gates of Must have 2, the calibrated note on the result and in the exported `.instprm`.
   - Tests: the synthetic golden recovers U V W X Y within GSAS-II's σ and ends at GSAS-II's Rwp within 0.02 points; a sample phase marked as standard without a fixed cell is refused by name; freeing cell and wavelength together is refused.
