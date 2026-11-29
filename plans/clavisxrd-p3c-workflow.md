@@ -174,7 +174,7 @@ Serial in one session by default (the engine todos share `routines.rs`, `gates.r
   QA scenarios (name the exact tool + invocation): happy = cli, the test; failure = the four refusals. Evidence .litclaude/evidence/clavisxrd-p3c-workflow/task-5.txt
   Commit: Y | feat(refine): build a hydrate phase from framework, guests and occupancies
 
-- [ ] 6. Site diagnostics
+- [x] 6. Site diagnostics
   What to do / Must NOT do:
   - `src/refine/sites.rs` per Must have 5; `fixtures/structures/wyckoff.json` for Pm-3n, Fd-3m (origin choice 2), P6/mmm and the two semiclathrate groups, written from the International Tables' multiplicities and representative points, with the test that checks each entry against `expand_site`.
   - Tests: multiplicity and site symmetry equal the GSAS-II golden for all points; the Wyckoff letters of the host and cage-centre sites of sI (6c, 16i, 24k; 2a, 6d), sII and sH; the three causes each on a constructed case; before/after report on the off-centre golden (2 → 48 sites, the sentence names the distance).

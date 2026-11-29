@@ -34,6 +34,11 @@ const CENTRES: [(&str, Centres); 3] = [
     ("sH", &[("SC", [0.5, 0.5, 0.0]), ("MC", [2.0 / 3.0, 1.0 / 3.0, 0.5]), ("LC", [0.0, 0.0, 0.5])]),
 ];
 
+/// The cages of a clathrate `framework` with the fractional coordinates of one centre each.
+pub fn centres(framework: &str) -> Option<&'static [(&'static str, [f64; 3])]> {
+    CENTRES.iter().find(|(f, _)| *f == framework).map(|(_, cages)| *cages)
+}
+
 /// Fractional coordinates of the centre of one `cage` of a clathrate `framework`.
 pub fn centre(framework: &str, cage: &str) -> Result<[f64; 3], String> {
     let (_, cages) = CENTRES

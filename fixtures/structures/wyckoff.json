@@ -1,0 +1,74 @@
+{
+ "source": "Wyckoff letters, multiplicities and representative points of the International Tables for Crystallography, Volume A, typed by hand for the space groups of the shipped frameworks. F d -3 m is in origin choice 2. src/refine/sites.rs checks every entry against the group's operators.",
+ "groups": {
+  "P m -3 n": [
+   {"letter": "a", "mult": 2, "point": "0,0,0"},
+   {"letter": "b", "mult": 6, "point": "0,1/2,1/2"},
+   {"letter": "c", "mult": 6, "point": "1/4,0,1/2"},
+   {"letter": "d", "mult": 6, "point": "1/4,1/2,0"},
+   {"letter": "e", "mult": 8, "point": "1/4,1/4,1/4"},
+   {"letter": "f", "mult": 12, "point": "x,0,0"},
+   {"letter": "g", "mult": 12, "point": "x,0,1/2"},
+   {"letter": "h", "mult": 12, "point": "x,1/2,0"},
+   {"letter": "i", "mult": 16, "point": "x,x,x"},
+   {"letter": "j", "mult": 24, "point": "1/4,y,y+1/2"},
+   {"letter": "k", "mult": 24, "point": "0,y,z"},
+   {"letter": "l", "mult": 48, "point": "x,y,z"}
+  ],
+  "F d -3 m": [
+   {"letter": "a", "mult": 8, "point": "1/8,1/8,1/8"},
+   {"letter": "b", "mult": 8, "point": "3/8,3/8,3/8"},
+   {"letter": "c", "mult": 16, "point": "0,0,0"},
+   {"letter": "d", "mult": 16, "point": "1/2,1/2,1/2"},
+   {"letter": "e", "mult": 32, "point": "x,x,x"},
+   {"letter": "f", "mult": 48, "point": "x,1/8,1/8"},
+   {"letter": "g", "mult": 96, "point": "x,x,z"},
+   {"letter": "h", "mult": 96, "point": "0,y,-y"},
+   {"letter": "i", "mult": 192, "point": "x,y,z"}
+  ],
+  "P 6/m m m": [
+   {"letter": "a", "mult": 1, "point": "0,0,0"},
+   {"letter": "b", "mult": 1, "point": "0,0,1/2"},
+   {"letter": "c", "mult": 2, "point": "1/3,2/3,0"},
+   {"letter": "d", "mult": 2, "point": "1/3,2/3,1/2"},
+   {"letter": "e", "mult": 2, "point": "0,0,z"},
+   {"letter": "f", "mult": 3, "point": "1/2,0,0"},
+   {"letter": "g", "mult": 3, "point": "1/2,0,1/2"},
+   {"letter": "h", "mult": 4, "point": "1/3,2/3,z"},
+   {"letter": "i", "mult": 6, "point": "1/2,0,z"},
+   {"letter": "j", "mult": 6, "point": "x,0,0"},
+   {"letter": "k", "mult": 6, "point": "x,0,1/2"},
+   {"letter": "l", "mult": 6, "point": "x,2x,0"},
+   {"letter": "m", "mult": 6, "point": "x,2x,1/2"},
+   {"letter": "n", "mult": 12, "point": "x,0,z"},
+   {"letter": "o", "mult": 12, "point": "x,2x,z"},
+   {"letter": "p", "mult": 12, "point": "x,y,0"},
+   {"letter": "q", "mult": 12, "point": "x,y,1/2"},
+   {"letter": "r", "mult": 24, "point": "x,y,z"}
+  ],
+  "P -4": [
+   {"letter": "a", "mult": 1, "point": "0,0,0"},
+   {"letter": "b", "mult": 1, "point": "0,0,1/2"},
+   {"letter": "c", "mult": 1, "point": "1/2,1/2,0"},
+   {"letter": "d", "mult": 1, "point": "1/2,1/2,1/2"},
+   {"letter": "e", "mult": 2, "point": "0,0,z"},
+   {"letter": "f", "mult": 2, "point": "1/2,1/2,z"},
+   {"letter": "g", "mult": 2, "point": "0,1/2,z"},
+   {"letter": "h", "mult": 4, "point": "x,y,z"}
+  ],
+  "P m m a": [
+   {"letter": "a", "mult": 2, "point": "0,0,0"},
+   {"letter": "b", "mult": 2, "point": "0,1/2,0"},
+   {"letter": "c", "mult": 2, "point": "0,0,1/2"},
+   {"letter": "d", "mult": 2, "point": "0,1/2,1/2"},
+   {"letter": "e", "mult": 2, "point": "1/4,0,z"},
+   {"letter": "f", "mult": 2, "point": "1/4,1/2,z"},
+   {"letter": "g", "mult": 4, "point": "0,y,0"},
+   {"letter": "h", "mult": 4, "point": "0,y,1/2"},
+   {"letter": "i", "mult": 4, "point": "x,0,z"},
+   {"letter": "j", "mult": 4, "point": "x,1/2,z"},
+   {"letter": "k", "mult": 4, "point": "1/4,y,z"},
+   {"letter": "l", "mult": 8, "point": "x,y,z"}
+  ]
+ }
+}
