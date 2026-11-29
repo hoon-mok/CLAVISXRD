@@ -1,0 +1,30 @@
+{
+  "source": "Derived numbers from the lab's own GSAS-II driver script, LaB6 reference sets of three beamtimes (the patterns stay outside the repository). The patterns are on a Cu K-alpha1 2-theta scale; the profile was extracted with a Le Bail fit, LaB6 cell fixed.",
+  "standard": { "name": "LaB6", "space_group": "P m -3 m", "a": 4.15683, "size_um": 0.8, "microstrain": 0.0 },
+  "range": [3.0, 66.5],
+  "cases": {
+    "lab6_2019": {
+      "pattern": "LaB6_18.986keV_5s_0001.dat",
+      "columns": "2theta, intensity, sigma",
+      "status": "recorded only: the lab's own extraction failed on this pattern (nonphysical peak-fit start); the profile below is the one the lab had accepted earlier",
+      "start": { "Lam": 1.540598, "Zero": 0.0, "Polariz.": 0.981, "U": 1.0, "V": -0.1, "W": 0.4, "X": 0.3, "Y": 1.0, "Z": 0.0, "SH/L": 0.002 },
+      "accepted": { "Lam": 1.540598, "Zero": -0.002741861546551637, "Polariz.": 0.981, "U": -30.083010954699887, "V": 15.716237922048279, "W": 2.6348910414596496, "X": -0.09476523776722799, "Y": 7.968158334959535, "Z": 0.0, "SH/L": 0.002 }
+    },
+    "lab6_2022": {
+      "pattern": "LaB6_18_986keV_10s_0001.dat",
+      "columns": "2theta, intensity (Poisson weights)",
+      "status": "numerically_stable_candidate",
+      "Rwp": 7.034180230575568,
+      "GOF": 1.7820799075284461,
+      "accepted": { "Lam": 1.540598, "Zero": -0.0020337954502439954, "Polariz.": 0.981, "U": 14.148351693127895, "V": -11.72253171557578, "W": 7.061899954165043, "X": 0.12981216824285555, "Y": 0.3731131654072018, "Z": 0.0, "SH/L": 0.002 }
+    },
+    "lab6_2025": {
+      "pattern": "Ref_LaB6_18_986keV_20s_0001.dat",
+      "columns": "2theta, intensity (Poisson weights)",
+      "status": "numerically_stable_candidate",
+      "Rwp": 7.7613545537223105,
+      "GOF": 1.7378721472692222,
+      "accepted": { "Lam": 1.540598, "Zero": -0.002546600260442466, "Polariz.": 0.981, "U": 4.672633088053309, "V": -4.734243154405817, "W": 4.644167473763964, "X": 0.466717129170837, "Y": 3.0063808809861117, "Z": 0.0, "SH/L": 0.002 }
+    }
+  }
+}

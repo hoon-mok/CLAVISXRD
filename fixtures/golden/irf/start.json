@@ -1,0 +1,138 @@
+{
+ "schema": "clavisxrd.project/v1",
+ "name": "irf_start",
+ "histogram": {
+  "data": {
+   "path": "fixtures/golden/irf/data.csv",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    18.0,
+    130.0
+   ],
+   "local_only": false
+  },
+  "limits": [
+   18.0,
+   130.0
+  ],
+  "scale": 130.27991830450418,
+  "instrument": {
+   "type": "PXC",
+   "lam": 1.540598,
+   "polariz": 0.99,
+   "azimuth": 0.0,
+   "Zero": 0.0,
+   "U": 1.0,
+   "V": -1.0,
+   "W": 2.0,
+   "X": 0.2,
+   "Y": 1.5,
+   "Z": 0.0,
+   "SH/L": 0.002
+  },
+  "geometry": "Debye-Scherrer",
+  "gonio_radius": 200.0,
+  "displacement": {
+   "DisplaceX": 0.0,
+   "DisplaceY": 0.0
+  },
+  "absorption": {
+   "Absorption": 0.0
+  },
+  "background": {
+   "type": "chebyschev-1",
+   "coeffs": [
+    176.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "phases": [
+  {
+   "name": "LaB6",
+   "space_group": "P m -3 m",
+   "cell": [
+    4.15683,
+    4.15683,
+    4.15683,
+    90.0,
+    90.0,
+    90.0
+   ],
+   "framework": null,
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 0.8,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 0.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "La1",
+     "type": "La",
+     "xyz": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "occ": 1.0,
+     "mult": 1,
+     "adp": "I",
+     "uiso": 0.00213
+    },
+    {
+     "label": "B2",
+     "type": "B",
+     "xyz": [
+      0.5,
+      0.5,
+      0.19656
+     ],
+     "occ": 1.0,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.01071
+    }
+   ]
+  }
+ ],
+ "cages": [],
+ "constraints": [],
+ "rules": {
+  "guest_h_uiso": 1.5,
+  "host_h_uiso": 1.2,
+  "sigma2_floor": 1.0
+ },
+ "notes": [
+  "truth with a flat background and Zero, U, V, W, X, Y of {'Zero': 0.0, 'U': 1.0, 'V': -1.0, 'W': 2.0, 'X': 0.2, 'Y': 1.5}"
+ ],
+ "Rwp": 34.82319701659708,
+ "truth_profile": {
+  "Zero": 0.012,
+  "U": 2.4,
+  "V": -2.1,
+  "W": 4.2,
+  "X": 0.45,
+  "Y": 3.2
+ }
+}

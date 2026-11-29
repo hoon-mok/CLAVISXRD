@@ -1,0 +1,1229 @@
+{
+ "source": "Wyckoff letters, multiplicities and representative points: International Tables for Crystallography A (F d -3 m in origin choice 2); mult and site_symmetry: GSASIIspc.SytSym",
+ "near_offset": [
+  0.0014,
+  -0.0009000000000000001,
+  0.0026000000000000003
+ ],
+ "groups": {
+  "P m -3 n": {
+   "framework": "sI",
+   "space_group": "P m -3 n",
+   "general": 48,
+   "points": [
+    {
+     "wyckoff": "2a",
+     "xyz": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "site_symmetry": "m3",
+     "mult": 2
+    },
+    {
+     "wyckoff": "48l",
+     "near": "2a",
+     "xyz": [
+      0.0014,
+      -0.0009000000000000001,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "6b",
+     "xyz": [
+      0.0,
+      0.5,
+      0.5
+     ],
+     "site_symmetry": "mmm",
+     "mult": 6
+    },
+    {
+     "wyckoff": "48l",
+     "near": "6b",
+     "xyz": [
+      0.0014,
+      0.4991,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "6c",
+     "xyz": [
+      0.25,
+      0.0,
+      0.5
+     ],
+     "site_symmetry": "-4m2(x)",
+     "mult": 6
+    },
+    {
+     "wyckoff": "48l",
+     "near": "6c",
+     "xyz": [
+      0.2514,
+      -0.0009000000000000001,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "6d",
+     "xyz": [
+      0.25,
+      0.5,
+      0.0
+     ],
+     "site_symmetry": "-4m2(x)",
+     "mult": 6
+    },
+    {
+     "wyckoff": "48l",
+     "near": "6d",
+     "xyz": [
+      0.2514,
+      0.4991,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "8e",
+     "xyz": [
+      0.25,
+      0.25,
+      0.25
+     ],
+     "site_symmetry": "32(111)",
+     "mult": 8
+    },
+    {
+     "wyckoff": "48l",
+     "near": "8e",
+     "xyz": [
+      0.2514,
+      0.2491,
+      0.2526
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "12f",
+     "xyz": [
+      0.1837,
+      0.0,
+      0.0
+     ],
+     "site_symmetry": "mm2(x)",
+     "mult": 12
+    },
+    {
+     "wyckoff": "48l",
+     "near": "12f",
+     "xyz": [
+      0.18510000000000001,
+      -0.0009000000000000001,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "12g",
+     "xyz": [
+      0.1837,
+      0.0,
+      0.5
+     ],
+     "site_symmetry": "mm2(x)",
+     "mult": 12
+    },
+    {
+     "wyckoff": "48l",
+     "near": "12g",
+     "xyz": [
+      0.18510000000000001,
+      -0.0009000000000000001,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "12h",
+     "xyz": [
+      0.1837,
+      0.5,
+      0.0
+     ],
+     "site_symmetry": "mm2(x)",
+     "mult": 12
+    },
+    {
+     "wyckoff": "48l",
+     "near": "12h",
+     "xyz": [
+      0.18510000000000001,
+      0.4991,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "16i",
+     "xyz": [
+      0.1837,
+      0.1837,
+      0.1837
+     ],
+     "site_symmetry": "3(111)",
+     "mult": 16
+    },
+    {
+     "wyckoff": "48l",
+     "near": "16i",
+     "xyz": [
+      0.18510000000000001,
+      0.1828,
+      0.1863
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "24j",
+     "xyz": [
+      0.25,
+      0.3101,
+      0.8101
+     ],
+     "site_symmetry": "2(yz)",
+     "mult": 24
+    },
+    {
+     "wyckoff": "48l",
+     "near": "24j",
+     "xyz": [
+      0.2514,
+      0.3092,
+      0.8127000000000001
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "24k",
+     "xyz": [
+      0.0,
+      0.3101,
+      0.1163
+     ],
+     "site_symmetry": "m(x)",
+     "mult": 24
+    },
+    {
+     "wyckoff": "48l",
+     "near": "24k",
+     "xyz": [
+      0.0014,
+      0.3092,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    },
+    {
+     "wyckoff": "48l",
+     "xyz": [
+      0.1837,
+      0.3101,
+      0.1163
+     ],
+     "site_symmetry": "1",
+     "mult": 48
+    }
+   ]
+  },
+  "F d -3 m": {
+   "framework": "sII",
+   "space_group": "F d -3 m",
+   "general": 192,
+   "points": [
+    {
+     "wyckoff": "8a",
+     "xyz": [
+      0.125,
+      0.125,
+      0.125
+     ],
+     "site_symmetry": "-43m",
+     "mult": 8
+    },
+    {
+     "wyckoff": "192i",
+     "near": "8a",
+     "xyz": [
+      0.1264,
+      0.1241,
+      0.1276
+     ],
+     "site_symmetry": "1",
+     "mult": 192
+    },
+    {
+     "wyckoff": "8b",
+     "xyz": [
+      0.375,
+      0.375,
+      0.375
+     ],
+     "site_symmetry": "-43m",
+     "mult": 8
+    },
+    {
+     "wyckoff": "192i",
+     "near": "8b",
+     "xyz": [
+      0.3764,
+      0.3741,
+      0.3776
+     ],
+     "site_symmetry": "1",
+     "mult": 192
+    },
+    {
+     "wyckoff": "16c",
+     "xyz": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "site_symmetry": "-3m(111)",
+     "mult": 16
+    },
+    {
+     "wyckoff": "192i",
+     "near": "16c",
+     "xyz": [
+      0.0014,
+      -0.0009000000000000001,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 192
+    },
+    {
+     "wyckoff": "16d",
+     "xyz": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "site_symmetry": "-3m(111)",
+     "mult": 16
+    },
+    {
+     "wyckoff": "192i",
+     "near": "16d",
+     "xyz": [
+      0.5014,
+      0.4991,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 192
+    },
+    {
+     "wyckoff": "32e",
+     "xyz": [
+      0.1837,
+      0.1837,
+      0.1837
+     ],
+     "site_symmetry": "3m(111)",
+     "mult": 32
+    },
+    {
+     "wyckoff": "192i",
+     "near": "32e",
+     "xyz": [
+      0.18510000000000001,
+      0.1828,
+      0.1863
+     ],
+     "site_symmetry": "1",
+     "mult": 192
+    },
+    {
+     "wyckoff": "48f",
+     "xyz": [
+      0.1837,
+      0.125,
+      0.125
+     ],
+     "site_symmetry": "mm2(d100)",
+     "mult": 48
+    },
+    {
+     "wyckoff": "192i",
+     "near": "48f",
+     "xyz": [
+      0.18510000000000001,
+      0.1241,
+      0.1276
+     ],
+     "site_symmetry": "1",
+     "mult": 192
+    },
+    {
+     "wyckoff": "96g",
+     "xyz": [
+      0.1837,
+      0.1837,
+      0.1163
+     ],
+     "site_symmetry": "m(+-0)",
+     "mult": 96
+    },
+    {
+     "wyckoff": "192i",
+     "near": "96g",
+     "xyz": [
+      0.18510000000000001,
+      0.1828,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 192
+    },
+    {
+     "wyckoff": "96h",
+     "xyz": [
+      0.0,
+      0.3101,
+      -0.3101
+     ],
+     "site_symmetry": "2(0+-)",
+     "mult": 96
+    },
+    {
+     "wyckoff": "192i",
+     "near": "96h",
+     "xyz": [
+      0.0014,
+      0.3092,
+      -0.3075
+     ],
+     "site_symmetry": "1",
+     "mult": 192
+    },
+    {
+     "wyckoff": "192i",
+     "xyz": [
+      0.1837,
+      0.3101,
+      0.1163
+     ],
+     "site_symmetry": "1",
+     "mult": 192
+    }
+   ]
+  },
+  "P 6/m m m": {
+   "framework": "sH",
+   "space_group": "P 6/m m m",
+   "general": 24,
+   "points": [
+    {
+     "wyckoff": "1a",
+     "xyz": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "site_symmetry": "6/mmm",
+     "mult": 1
+    },
+    {
+     "wyckoff": "24r",
+     "near": "1a",
+     "xyz": [
+      0.0014,
+      -0.0009000000000000001,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "1b",
+     "xyz": [
+      0.0,
+      0.0,
+      0.5
+     ],
+     "site_symmetry": "6/mmm",
+     "mult": 1
+    },
+    {
+     "wyckoff": "24r",
+     "near": "1b",
+     "xyz": [
+      0.0014,
+      -0.0009000000000000001,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "2c",
+     "xyz": [
+      0.3333333333333333,
+      0.6666666666666666,
+      0.0
+     ],
+     "site_symmetry": "-6m2(100)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "24r",
+     "near": "2c",
+     "xyz": [
+      0.3347333333333333,
+      0.6657666666666666,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "2d",
+     "xyz": [
+      0.3333333333333333,
+      0.6666666666666666,
+      0.5
+     ],
+     "site_symmetry": "-6m2(100)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "24r",
+     "near": "2d",
+     "xyz": [
+      0.3347333333333333,
+      0.6657666666666666,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "2e",
+     "xyz": [
+      0.0,
+      0.0,
+      0.1163
+     ],
+     "site_symmetry": "6mm",
+     "mult": 2
+    },
+    {
+     "wyckoff": "24r",
+     "near": "2e",
+     "xyz": [
+      0.0014,
+      -0.0009000000000000001,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "3f",
+     "xyz": [
+      0.5,
+      0.0,
+      0.0
+     ],
+     "site_symmetry": "mmm(100)",
+     "mult": 3
+    },
+    {
+     "wyckoff": "24r",
+     "near": "3f",
+     "xyz": [
+      0.5014,
+      -0.0009000000000000001,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "3g",
+     "xyz": [
+      0.5,
+      0.0,
+      0.5
+     ],
+     "site_symmetry": "mmm(100)",
+     "mult": 3
+    },
+    {
+     "wyckoff": "24r",
+     "near": "3g",
+     "xyz": [
+      0.5014,
+      -0.0009000000000000001,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "4h",
+     "xyz": [
+      0.3333333333333333,
+      0.6666666666666666,
+      0.1163
+     ],
+     "site_symmetry": "3m(100)",
+     "mult": 4
+    },
+    {
+     "wyckoff": "24r",
+     "near": "4h",
+     "xyz": [
+      0.3347333333333333,
+      0.6657666666666666,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "6i",
+     "xyz": [
+      0.5,
+      0.0,
+      0.1163
+     ],
+     "site_symmetry": "mm2(z100)",
+     "mult": 6
+    },
+    {
+     "wyckoff": "24r",
+     "near": "6i",
+     "xyz": [
+      0.5014,
+      -0.0009000000000000001,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "6j",
+     "xyz": [
+      0.1837,
+      0.0,
+      0.0
+     ],
+     "site_symmetry": "mm2(100)",
+     "mult": 6
+    },
+    {
+     "wyckoff": "24r",
+     "near": "6j",
+     "xyz": [
+      0.18510000000000001,
+      -0.0009000000000000001,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "6k",
+     "xyz": [
+      0.1837,
+      0.0,
+      0.5
+     ],
+     "site_symmetry": "mm2(100)",
+     "mult": 6
+    },
+    {
+     "wyckoff": "24r",
+     "near": "6k",
+     "xyz": [
+      0.18510000000000001,
+      -0.0009000000000000001,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "6l",
+     "xyz": [
+      0.1837,
+      0.3674,
+      0.0
+     ],
+     "site_symmetry": "mm2(120)",
+     "mult": 6
+    },
+    {
+     "wyckoff": "24r",
+     "near": "6l",
+     "xyz": [
+      0.18510000000000001,
+      0.3665,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "6m",
+     "xyz": [
+      0.1837,
+      0.3674,
+      0.5
+     ],
+     "site_symmetry": "mm2(120)",
+     "mult": 6
+    },
+    {
+     "wyckoff": "24r",
+     "near": "6m",
+     "xyz": [
+      0.18510000000000001,
+      0.3665,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "12n",
+     "xyz": [
+      0.1837,
+      0.0,
+      0.1163
+     ],
+     "site_symmetry": "m(120)",
+     "mult": 12
+    },
+    {
+     "wyckoff": "24r",
+     "near": "12n",
+     "xyz": [
+      0.18510000000000001,
+      -0.0009000000000000001,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "12o",
+     "xyz": [
+      0.1837,
+      0.3674,
+      0.1163
+     ],
+     "site_symmetry": "m(100)",
+     "mult": 12
+    },
+    {
+     "wyckoff": "24r",
+     "near": "12o",
+     "xyz": [
+      0.18510000000000001,
+      0.3665,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "12p",
+     "xyz": [
+      0.1837,
+      0.3101,
+      0.0
+     ],
+     "site_symmetry": "m(001)",
+     "mult": 12
+    },
+    {
+     "wyckoff": "24r",
+     "near": "12p",
+     "xyz": [
+      0.18510000000000001,
+      0.3092,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "12q",
+     "xyz": [
+      0.1837,
+      0.3101,
+      0.5
+     ],
+     "site_symmetry": "m(001)",
+     "mult": 12
+    },
+    {
+     "wyckoff": "24r",
+     "near": "12q",
+     "xyz": [
+      0.18510000000000001,
+      0.3092,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    },
+    {
+     "wyckoff": "24r",
+     "xyz": [
+      0.1837,
+      0.3101,
+      0.1163
+     ],
+     "site_symmetry": "1",
+     "mult": 24
+    }
+   ]
+  },
+  "P -4": {
+   "framework": "TBAB",
+   "space_group": "P -4",
+   "general": 4,
+   "points": [
+    {
+     "wyckoff": "1a",
+     "xyz": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "site_symmetry": "-4(z)",
+     "mult": 1
+    },
+    {
+     "wyckoff": "4h",
+     "near": "1a",
+     "xyz": [
+      0.0014,
+      -0.0009000000000000001,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 4
+    },
+    {
+     "wyckoff": "1b",
+     "xyz": [
+      0.0,
+      0.0,
+      0.5
+     ],
+     "site_symmetry": "-4(z)",
+     "mult": 1
+    },
+    {
+     "wyckoff": "4h",
+     "near": "1b",
+     "xyz": [
+      0.0014,
+      -0.0009000000000000001,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 4
+    },
+    {
+     "wyckoff": "1c",
+     "xyz": [
+      0.5,
+      0.5,
+      0.0
+     ],
+     "site_symmetry": "-4(z)",
+     "mult": 1
+    },
+    {
+     "wyckoff": "4h",
+     "near": "1c",
+     "xyz": [
+      0.5014,
+      0.4991,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 4
+    },
+    {
+     "wyckoff": "1d",
+     "xyz": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "site_symmetry": "-4(z)",
+     "mult": 1
+    },
+    {
+     "wyckoff": "4h",
+     "near": "1d",
+     "xyz": [
+      0.5014,
+      0.4991,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 4
+    },
+    {
+     "wyckoff": "2e",
+     "xyz": [
+      0.0,
+      0.0,
+      0.1163
+     ],
+     "site_symmetry": "2(z)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "4h",
+     "near": "2e",
+     "xyz": [
+      0.0014,
+      -0.0009000000000000001,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 4
+    },
+    {
+     "wyckoff": "2f",
+     "xyz": [
+      0.5,
+      0.5,
+      0.1163
+     ],
+     "site_symmetry": "2(z)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "4h",
+     "near": "2f",
+     "xyz": [
+      0.5014,
+      0.4991,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 4
+    },
+    {
+     "wyckoff": "2g",
+     "xyz": [
+      0.0,
+      0.5,
+      0.1163
+     ],
+     "site_symmetry": "2(z)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "4h",
+     "near": "2g",
+     "xyz": [
+      0.0014,
+      0.4991,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 4
+    },
+    {
+     "wyckoff": "4h",
+     "xyz": [
+      0.1837,
+      0.3101,
+      0.1163
+     ],
+     "site_symmetry": "1",
+     "mult": 4
+    }
+   ]
+  },
+  "P m m a": {
+   "framework": "TBPB",
+   "space_group": "P m m a",
+   "general": 8,
+   "points": [
+    {
+     "wyckoff": "2a",
+     "xyz": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "site_symmetry": "2/m(y)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "8l",
+     "near": "2a",
+     "xyz": [
+      0.0014,
+      -0.0009000000000000001,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "2b",
+     "xyz": [
+      0.0,
+      0.5,
+      0.0
+     ],
+     "site_symmetry": "2/m(y)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "8l",
+     "near": "2b",
+     "xyz": [
+      0.0014,
+      0.4991,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "2c",
+     "xyz": [
+      0.0,
+      0.0,
+      0.5
+     ],
+     "site_symmetry": "2/m(y)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "8l",
+     "near": "2c",
+     "xyz": [
+      0.0014,
+      -0.0009000000000000001,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "2d",
+     "xyz": [
+      0.0,
+      0.5,
+      0.5
+     ],
+     "site_symmetry": "2/m(y)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "8l",
+     "near": "2d",
+     "xyz": [
+      0.0014,
+      0.4991,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "2e",
+     "xyz": [
+      0.25,
+      0.0,
+      0.1163
+     ],
+     "site_symmetry": "mm2(z)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "8l",
+     "near": "2e",
+     "xyz": [
+      0.2514,
+      -0.0009000000000000001,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "2f",
+     "xyz": [
+      0.25,
+      0.5,
+      0.1163
+     ],
+     "site_symmetry": "mm2(z)",
+     "mult": 2
+    },
+    {
+     "wyckoff": "8l",
+     "near": "2f",
+     "xyz": [
+      0.2514,
+      0.4991,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "4g",
+     "xyz": [
+      0.0,
+      0.3101,
+      0.0
+     ],
+     "site_symmetry": "2(y)",
+     "mult": 4
+    },
+    {
+     "wyckoff": "8l",
+     "near": "4g",
+     "xyz": [
+      0.0014,
+      0.3092,
+      0.0026000000000000003
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "4h",
+     "xyz": [
+      0.0,
+      0.3101,
+      0.5
+     ],
+     "site_symmetry": "2(y)",
+     "mult": 4
+    },
+    {
+     "wyckoff": "8l",
+     "near": "4h",
+     "xyz": [
+      0.0014,
+      0.3092,
+      0.5026
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "4i",
+     "xyz": [
+      0.1837,
+      0.0,
+      0.1163
+     ],
+     "site_symmetry": "m(y)",
+     "mult": 4
+    },
+    {
+     "wyckoff": "8l",
+     "near": "4i",
+     "xyz": [
+      0.18510000000000001,
+      -0.0009000000000000001,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "4j",
+     "xyz": [
+      0.1837,
+      0.5,
+      0.1163
+     ],
+     "site_symmetry": "m(y)",
+     "mult": 4
+    },
+    {
+     "wyckoff": "8l",
+     "near": "4j",
+     "xyz": [
+      0.18510000000000001,
+      0.4991,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "4k",
+     "xyz": [
+      0.25,
+      0.3101,
+      0.1163
+     ],
+     "site_symmetry": "m(x)",
+     "mult": 4
+    },
+    {
+     "wyckoff": "8l",
+     "near": "4k",
+     "xyz": [
+      0.2514,
+      0.3092,
+      0.1189
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    },
+    {
+     "wyckoff": "8l",
+     "xyz": [
+      0.1837,
+      0.3101,
+      0.1163
+     ],
+     "site_symmetry": "1",
+     "mult": 8
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "generator": "tools/golden/make_golden_sites.py",
+ "gsas2": {
+  "version": 5848
+ },
+ "sha256": {
+  "fixtures/golden/sites/offcentre_data.csv": "b323eb961a6adfe2121fa8a75799d2445d4d2d87f2399711c676045c765dd6a3",
+  "fixtures/golden/sites/offcentre_forward.csv": "8afd97602c3053ea29ed66691c8a434c9a6f554f01b4b6b23eae99d7c6fb5449",
+  "fixtures/golden/sites/offcentre_refine.json": "6cc03f9ccd0e9163a468416b284c115111cf4b9e8782f675eb8af6afe0a54e3e",
+  "fixtures/golden/sites/offcentre_refine_start.json": "af5814f0d8306017a738399d43cedd51c14746d019c7e89300ce45bbe776fdf1",
+  "fixtures/golden/sites/offcentre_start.json": "e356bda8921d2bb8919442de6b4eb0be45ef3a2b3c12e9118425e5204f210f72",
+  "fixtures/golden/sites/offcentre_start_forward.csv": "9c5fa3572393bb928d2146bc0d86c35f72cece8bcc3afd6af01b1c6acf4ae567",
+  "fixtures/golden/sites/offcentre_truth.json": "effaf6276526b5b7f1b7a4687a0c817813e4d75b2d12f34f00b316536b550867",
+  "fixtures/golden/sites/points.json": "99e142cd986c46438ab3b896fd9ef63086f1286125460380a2fef1841d17d47d"
+ }
+}

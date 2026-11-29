@@ -1,0 +1,87 @@
+{
+ "note": "instrument part only (no size or strain term): sigma^2 = U tan^2 + V tan + W, gamma = X / cos + Y tan, FWHM by GSASIIpwd.getgamFW(gamma, sigma)",
+ "profile": {
+  "Zero": 0.012,
+  "U": 2.4,
+  "V": -2.1,
+  "W": 4.2,
+  "X": 0.45,
+  "Y": 3.2,
+  "Z": 0.0,
+  "SH/L": 0.002
+ },
+ "rows": [
+  {
+   "two_theta": 20.0,
+   "sigma2_centideg2": 3.904332230414056,
+   "gamma_centideg": 1.0211883136156732,
+   "fwhm_deg": 0.052075188360895454
+  },
+  {
+   "two_theta": 30.0,
+   "sigma2_centideg2": 3.8096189432334207,
+   "gamma_centideg": 1.32331169696413,
+   "fwhm_deg": 0.053241881014137966
+  },
+  {
+   "two_theta": 40.0,
+   "sigma2_centideg2": 3.7536009034772815,
+   "gamma_centideg": 1.643584747266008,
+   "fwhm_deg": 0.05480603709514147
+  },
+  {
+   "two_theta": 50.0,
+   "sigma2_centideg2": 3.7426167148041007,
+   "gamma_centideg": 1.988704569629117,
+   "fwhm_deg": 0.056859598916455034
+  },
+  {
+   "two_theta": 60.0,
+   "sigma2_centideg2": 3.787564434701786,
+   "gamma_centideg": 2.367136103677465,
+   "fwhm_deg": 0.05952694106201719
+  },
+  {
+   "two_theta": 70.0,
+   "sigma2_centideg2": 3.9062616015172944,
+   "gamma_centideg": 2.7900126872137267,
+   "fwhm_deg": 0.06298053532228173
+  },
+  {
+   "two_theta": 80.0,
+   "sigma2_centideg2": 4.127702433028146,
+   "gamma_centideg": 3.2725520999668216,
+   "fwhm_deg": 0.06746520494521602
+  },
+  {
+   "two_theta": 90.0,
+   "sigma2_centideg2": 4.5,
+   "gamma_centideg": 3.8363961030678926,
+   "fwhm_deg": 0.07333731306331265
+  },
+  {
+   "two_theta": 100.0,
+   "sigma2_centideg2": 5.105981356659053,
+   "gamma_centideg": 4.5136872183886565,
+   "fwhm_deg": 0.08113172467242202
+  },
+  {
+   "two_theta": 110.0,
+   "sigma2_centideg2": 6.095945335829098,
+   "gamma_centideg": 5.354624679604261,
+   "fwhm_deg": 0.09168455262760646
+  },
+  {
+   "two_theta": 120.0,
+   "sigma2_centideg2": 7.762693304105355,
+   "gamma_centideg": 6.442562584220405,
+   "fwhm_deg": 0.1063778684970858
+  },
+  {
+   "two_theta": 130.0,
+   "sigma2_centideg2": 10.733919304002063,
+   "gamma_centideg": 7.927212858049213,
+   "fwhm_deg": 0.12767923111381588
+  }
+ ]
+}

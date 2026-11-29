@@ -246,7 +246,7 @@ def main() -> int:
         if len(md["cases"]) != 2:
             errors.append(f"expected 2 MD cases, md manifest lists {len(md['cases'])}")
 
-    for sub in ("aniso", "neutron", "refs", "tof", "gpx", "md_thermal", "robust", "clathriet", "guests"):
+    for sub in ("aniso", "neutron", "refs", "tof", "gpx", "md_thermal", "robust", "clathriet", "guests", "irf", "sites"):
         sub_manifest = golden / sub / "manifest.json"
         if not sub_manifest.is_file():
             errors.append(f"{sub}/manifest.json missing")

@@ -1,0 +1,320 @@
+{
+ "schema": "clavisxrd.project/v1",
+ "name": "offcentre_start",
+ "histogram": {
+  "data": {
+   "path": "fixtures/golden/sites/offcentre_data.csv",
+   "columns": [
+    1,
+    2,
+    3
+   ],
+   "weight_mode": "sigma",
+   "two_theta": [
+    5.0,
+    70.0
+   ],
+   "local_only": false
+  },
+  "limits": [
+   5.0,
+   70.0
+  ],
+  "scale": 40.0,
+  "instrument": {
+   "type": "PXC",
+   "lam": 1.540598,
+   "polariz": 0.99,
+   "azimuth": 0.0,
+   "Zero": -0.01,
+   "U": 3.0,
+   "V": -3.0,
+   "W": 5.0,
+   "X": 0.5,
+   "Y": 4.0,
+   "Z": 0.0,
+   "SH/L": 0.002
+  },
+  "geometry": "Debye-Scherrer",
+  "gonio_radius": 200.0,
+  "displacement": {
+   "DisplaceX": 0.0,
+   "DisplaceY": 0.0
+  },
+  "absorption": {
+   "Absorption": 0.0
+  },
+  "background": {
+   "type": "chebyschev-1",
+   "coeffs": [
+    300.0,
+    -40.0,
+    15.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "phases": [
+  {
+   "name": "sI",
+   "space_group": "P m -3 n",
+   "cell": [
+    11.8857,
+    11.8857,
+    11.8857,
+    90.0,
+    90.0,
+    90.0
+   ],
+   "framework": "sI",
+   "scale": 1.0,
+   "size": {
+    "model": "isotropic",
+    "value": 1.0,
+    "mix": 1.0
+   },
+   "mustrain": {
+    "model": "isotropic",
+    "value": 1000.0,
+    "mix": 1.0
+   },
+   "atoms": [
+    {
+     "label": "O1",
+     "type": "O",
+     "xyz": [
+      0.18381,
+      0.18381,
+      0.18381
+     ],
+     "occ": 1.0,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.0219
+    },
+    {
+     "label": "H11",
+     "type": "H",
+     "xyz": [
+      0.23141,
+      0.23141,
+      0.23141
+     ],
+     "occ": 0.5,
+     "mult": 16,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "H12",
+     "type": "H",
+     "xyz": [
+      0.11855,
+      0.22826,
+      0.16008
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "O4",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.30902,
+      0.11698
+     ],
+     "occ": 1.0,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.0219
+    },
+    {
+     "label": "H41",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.37668,
+      0.16411
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "H42",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.30902,
+      0.03453
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "H43",
+     "type": "H",
+     "xyz": [
+      0.06526,
+      0.26456,
+      0.14071
+     ],
+     "occ": 0.5,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "O8",
+     "type": "O",
+     "xyz": [
+      0.0,
+      0.5,
+      0.25
+     ],
+     "occ": 1.0,
+     "mult": 6,
+     "adp": "I",
+     "uiso": 0.0219
+    },
+    {
+     "label": "H81",
+     "type": "H",
+     "xyz": [
+      0.0,
+      0.43234,
+      0.20288
+     ],
+     "occ": 0.5,
+     "mult": 24,
+     "adp": "I",
+     "uiso": 0.0262
+    },
+    {
+     "label": "CO2_SC_C1",
+     "type": "C",
+     "xyz": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "occ": 0.8,
+     "mult": 2,
+     "adp": "I",
+     "uiso": 0.03
+    },
+    {
+     "label": "CO2_SC_O2",
+     "type": "O",
+     "xyz": [
+      0.5367749248552909,
+      0.43520608477877326,
+      0.5630427283233558
+     ],
+     "occ": 0.03333333333333333,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.03
+    },
+    {
+     "label": "CO2_SC_O3",
+     "type": "O",
+     "xyz": [
+      0.4632250751447092,
+      0.5647939152212267,
+      0.4369572716766442
+     ],
+     "occ": 0.03333333333333333,
+     "mult": 48,
+     "adp": "I",
+     "uiso": 0.03
+    }
+   ],
+   "bodies": [
+    {
+     "name": "CO2_SC",
+     "atoms": [
+      "CO2_SC_C1",
+      "CO2_SC_O2",
+      "CO2_SC_O3"
+     ],
+     "xyz": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       1.16
+      ],
+      [
+       0.0,
+       0.0,
+       -1.16
+      ]
+     ],
+     "sym_axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "origin": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "orient": [
+      0.830207577844936,
+      0.2100525196957067,
+      -0.37009253470195946,
+      0.3600900337640687
+     ]
+    }
+   ]
+  }
+ ],
+ "cages": [
+  {
+   "phase": "sI",
+   "cage": "SC",
+   "guest": "CO2",
+   "atoms": [
+    "CO2_SC_C1",
+    "CO2_SC_O2",
+    "CO2_SC_O3"
+   ],
+   "cages_per_cell": 2
+  }
+ ],
+ "constraints": [],
+ "rules": {
+  "guest_h_uiso": 1.5,
+  "host_h_uiso": 1.2,
+  "sigma2_floor": 1.0
+ },
+ "notes": [
+  "the CO2 of the truth moved onto the cage centre, same cage occupancy"
+ ],
+ "Rwp": 5.462878234251461,
+ "truth_offset": [
+  0.3,
+  -0.2,
+  0.25
+ ]
+}

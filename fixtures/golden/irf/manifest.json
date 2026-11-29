@@ -1,0 +1,15 @@
+{
+ "generator": "tools/golden/make_golden_irf.py",
+ "gsas2": {
+  "version": 5848
+ },
+ "sha256": {
+  "fixtures/golden/irf/data.csv": "54e0de48f8f541d34c7a4a0cf3766b9e293f1b7c02428eabbeb4a512b6655b18",
+  "fixtures/golden/irf/forward.csv": "7d3097b119e146604ff0f48ecf791776b347b700879529be893aacc5127301d7",
+  "fixtures/golden/irf/fwhm.json": "75baab1a97e494747b8b8a7bf15a716fd12dbe0c2a7f66d753611eb5fc4e0a2c",
+  "fixtures/golden/irf/lab_profiles.json": "e2bf3acf835a98b16e72a60df4ad16f6d2d483f1f8157a5c32c9e6456dae7213",
+  "fixtures/golden/irf/stages.json": "26099b2a87af8a2795d216a18082aabc3da7fd0f8b20f489d5226347108bd1c7",
+  "fixtures/golden/irf/start.json": "48a5c0150c671e2d08adf56cc6607af22d7d8de9f4241ce868f28b1a90142d5f",
+  "fixtures/golden/irf/truth.json": "8e7e6655170012809b4a24c3822045a48ea17ce7557a4941dd92bf0ea9fb573f"
+ }
+}
