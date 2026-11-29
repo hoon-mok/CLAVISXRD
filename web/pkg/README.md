@@ -154,7 +154,7 @@ Where a guest starts is a choice per guest:
 | search | Monte Carlo with simulated annealing over offset (0.8 Å) and orientation, scored by Rwp with the scales solved at every pose (`src/refine/search.rs`) | one or two rigid guests whose orientation shows in the pattern |
 | from MD | the most typical pose in a trajectory: the medoid of the molecule's poses in its cage, with their spread (`src/md_thermal/pose.rs`) | a guest that sits in a preferred pose in the simulation |
 
-The search is seeded (seed 1, four restarts of 300 moves), so a run repeats exactly, and it can be stopped with the best pose kept. It never accepts a pose with a guest atom within 2.0 Å of a host oxygen. It is a way to find a start, no proof of a position: the result says how many restarts reached each pose, and a pose reached by one restart of four is weak evidence. The structure routine can then refine origin and orientation (`Options.refine_orientation`, off by default); a stage that moves a guest atom more than 1.0 Å or against the cage wall is undone.
+The search is seeded (seed 1, four restarts of 300 moves), so a run repeats exactly, and it can be stopped with the best pose kept. It never accepts a pose with a guest atom within 2.0 Å of a host oxygen; a hydrogen bonded to O or N may come to 1.5 Å, since such a hydrogen can form a hydrogen bond with the host. It is a way to find a start, no proof of a position: the result says how many restarts reached each pose, and a pose reached by one restart of four is weak evidence. The structure routine can then refine origin and orientation (`Options.refine_orientation`, off by default); a stage that moves a guest atom more than 1.0 Å or against the cage wall is undone.
 
 On the lab's R22 + N₂ (sI, sII) and Xe + neohexane (sH) patterns the routine ends at Rwp 7.0, 3.9 and 6.1 %, with guest occupancies within 0.03 of the lab's reference refinements (the patterns stay outside the repository).
 
@@ -166,7 +166,75 @@ On the lab's R22 + N₂ (sI, sII) and Xe + neohexane (sH) patterns the routine e
 | search, seed 1 | 5.05 | 0.660 ± 0.010 | 0.377 ± 0.012 | 0.594 ± 0.012 | 3 | 26 + 84 |
 | MD pose | 5.26 | 0.642 ± 0.010 | 0.458 ± 0.013 | 0.541 ± 0.018 | 16 | 1 + 135 |
 
-The searched start gives the lowest Rwp and the smallest σ; the MD start lies between it and the centre. θ of CO₂ in the large cage runs from 0.34 to 0.46 with the start, more than the σ of any one fit, so for this sample the start position is part of the answer. The search's best pose was reached by one restart of four: three guests at once are at the edge of the default search. In the MD runs CO₂ in the small cage sits 0.02 Å from the centre; EtOH has no preferred pose (11 % of its poses lie near the typical one) and the result says so. The routine ends near 5 % where the lab's hand refinement of this pattern has 2.85 %; that difference was not examined here.
+The searched start gives the lowest Rwp and the smallest σ; the MD start lies between it and the centre. θ of CO₂ in the large cage runs from 0.34 to 0.46 with the start, more than the σ of any one fit, so for this sample the start position is part of the answer. The search's best pose was reached by one restart of four: three guests at once are at the edge of the default search. In the MD runs CO₂ in the small cage sits 0.02 Å from the centre; EtOH has no preferred pose (11 % of its poses lie near the typical one) and the result says so.
+
+**Why the routine ends near 5 % on EtOH60.** The lab's hand refinement of this pattern has 2.85 %. Exchanging one part at a time between the two results, with only the scales fitted, shows where the difference lies:
+
+| part taken from the hand refinement | Rwp of the routine's result with it (%) | change |
+|---|---|---|
+| none | 5.30 | |
+| background | 3.21 | −2.09 |
+| guests | 5.07 | −0.23 |
+| host atoms | 5.31 | +0.01 |
+| size and microstrain | 5.33 | +0.03 |
+| zero and cell | 5.30 | 0.00 |
+
+The background accounts for about 2.1 of the 2.45 points: the routine estimates it under the Le Bail model and then keeps it, while the hand refinement fits the Chebyshev terms against the structure. The guests, which sit off the cage centre in the lab's model, account for 0.2 to 0.4. With `Options.refine_background` (an engine option, off by default) the structure routine refines the background terms with the scales once before its loop and ends at 3.01 %, with θ moved by at most 0.015. It is off by default because a background fitted against the structure can absorb intensity the model lacks; the result still needs review in both runs.
+
+A guest that a fit moves off a special position is counted again at the end of the routine: its site count and occupancy are rewritten so that the pattern and θ stay the same, and the result names the atoms.
+
+## Instrument profile from a standard
+
+The routine `irf` finds Zero, U, V, W, X and Y from the pattern of a line-profile standard such as LaB₆ (`src/refine/irf.rs`). LaB₆ with the cell of SRM 660c is one of the shipped references. In the fit panel choose "Instrument profile (standard)" and the phase that is the standard; that phase is fitted alone and the other phases of the project stay as they are. The panel then shows the width curve (FWHM over 2θ) and "Save .instprm".
+
+The order is fixed: scale, extracted intensities, background, Zero, W, then U V W, X Y, a joint stage of all six, and SH/L only when it lowers Rwp by 1 %. Every stage is a transaction with the gates of the routines, among them a width that stays positive over the whole range. When every width stage was accepted, the profile source becomes `standard`, the project and the saved file carry the note "calibrated on LaB6, <date>", and `quantify` and `structure` hold the profile as they do with an instrument file. With a width stage held the result names that stage, and the source stays what it was. Loading another instrument file or setting a width by hand takes the note away.
+
+Limits. The cell of the standard is fixed; a free cell is refused, and the wavelength can be refined in its place (`Options.free_wavelength`), never both, because they move every peak the same way; the wavelength needs a cubic standard, whose cell has one length. The engine has no sample-displacement term, so Zero is used in both geometries. A pattern with a single reflection holds the profile and says so.
+
+On a simulated LaB₆ pattern the six values equal those of GSAS-II to 1e-4 (Rwp 5.029 against 5.029 %). On the lab's own LaB₆ patterns (`tests/irf_lab.rs`, the patterns stay outside the repository; 3 to 66.5°, seven reflections):
+
+| pattern | Rwp (%) | the lab's Rwp (%) | status | FWHM against the lab's profile, largest gap |
+|---|---|---|---|---|
+| 2019 | 7.60 | none | needs review, 1 held | 33 % |
+| 2022 | 7.09 | 7.03 | stable candidate | 1.6 % |
+| 2025 | 8.07 | 7.76 | needs review, 1 held | 2.4 % |
+
+2022 and 2025 give the widths the lab accepted. On the 2019 pattern the lab's own extraction failed, and here the joint stage is held because the Gaussian width would turn negative; that row is a record, not an agreement, and its profile is not marked as calibrated.
+
+## Series
+
+A series refines many patterns one after another on one project (`src/refine/series.rs`): its phases, instrument, limits and fit range, with the routine `quantify` or `structure`. In the page the bottom tab "Series" takes several pattern files at once and a pasted list of times, shows one row per pattern (queued, running, its status, or failed with the reason), draws one quantity over time (Rwp, GOF, a weight fraction, a cage occupancy, a cell length) and saves the summary as CSV (a pattern name that a spreadsheet would read as a formula is written with a leading apostrophe). A row shows that pattern's fit in the plot. The project itself is not changed.
+
+`carry: template` starts every pattern from the project, so each row equals a single run of the routine on that pattern. `carry: previous` starts from the scales, cells, occupancies and Uiso of the last pattern in which no value was refused by a gate; after a pattern with a refused value the next one starts from the project again. A pattern that cannot be refined is recorded as failed with its reason and the series goes on. A series can be stopped and resumed: the finished rows are kept, the pattern in work is refined again, and the resumed table equals an uninterrupted one. After a stop no further least-squares stage starts; the scale and the intensity extraction that open the next pattern may still report. A fit and a series do not run at the same time.
+
+On a simulated ramp of five patterns (sI with 1.5 to 10 wt % ice) the sI fraction is found within 0.02 in both modes. On the lab's eight in-situ patterns of one formation run (`tests/series_lab.rs`, routine `structure`):
+
+| time (min) | Rwp (%) | sI fraction | held | seconds |
+|---|---|---|---|---|
+| 0 | 4.13 | 0.045 | 7 | 24 |
+| 20 | 5.84 | 0.226 | 22 | 21 |
+| 30 | 5.34 | 0.362 | 18 | 20 |
+| 48 | 5.14 | 0.553 | 18 | 20 |
+| 128 | 2.58 | 0.976 | 15 | 28 |
+| 134 | 4.44 | 0.947 | 15 | 22 |
+| 152 | 2.45 | 0.988 | 12 | 23 |
+| 160 | 1.00 | 0.660 | 13 | 20 |
+
+These are the numbers of the eight single runs. `carry: previous` gives the same table here: every one of these patterns ends with at least one refused value, so none qualifies as a start for the next. All eight need review; the last pattern has little hydrate signal left and its fraction should be read with that in mind.
+
+Limits. One histogram per pattern, constant wavelength. `quantify` reads the major phase too high when two phases overlap strongly and the minor one is large (0.81 for a simulated 0.72 at 27 wt % ice), which is a limit of the routine and shows in a series as well.
+
+## Building a phase
+
+"New hydrate phase" in the tree builds a phase from a framework (`src/refine/builder.rs`): sI, sII or sH with guests from the built-in list, each in a cage with its occupancy θ, or the R22 + N₂ templates; TBAB and TBPB are built as they are. The phase comes with its cage groups and the hydrate equations, so it can be fitted at once. Host atoms are those of the shipped reference; the cell may be given within 0.8 to 1.25 times the reference's, with its angles and equal axes kept. Without a pose a molecule sits on the cage centre in the first of 200 seeded orientations that keeps 2.0 Å to the host oxygens (1.5 Å for a hydrogen on O or N).
+
+A request that cannot be built is refused with a sentence that names the reason, and the form shows it on the line it is about: guests of one cage adding up to more than one molecule, a cage the framework lacks, a molecule too large for its cage, a cell outside the range, a name the project already has. Built from the form, sH with Xe and neohexane is refined by `structure` to θ 0.852 and 0.919 on a simulated pattern with 0.85 and 0.92.
+
+## Sites
+
+"Sites" in the inspector of a phase lists where every atom sits (`src/refine/sites.rs`): the number of sites per cell at its position beside the number the project stores, the Wyckoff letter, the site symmetry and, for an atom of a guest, the nearest cage centre with its distance. When a count is not the expected one the table says why in a sentence: a stored count that differs from the position's, an atom a few hundredths of an ångström off a special position, or a molecule on a site of higher symmetry than its own, which means orientational disorder. After a fit, rows whose site changed are marked, for example a guest atom that left the cage centre (2a, 2 sites) for a general position (48l, 48 sites).
+
+Multiplicity, site symmetry and Wyckoff letter equal those of GSAS-II on 113 points of the five space groups in use. Wyckoff letters are listed for those groups (P m -3 n, F d -3 m, P 6/m m m, P -4, P m m a); in another group the table gives the multiplicity and the point group without a letter. Site symmetry is written as a point group without the setting GSAS-II appends.
 
 ## Data in and out
 

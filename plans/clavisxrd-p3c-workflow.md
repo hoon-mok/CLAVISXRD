@@ -198,7 +198,7 @@ Serial in one session by default (the engine todos share `routines.rs`, `gates.r
   QA scenarios (name the exact tool + invocation): happy = cli, `node tools/wasm_smoke.mjs`; failure = unknown series handle named. Evidence .litclaude/evidence/clavisxrd-p3c-workflow/task-7.txt
   Commit: Y | feat(wasm): standard profile, series session, builder and site report
 
-- [ ] 8. Web: series tab, standard profile, builder, sites, progress
+- [x] 8. Web: series tab, standard profile, builder, sites, progress
   What to do / Must NOT do:
   - Per Must have 8, with `Skill(frontend-ui-ux)` in the brownfield lane (existing tokens and kit, no new style lock) and its interface probe.
   - Tests (vitest, real engine): the commands of Must have 8 each with a happy and a refusal case; the series view lists rows as they finish; a view emits commands only; en and ko keys in step.
@@ -210,7 +210,7 @@ Serial in one session by default (the engine todos share `routines.rs`, `gates.r
   QA scenarios (name the exact tool + invocation): happy = browser, agent-browser session `p3c` on 4318: load the synthetic series (five patterns), run, watch rows fill, stop after two, resume, plot the fraction, save the CSV; run the standard profile on the synthetic LaB6 pattern and save `.instprm`; build sI + CO2 from the form and fit it; open the sites table before and after; en and ko; phone viewport shows none of the controls and no sideways scroll; failure = a second fit started during a series is refused with its reason; a builder form with Σθ 1.2 shows the error on its line. Screenshots looked at. Evidence .litclaude/evidence/clavisxrd-p3c-workflow/task-8/ (qa.txt, screenshots, probe). Cleanup: session closed, preview stopped, port 4318 free (`node .litclaude/tmp/portfree.mjs 4318 <qa.txt>`).
   Commit: Y | feat(web): series, standard profile, phase builder and site table
 
-- [ ] 9. Lab records and documents
+- [x] 9. Lab records and documents
   What to do / Must NOT do:
   - Rerun `irf_lab`, `series_lab` and the EtOH60 diagnosis on the final build; tables into task-9.txt.
   - README sections "Instrument profile from a standard", "Series", "Building a phase", "Sites", each with what it does, its limits and the derived lab numbers; the EtOH60 finding in "Guest models and start positions"; CHANGELOG Unreleased; HANDOFF.
@@ -223,10 +223,10 @@ Serial in one session by default (the engine todos share `routines.rs`, `gates.r
   Commit: Y | docs: standard profile, series, builder and sites
 
 ## Final verification wave
-- [ ] F1. Plan compliance audit
-- [ ] F2. Code quality review
-- [ ] F3. Real Manual-QA
-- [ ] F4. Scope fidelity
+- [x] F1. Plan compliance audit
+- [x] F2. Code quality review
+- [x] F3. Real Manual-QA
+- [x] F4. Scope fidelity
 
 F1: every Must have maps to a passing test or evidence file; `f1-checklist.md`. F2: `litclaude:quality-reviewer` and `security-reviewer` on the diff since `4c4200e` (series state, worker messages, builder input, file lists); findings fixed test-first or answered in `f2-reviews.md`; any table a fixed defect could have produced is rerun. F3: the todo 8 browser scenarios and the todo 9 tables rerun on the final build; port 4318 free afterwards. F4: `git diff --stat 4c4200e` shows no file outside `src/`, `tests/`, `tools/`, `fixtures/golden/{irf,sites}`, `fixtures/structures/`, `web/`, `scripts/p3c_done.sh`, this plan, docs; existing goldens byte-identical; no tag, no push. After F1–F4 and the last commit: the full check is recorded as `final-check.txt` with `commit <hash>` on its first line, then `bash scripts/p3c_done.sh` prints `P3C_DONE`.
 
@@ -236,14 +236,14 @@ One Conventional Commit per todo on `main`, as listed, after that todo's checks 
 Stop rules: stop and reread state on resume or after an interruption; stop on a dirty worktree that this plan did not create, a missing archive, a golden environment that cannot start GSAS-II, a moved number in an existing test outside the contact guardrail, the same failure three times in a row, two lab gaps in todo 3, or any step that would need a push or a write under a `REF_*` folder.
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: tests/guests_orientation.rs and tests/guests_search.rs | scenario: a hydrogen-bonded guest pose is accepted, a heavy atom against the wall is refused, and a guest refined off a special position has its new site count
-- [ ] C002 | channel: cli | test: src/refine/irf.rs tests and tests/irf_lab.rs | scenario: a standard pattern gives the instrument profile GSAS-II gives, and the lab's three LaB6 patterns give the profiles the lab accepted, gaps named
-- [ ] C003 | channel: cli | test: src/refine/series.rs tests and tests/series_lab.rs | scenario: a series recovers a known ramp, resumes after a stop with the same rows, and the eight in-situ frames keep their single-run numbers
-- [ ] C004 | channel: cli | test: src/refine/builder.rs tests | scenario: a phase built from framework, guests and occupancies equals the reference model and impossible requests are refused by name
-- [ ] C005 | channel: cli | test: src/refine/sites.rs tests | scenario: site counts, Wyckoff letters and site symmetries match GSAS-II and the tables, and unexpected symmetry comes with its cause
-- [ ] C006 | channel: browser | test: web vitest (commands, workers) plus the todo 8 agent-browser scenarios | scenario: a user runs a series with stop and resume, saves the CSV, makes an instrument profile, builds a phase and reads the site table, with progress and time left shown
-- [ ] C007 | channel: cli | test: tests/guests_etoh60.rs | scenario: the EtOH60 difference between the routine and the hand refinement is traced to a named cause or recorded with its contributions
-- [ ] C008 | channel: cli | test: tests/robust_recipes.rs, tests/robust_clathriet.rs, tests/refine_synthetic.rs, tests/guests_clathriet.rs | scenario: results and reference numbers of v0.1.4 and v0.1.5 are unchanged
+- [x] C001 | channel: cli | test: tests/guests_orientation.rs and tests/guests_search.rs | scenario: a hydrogen-bonded guest pose is accepted, a heavy atom against the wall is refused, and a guest refined off a special position has its new site count
+- [x] C002 | channel: cli | test: src/refine/irf.rs tests and tests/irf_lab.rs | scenario: a standard pattern gives the instrument profile GSAS-II gives, and the lab's three LaB6 patterns give the profiles the lab accepted, gaps named
+- [x] C003 | channel: cli | test: src/refine/series.rs tests and tests/series_lab.rs | scenario: a series recovers a known ramp, resumes after a stop with the same rows, and the eight in-situ frames keep their single-run numbers
+- [x] C004 | channel: cli | test: src/refine/builder.rs tests | scenario: a phase built from framework, guests and occupancies equals the reference model and impossible requests are refused by name
+- [x] C005 | channel: cli | test: src/refine/sites.rs tests | scenario: site counts, Wyckoff letters and site symmetries match GSAS-II and the tables, and unexpected symmetry comes with its cause
+- [x] C006 | channel: browser | test: web vitest (commands, workers) plus the todo 8 agent-browser scenarios | scenario: a user runs a series with stop and resume, saves the CSV, makes an instrument profile, builds a phase and reads the site table, with progress and time left shown
+- [x] C007 | channel: cli | test: tests/guests_etoh60.rs | scenario: the EtOH60 difference between the routine and the hand refinement is traced to a named cause or recorded with its contributions
+- [x] C008 | channel: cli | test: tests/robust_recipes.rs, tests/robust_clathriet.rs, tests/refine_synthetic.rs, tests/guests_clathriet.rs | scenario: results and reference numbers of v0.1.4 and v0.1.5 are unchanged
 
 ## Done when
 

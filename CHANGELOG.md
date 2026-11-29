@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+- Engine: the instrument profile from a standard (`refine::irf`, routine `irf`). Zero, U, V, W, X and Y from the
+  pattern of LaB6 or another standard as the only phase, in a fixed order of checked stages; the profile is then
+  marked `standard` with a note "calibrated on LaB6, <date>" that the `.instprm` file carries, and the other
+  routines hold it. The wavelength may be refined in place of the cell. LaB6 (SRM 660c cell) is a shipped reference.
+- Engine: series (`refine::series`). Patterns refined one after another on one template with `quantify` or
+  `structure`, starting each from the template or from the last pattern without a refused value; a pattern that
+  fails is recorded and the series goes on; the state can be saved and resumed with the same rows; a CSV summary
+  whose text cells cannot be read as formulas. A profile is marked as calibrated only when no width stage was held.
+- Engine: phase builder (`refine::builder`). sI, sII or sH with guests per cage and θ, or the R22 + N2 templates,
+  and the semiclathrates as they are, with cage groups and equations; refusals name their reason.
+- Engine: site table (`refine::sites`). Sites per cell, Wyckoff letter and site symmetry of every atom, the cause
+  when a count is not the expected one, the nearest cage centre of a guest atom, and what a fit changed.
+- Engine: a hydrogen bonded to O or N may come within 1.5 Å of a host oxygen (2.0 Å for every other atom), in the
+  pose search and in the contact gate alike. A guest moved off a special position by the orientation stages is
+  counted again at the end of the routine, with the pattern and θ unchanged.
+- Engine: `Options.refine_background` (off by default) lets the structure routine refine the background terms
+  with the scales once before its loop.
+- WASM: `series_create`, `series_resume`, `series_run` (one pattern per call), `series_cancel`,
+  `series_stamp`, `series_state`, `series_csv`, `build_structure`, `site_report`, `profile_widths`. The fit
+  worker runs a series, stamps every stage with the time so far and the time left, and refuses a second job.
+- Page: a bottom tab "Series" (several pattern files at once, pasted times, run, stop and resume, a row per
+  pattern, one quantity over time, CSV, a row's fit in the plot); the routine "Instrument profile (standard)" in
+  the fit panel with the width curve and "Save .instprm"; a progress line with the stage, Rwp, GOF, time so far
+  and time left; "New hydrate phase" in the tree with a form whose refusals stand on their line; a "Sites" table
+  in the inspector of a phase. None of this is offered on phones.
+- Lab record (README): the profiles of the lab's 2022 and 2025 LaB6 patterns agree with the ones the lab accepted
+  (FWHM within 2.4 %); the eight in-situ patterns of one run keep their single-run numbers in a series; the
+  5 % of the routine on EtOH60 against 2.85 % by hand is the background (about 2.1 points) and the guest
+  positions (0.2 to 0.4).
+
 ## 0.1.5 (2026-11-29)
 
 - The tour goes all the way to a finished fit: it loads the sample pattern, adds sII THF as a phase and runs the
