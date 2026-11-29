@@ -1,8 +1,69 @@
+<div align="center">
+
 # CLAVISXRD
 
-CLAVISXRD is a powder X-ray and neutron diffraction (PXRD) workspace for clathrate hydrates that runs in the browser. It simulates, refines (Rietveld) and compares patterns with an engine checked against GSAS-II 5.10.3, and links them to molecular dynamics. It is the PXRD companion to ClavisCage. Changes are in `CHANGELOG.md`.
+**A powder diffraction workspace for clathrate hydrates that runs in your browser.**<br>
+Simulate, refine and compare patterns with an engine checked against GSAS-II 5.10.3.
 
-**Privacy:** the page runs in your browser and files are read with the File API; there is no server of ours. The page's Content-Security-Policy allows requests to the page itself, to 127.0.0.1 and to the API hosts of the providers listed under "The agent panel". If you connect an agent, your messages and what its commands return (names, parameters, results, the pattern when it asks) go to the provider you chose.
+[Open the app](https://clavisxrd.vercel.app) · [Quick start](#quick-start) · [What it does](#what-it-does) · [Agreement with GSAS-II](#agreement-with-gsas-ii-t3) · [Build and run](#build-and-run)
+
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-7aa2f7?style=flat-square&labelColor=1a1b26)](LICENSE)
+[![Engine: Rust to WebAssembly](https://img.shields.io/badge/engine-Rust%20%E2%86%92%20WebAssembly-7aa2f7?style=flat-square&labelColor=1a1b26)](#how-the-patterns-are-calculated)
+[![Checked against GSAS-II 5.10.3](https://img.shields.io/badge/checked%20against-GSAS--II%205.10.3-7aa2f7?style=flat-square&labelColor=1a1b26)](#agreement-with-gsas-ii-t3)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/workspace-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/workspace-light.png">
+  <img src="docs/readme/workspace-dark.png" alt="The CLAVISXRD workspace: project tree on the left, the observed and calculated pattern with reflection ticks in the centre, the fit recipes on the right and the results table below." width="100%">
+</picture>
+
+<sub>The workspace after the `quantify` routine on the simulated sI CH₄ + ice Ih test pattern in `fixtures/golden/robust/`.</sub>
+
+</div>
+
+CLAVISXRD is a workspace for powder X-ray and neutron diffraction (PXRD) of clathrate hydrates. You open a page, drop in a pattern, and simulate, refine (Rietveld) and compare it there. The engine behind the page is tested against GSAS-II 5.10.3, and it can link a pattern to a molecular dynamics run. It is the PXRD companion to ClavisCage. Changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
+
+**Privacy:** the page runs in your browser and reads your files with the File API; we run no server. The page's Content-Security-Policy allows requests to the page itself, to 127.0.0.1 and to the API hosts of the providers listed under "The agent panel". If you connect an agent, your messages and what its commands return (names, parameters, results, the pattern when it asks) go to the provider you chose.
+
+## What it does
+
+| | | |
+|---|---|---|
+| 📈 **[Simulate](#how-the-patterns-are-calculated)**<br>Patterns from a CIF, built with the conventions of GSAS-II | 🎯 **[Refine](#refinement)**<br>A staged Rietveld recipe and [three routines](#refinement-routines-and-checks) that check every step | 🧊 **[Guests](#guest-models-and-start-positions)**<br>Rigid molecules in cages, started at the centre, by search or from MD |
+| 📐 **[Instrument profile](#instrument-profile-from-a-standard)**<br>Zero and the peak widths from a standard such as LaB₆ | ⏱️ **[Series](#series)**<br>Many patterns of one run refined in sequence | 🧱 **[Builder](#building-a-phase)** and **[Sites](#sites)**<br>A hydrate phase from a framework, and where every atom sits |
+| 🧬 **[MD link](#md-thermal-link)**<br>The pattern of a [`.gro` box](#md-structures-gro) and Uiso from a trajectory | 🗂️ **[Data in and out](#data-in-and-out)**<br>Detector images, time of flight, `.gpx`, CIF and CSV | 🤖 **[Agent panel](#the-agent-panel)**<br>An agent that runs the same commands as the buttons |
+
+## Quick start
+
+1. Open [clavisxrd.vercel.app](https://clavisxrd.vercel.app). There is nothing to install.
+2. Drop a pattern and an instrument file anywhere on the page. With no data at hand, "Load a sample" (find it with Ctrl+K or ⌘K) brings in a measured sII THF pattern, and Guide starts a tour of the page.
+3. Add a phase, either one of the shipped references or your own CIF.
+4. Press Run fit. The curves update after every stage, and you can stop the fit at any time.
+
+To run the page on your own computer, see [Build and run](#build-and-run).
+
+<details>
+<summary><b>Contents</b></summary>
+
+- [The workspace](#the-workspace)
+- [The agent panel](#the-agent-panel)
+- [How the patterns are calculated](#how-the-patterns-are-calculated)
+- [Agreement with GSAS-II (T3)](#agreement-with-gsas-ii-t3)
+- [Refinement](#refinement)
+- [Refinement routines and checks](#refinement-routines-and-checks)
+- [Guest models and start positions](#guest-models-and-start-positions)
+- [Instrument profile from a standard](#instrument-profile-from-a-standard)
+- [Series](#series)
+- [Building a phase](#building-a-phase)
+- [Sites](#sites)
+- [Data in and out](#data-in-and-out)
+- [MD structures (.gro)](#md-structures-gro)
+- [MD thermal link](#md-thermal-link)
+- [Build and run](#build-and-run)
+- [References](#references)
+- [Licence](#licence)
+
+</details>
 
 ## The workspace
 
@@ -13,15 +74,15 @@ CLAVISXRD is a powder X-ray and neutron diffraction (PXRD) workspace for clathra
 | Inspector, Parameters, Fit, Agent (right) | properties of the selected item, instrument, constraints and cages; every parameter by its GSAS-II name with value, σ and refine flag; recipe, progress and stop |
 | Results, MD, Log (bottom) | Rwp and GOF of every stage, θ ± σ, hydration number; trajectory tools; every command that ran |
 
-Open or drop files anywhere: `.xy`, `.xye`, `.dat`, `.csv` and `.txt` patterns, `.cif`, `.instprm`, `.gpx`, `.tif` with `.imctrl` and `.bmp`, GROMACS `.gro`, `.trr`, `.xtc` and `.tpr`, and saved projects (`.json`). Ctrl+K (⌘K) finds any command. Edits can be undone; commands that lose work ask first.
+Open or drop files anywhere: `.xy`, `.xye`, `.dat`, `.csv` and `.txt` patterns, `.cif`, `.instprm`, `.gpx`, `.tif` with `.imctrl` and `.bmp`, GROMACS `.gro`, `.trr`, `.xtc` and `.tpr`, and saved projects (`.json`). Ctrl+K (⌘K) finds any command. You can undo an edit, and a command that would lose work asks first.
 
-**A fit:** load a pattern and an instrument file, add a phase (a reference or a CIF), then Run fit. The fit runs in a worker: the curves update after every stage and it can be stopped. A fit needs up to some seconds for the cases below; a full-range synthetic time-of-flight pattern took about 6 minutes, so narrow the range first. Screens under 768 px show and compare patterns; fits and the agent need a wider screen.
+**A fit:** load a pattern and an instrument file, add a phase (a reference or a CIF), then press Run fit. The fit runs in a worker, so the curves update after every stage and you can stop it. The cases below take up to some seconds each. A full-range synthetic time-of-flight pattern took about 6 minutes, so narrow the range first. Screens under 768 px show and compare patterns; fits and the agent need a wider screen.
 
 **References:** each overlay is scaled to your pattern for display and has a lattice slider. For Kα1+Kα2, Q and the tick marks use Kα1. For hexagonal references the slider scales a and c together.
 
 ## The agent panel
 
-An agent runs the same commands as the buttons. Every call is in the log, and commands that lose work ask you first.
+An agent works through the same commands as the buttons, so it can do what you can do on the page and no more. Every call it makes is in the log, and a command that would lose work asks you first.
 
 | Provider | How to connect |
 |---|---|
@@ -34,13 +95,17 @@ An agent runs the same commands as the buttons. Every call is in the log, and co
 
 The bridge runs the `claude` or `codex` command you installed and signed in to. It offers no sign-in, and it reads, stores and sends no credential; `codex` keeps its ChatGPT sign-in to itself and runs here without its shell, files, browser or web search. `claude` is your own tool under your own terms with Anthropic. Anthropic's public pages do not name this use of a subscription, and an API key is the route they document for products.
 
-Left out of the page itself, as of November 2026:
+<details>
+<summary><b>Sign-ins left out of the page itself, as of November 2026</b></summary>
+
 - **Sign in with ChatGPT in the page:** OpenAI documents a flow for open-source and locally hosted apps, but not for a static page. The Codex bridge row and the opencode row have it.
 - **xAI sign-in:** no xAI page lets third-party apps register for it. The opencode row has it (SuperGrok). The `grok` command is not offered through the bridge: in a test it kept its own file and terminal tools and the user's other MCP servers, so the page could not limit it to its commands.
 - **GitHub Copilot sign-in:** it needs a registered GitHub app with a secret, which a static page cannot keep. The opencode row has it.
 - **Google sign-in for Gemini:** it needs a Google Cloud project and a review; a key does the same.
 - **Claude.ai sign-in:** Anthropic does not allow it in other apps; the bridge runs your own `claude`.
 - **Z.ai, GitHub Models, Cerebras and Vercel AI Gateway keys:** their replies could not be read by this page when checked (no CORS header).
+
+</details>
 
 ## How the patterns are calculated
 
@@ -51,7 +116,7 @@ A Rust crate (`src/`, compiled to WebAssembly) builds each pattern in these step
 - **Intensity corrections:** multiplicity, Lorentz and polarisation.
 - **Peak shape:** a Thompson–Cox–Hastings pseudo-Voigt with Finger–Cox–Jephcoat axial-divergence asymmetry, with Cu Kα1 or Kα1+Kα2 or any custom wavelength.
 
-All of these follow the conventions of GSAS-II 5.10.3, so the numbers match GSAS-II. They are tested against it rather than just resembling it.
+All of these follow the conventions of GSAS-II 5.10.3, so the numbers match GSAS-II. The match is tested, as the next section shows.
 
 **Reference structures (guests included):** these are the refined models from the Rietveld_Automation examples (`1D/expected/final.gpx`), exported to CIF by `tools/golden/make_golden.py`:
 
@@ -87,7 +152,7 @@ Removing the CH4 guests from sI makes the |F|² comparison fail by a factor of a
 
 ## Refinement
 
-The engine refines a structure against a measured pattern (Rietveld). The Fit panel runs it in a worker; the functions are in the Rust crate and the WebAssembly build.
+The engine refines a structure against a measured pattern (Rietveld). The Fit panel runs the refinement in a worker, and the same functions are in the Rust crate and the WebAssembly build.
 
 **Recipe:** `hydrate_default` is one fixed list of stages, the same for every sample: background and histogram scale, phase scales, a scan of each lattice by ±2 %, Zero, the peak widths, cells, guest occupancy, guest Uiso, host oxygen positions and Uiso, then everything together until Rwp moves by less than 0.002 percentage points twice. Guest atoms of one molecule share one occupancy and hydrogens ride on their heavy atom. The report gives the cage occupancy θ ± σ, the hydration number and the weight fractions.
 
@@ -118,7 +183,7 @@ The measured patterns of these cases stay outside the repository (the one measur
 
 ## Refinement routines and checks
 
-Beside the staged recipe there are three routines that check every step they take. They follow the lab's own GSAS-II driver script and are written again in the engine (`src/refine/routines.rs`).
+Besides the staged recipe there are three routines that check every step they take. They follow the lab's own GSAS-II driver script and were written anew for the engine (`src/refine/routines.rs`).
 
 | routine | what it does | what it reports |
 |---|---|---|
@@ -130,7 +195,7 @@ Beside the staged recipe there are three routines that check every step they tak
 
 **Limits** live in the project (`limits`) and are edited in the inspector or with `set_limit`. The defaults are those of the lab's script: guest Uiso at most 0.2 Å² (warning above 0.15), host oxygen Uiso warning above 0.1 Å², microstrain at most 30 000 (warning above 10 000), crystallite size between 0.0101 and 9.99 µm.
 
-**Status.** A result is a `stable_candidate` when every block settled inside its limits with no warning, and `needs_review` otherwise. A stable candidate is a numerical statement; it is no proof that the structure is right or unique. On noisy patterns the loop usually ends because Rwp stops moving while small values still drift, and that alone gives `needs_review`.
+**Status.** A result is a `stable_candidate` when every block settled inside its limits with no warning, and `needs_review` otherwise. A stable candidate is a numerical statement. It does not prove that the structure is right or unique. On noisy patterns the loop usually ends because Rwp stops moving while small values still drift, and that alone gives `needs_review`.
 
 **Background.** The routines start from a baseline of the pattern itself, fit it with up to 36 Chebyshev terms, and then correct it against the Le Bail model: points near a reflection count less, the rest is smoothed, and the new curve is taken only when it improves the fit and does not cut into the pattern. Broad humps become background peaks. The result says how much of the background lies above the pattern and whether it bulges under a reflection, and the plot has a background view for it.
 
@@ -138,7 +203,7 @@ Beside the staged recipe there are three routines that check every step they tak
 
 **Choices of the routines.** Host hydrogens follow their oxygen by its shift; they are not rebuilt from the hydrogen-bond network. Guest molecules keep the orientation of the input unless the orientation switch is on. After the structure stages the routine refines Zero and the cells once more against the structure.
 
-**Minor phases.** A phase with less than 3 % of the Bragg intensity keeps its cell, size and microstrain fixed, and a phase with a weight fraction below 0.10 keeps its atoms fixed (`Options.minor_phase_share`, `min_weight_fraction`). Too little of the pattern belongs to such a phase to carry those values.
+**Minor phases.** A phase with less than 3 % of the Bragg intensity keeps its cell, size and microstrain fixed, and a phase with a weight fraction below 0.10 keeps its atoms fixed (`Options.minor_phase_share`, `min_weight_fraction`). Such a phase owns too little of the pattern to determine those values.
 
 A single pattern takes 20 to 50 s natively; the TBPB semiclathrate takes about 5 minutes.
 
@@ -154,9 +219,12 @@ Where a guest starts is a choice per guest:
 | search | Monte Carlo with simulated annealing over offset (0.8 Å) and orientation, scored by Rwp with the scales solved at every pose (`src/refine/search.rs`) | one or two rigid guests whose orientation shows in the pattern |
 | from MD | the most typical pose in a trajectory: the medoid of the molecule's poses in its cage, with their spread (`src/md_thermal/pose.rs`) | a guest that sits in a preferred pose in the simulation |
 
-The search is seeded (seed 1, four restarts of 300 moves), so a run repeats exactly, and it can be stopped with the best pose kept. It never accepts a pose with a guest atom within 2.0 Å of a host oxygen; a hydrogen bonded to O or N may come to 1.5 Å, since such a hydrogen can form a hydrogen bond with the host. It is a way to find a start, no proof of a position: the result says how many restarts reached each pose, and a pose reached by one restart of four is weak evidence. The structure routine can then refine origin and orientation (`Options.refine_orientation`, off by default); a stage that moves a guest atom more than 1.0 Å or against the cage wall is undone.
+The search is seeded (seed 1, four restarts of 300 moves), so a run repeats exactly, and it can be stopped with the best pose kept. It never accepts a pose with a guest atom within 2.0 Å of a host oxygen; a hydrogen bonded to O or N may come to 1.5 Å, since such a hydrogen can form a hydrogen bond with the host. The search finds a start; it does not prove a position. The result says how many restarts reached each pose, and a pose reached by one restart of four is weak evidence. The structure routine can then refine origin and orientation (`Options.refine_orientation`, off by default); a stage that moves a guest atom more than 1.0 Å or against the cage wall is undone.
 
 On the lab's R22 + N₂ (sI, sII) and Xe + neohexane (sH) patterns the routine ends at Rwp 7.0, 3.9 and 6.1 %, with guest occupancies within 0.03 of the lab's reference refinements (the patterns stay outside the repository).
+
+<details>
+<summary><b>EtOH60 in detail: three starts, and why the routine ends near 5 %</b></summary>
 
 **EtOH60, three starts** (`tests/guests_etoh60.rs`, the lab's CO₂ + EtOH sI model with its guests rebuilt as library molecules at the lab's θ: CO₂ in SC 0.734, CO₂ in LC 0.419, EtOH in LC 0.581). No target was set; the table is the record.
 
@@ -168,7 +236,7 @@ On the lab's R22 + N₂ (sI, sII) and Xe + neohexane (sH) patterns the routine e
 
 The searched start gives the lowest Rwp and the smallest σ; the MD start lies between it and the centre. θ of CO₂ in the large cage runs from 0.34 to 0.46 with the start, more than the σ of any one fit, so for this sample the start position is part of the answer. The search's best pose was reached by one restart of four: three guests at once are at the edge of the default search. In the MD runs CO₂ in the small cage sits 0.02 Å from the centre; EtOH has no preferred pose (11 % of its poses lie near the typical one) and the result says so.
 
-**Why the routine ends near 5 % on EtOH60.** The lab's hand refinement of this pattern has 2.85 %. Exchanging one part at a time between the two results, with only the scales fitted, shows where the difference lies:
+**Why the routine ends near 5 % on EtOH60.** The lab's hand refinement of this pattern reaches 2.85 %. Exchanging one part at a time between the two results, with only the scales fitted, shows where the difference lies:
 
 | part taken from the hand refinement | Rwp of the routine's result with it (%) | change |
 |---|---|---|
@@ -180,6 +248,8 @@ The searched start gives the lowest Rwp and the smallest σ; the MD start lies b
 | zero and cell | 5.30 | 0.00 |
 
 The background accounts for about 2.1 of the 2.45 points: the routine estimates it under the Le Bail model and then keeps it, while the hand refinement fits the Chebyshev terms against the structure. The guests, which sit off the cage centre in the lab's model, account for 0.2 to 0.4. With the switch "Refine background with the structure" in the fit panel (`set_refine_background`, engine option `Options.refine_background`; off at first) the structure routine refines the background terms with the scales once before its loop and ends at 3.01 %, with θ moved by at most 0.015. It is off by default because a background fitted against the structure can absorb intensity the model lacks; the result still needs review in both runs. A run with the switch on says so in its notes.
+
+</details>
 
 A guest that a fit moves off a special position is counted again at the end of the routine: its site count and occupancy are rewritten so that the pattern and θ stay the same, and the result names the atoms.
 
@@ -199,7 +269,7 @@ On a simulated LaB₆ pattern the six values equal those of GSAS-II to 1e-4 (Rwp
 | 2022 | 7.09 | 7.03 | stable candidate | 1.6 % |
 | 2025 | 8.07 | 7.76 | needs review, 1 held | 2.4 % |
 
-2022 and 2025 give the widths the lab accepted. On the 2019 pattern the lab's own extraction failed, and here the joint stage is held because the Gaussian width would turn negative; that row is a record, not an agreement, and its profile is not marked as calibrated.
+2022 and 2025 give the widths the lab accepted. On the 2019 pattern the lab's own extraction failed, and here the joint stage is held because the Gaussian width would turn negative; that row records what happened and shows no agreement, and its profile is not marked as calibrated.
 
 ## Series
 
@@ -278,7 +348,7 @@ Standard uncertainties of the cell are written for cubic, tetragonal, orthorhomb
 
 ## MD structures (.gro)
 
-You can also drop one frame of a GROMACS `.gro` file, for example a hydrate box from an MD run. The page computes that structure's PXRD pattern and adds it as an extra curve, so you can check by diffraction whether the simulated crystal is sI, sII or something else.
+You can also drop a GROMACS `.gro` file, for example a hydrate box from an MD run. The page computes the PXRD pattern of one frame and adds it as an extra curve, so you can see by diffraction whether the simulated crystal is sI, sII or something else.
 
 **Method:** the periodic box is treated as one large unit cell with no symmetry (a P1 supercell), and every atom becomes one site. The same engine that matches GSAS-II then computes the pattern. Rectangular boxes (3 box values) and triclinic boxes (9 values, such as an sH hexagonal box) are both read.
 
@@ -315,7 +385,7 @@ The test structures in `fixtures/md/` come from ClavisCage (same authors) and fr
 
 ## MD thermal link
 
-The engine turns the thermal motion in an MD run into quantities a powder pattern can be compared with. The MD tab at the bottom of the page runs these functions of the engine.
+The engine turns the thermal motion in an MD run into quantities you can compare with a powder pattern. The MD tab at the bottom of the page runs these functions.
 
 **Input:** GROMACS `.trr`, `.xtc` or multi-frame `.gro` trajectories with a `.gro` or `.tpr` topology. Files stay on disk: `web/src/traj-worker.ts` reads an index from the frame headers, then the frames in slices of at most 8 MB. Several replicate files go into one result, with progress messages and cancel.
 
@@ -381,7 +451,12 @@ There is no `npm run dev`. The page's Content-Security-Policy blocks the `<style
 
 Import the repository in Vercel and keep the project root at the repository root. `vercel.json` installs and builds inside `web/` and serves `web/dist`; no framework preset or extra setting is needed. The site is static: patterns and fits are computed in the visitor's browser.
 
-The golden fixtures are checked in. To regenerate them, you need a GSAS-II 5.10.3 build (see `tools/golden/env.md`) and these commands:
+The golden fixtures are checked in.
+
+<details>
+<summary><b>Regenerating the golden fixtures</b></summary>
+
+You need a GSAS-II 5.10.3 build (see `tools/golden/env.md`) and these commands:
 
 ```sh
 python tools/golden/make_golden.py
@@ -400,6 +475,8 @@ python tools/golden/make_golden_md_thermal.py   # MD thermal numbers (needs the 
 python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 33"
 ```
 
+</details>
+
 ## References
 
 - B. H. Toby & R. B. Von Dreele (2013), GSAS-II: the genesis of a modern open-source all purpose crystallography software package, *J. Appl. Cryst.* 46, 544–549. doi:10.1107/S0021889813003531
@@ -413,3 +490,11 @@ python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 33"
 ## Licence
 
 Apache-2.0 (see `LICENSE`). Ported GSAS-II code and generated GSAS-II data carry the GSAS-II notice. That notice and the provenance of each file are in `NOTICE`.
+
+---
+
+<div align="center">
+
+[Back to top](#clavisxrd) · [Quick start](#quick-start) · [Build and run](#build-and-run) · [Changelog](CHANGELOG.md) · [Bridge](bridge/README.md) · [Licence](LICENSE) · [Notice](NOTICE)
+
+</div>
