@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.8 (2026-11-30)
 
 - Engine: `quantify` refines size and microstrain once more against the structures when the project has two or
   more phases (stages `R03_…`). Extracted intensities accept almost any peak width where phases overlap; on
