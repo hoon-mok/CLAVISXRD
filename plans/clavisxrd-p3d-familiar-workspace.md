@@ -99,7 +99,7 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `node tools/routine_bench.mjs` prints three rows; browser, the live page shows 0.1.7 and the switch note; failure = `bash scripts/p3d_done.sh` exits non-zero while rows are open. Evidence .litclaude/evidence/clavisxrd-p3d-familiar-workspace/task-1.txt
   Commit: Y | chore: done check, routine bench and held codes of the lab series
 
-- [ ] 2. `quantify` on strongly overlapped phases
+- [x] 2. `quantify` on strongly overlapped phases
   What to do / Must NOT do:
   - RED: extend the simulated ramp in `src/refine/series.rs` tests (or a new test in `tests/robust_recipes.rs`) with sI + 27 wt % ice Ih and assert the sI fraction within 0.03 of 0.73; it fails today near 0.81. GREEN: in `routines.rs`, after the scale stages of `quantify`, one transaction stage that refines the background terms with the scales, accepted only through the existing gates and background checks (above-pattern share, bulge under a reflection) and only when Rwp improves; the same mechanism as `Options.refine_background` of the structure routine. Stage named in the result.
   Failure/decision branch: if `tests/robust_lab.rs` or the in-situ numbers leave their tolerance, or the background checks reject the stage on the 27 % case, put the stage behind `Options.quantify_background` (default off), keep the README limit sentence and state what was measured; the RED test then asserts the fraction with the option on.
@@ -109,7 +109,7 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `bash .litclaude/tmp/p3c.sh test quantify` passes with the 27 wt % case; failure = the same test on the commit before the fix reads about 0.81 and fails. Evidence .litclaude/evidence/clavisxrd-p3d-familiar-workspace/task-2.txt
   Commit: Y | fix(refine): quantify refits the background with the scales on overlapped phases
 
-- [ ] 3. `carry: previous` qualification
+- [x] 3. `carry: previous` qualification
   What to do / Must NOT do:
   - RED: a series test where pattern 1 ends with `loop_limit` only and pattern 2 must start from it, and a routine test where a block refused before the loop and settled inside it leaves no held entry. GREEN: `loop_limit` joins the qualifying codes in `series.rs:268-271`; the loop clears a pre-loop held entry of a block it settles (`routines.rs:704-708`).
   References: `src/refine/series.rs:154-166,268-271`, `src/refine/routines.rs:704-708,742`, `tests/series_lab.rs`.
@@ -118,7 +118,7 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, the series tests pass and the second pattern starts from the first; failure = a pattern with a gate refusal is not carried (negative control). Evidence .litclaude/evidence/clavisxrd-p3d-familiar-workspace/task-3.txt
   Commit: Y | fix(series): carry from a pattern that ended at the loop limit
 
-- [ ] 4. Leftovers
+- [x] 4. Leftovers
   What to do / Must NOT do:
   - a reverted background trial is logged as not accepted (`engine.rs:358-378`; adjust `background_update_is_adopted_only_when_the_le_bail_fit_gains`, which keeps the row and asserts its flag). Time left in `web/src/fit-worker.ts:81-88` counts finished stages, not `step` events, so repeated `loop n/n` events do not shrink it. Remove the stale one-cage gate notes in `HANDOFF.md` and say what the gate still checks for every cage (occupancy, cage sum).
   References: `src/refine/engine.rs:309,358-378,537`, `web/src/fit-worker.ts:81-88`, `web/src/fit-worker.test.ts:103-142`, `HANDOFF.md`.
@@ -192,9 +192,9 @@ Facts the plan stands on (from the lanes, to be re-read at each row's PIN):
 One commit per row, message in English, type prefix as in the history (`feat`, `fix`, `docs`, `test`, `chore`), no AI attribution. `web/pkg/` is rebuilt and committed with any Rust change (`p3c.sh wasm`).
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: new 27 wt % test and tests/robust_recipes.rs | scenario: quantify gives the simulated fraction on strongly overlapped phases, or the switch and the measured limit are recorded
-- [ ] C002 | channel: cli | test: src/refine/series.rs tests and tests/series_lab.rs | scenario: carry: previous starts from a pattern that ended at the loop limit and never from one with a gate refusal
-- [ ] C003 | channel: cli | test: engine.rs background test and web/src/fit-worker.test.ts | scenario: a reverted trial is logged as not accepted and the time left does not shrink with repeated loop events
+- [x] C001 | channel: cli | test: new 27 wt % test and tests/robust_recipes.rs | scenario: quantify gives the simulated fraction on strongly overlapped phases, or the switch and the measured limit are recorded
+- [x] C002 | channel: cli | test: src/refine/series.rs tests and tests/series_lab.rs | scenario: carry: previous starts from a pattern that ended at the loop limit and never from one with a gate refusal
+- [x] C003 | channel: cli | test: engine.rs background test and web/src/fit-worker.test.ts | scenario: a reverted trial is logged as not accepted and the time left does not shrink with repeated loop events
 - [ ] C004 | channel: cli | test: tools/routine_bench.mjs and the identity comparison | scenario: routine results are byte-identical before and after row 5 and the cost table exists
 - [ ] C005 | channel: cli | test: tools/wasm_smoke.mjs | scenario: Rp, Rexp, χ² and a symmetric unit-diagonal correlation matrix come out of the WASM result
 - [ ] C006 | channel: browser | test: web vitest plus the row 7 scenario | scenario: a user switches intensity scale, difference mode, cumulative χ² and colour preset with the GSAS-II keys and reads hkl from a tick

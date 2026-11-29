@@ -265,8 +265,9 @@ impl Series {
                 row.fractions = run.weight_fractions.iter().map(|w| (w.phase.clone(), w.fraction)).collect();
                 row.theta = run.occupancy.cages.iter().map(|c| (format!("{}/{}/{}", c.phase, c.cage, c.guest.as_deref().unwrap_or("")), c.theta)).collect();
                 row.cells = project.phases.iter().map(|ph| (ph.name.clone(), ph.cell)).collect();
-                // A stage that only did not settle left valid values; a refused value did not.
-                if checked.held.iter().all(|h| matches!(h.code.as_str(), "unstable" | "plateau" | "not_adopted")) {
+                // A stage that only did not settle, or a loop that ran out of rounds, left valid
+                // values; a value refused by a gate did not.
+                if checked.held.iter().all(|h| matches!(h.code.as_str(), "unstable" | "plateau" | "not_adopted" | "loop_limit")) {
                     self.state.carried = Some(project.clone());
                 }
                 kept = Some(project.clone());
@@ -331,6 +332,12 @@ mod tests {
     /// Five frames with the ice scale rising: the pattern of the model plus seeded counting noise.
     /// Returns the frames and the sI weight fraction of each.
     fn ramp() -> (Vec<Frame>, Vec<f64>) {
+        // Ice from 1.5 to 10 wt %.
+        frames_of(&[0.2, 0.4, 0.7, 1.0, 1.5])
+    }
+
+    /// One frame per ice scale (relative to an sI scale of 1), with the sI weight fraction of each.
+    fn frames_of(ice_scales: &[f64]) -> (Vec<Frame>, Vec<f64>) {
         let base = template();
         let [lo, hi] = base.histogram.limits;
         let x: Vec<f64> = (0..).map(|i| lo + 0.02 * i as f64).take_while(|v| *v <= hi).collect();
@@ -341,8 +348,7 @@ mod tests {
         };
         let mut frames = Vec::new();
         let mut truth = Vec::new();
-        // Ice from 1.5 to 10 wt %.
-        for (k, ice) in [0.2, 0.4, 0.7, 1.0, 1.5].into_iter().enumerate() {
+        for (k, ice) in ice_scales.iter().copied().enumerate() {
             let mut model = base.clone();
             let total = 1.0 + ice;
             (model.phases[0].scale, model.phases[1].scale) = (1.0 / total, ice / total);
@@ -373,9 +379,6 @@ mod tests {
         for (k, want) in truth.iter().enumerate() {
             let (a, b) = (&by_template.state().rows[k], &by_previous.state().rows[k]);
             println!("| {} | {want:.4} | {:.4} | {:.3} | {:.4} | {:.3} | {} / {} |", a.name, a.fractions[0].1, a.rwp.unwrap(), b.fractions[0].1, b.rwp.unwrap(), a.status, b.status);
-            // A series is as exact as its routine: with more ice `quantify` reads sI too high
-            // (0.81 for 0.72 at 27 wt % ice on this model), because the background is fixed after
-            // the Le Bail stage and takes up peak tails.
             for r in [a, b] {
                 assert!((r.fractions[0].1 - want).abs() < 0.02, "{}: {} against {want}", r.name, r.fractions[0].1);
             }
@@ -397,6 +400,53 @@ mod tests {
         let start = carried(&template(), last);
         assert_eq!((start.phases[1].scale, start.phases[0].cell, start.histogram.scale), (last.phases[1].scale, last.phases[0].cell, last.histogram.scale));
         assert_eq!((&start.histogram.background, &start.phases[0].size), (&template().histogram.background, &template().phases[0].size));
+    }
+
+    /// Much ice under the sI peaks: the fraction has to come out although the two phases overlap.
+    /// With the sample broadening of the Le Bail part alone the errors were 0.029, 0.017 and 0.196:
+    /// extracted intensities fit almost any width there, and with the model's own widths the
+    /// fractions are right to 0.01.
+    #[test]
+    fn quantify_reads_strongly_overlapped_phases() {
+        // Ice at 18, 27 and 37 wt %.
+        let (frames, truth) = frames_of(&[3.0, 5.0, 8.0]);
+        assert!((truth[1] - 0.73).abs() < 0.02, "{}", truth[1]);
+        let mut worst: f64 = 0.0;
+        for (f, want) in frames.iter().zip(&truth) {
+            let mut p = template();
+            let (run, checked) = run_routine(&mut p, &observed(&template(), f).unwrap(), Purpose::Quantify, &Options::default(), &mut |_| true).unwrap();
+            let got = run.weight_fractions[0].fraction;
+            println!("sI simulated {want:.4}, quantify {got:.4}, Rwp {:.3}, held {:?}, notes {:?}", run.fit.rwp, checked.held.iter().map(|h| (&h.stage, &h.code)).collect::<Vec<_>>(), checked.notes);
+            worst = worst.max((got - want).abs());
+        }
+        assert!(worst < 0.02, "largest error {worst}");
+    }
+
+    /// What may start the next pattern: a run that ended at the loop limit may, a run with a
+    /// value refused by a gate may not.
+    #[test]
+    fn carry_takes_a_loop_limit_and_no_gate_refusal() {
+        let (frames, _) = frames_of(&[0.2, 0.4]);
+        let one_loop = Options { max_loops: 1, ..Options::default() };
+        let o = SeriesOptions { routine: Purpose::Structure, carry: Carry::Previous, options: one_loop, ..SeriesOptions::default() };
+        let mut s = Series::new(template(), frames.clone(), o.clone()).unwrap();
+        let (_, first) = s.advance_fitted(&mut |_| true).unwrap();
+        let codes: Vec<String> = first.unwrap().checked.held.iter().map(|h| h.code.clone()).collect();
+        println!("held after one loop: {codes:?}");
+        assert!(codes.contains(&"loop_limit".to_string()) && codes.iter().all(|c| ["unstable", "plateau", "not_adopted", "loop_limit"].contains(&c.as_str())), "{codes:?}");
+        assert!(s.state().carried.is_some(), "a run at the loop limit is a start");
+        let template_row = all(Series::new(template(), frames.clone(), SeriesOptions { carry: Carry::Template, ..o.clone() }).unwrap());
+        let (second, _) = s.advance_fitted(&mut |_| true).unwrap();
+        assert_ne!(second.rwp, template_row.state().rows[1].rwp, "the second pattern started from the first");
+
+        // The same series with a limit the fit runs into: nothing to carry.
+        let mut tight = template();
+        tight.limits.guest_uiso.max = Some(0.035);
+        let mut refused = Series::new(tight, frames, o).unwrap();
+        let (_, fit) = refused.advance_fitted(&mut |_| true).unwrap();
+        let codes: Vec<String> = fit.unwrap().checked.held.iter().map(|h| h.code.clone()).collect();
+        assert!(codes.contains(&"guest_uiso_max".to_string()), "{codes:?}");
+        assert!(refused.state().carried.is_none());
     }
 
     #[test]

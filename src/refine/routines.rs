@@ -659,6 +659,15 @@ fn structure_blocks(e: &mut Engine, s: &mut Structure, minor: &BTreeSet<usize>) 
     Ok(())
 }
 
+/// Whether the held entry of `stage` is over once the loop has settled the block with label tail
+/// `tail` (`_<phase>_guest_F`, `_<phase>_host_XU`, …): entries of that block from earlier loops
+/// (`L<nn>…`) and from the stages before the loop (`S<nn>…`), with their recovery suffixes. An
+/// entry of one cage (`…@LC`) is another block and stays.
+fn settled_over(stage: &str, tail: &str) -> bool {
+    let numbered = |p: char| stage.starts_with(p) && stage.as_bytes().get(1..3).is_some_and(|d| d.iter().all(u8::is_ascii_digit));
+    (numbered('L') || numbered('S')) && stage.get(3..).and_then(|rest| rest.strip_prefix(tail)).is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
+}
+
 /// The alternating loop: guest displacement and occupancy, host, hydrogens, scales; until two
 /// loops in a row change nothing, Rwp stops moving, or the limit of loops.
 fn global_loop(e: &mut Engine, s: &mut Structure, o: &Options, rec: &mut Checked) -> Result<(), String> {
@@ -703,9 +712,7 @@ fn global_loop(e: &mut Engine, s: &mut Structure, o: &Options, rec: &mut Checked
                 (None, f) => guest_stage(e, s, &label, g, f)?,
             };
             if res.strict {
-                // Settled now: what earlier loops left held for this block is over.
-                let same = |t: &str| t.strip_prefix(tail.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with('_'));
-                e.held.retain(|h| !(h.stage.starts_with('L') && h.stage.get(3..).is_some_and(same)));
+                e.held.retain(|h| !settled_over(&h.stage, &tail));
             }
             let miss = misses.entry(key.clone()).or_insert(0);
             *miss = if res.strict { 0 } else { *miss + 1 };
@@ -830,7 +837,23 @@ pub fn run_routine(
         Purpose::Irf => {}
         Purpose::Quantify => {
             e.step("scales", 2, parts);
-            rietveld_init(&mut e, &mut rec)?
+            rietveld_init(&mut e, &mut rec)?;
+            // Where two phases overlap, extracted intensities fit almost any peak width: the sample
+            // broadening of the Le Bail part can be far off, and with it the fractions. Against the
+            // structures the widths are held by the intensities, so they are refined once more.
+            if e.project.phases.len() > 1 {
+                let names: Vec<String> = e.project.phases.iter().map(|ph| ph.name.clone()).collect();
+                let before = e.last.as_ref().map(|f| f.rwp);
+                for round in 1..=2 {
+                    for p in (0..names.len()).filter(|p| !minor.contains(p)) {
+                        e.rietveld_stage(&format!("R03_{round}_{}_microstrain", names[p]), &one(format!("mustrain@{p}")))?;
+                        e.rietveld_stage(&format!("R03_{round}_{}_size", names[p]), &one(format!("size@{p}")))?;
+                    }
+                }
+                if let (Some(a), Some(b)) = (before, e.last.as_ref().map(|f| f.rwp)) {
+                    rec.notes.push(format!("size and microstrain refined once more against the structures: Rwp {a:.3} to {b:.3}"));
+                }
+            }
         }
         Purpose::Structure if e.cancelled => {}
         Purpose::Structure => {
@@ -945,4 +968,23 @@ pub fn run_routine(
     let converged = rec.status == Status::StableCandidate;
     *project = fitted;
     Ok((Run { stages, fit, occupancy: occ, weight_fractions: fractions, converged, cancelled }, rec))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::settled_over;
+
+    /// A block the loop settles takes its held entries with it, those from before the loop too;
+    /// another block, one cage of it, or a stage outside the numbered ones does not go.
+    #[test]
+    fn a_settled_block_ends_its_held_entries() {
+        let tail = "_sI_guest_F";
+        for gone in ["L01_sI_guest_F", "L02_sI_guest_F_scales_fixed", "S01_sI_guest_F_scales_fixed", "S04_sI_guest_F_scales_fixed_rejoin"] {
+            assert!(settled_over(gone, tail), "{gone}");
+        }
+        for stays in ["S04_sI_guest_FU_scales_fixed", "S04_sI_guest_F@LC_scales_fixed", "L01_sI_guest_F@LC_scales_fixed", "S01_Ih_guest_F", "P_sI_microstrain", "global_loop:sI:guest_F", "S07b_sI_guest_F"] {
+            assert!(!settled_over(stays, tail), "{stays}");
+        }
+        assert!(settled_over("S07_sI_host_XU_final", "_sI_host_XU") && !settled_over("S07_sI_host_X", "_sI_host_XU"));
+    }
 }
