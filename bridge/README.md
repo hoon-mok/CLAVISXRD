@@ -4,7 +4,8 @@ A small helper for the agent panel of [CLAVISXRD](https://clavisxrd.vercel.app).
 lets the page talk to the `claude` or `codex` command you installed and signed in to yourself.
 
 ```bash
-node bridge/bin/clavisxrd-bridge.mjs        # from the repository; Node 20 or newer, no packages to install
+npx clavisxrd-bridge                        # Node 20 or newer; the package has no dependencies
+node bridge/bin/clavisxrd-bridge.mjs        # the same, from a copy of the repository
 ```
 
 For ChatGPT, sign in once with `codex login` and start the bridge with `--agent codex`. It prints a pairing code. Open the Agent panel, choose the local bridge and type the code. Stop it with Ctrl+C.

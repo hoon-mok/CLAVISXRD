@@ -128,7 +128,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = browser, session `p3d` on port 4318: both switches on, a fit and a three-pattern series finish; failure = at 390 px `.xrd-switch` is absent and `set_hold_guest_uiso` answers with the phone notice. Evidence .litclaude/evidence/clavisxrd-p3g-uiso-hold-and-publish-followups/task-4.txt
   Commit: Y | feat(web): a switch in the fit panel holds a guest Uiso the fit takes below zero, off at first
 
-- [ ] 5. After the bridge publish: how to start it, stale lines, the facts folder
+- [x] 5. After the bridge publish: how to start it, stale lines, the facts folder
   What to do / Must NOT do:
   - `README.md` (agent table), `bridge/README.md` and the Agent panel (`web/src/views/agent.ts`) start the bridge with `npx clavisxrd-bridge` (and `npx clavisxrd-bridge --agent codex`); the repository path stays as the alternative in `bridge/README.md`. `HANDOFF.md`: the header names this plan, "npm publish not yet" becomes "0.1.0 on npm since 2026-11-30". `.gitignore` gains `.readme-studio/`. Must NOT change the bridge's code or version, and must not publish.
   - Check from a clean temp folder under the scope root: `npx --yes clavisxrd-bridge@0.1.0 --version` prints `0.1.0` and `--help` lists one default page. This downloads the owner's own package from npm; if the network refuses, record it and keep the text change.

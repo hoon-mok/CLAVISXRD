@@ -59,7 +59,7 @@ function connect(c: Ctx): VNode {
       "div",
       { class: "xrd-form", key: id },
       h("p", null, t(id === "codex" ? "agCodexHow" : "agBridgeHow")),
-      h("pre", { class: "xrd-code" }, id === "codex" ? "node bridge/bin/clavisxrd-bridge.mjs --agent codex" : "node bridge/bin/clavisxrd-bridge.mjs"),
+      h("pre", { class: "xrd-code" }, id === "codex" ? "npx clavisxrd-bridge --agent codex" : "npx clavisxrd-bridge"),
       form(
         "agent_pair",
         (v: { port: string; code: string }) => ({ port: Number(v.port || DEFAULT_PORT), code: v.code }),

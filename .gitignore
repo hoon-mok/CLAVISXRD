@@ -16,5 +16,7 @@ __pycache__/
 REF_Notion-extra/
 # New resources and requests from the owner (local only, never committed)
 REF_Inbox/
+# Working files of the README cover (local only)
+.readme-studio/
 # Notion files fetched 2026-11-28: the driver script v2 and feedback (local only)
 REF_Notion-2026-11-28/
