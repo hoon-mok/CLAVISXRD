@@ -151,21 +151,21 @@ Facts the plan stands on (re-read at each row's PIN):
   Commit: Y | docs: the series options, EtOH60 from the searched start, the bridge package
 
 ## Final verification wave
-- [ ] F1. Plan compliance audit: each Must have against its evidence file; each Must NOT against `git diff 4422cd7 --stat`.
-- [ ] F2. Code quality review: `litclaude:quality-reviewer` on the engine diff and on the web diff; every finding fixed or answered in `f2-reviews.md`.
-- [ ] F3. Real Manual-QA: one pass through row 4 on a fresh build, light and dark, 1440 and 390 px, with the cleanup receipt; `bash scripts/check.sh` recorded in `final-check.txt`.
-- [ ] F4. Scope fidelity: no edit in `recipe.rs` or GSAS-II goldens, no lab file tracked, nothing under `REF_*`, no default changed, no push, tag, bump or publish.
+- [x] F1. Plan compliance audit: each Must have against its evidence file; each Must NOT against `git diff 4422cd7 --stat`.
+- [x] F2. Code quality review: `litclaude:quality-reviewer` on the engine diff and on the web diff; every finding fixed or answered in `f2-reviews.md`.
+- [x] F3. Real Manual-QA: one pass through row 4 on a fresh build, light and dark, 1440 and 390 px, with the cleanup receipt; `bash scripts/check.sh` recorded in `final-check.txt`.
+- [x] F4. Scope fidelity: no edit in `recipe.rs` or GSAS-II goldens, no lab file tracked, nothing under `REF_*`, no default changed, no push, tag, bump or publish.
 
 ## Commit strategy
 One commit per row, message in English, type prefix as in the history, no AI attribution. `web/pkg/` is rebuilt and committed with any Rust change.
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: tools/routine_bench.mjs with .litclaude/tmp/same_results.mjs | scenario: with both new options off the three routine results are byte-identical to v0.1.10
-- [ ] C002 | channel: cli | test: tests/series_lab.rs | scenario: the eight in-situ patterns are run four ways and the table says on how many the carry acts under each
-- [ ] C003 | channel: cli | test: unit tests of series.rs and routines.rs | scenario: a cage within 3 σ of full is fixed at 1 with a note, one further above stays refused
-- [ ] C004 | channel: cli | test: tests/guests_etoh60.rs | scenario: EtOH60 from the searched start is measured with the background fixed and refined, or recorded as not run
-- [ ] C005 | channel: browser | test: web vitest plus the row 4 scenario | scenario: a user reads why a control is disabled without hovering, in light and dark and on a phone
-- [ ] C006 | channel: cli | test: bridge node --test and the pack listing | scenario: the tarball holds its licence and only its own files, and the development page connects only with the flag
+- [x] C001 | channel: cli | test: tools/routine_bench.mjs with .litclaude/tmp/same_results.mjs | scenario: with both new options off the three routine results are byte-identical to v0.1.10
+- [x] C002 | channel: cli | test: tests/series_lab.rs | scenario: the eight in-situ patterns are run four ways and the table says on how many the carry acts under each
+- [x] C003 | channel: cli | test: unit tests of series.rs and routines.rs | scenario: a cage within 3 σ of full is fixed at 1 with a note, one further above stays refused
+- [x] C004 | channel: cli | test: tests/guests_etoh60.rs | scenario: EtOH60 from the searched start is measured with the background fixed and refined, or recorded as not run
+- [x] C005 | channel: browser | test: web vitest plus the row 4 scenario | scenario: a user reads why a control is disabled without hovering, in light and dark and on a phone
+- [x] C006 | channel: cli | test: bridge node --test and the pack listing | scenario: the tarball holds its licence and only its own files, and the development page connects only with the flag
 
 ## Done when
 
