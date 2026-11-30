@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.13 (2026-12-01)
 
 - Web, series: "Add patterns" takes the files it can read and names the others in the series panel and in the
   log, where one unreadable file used to refuse the whole selection. A file that is in the series already is
