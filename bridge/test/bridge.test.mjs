@@ -20,7 +20,7 @@ const TOOLS = [{ name: "get_project", description: "The project", inputSchema: {
 let bridge, port, codes;
 beforeEach(async () => {
   codes = [];
-  bridge = createBridge({ command: FAKE, onCode: (c) => codes.push(c) });
+  bridge = createBridge({ origins: [...ORIGINS, PAGE], command: FAKE, onCode: (c) => codes.push(c) });
   port = await bridge.listen(0);
   bridge.newCode();
 });
@@ -92,6 +92,20 @@ test("a new pairing replaces the last one", async () => {
   const second = await pair();
   assert.equal((await call("/reset", { token: first, body: {} })).status, 401);
   assert.equal((await call("/reset", { token: second, body: {} })).status, 200);
+});
+
+test("a page on this computer connects only when it was allowed at the start", async () => {
+  const plain = createBridge({ command: FAKE, onCode: (c) => codes.push(c) });
+  const at = await plain.listen(0);
+  plain.newCode();
+  try {
+    const ask = (origin) => fetch(`http://127.0.0.1:${at}/pair`, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ code: codes.at(-1) }) });
+    assert.deepEqual(ORIGINS, ["https://clavisxrd.vercel.app"]);
+    assert.equal((await ask(PAGE)).status, 403);
+    assert.equal((await ask(ORIGINS[0])).status, 200);
+  } finally {
+    await plain.close();
+  }
 });
 
 test("other origins get 403 and no CORS headers", async () => {
@@ -201,7 +215,7 @@ test("errors of claude reach the page", async () => {
 
 test("a missing claude command is said plainly", async () => {
   await bridge.close();
-  bridge = createBridge({ command: "/no/such/claude", onCode: (c) => codes.push(c) });
+  bridge = createBridge({ origins: [...ORIGINS, PAGE], command: "/no/such/claude", onCode: (c) => codes.push(c) });
   port = await bridge.listen(0);
   bridge.newCode();
   const r = (await call("/pair", { body: { code: codes.at(-1) } })).json();
@@ -227,7 +241,7 @@ test("closing the stream stops claude and removes its folder; a second message w
 
 async function codex(command = FAKE_CODEX) {
   await bridge.close();
-  bridge = createBridge({ agent: "codex", command, onCode: (c) => codes.push(c) });
+  bridge = createBridge({ origins: [...ORIGINS, PAGE], agent: "codex", command, onCode: (c) => codes.push(c) });
   port = await bridge.listen(0);
   bridge.newCode();
   return (await call("/pair", { body: { code: codes.at(-1) } })).json();

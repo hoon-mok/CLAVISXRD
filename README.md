@@ -481,7 +481,7 @@ node tools/fit_bench.mjs                     # refinement timing
 node tools/image_bench.mjs                   # image integration timing
 node tools/traj_bench.mjs <project> <job.json> <run.trr> <topology.gro> [align.gro]  # trajectory timing
 cd web && npm ci && npm test && npm run build
-npx vite preview --host 127.0.0.1 --port 4317
+npx vite preview --host 127.0.0.1 --port 4317   # for the bridge, start it with --allow-origin http://127.0.0.1:4317
 cd ../bridge && node --test                  # bridge tests, no packages needed
 ```
 

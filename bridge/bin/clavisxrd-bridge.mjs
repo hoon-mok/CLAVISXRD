@@ -14,7 +14,8 @@ It listens on 127.0.0.1 only and stops with Ctrl+C.
   --command <path>       The command to run, the agent's name by default
   --claude <path>        Same as --command, for claude
   --port <n>             Port, ${DEFAULT_PORT} by default
-  --allow-origin <url>   One more page that may connect (repeatable)
+  --allow-origin <url>   One more page that may connect (repeatable), such as
+                         http://127.0.0.1:4317 for a local preview
   --help, --version
 
 Pages that may connect: ${ORIGINS.join(", ")}`;

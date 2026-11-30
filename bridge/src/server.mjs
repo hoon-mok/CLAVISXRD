@@ -7,7 +7,7 @@ import { Conversation, commandVersion } from "./claude.mjs";
 import { CodexConversation } from "./codex.mjs";
 
 export const DEFAULT_PORT = 43117;
-export const ORIGINS = ["https://clavisxrd.vercel.app", "http://127.0.0.1:4317"];
+export const ORIGINS = ["https://clavisxrd.vercel.app"];
 const HOST = "127.0.0.1";
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_MISSES = 5;

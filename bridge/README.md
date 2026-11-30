@@ -4,7 +4,7 @@ A small helper for the agent panel of [CLAVISXRD](https://clavisxrd.vercel.app).
 lets the page talk to the `claude` or `codex` command you installed and signed in to yourself.
 
 ```bash
-node bridge/bin/clavisxrd-bridge.mjs        # Node 20 or newer, no packages to install
+node bridge/bin/clavisxrd-bridge.mjs        # from the repository; Node 20 or newer, no packages to install
 ```
 
 For ChatGPT, sign in once with `codex login` and start the bridge with `--agent codex`. It prints a pairing code. Open the Agent panel, choose the local bridge and type the code. Stop it with Ctrl+C.
@@ -18,8 +18,9 @@ For ChatGPT, sign in once with `codex login` and start the bridge with `--agent 
 
 ## What it does and does not do
 
-- It listens on 127.0.0.1 only, and answers only pages on its list: `https://clavisxrd.vercel.app` and
-  `http://127.0.0.1:4317`, plus those you add.
+- It listens on 127.0.0.1 only, and answers only pages on its list: `https://clavisxrd.vercel.app`, plus those
+  you add. A page you serve yourself needs the option, for example
+  `--allow-origin http://127.0.0.1:4317` for a local preview of the workspace.
 - The code works once and closes after five wrong tries. The page gets a token that lives in memory on both sides;
   pairing again replaces it.
 - `claude` runs in an empty temporary folder, without its own tools, your settings or other MCP servers. `codex`

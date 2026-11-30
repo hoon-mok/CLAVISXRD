@@ -123,7 +123,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = browser, session `p3d` on port 4318, light and dark at 1440 px and 390 px: the reason of a disabled control is readable without hovering; failure = an enabled control has no `aria-describedby` and shows no reason. Evidence .litclaude/evidence/clavisxrd-p3f-carry-and-leftovers/task-4.txt
   Commit: Y | fix(web): a disabled control says why in the page, not only in its tooltip
 
-- [ ] 5. Bridge package ready for a publish
+- [x] 5. Bridge package ready for a publish
   What to do / Must NOT do:
   - `bridge/LICENSE` (the Apache-2.0 text of the repository's `LICENSE`), `repository` (with `directory: bridge`), `homepage` and `bugs` in `bridge/package.json`, `LICENSE` in `files`. Take `http://127.0.0.1:4317` out of the default `ORIGINS`; the README of the bridge and its `--help` name `--allow-origin http://127.0.0.1:4317` for development; the page's own development setup keeps working with that flag. Must NOT run `npm publish` or `npm login`, or change the bridge version.
   References: `bridge/package.json`, `bridge/src/server.mjs:10`, `bridge/bin/clavisxrd-bridge.mjs`, `bridge/README.md`, `bridge/test/`, `.litclaude/tmp/bridge_ready.mjs`, `README.md` (bridge section).

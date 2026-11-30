@@ -13,9 +13,19 @@
   "files": [
     "bin",
     "src",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wjgoarxiv/CLAVISXRD.git",
+    "directory": "bridge"
+  },
+  "homepage": "https://github.com/wjgoarxiv/CLAVISXRD/tree/main/bridge#readme",
+  "bugs": {
+    "url": "https://github.com/wjgoarxiv/CLAVISXRD/issues"
   }
 }
