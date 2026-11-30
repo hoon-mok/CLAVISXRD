@@ -11,12 +11,13 @@
 use serde::Serialize;
 
 use crate::refine::background::{update, Diagnostics, Pattern, UpdateOpts, OVER_SUBTRACTION};
+use crate::refine::cages::guests;
 use crate::refine::constraints::ConstraintMap;
 use crate::refine::gates::{convergence_class, validate, Check, HostReference, Reject, State, Tracker};
 use crate::refine::lebail::LeBail;
 use crate::refine::lsq::{refine, Controls, Cycle, Fit, Observed};
 use crate::refine::model::{BackgroundPeak, Project};
-use crate::refine::params::Inst;
+use crate::refine::params::{Inst, ParamId};
 use crate::refine::profile_source::check_combination;
 use crate::refine::recipe::{vary_list, Progress, StageCheck, StageRow};
 
@@ -54,6 +55,25 @@ impl Default for StageOpts {
     }
 }
 
+/// A guest Uiso that a fit put just below zero.
+struct NearZero {
+    phase: usize,
+    atom: usize,
+    asked: f64,
+    sigma: f64,
+    /// The refined value it is, or follows through a constraint: index into `Fit::names`.
+    param: usize,
+    own: bool,
+}
+
+/// What a refused fit leaves to try the stage again without: the cages it put just above 1
+/// (group, θ, σ) and the guest Uiso it put just below zero.
+#[derive(Default)]
+struct Relief {
+    cages: Vec<(usize, f64, f64)>,
+    uiso: Vec<NearZero>,
+}
+
 /// How a stage ended.
 #[derive(Debug, Clone, Default)]
 pub struct Outcome {
@@ -88,7 +108,11 @@ pub struct Engine<'a, 'b> {
     pub scale_blocks: Vec<String>,
     /// Fix a cage at 1 and run the stage again when a fit asks it above 1 within 3 σ.
     pub full_cage_at_one: bool,
-    /// What the engine did on its own account (a cage fixed at 1), for the result.
+    /// Hold a guest Uiso and run the stage again when a fit puts it below zero within 3 σ.
+    pub hold_guest_uiso: bool,
+    /// The guest Uiso held for the rest of this run: phase and atom.
+    held_uiso: Vec<(usize, usize)>,
+    /// What the engine did on its own account (a cage fixed at 1, a Uiso held), for the result.
     pub notes: Vec<String>,
     progress: &'a mut (dyn FnMut(&Progress) -> bool + 'b),
 }
@@ -112,6 +136,8 @@ impl<'a, 'b> Engine<'a, 'b> {
                 _ => vec!["hist_scale".into(), "phase_scales".into()],
             },
             full_cage_at_one: false,
+            hold_guest_uiso: false,
+            held_uiso: Vec::new(),
             notes: Vec::new(),
             progress,
         }
@@ -140,6 +166,50 @@ impl<'a, 'b> Engine<'a, 'b> {
             }
         }
         near
+    }
+
+    /// The values of `blocks` without the guest Uiso this run holds.
+    fn vary(&self, blocks: &[String]) -> Result<Vec<ParamId>, String> {
+        let mut vary = vary_list(&self.project, blocks)?;
+        vary.retain(|v| !matches!(v, ParamId::Uiso(p, i) if self.held_uiso.contains(&(*p, *i))));
+        Ok(vary)
+    }
+
+    /// The guest atoms whose isotropic Uiso `fit` put below zero with zero inside 3 σ. Empty when
+    /// any negative Uiso is further below, has no σ, belongs to the host or is held already, so
+    /// that such a fit stays refused as a whole.
+    fn uiso_near_zero(&self, fit: &Fit) -> Vec<NearZero> {
+        let mut near = Vec::new();
+        for (p, ph) in self.project.phases.iter().enumerate() {
+            let Ok(guest) = guests(&self.project, p) else { return Vec::new() };
+            for (i, a) in ph.atoms.iter().enumerate() {
+                let Some(asked) = a.uiso.filter(|u| a.adp == "I" && !(*u >= 0.0)) else { continue };
+                let id = ParamId::Uiso(p, i).name();
+                let (sigma, param, own) = match fit.names.iter().position(|v| *v == id) {
+                    Some(k) => (fit.sigma[k], k, true),
+                    None => match fit.dependent.iter().find(|d| d.name == id).and_then(|d| Some((d.sigma, d.gradient.first()?.0, false))) {
+                        Some(tied) => tied,
+                        None => return Vec::new(),
+                    },
+                };
+                if !(guest.contains(&i) && !self.held_uiso.contains(&(p, i)) && asked.is_finite() && sigma.is_finite() && sigma > 0.0 && -asked <= 3.0 * sigma) {
+                    return Vec::new();
+                }
+                near.push(NearZero { phase: p, atom: i, asked, sigma, param, own });
+            }
+        }
+        near
+    }
+
+    /// Take the Uiso of an atom, back at its value from before the stage, out of every later
+    /// stage of this run. `note` is the number of Uiso tied to it, or `None` for an atom whose
+    /// Uiso follows another one that has the note.
+    fn hold_uiso(&mut self, n: &NearZero, note: Option<usize>) {
+        self.held_uiso.push((n.phase, n.atom));
+        let Some(tied) = note else { return };
+        let (ph, a) = (&self.project.phases[n.phase], &self.project.phases[n.phase].atoms[n.atom]);
+        let with = if tied > 0 { format!(", with the {tied} Uiso tied to it") } else { String::new() };
+        self.notes.push(format!("Uiso of {} in {} held at {:.4}{with}: the fit asked for {:.4} ± {:.4}", a.label, ph.name, a.uiso.unwrap_or(f64::NAN), n.asked, n.sigma));
     }
 
     /// Put the atoms of cage group `n` at θ = 1 and mark the cage as filled, which takes its
@@ -182,7 +252,7 @@ impl<'a, 'b> Engine<'a, 'b> {
     /// One stage as a transaction. A stage that cannot run in this project (nothing to refine)
     /// is skipped; a block name that does not exist is an error.
     pub fn stage(&mut self, label: &str, blocks: &[String], o: StageOpts) -> Result<Outcome, String> {
-        let mut vary = vary_list(&self.project, blocks).map_err(|e| format!("stage {label}: {e}"))?;
+        let mut vary = self.vary(blocks).map_err(|e| format!("stage {label}: {e}"))?;
         let refinable = !vary.is_empty() && !ConstraintMap::new(&self.project, &vary).map_err(|e| format!("stage {label}: {e}"))?.independent.is_empty();
         if !refinable || self.cancelled {
             return Ok(Outcome { skipped: true, strict: true, ..Outcome::default() });
@@ -198,7 +268,7 @@ impl<'a, 'b> Engine<'a, 'b> {
         let mut kept: Option<Fit> = None;
         let mut left = o.repeats.max(1);
         // The state before a cage was fixed at 1, until a fit with the cage fixed is accepted.
-        let mut unfixed: Option<(Project, Option<LeBail>, usize)> = None;
+        let mut unfixed: Option<(Project, Option<LeBail>, usize, usize)> = None;
         while left > 0 {
             left -= 1;
             let before = (self.project.clone(), self.lebail.clone());
@@ -215,7 +285,7 @@ impl<'a, 'b> Engine<'a, 'b> {
                 None => refine(&mut self.project, self.obs, &vary, &self.controls, &mut on_cycle),
             };
             let verdict = match result {
-                Err(message) => Err((Reject { code: "failed".into(), message }, Vec::new())),
+                Err(message) => Err((Reject { code: "failed".into(), message }, Relief::default())),
                 Ok(fit) => {
                     let check = Check {
                         limits: &self.project.limits,
@@ -227,8 +297,12 @@ impl<'a, 'b> Engine<'a, 'b> {
                     match validate(&self.project, &fit, &check) {
                         Ok(()) => Ok(fit),
                         Err(r) => {
-                            let near = if self.full_cage_at_one && matches!(r.code.as_str(), "cage_theta" | "occupancy") { self.cages_near_full(&fit) } else { Vec::new() };
-                            Err((r, near))
+                            let relief = match r.code.as_str() {
+                                "cage_theta" | "occupancy" if self.full_cage_at_one => Relief { cages: self.cages_near_full(&fit), ..Relief::default() },
+                                "uiso_negative" if self.hold_guest_uiso => Relief { uiso: self.uiso_near_zero(&fit), ..Relief::default() },
+                                _ => Relief::default(),
+                            };
+                            Err((r, relief))
                         }
                     }
                 }
@@ -245,25 +319,34 @@ impl<'a, 'b> Engine<'a, 'b> {
                         break;
                     }
                 }
-                Err((r, near)) => {
+                Err((r, relief)) => {
                     (self.project, self.lebail) = before;
-                    if near.is_empty() {
-                        // Refused with a cage fixed for this stage: the fix goes with it.
-                        if let Some((project, lebail, notes)) = unfixed.take() {
+                    if relief.cages.is_empty() && relief.uiso.is_empty() {
+                        // Refused with a value fixed for this stage: the fix goes with it.
+                        if let Some((project, lebail, notes, held)) = unfixed.take() {
                             (self.project, self.lebail) = (project, lebail);
                             self.notes.truncate(notes);
+                            self.held_uiso.truncate(held);
                         }
                         error = Some(r);
                         break;
                     }
-                    // The cage is full as far as the data can tell: the stage runs again without it.
-                    unfixed.get_or_insert_with(|| (self.project.clone(), self.lebail.clone(), self.notes.len()));
-                    for (n, theta, sigma) in near {
+                    // As far as the data can tell the cage is full, or the displacement cannot be
+                    // placed: the stage runs again without that value.
+                    unfixed.get_or_insert_with(|| (self.project.clone(), self.lebail.clone(), self.notes.len(), self.held_uiso.len()));
+                    for (n, theta, sigma) in relief.cages {
                         self.fix_at_one(n, theta, sigma);
                     }
-                    vary = vary_list(&self.project, blocks).map_err(|e| format!("stage {label}: {e}"))?;
+                    for (k, n) in relief.uiso.iter().enumerate() {
+                        // One note for the Uiso that follow one refined value: on the atom that
+                        // has it as its own, or else on the first of them.
+                        let group = || relief.uiso.iter().enumerate().filter(|(_, m)| m.param == n.param);
+                        let first = group().find(|(_, m)| m.own).or_else(|| group().next()).map(|(j, _)| j);
+                        self.hold_uiso(n, (first == Some(k)).then(|| group().count() - 1));
+                    }
+                    vary = self.vary(blocks).map_err(|e| format!("stage {label}: {e}"))?;
                     if vary.is_empty() || ConstraintMap::new(&self.project, &vary).map_err(|e| format!("stage {label}: {e}"))?.independent.is_empty() {
-                        // Nothing is left to refine: the cage stays at 1, as the note says.
+                        // Nothing is left to refine: the value stays as fixed, as the note says.
                         if kept.is_some() {
                             break;
                         }
@@ -549,10 +632,21 @@ mod tests {
     /// The fixture's model with its large cage at θ = `theta`, and a pattern simulated from it
     /// with counting noise of the given seed.
     fn large_cage_at(theta: f64, seed: u64) -> (Project, Observed) {
+        pattern_of(
+            |truth| {
+                let now = truth.phases[0].atoms.iter().find(|a| a.label == "LMC").unwrap().occ;
+                truth.phases[0].atoms.iter_mut().filter(|a| a.label.starts_with("LM")).for_each(|a| a.occ *= theta / now);
+            },
+            seed,
+        )
+    }
+
+    /// The start of the synthetic fixture with the pattern of a sample that differs from it by
+    /// `edit`, with counting noise of `seed`.
+    fn pattern_of(edit: impl Fn(&mut Project), seed: u64) -> (Project, Observed) {
         let (start, obs) = syn();
         let mut truth = start.clone();
-        let now = truth.phases[0].atoms.iter().find(|a| a.label == "LMC").unwrap().occ;
-        truth.phases[0].atoms.iter_mut().filter(|a| a.label.starts_with("LM")).for_each(|a| a.occ *= theta / now);
+        edit(&mut truth);
         let y = crate::refine::forward::Forward::new(&truth, obs.x.clone()).unwrap().calc(&truth).unwrap().ycalc;
         let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
         let mut uniform = || {
@@ -575,6 +669,118 @@ mod tests {
             e.stage(b, &blocks(&[b]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
         }
         (e.project.clone(), e.held.iter().map(|h| h.code.clone()).collect(), e.notes.clone())
+    }
+
+    /// What one fit of `stage` left, after the scale and cell stages.
+    struct UisoRun {
+        project: Project,
+        held: Vec<String>,
+        notes: Vec<String>,
+        /// The project is as it was before `stage`.
+        same: bool,
+        kept: Vec<(usize, usize)>,
+        /// What a later stage of every guest Uiso would refine.
+        later: Vec<String>,
+    }
+
+    fn uiso_stage(p: &Project, obs: &Observed, stage: &[&str], hold: bool) -> UisoRun {
+        let mut quiet = |_: &Progress| true;
+        let mut e = Engine::new(p, obs, 20, &mut quiet);
+        e.hold_guest_uiso = hold;
+        for b in ["hist_scale", "cells"] {
+            e.stage(b, &blocks(&[b]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
+        }
+        let before = serde_json::to_string(&e.project).unwrap();
+        e.stage("u", &blocks(stage), StageOpts { structural: true, recover: false, ..StageOpts::default() }).unwrap();
+        UisoRun {
+            same: before == serde_json::to_string(&e.project).unwrap(),
+            held: e.held.iter().map(|h| h.code.clone()).collect(),
+            notes: e.notes.clone(),
+            kept: e.held_uiso.clone(),
+            later: e.vary(&blocks(&["guest_uiso"])).unwrap().iter().map(|v| v.name()).collect(),
+            project: e.project.clone(),
+        }
+    }
+
+    /// A guest Uiso that the fit puts below zero with zero within 3 σ. Off, the stage is refused
+    /// and nothing changes. On, the atom keeps the Uiso of the start with the hydrogens tied to
+    /// it, one note says what the fit asked, the rest of the stage is refined, and a later stage
+    /// leaves the held Uiso out.
+    #[test]
+    fn a_guest_uiso_just_below_zero_is_held_at_its_value() {
+        let both = ["guest_occ", "guest_uiso"];
+        let mut seen = false;
+        for seed in 1..16 {
+            let (p, obs) = large_cage_at(0.8, seed);
+            let off = uiso_stage(&p, &obs, &both, false);
+            if off.held != ["uiso_negative"] {
+                continue;
+            }
+            assert!(off.same && off.notes.is_empty() && off.kept.is_empty() && off.later.len() == 10, "off: nothing is held");
+            let on = uiso_stage(&p, &obs, &both, true);
+            println!("seed {seed}: held {:?}, notes {:?}", on.held, on.notes);
+            if !on.held.is_empty() {
+                continue;
+            }
+            // Carbon and four hydrogens of each held molecule, one note for each molecule.
+            assert!(!on.kept.is_empty() && on.kept.len() == 5 * on.notes.len(), "{:?} {:?}", on.kept, on.notes);
+            assert!(on.notes.iter().all(|n| n.starts_with("Uiso of ") && n.contains(" in sI-CH4 held at 0.0300, with the 4 Uiso tied to it: the fit asked for -")), "{:?}", on.notes);
+            for &(ph, i) in &on.kept {
+                assert_eq!(on.project.phases[ph].atoms[i].uiso, p.phases[ph].atoms[i].uiso, "the Uiso of the start");
+                assert!(!on.later.contains(&ParamId::Uiso(ph, i).name()));
+            }
+            assert_eq!(on.later.len(), 10 - on.kept.len());
+            assert!(!on.same, "the occupancies of the stage are refined");
+            seen = true;
+            break;
+        }
+        assert!(seen, "no seed put a guest Uiso just below zero");
+    }
+
+    /// The fit with the Uiso held is refused for another value: the hold goes with it, unless an
+    /// earlier fit of the same stage was accepted with it.
+    #[test]
+    fn a_refused_retry_undoes_the_uiso_hold() {
+        let both = ["guest_occ", "guest_uiso"];
+        let mut seen = false;
+        for seed in 1..16 {
+            let (p, obs) = large_cage_at(0.5, seed);
+            if uiso_stage(&p, &obs, &both, false).held != ["uiso_negative"] {
+                continue;
+            }
+            let on = uiso_stage(&p, &obs, &both, true);
+            println!("seed {seed}: held {:?}, notes {:?}, same {}", on.held, on.notes, on.same);
+            if on.held.is_empty() {
+                continue;
+            }
+            assert!(on.held.len() == 1 && on.held[0] != "uiso_negative", "the retry is what was refused: {:?}", on.held);
+            assert_eq!(on.notes.is_empty(), on.kept.is_empty());
+            // No fit of the stage was accepted: nothing of the hold is left.
+            if on.same {
+                assert!(on.notes.is_empty() && on.later.len() == 10, "{:?}", on.notes);
+                seen = true;
+            }
+        }
+        assert!(seen, "no seed led to a refused retry");
+    }
+
+    /// A guest Uiso far below zero, and a negative Uiso of the host, stay refused with the option on.
+    #[test]
+    fn a_uiso_far_below_zero_or_of_the_host_stays_refused() {
+        let guest = |u: f64| move |t: &mut Project| t.phases[0].atoms.iter_mut().filter(|a| a.label.starts_with("LM")).for_each(|a| a.uiso = Some(u));
+        let host = |t: &mut Project| t.phases[0].atoms.iter_mut().filter(|a| !a.label.starts_with("LM") && !a.label.starts_with("SM")).for_each(|a| a.uiso = a.uiso.map(|_| -0.02));
+        for (what, stage, (p, obs)) in [
+            ("guest at -0.3", "guest_uiso@0/LC", pattern_of(guest(-0.3), 1)),
+            ("guest at -1", "guest_uiso@0/LC", pattern_of(guest(-1.0), 1)),
+            ("host at -0.02", "host_o", pattern_of(host, 1)),
+        ] {
+            let off = uiso_stage(&p, &obs, &[stage], false);
+            let on = uiso_stage(&p, &obs, &[stage], true);
+            println!("{what}: off {:?}, on {:?} {:?}", off.held, on.held, on.notes);
+            assert_eq!(off.held, ["uiso_negative"], "{what}");
+            assert_eq!(on.held, ["uiso_negative"], "{what}");
+            assert!(on.same && on.notes.is_empty() && on.kept.is_empty(), "{what}");
+        }
     }
 
     /// A cage that is full in the sample is asked a little above 1 by about every second pattern.

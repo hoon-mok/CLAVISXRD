@@ -278,3 +278,36 @@ fn etoh60_from_the_search_with_the_background_fixed_and_refined() {
         assert!(run.fit.rwp.is_finite(), "{name}");
     }
 }
+
+/// P3-G row 3: the routine from the searched start with the background refined, without and with
+/// holding a guest Uiso that a fit puts just below zero.
+#[test]
+fn etoh60_with_a_guest_uiso_held() {
+    let Some(lab) = md_lab::etoh60() else { return };
+    let (centre, phase, lab_theta) = rebuilt(&lab);
+    let obs = observed(&centre);
+    let targets: Vec<Target> = GUESTS.iter().map(|(guest, cage)| Target { phase: phase.clone(), guest: guest.to_string(), cage: cage.to_string() }).collect();
+    let mut searched = centre.clone();
+    let mut search = Search::new(&centre, &obs, &targets, SearchOptions::default()).unwrap();
+    let ranked = search.run(&mut |_| true).unwrap();
+    for f in &ranked[0].poses {
+        apply_pose(&mut searched, &phase, &f.guest, &f.cage, &f.pose).unwrap();
+    }
+    println!("lab model: θ {}", GUESTS.iter().zip(&lab_theta).map(|((g, c), t)| format!("{g}/{c} {t:.3}")).collect::<Vec<_>>().join(", "));
+    println!("| searched start, seed 1, background refined | Rwp | θ | status | held |");
+    for (name, hold_guest_uiso) in [("Uiso option off (default)", false), ("guest Uiso held", true)] {
+        let mut p = searched.clone();
+        let (run, checked) = run_routine(&mut p, &obs, Purpose::Structure, &Options { refine_background: true, hold_guest_uiso, ..Options::default() }, &mut |_| true).unwrap();
+        let theta: Vec<String> = run.occupancy.cages.iter().filter(|r| r.phase == phase).map(|r| format!("{}/{} {:.3}{}", r.guest.as_deref().unwrap_or("?"), r.cage, r.theta, r.sigma.map_or(String::new(), |s| format!(" ± {s:.3}")))).collect();
+        let status = if checked.status == Status::StableCandidate { "stable_candidate" } else { "needs_review" };
+        println!("| {name} | {:.3} | {} | {status} | {} |", run.fit.rwp, theta.join(", "), checked.held.len());
+        for n in checked.notes.iter().filter(|n| n.starts_with("Uiso of ")) {
+            println!("    note {n}");
+        }
+        for h in &checked.held {
+            println!("    held {} [{}]: {}", h.stage, h.code, h.reason);
+        }
+        assert!(run.fit.rwp.is_finite(), "{name}");
+        assert!(hold_guest_uiso || checked.notes.iter().all(|n| !n.starts_with("Uiso of ")), "off, nothing is held");
+    }
+}

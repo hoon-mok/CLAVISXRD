@@ -124,8 +124,8 @@ An agent works through the same commands as the buttons, so it can do what you c
 |---|---|
 | Claude Agent, OpenAI, Google Gemini, xAI, OpenRouter, Hugging Face, Mistral, DeepSeek, Groq, Together AI, Fireworks AI or Moonshot with your own API key | paste the key; it stays in the tab's memory, or in its session storage if you tick the box, and goes to that provider only |
 | OpenRouter or Hugging Face by signing in | press Sign in; the provider's page opens and gives this tab a key or token, kept in memory only. The OpenRouter key ends after one day |
-| Claude Agent through the local bridge | `node bridge/bin/clavisxrd-bridge.mjs`, then type the pairing code; see `bridge/README.md` |
-| ChatGPT (Codex sign-in) through the local bridge | sign in once with `codex login`, start `node bridge/bin/clavisxrd-bridge.mjs --agent codex`, then type the pairing code |
+| Claude Agent through the local bridge | `npx clavisxrd-bridge` (or `node bridge/bin/clavisxrd-bridge.mjs` from the repository), then type the pairing code; see `bridge/README.md` |
+| ChatGPT (Codex sign-in) through the local bridge | sign in once with `codex login`, start `npx clavisxrd-bridge --agent codex`, then type the pairing code |
 | opencode | `opencode serve --cors https://clavisxrd.vercel.app` with a password (`OPENCODE_SERVER_PASSWORD`), then give address, password and model. "Sign in to more providers" lists the sign-ins your opencode offers (ChatGPT, GitHub Copilot, xAI and others); opencode keeps what they grant and the page sees no token |
 | A model server on this computer (Ollama, LM Studio) | start it with this page's address allowed (`OLLAMA_ORIGINS=https://clavisxrd.vercel.app ollama serve`), then give its address |
 

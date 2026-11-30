@@ -119,6 +119,12 @@ pub struct Options {
     /// a stage is refused (`cage_theta`), as is every value further above 1 in both cases.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub full_cage_at_one: bool,
+    /// A guest atom whose Uiso a stage puts below zero, with zero within 3 σ of the fitted value,
+    /// keeps the Uiso it had before that stage for the rest of the routine and the stage is run
+    /// again; the result says so in a note. Off, such a stage is refused (`uiso_negative`), as is
+    /// every Uiso further below zero, and every negative Uiso of the host, in both cases.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hold_guest_uiso: bool,
     /// `irf`: refine the wavelength in place of the standard's cell, which stays certified.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub free_wavelength: bool,
@@ -156,6 +162,7 @@ impl Default for Options {
             refine_orientation: false,
             refine_background: false,
             full_cage_at_one: false,
+            hold_guest_uiso: false,
             free_wavelength: false,
             free_cell: false,
             structure_intensities: false,
@@ -850,6 +857,7 @@ pub fn run_routine(
     }
     let mut e = Engine::new(&start, obs, o.max_cycles, progress);
     e.full_cage_at_one = o.full_cage_at_one;
+    e.hold_guest_uiso = o.hold_guest_uiso;
     let parts = match purpose {
         Purpose::Identify => 1,
         Purpose::Quantify => 2,

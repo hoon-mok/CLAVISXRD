@@ -227,3 +227,46 @@ fn series_lab_carry_options() {
         println!("frames that are a start for the next: {starts} of {}", frames.len());
     }
 }
+
+/// P3-G row 3: the frames with a full cage fixed at 1, with and without holding a guest Uiso that
+/// a fit puts just below zero. A row says what gate codes are left, whether the next frame would
+/// start from it, and which Uiso were held.
+#[test]
+fn series_lab_uiso_option() {
+    use clavisxrd::refine::series::carries;
+    let Some((template, frames, phase)) = frames() else { return };
+    let ways = [
+        ("template, full cage", Carry::Template, false),
+        ("template, full cage + hold Uiso", Carry::Template, true),
+        ("previous, full cage", Carry::Previous, false),
+        ("previous, full cage + hold Uiso", Carry::Previous, true),
+    ];
+    for (name, carry, hold) in ways {
+        let o = SeriesOptions {
+            routine: Purpose::Structure,
+            carry,
+            options: Options { full_cage_at_one: true, hold_guest_uiso: hold, ..Options::default() },
+            ..SeriesOptions::default()
+        };
+        let mut s = Series::new(template.clone(), frames.to_vec(), o).unwrap();
+        println!("\n== {name}");
+        println!("| frame | status | Rwp | {phase} fraction | held | gate codes left | a start for the next | Uiso held |");
+        let (mut starts, mut stages, at) = (0, 0, std::time::Instant::now());
+        while let Some((row, fitted)) = s.advance_fitted(&mut |_| true) {
+            let Some(f) = fitted else {
+                println!("| {} | failed | | | | | no | |", row.name);
+                continue;
+            };
+            let mut codes: Vec<&str> = f.checked.held.iter().map(|h| h.code.as_str()).filter(|c| !["unstable", "plateau", "not_adopted", "loop_limit"].contains(c)).collect();
+            codes.sort();
+            codes.dedup();
+            let start = carries(&f.checked.held, false);
+            starts += start as usize;
+            stages += row.held;
+            let fraction = row.fractions.iter().find(|w| w.0 == phase).map_or(f64::NAN, |w| w.1);
+            let kept: Vec<&str> = f.checked.notes.iter().filter(|n| n.starts_with("Uiso of ")).map(|n| n.as_str()).collect();
+            println!("| {} | {} | {:.3} | {fraction:.3} | {} | {} | {} | {} |", row.name, row.status, row.rwp.unwrap_or(f64::NAN), row.held, codes.join(" "), if start { "yes" } else { "no" }, kept.join("; "));
+        }
+        println!("frames that are a start for the next: {starts} of {}; held stages {stages}; {:.0} min", frames.len(), at.elapsed().as_secs_f64() / 60.0);
+    }
+}
