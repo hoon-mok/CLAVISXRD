@@ -228,6 +228,7 @@ impl Forward {
         }
         let key = structural_key(ph);
         if self.cache[i].as_ref().is_none_or(|c| c.key != key) {
+            let _clock = crate::prof::span(crate::prof::Part::FSquared);
             let s = ph.structure()?;
             let cell = UnitCell::from_structure(&s)?;
             let f2 = structure_factors(&cell, inst)?;
@@ -267,13 +268,16 @@ impl Forward {
     /// Σ_hkl (∂pos/∂p)·∂y_hkl/∂pos for one peak-position parameter p; the reflection's whole
     /// contribution (corrections, widths, Kα2 included) is differenced in its own position.
     pub(crate) fn evaluate(&mut self, project: &Project, shift_cols: &mut [(PosParam, Vec<f64>)]) -> Result<Parts, String> {
+        let _clock = crate::prof::span(crate::prof::Part::Evaluate);
         let h = &project.histogram;
         let inst = instrument(h);
+        let background_clock = crate::prof::span(crate::prof::Part::Background);
         let mut ybkg = background(&h.background.coeffs, &self.x);
         // GSAS-II getBackground: intensity ≥ 0.1, sig ≥ 0.01, gam ≥ 0.1, the instrument's SH/L.
         for pk in &h.background.peaks {
             add_peak(&self.x, &mut ybkg, pk.pos, pk.sig.max(0.01), pk.gam.max(0.1), h.instrument.shl, pk.int.max(0.1));
         }
+        drop(background_clock);
         let pol =if inst.radiation == Radiation::XRay { Some(h.instrument.polariz) } else { None };
         let hist_scale = h.scale.max(SCALE_FLOOR);
         let mut phases = Vec::with_capacity(project.phases.len());
@@ -284,6 +288,7 @@ impl Forward {
                 .sqrt();
             let ctx = PeakCtx { h, ph, pol, scale: ph.scale.max(SCALE_FLOOR) * hist_scale * vst };
             let f2 = self.f_squared(i, ph, &inst, &a)?.to_vec();
+            let _place_clock = crate::prof::span(crate::prof::Part::Place);
             let mut y = vec![0.0; self.x.len()];
             for (r, f2) in self.reflections[i].iter().zip(f2) {
                 let d = d_from_a(&a, r.hkl);

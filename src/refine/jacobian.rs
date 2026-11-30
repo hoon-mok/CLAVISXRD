@@ -6,6 +6,7 @@
 //! ∂y_calc/∂p for a vary list: analytic for scales, background and peak-position terms,
 //! central differences for the rest.
 
+use crate::prof::Part;
 use crate::refine::forward::{background, Forward, PosParam, SCALE_FLOOR};
 use crate::refine::model::Project;
 use crate::refine::params::{Inst, ParamId};
@@ -48,6 +49,7 @@ fn pos_param(id: ParamId) -> Option<PosParam> {
 /// Jacobian of the forward model for `vary`. Structure factors stay cached across columns that
 /// do not touch a phase's cell or atoms.
 pub fn jacobian(fwd: &mut Forward, project: &Project, vary: &[ParamId]) -> Result<Jacobian, String> {
+    let _clock = crate::prof::span(Part::Jacobian);
     let n = fwd.x.len();
     let mut shift: Vec<(PosParam, Vec<f64>)> =
         vary.iter().filter_map(|&id| pos_param(id)).map(|p| (p, vec![0.0; n])).collect();
@@ -88,6 +90,17 @@ const ROUNDING: f64 = 1e-12;
 /// Central difference; zero when the whole pattern moves by rounding only, as for the terms of a
 /// phase whose scale is at its floor.
 fn numeric(fwd: &mut Forward, project: &Project, id: ParamId) -> Result<Vec<f64>, String> {
+    let _clock = crate::prof::span(match id {
+        ParamId::Pos(..) => Part::NumPos,
+        ParamId::Frac(..) => Part::NumFrac,
+        ParamId::Uiso(..) => Part::NumUiso,
+        ParamId::Uij(..) => Part::NumUij,
+        ParamId::A(..) => Part::NumCell,
+        ParamId::Size(_) | ParamId::Mustrain(_) | ParamId::SizeMix(_) | ParamId::MustrainMix(_) => Part::NumSample,
+        ParamId::BkPk(..) => Part::NumBkPk,
+        ParamId::RbOrigin(..) | ParamId::RbRot(..) => Part::NumBody,
+        _ => Part::NumInst,
+    });
     let v = project.get(id)?;
     let dv = step(id, v);
     let mut p = project.clone();

@@ -13,6 +13,7 @@ pub mod io;
 pub mod md;
 pub mod md_thermal;
 pub mod pattern;
+pub mod prof;
 pub mod profile;
 pub mod reflections;
 pub mod refine;

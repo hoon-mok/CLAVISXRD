@@ -11,6 +11,12 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 default = ["console_error_panic_hook"]
+# Counters and clocks for examples/core_profile.rs; never part of a shipped build.
+profile = []
+
+[[example]]
+name = "core_profile"
+required-features = ["profile"]
 
 [dependencies]
 wasm-bindgen = "0.2.100"

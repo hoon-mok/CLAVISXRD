@@ -400,6 +400,7 @@ impl Problem for ProjectProblem<'_> {
         if self.extract {
             reextract(self.fwd, &p, self.obs)?;
         }
+        let _clock = crate::prof::span(crate::prof::Part::Normal);
         let columns = self.map.columns(&jac.columns);
         let obs = self.obs;
         let dot = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() };
@@ -490,6 +491,7 @@ pub fn refine_in(
     extract: bool,
     on_cycle: &mut dyn FnMut(&Cycle) -> bool,
 ) -> Result<Fit, String> {
+    let _clock = crate::prof::span(crate::prof::Part::Refine);
     let map = ConstraintMap::new(project, vary)?;
     let names: Vec<String> = map.independent.iter().map(|i| i.name.clone()).collect();
     let n = names.len();
