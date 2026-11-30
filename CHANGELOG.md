@@ -12,7 +12,7 @@
 - Tests: EtOH60 from the searched start ends at 5.05 % with the background kept and at 2.60 % with its terms
   refined, beside the hand refinement's 2.85 %; both runs need review.
 - Web: a disabled control points to its reason with `aria-describedby`. The toolbar shows the reason of
-  "Run fit" as text on screens of 1280 px and wider, and the plot head says why the scale is fixed in the
+  "Run fit" as text on screens of 1440 px and wider, and the plot head says why the scale is fixed in the
   background view. The plot keeps its place when the line appears.
 - Bridge: the package carries its `LICENSE`, and `repository`, `homepage` and `bugs` in its manifest. The only
   page that may connect by default is `https://clavisxrd.vercel.app`; a local preview needs

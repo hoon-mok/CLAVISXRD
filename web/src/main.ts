@@ -281,6 +281,7 @@ function drawAll() {
 
 function drawPlot() {
   if (!app.engine) {
+    $("plot-why").textContent = "";
     setEmpty(true);
     return;
   }

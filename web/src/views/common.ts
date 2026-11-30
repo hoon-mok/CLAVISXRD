@@ -47,6 +47,7 @@ export function stageLine(e: { stage: string; rwp: number; gof: number; index?: 
 
 /** A button of a command; disabled with the reason while the command cannot run. */
 const reasons = new Map<string, string>();
+const reasonIds = new Map<string, string>();
 
 /** The text a disabled control points to with `aria-describedby`. */
 export function reasonOf(id: string): string | undefined {
@@ -55,13 +56,16 @@ export function reasonOf(id: string): string | undefined {
 
 /**
  * The id of an element that holds `text`, the reason a control is disabled. The element lives in
- * `#whys`, out of sight: a tooltip alone never reaches a screen reader or a touch screen.
+ * the hidden `#whys`, which `aria-describedby` still reads: a tooltip alone never reaches a screen
+ * reader or a touch screen.
  */
 export function describe(text: string): string {
-  let n = 5381;
-  for (let i = 0; i < text.length; i++) n = ((n * 33) ^ text.charCodeAt(i)) >>> 0;
-  const id = `why-${n.toString(36)}`;
-  reasons.set(id, text);
+  let id = reasonIds.get(text);
+  if (!id) {
+    id = `why-${reasonIds.size + 1}`;
+    reasonIds.set(text, id);
+    reasons.set(id, text);
+  }
   if (typeof document !== "undefined" && !document.getElementById(id)) {
     const line = document.createElement("span");
     line.id = id;
@@ -76,7 +80,7 @@ export function btn(c: Ctx, id: string, args: Cmd["args"] = {}, label?: string, 
   return h("button", { class: `ui-btn ui-btn--sm ${cls}`.trim(), cmd: { id, args }, disabled: !!why, title: why ? t(why) : null, "aria-describedby": why ? describe(t(why)) : null, ...props }, label ?? t(c.reg.get(id)!.title));
 }
 
-/** The reason of a disabled control as a line of the page, for a group's main control. Empty, it keeps its place. */
+/** The reason of a disabled control as a line of the page, for a group's main control. Empty, it is not drawn. */
 export function whyLine(id: string, text: string): VNode {
   return h("span", { class: "xrd-why ui-meta", id }, text);
 }

@@ -134,7 +134,8 @@ impl<'a, 'b> Engine<'a, 'b> {
             let id = crate::refine::params::ParamId::Frac(p, i).name();
             let sigma = fit.names.iter().position(|v| *v == id).map(|k| fit.sigma[k]).or_else(|| fit.dependent.iter().find(|d| d.name == id).map(|d| d.sigma)).map(|s| per * s);
             match sigma {
-                Some(s) if alone && s.is_finite() && s > 0.0 && theta - 1.0 <= 3.0 * s => near.push((n, theta, s)),
+                // `per` below 1 would need an atom occupancy above 1 to reach θ = 1.
+                Some(s) if alone && per >= 1.0 && s.is_finite() && s > 0.0 && theta - 1.0 <= 3.0 * s => near.push((n, theta, s)),
                 _ => return Vec::new(),
             }
         }
@@ -196,6 +197,8 @@ impl<'a, 'b> Engine<'a, 'b> {
         let (mut accepted, mut error, mut attempts) = (false, None, 0);
         let mut kept: Option<Fit> = None;
         let mut left = o.repeats.max(1);
+        // The state before a cage was fixed at 1, until a fit with the cage fixed is accepted.
+        let mut unfixed: Option<(Project, Option<LeBail>, usize)> = None;
         while left > 0 {
             left -= 1;
             let before = (self.project.clone(), self.lebail.clone());
@@ -237,6 +240,7 @@ impl<'a, 'b> Engine<'a, 'b> {
                     let settled = tracker.push(State { project: self.project.clone(), rwp: fit.rwp, convergence });
                     self.cancelled |= fit.cancelled || stopped;
                     kept = Some(fit);
+                    unfixed = None;
                     if settled || !o.require_stability || self.cancelled {
                         break;
                     }
@@ -244,15 +248,28 @@ impl<'a, 'b> Engine<'a, 'b> {
                 Err((r, near)) => {
                     (self.project, self.lebail) = before;
                     if near.is_empty() {
+                        // Refused with a cage fixed for this stage: the fix goes with it.
+                        if let Some((project, lebail, notes)) = unfixed.take() {
+                            (self.project, self.lebail) = (project, lebail);
+                            self.notes.truncate(notes);
+                        }
                         error = Some(r);
                         break;
                     }
                     // The cage is full as far as the data can tell: the stage runs again without it.
+                    unfixed.get_or_insert_with(|| (self.project.clone(), self.lebail.clone(), self.notes.len()));
                     for (n, theta, sigma) in near {
                         self.fix_at_one(n, theta, sigma);
                     }
                     vary = vary_list(&self.project, blocks).map_err(|e| format!("stage {label}: {e}"))?;
                     if vary.is_empty() || ConstraintMap::new(&self.project, &vary).map_err(|e| format!("stage {label}: {e}"))?.independent.is_empty() {
+                        // Nothing is left to refine: the cage stays at 1, as the note says.
+                        if kept.is_some() {
+                            break;
+                        }
+                        if self.at_last.is_some() {
+                            self.at_last = Some(self.project.clone());
+                        }
                         return Ok(Outcome { skipped: true, strict: true, ..Outcome::default() });
                     }
                     left += 1;
