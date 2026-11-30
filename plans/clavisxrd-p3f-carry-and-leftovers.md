@@ -132,7 +132,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `node bridge/bin/clavisxrd-bridge.mjs --help` lists one default page; failure = a pairing request with `Origin: http://127.0.0.1:4317` and no flag gets 403. Evidence .litclaude/evidence/clavisxrd-p3f-carry-and-leftovers/task-5.txt
   Commit: Y | chore(bridge): licence text, repository fields, one default page
 
-- [ ] 6. Speed probe
+- [x] 6. Speed probe
   What to do / Must NOT do:
   - one measurement with `examples/core_profile.rs` of where the profile time goes after P3-E (first fill of a least-squares call; values that move every profile). Take a saving only if it is bit-identical and worth 10 % of the structure routine on the robust fixture; else record "not taken" with the numbers. Must NOT change a result.
   References: `src/refine/forward.rs`, `src/pattern.rs`, `examples/core_profile.rs`, `task-2.txt` of P3-E.
@@ -141,7 +141,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `node .litclaude/tmp/sh.mjs p3f.sh profile` prints the split; failure = a trial that changes one byte of the bench output is reverted and recorded. Evidence .litclaude/evidence/clavisxrd-p3f-carry-and-leftovers/task-6.txt
   Commit: N unless taken | perf(refine): <what is kept>
 
-- [ ] 7. Documents
+- [x] 7. Documents
   What to do / Must NOT do:
   - `CHANGELOG.md` "## Unreleased"; README: the two series options with the four-way table's outcome in words, the EtOH60 sentence, the bridge section; `HANDOFF.md` session state; `web/pkg/README.md` copied. No comparison table against the lab's script, its working name nowhere.
   References: `CHANGELOG.md`, `README.md`, `HANDOFF.md`, `.litclaude/tmp/doccheck.mjs`.

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- Engine, series: two options, both off at first, so that every result with them off is byte-identical to 0.1.10.
+  `Options.full_cage_at_one` fixes a cage of one guest at θ = 1 when the fit asks for more and 1 lies within
+  3 σ of the asked value, runs the stage again and leaves a note with the asked value; a cage further above 1
+  is refused as before. `SeriesOptions.carry_over_aborted` lets `carry: previous` start from a pattern in which
+  a stage stopped without an accepted step. On the lab's eight in-situ patterns the first option takes the held
+  entries from 116 to 52 and lets the carry act once (160 min starts from 152 min); the second changes nothing
+  there. The README has the numbers.
+- Tests: EtOH60 from the searched start ends at 5.05 % with the background kept and at 2.60 % with its terms
+  refined, beside the hand refinement's 2.85 %; both runs need review.
+- Web: a disabled control points to its reason with `aria-describedby`. The toolbar shows the reason of
+  "Run fit" as text on screens of 1280 px and wider, and the plot head says why the scale is fixed in the
+  background view. The plot keeps its place when the line appears.
+- Bridge: the package carries its `LICENSE`, and `repository`, `homepage` and `bugs` in its manifest. The only
+  page that may connect by default is `https://clavisxrd.vercel.app`; a local preview needs
+  `--allow-origin http://127.0.0.1:4317`.
+
 ## 0.1.10 (2026-11-30)
 
 - Engine, speed: the profile of a reflection, the structure-factor term of an atom and the background are kept

@@ -283,7 +283,7 @@ The searched start gives the lowest Rwp and the smallest σ; the MD start lies b
 | size and microstrain | 5.33 | +0.03 |
 | zero and cell | 5.30 | 0.00 |
 
-The background accounts for about 2.1 of the 2.45 points: the routine estimates it under the Le Bail model and then keeps it, while the hand refinement fits the Chebyshev terms against the structure. The guests, which sit off the cage centre in the lab's model, account for 0.2 to 0.4. With the switch "Refine background with the structure" in the fit panel (`set_refine_background`, engine option `Options.refine_background`; off at first) the structure routine refines the background terms with the scales once before its loop and ends at 3.01 %, with θ moved by at most 0.015. It is off by default because a background fitted against the structure can absorb intensity the model lacks; the result still needs review in both runs. A run with the switch on says so in its notes.
+The background accounts for about 2.1 of the 2.45 points: the routine estimates it under the Le Bail model and then keeps it, while the hand refinement fits the Chebyshev terms against the structure. The guests, which sit off the cage centre in the lab's model, account for 0.2 to 0.4. With the switch "Refine background with the structure" in the fit panel (`set_refine_background`, engine option `Options.refine_background`; off at first) the structure routine refines the background terms with the scales once before its loop and ends at 3.01 %, with θ moved by at most 0.015. It is off by default because a background fitted against the structure can absorb intensity the model lacks; the result still needs review in both runs. A run with the switch on says so in its notes. From the searched start (seed 1) the same pair of runs ends at 5.05 % with the background kept and at 2.60 % with its terms refined, 0.25 points under the hand refinement. θ is 0.660, 0.377 and 0.594 (CO₂ in SC, CO₂ in LC, EtOH in LC) in the first run and 0.666, 0.389 and 0.597 in the second, beside the lab's 0.734, 0.419 and 0.581. Both runs end as "needs review": the Uiso of the CO₂ carbon goes negative in some stages, and those stages are held (3 held entries with the background kept, 14 with it refined).
 
 </details>
 
@@ -337,6 +337,11 @@ What the refusals say about these patterns, by code (116 held entries; 38 of the
 - `microstrain_max` (3, at 0, 20 and 160 min): sI microstrain of 57 000 to 256 000 against the limit of 30 000. With the limit raised to 100 000 or 300 000 the fit is never better and is worse in three of six runs (Rwp 4.13 to 4.22, 5.84 to 8.48, 1.00 to 1.54), so the limit stays.
 - `guest_uiso_max` (8): the CO2 carbon of the large cage reaches 0.23 to 0.26 Å² against the limit of 0.2.
 - `aborted` (5, at 20 to 48 min): a Lorentzian-fraction stage stopped without an accepted step; no value changed.
+
+Two options answer two of these codes. Both are off at first, and the table above is the result with both off; they are fields of the options a series or a routine takes (`SeriesOptions.carry_over_aborted`, `Options.full_cage_at_one`), with no control in the page yet.
+
+- `carry_over_aborted` lets `carry: previous` start from a pattern in which a stage stopped without an accepted step. On these eight patterns it changes nothing: every pattern with an `aborted` entry also holds a refused value.
+- `full_cage_at_one` handles a cage of one guest that the fit puts above 1 while 1 lies within 3 σ of the fitted value. The stage is undone as before, the cage is then fixed at θ = 1 for the rest of the routine, the stage runs again, and the result carries a note with the value the fit asked for and its σ. A cage further above 1, or one shared by two guests, is refused as before. On the seven patterns in which sI is refined the large cage is fixed, asked for 1.007 ± 0.008 to 1.058 ± 0.035 in the single runs. Every `cage_theta`, `occupancy` and `guest_uiso_max` entry goes, the held entries fall from 116 to 52, Rwp moves by at most 0.03 points and the sI fraction by at most 0.003. One pattern, 152 min, is then left with no refused value, so `carry: previous` acts once: the pattern at 160 min starts from it and ends at Rwp 0.995 % with an sI fraction of 0.671 (0.998 % and 0.657 from the project), with 10 held entries where it had 13. The other patterns still hold the negative Uiso of the CO2 carbon in the small cage, which neither option touches.
 
 Limits. One histogram per pattern, constant wavelength. Where two phases overlap strongly, `quantify` refines size and microstrain once more against the structures after the scales, because extracted intensities fit almost any peak width there. On simulated sI with 18, 27 and 37 wt % ice it then reads 0.832, 0.723 and 0.607 for 0.815, 0.725 and 0.622; without that step the last one came out as 0.426.
 
@@ -481,7 +486,7 @@ node tools/fit_bench.mjs                     # refinement timing
 node tools/image_bench.mjs                   # image integration timing
 node tools/traj_bench.mjs <project> <job.json> <run.trr> <topology.gro> [align.gro]  # trajectory timing
 cd web && npm ci && npm test && npm run build
-npx vite preview --host 127.0.0.1 --port 4317
+npx vite preview --host 127.0.0.1 --port 4317   # for the bridge, start it with --allow-origin http://127.0.0.1:4317
 cd ../bridge && node --test                  # bridge tests, no packages needed
 ```
 
