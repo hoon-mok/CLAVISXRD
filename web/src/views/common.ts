@@ -46,9 +46,39 @@ export function stageLine(e: { stage: string; rwp: number; gof: number; index?: 
 }
 
 /** A button of a command; disabled with the reason while the command cannot run. */
+const reasons = new Map<string, string>();
+
+/** The text a disabled control points to with `aria-describedby`. */
+export function reasonOf(id: string): string | undefined {
+  return reasons.get(id);
+}
+
+/**
+ * The id of an element that holds `text`, the reason a control is disabled. The element lives in
+ * `#whys`, out of sight: a tooltip alone never reaches a screen reader or a touch screen.
+ */
+export function describe(text: string): string {
+  let n = 5381;
+  for (let i = 0; i < text.length; i++) n = ((n * 33) ^ text.charCodeAt(i)) >>> 0;
+  const id = `why-${n.toString(36)}`;
+  reasons.set(id, text);
+  if (typeof document !== "undefined" && !document.getElementById(id)) {
+    const line = document.createElement("span");
+    line.id = id;
+    line.textContent = text;
+    document.getElementById("whys")?.append(line);
+  }
+  return id;
+}
+
 export function btn(c: Ctx, id: string, args: Cmd["args"] = {}, label?: string, cls = "", props: Props = {}): VNode {
   const why = c.reg.available(id);
-  return h("button", { class: `ui-btn ui-btn--sm ${cls}`.trim(), cmd: { id, args }, disabled: !!why, title: why ? t(why) : null, ...props }, label ?? t(c.reg.get(id)!.title));
+  return h("button", { class: `ui-btn ui-btn--sm ${cls}`.trim(), cmd: { id, args }, disabled: !!why, title: why ? t(why) : null, "aria-describedby": why ? describe(t(why)) : null, ...props }, label ?? t(c.reg.get(id)!.title));
+}
+
+/** The reason of a disabled control as a line of the page, for a group's main control. Empty, it keeps its place. */
+export function whyLine(id: string, text: string): VNode {
+  return h("span", { class: "xrd-why ui-meta", id }, text);
 }
 
 export function field(label: string, control: VNode, hint?: Child): VNode {
@@ -71,7 +101,7 @@ export function check(label: Child, checked: boolean, cmd: Cmd, props: Props = {
 export function segmented(name: string, legend: string, value: string, options: [string, string][], cmd: (v: string) => Cmd, cls = "", off = ""): VNode {
   return h(
     "fieldset",
-    { class: "xrd-set-row", disabled: !!off, title: off || undefined },
+    { class: "xrd-set-row", disabled: !!off, title: off || undefined, "aria-describedby": off ? describe(off) : undefined },
     h("legend", { class: "ui-field__label" }, legend),
     h("div", { class: `xrd-seg ${cls || (options.length > 2 ? "xrd-seg--3" : "")}` }, options.map(([v, label]) => h("label", null, h("input", { type: "radio", name, value: v, checked: v === value, cmd: cmd(v) }), h("span", null, label)))),
   );

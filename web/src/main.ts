@@ -27,7 +27,7 @@ import { moveWithKeys, splitter } from "./ui/keys";
 import { plotKeyCommand } from "./ui/plot-keys";
 import { delegate, h, render, type VNode } from "./ui/vdom";
 import { agentView } from "./views/agent";
-import { btn, segmented, tabs, type Ctx } from "./views/common";
+import { btn, segmented, tabs, whyLine, type Ctx } from "./views/common";
 import { imageView, logView, mdView, posesView, structureView } from "./views/data";
 import { covarianceView, fitView, paramsView, resultsView } from "./views/fit";
 import { inspectView, settingsView } from "./views/inspect";
@@ -199,6 +199,8 @@ function wireFiles() {
 function toolbar(): VNode[] {
   const running = !!app.fit.running;
   const series = !!app.series.running;
+  // The phone has no fit; what it says instead is in the notice of the page.
+  const runWhy = running || series || phone.matches ? null : ctx.reg.available("run_fit");
   return [
     btn(ctx, "undo", {}, t("undoBtn"), "ui-btn--quiet"),
     btn(ctx, "redo", {}, t("redoBtn"), "ui-btn--quiet"),
@@ -209,6 +211,7 @@ function toolbar(): VNode[] {
       h("summary", { class: "ui-btn ui-btn--sm" }, t("exMenu")),
       h("div", { class: "xrd-menu__list" }, btn(ctx, "export_project"), btn(ctx, "export_bundle"), app.store.project.phases.map((p, i) => btn(ctx, "export_cif", { phase: i }, t("cmdExportCif", { name: p.name }))), btn(ctx, "export_csv"), btn(ctx, "export_figure", { format: "png" })),
     ),
+    whyLine("toolbar-why", runWhy ? t(runWhy) : ""),
   ];
 }
 
@@ -282,6 +285,8 @@ function drawPlot() {
     return;
   }
   render($("plot-tools"), plotTools());
+  // In the first line of the plot head, which is there whatever the tools are: the plot keeps its place.
+  $("plot-why").textContent = app.calculated && app.plotMode === "background" ? t("plScaleBkg") : "";
   requestMd();
   const model = plotModel(app, pattern);
   const isEmpty = !model.x.length;

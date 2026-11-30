@@ -4,6 +4,7 @@ import { BOTTOMS, SIDES, VIEWS } from "./app";
 import { capped, correlationCsv, strongest } from "./correlation";
 import { cleanLayout, deskTabs, layoutToStore } from "./prefs";
 import { plotKeyCommand, type PlotState } from "./ui/plot-keys";
+import { btn, describe as describeWhy, reasonOf, segmented, whyLine, type Ctx } from "./views/common";
 import { curveColor, fromScale, intensityLabels, logSplits, panRange, PRESETS, shareLabels, tickAt, toScale } from "./views/plot";
 
 const tabs = { view: VIEWS, sideTab: SIDES, bottomTab: BOTTOMS };
@@ -133,6 +134,27 @@ describe("the plot's scales, ticks and colours", () => {
     expect(curveColor("brand", "obs", "#123456", false)).toBe("#123456");
     expect(curveColor("gsas", "obs", "#123456", true)).toBe(PRESETS.gsas.curves.obs[1]);
     expect(curveColor("gsas", "md", "#123456", true)).toBe("#123456");
+  });
+});
+
+describe("a disabled control", () => {
+  it("points to its reason, and an open one points to nothing", () => {
+    const off = segmented("scale", "Scale", "linear", [["linear", "lin"], ["log", "log"]], (scale) => ({ id: "set_plot_scale", args: { scale } }), "", "Drawn on a linear axis.");
+    const id = off.props["aria-describedby"] as string;
+    expect(id).toMatch(/^why-/);
+    expect(reasonOf(id)).toBe("Drawn on a linear axis.");
+    expect(off.props.disabled).toBe(true);
+    expect(describeWhy("Drawn on a linear axis.")).toBe(id);
+    expect(describeWhy("Another reason.")).not.toBe(id);
+    const open = segmented("scale", "Scale", "linear", [["linear", "lin"]], (scale) => ({ id: "set_plot_scale", args: { scale } }));
+    expect(open.props["aria-describedby"]).toBeUndefined();
+    expect(whyLine("plot-why", "").props.id).toBe("plot-why");
+    const reg = (why: string | null) => ({ reg: { available: () => why, get: () => ({ title: "runFit" }) } }) as unknown as Ctx;
+    const shut = btn(reg("whyNoData"), "run_fit");
+    expect(shut.props.disabled).toBe(true);
+    expect(reasonOf(shut.props["aria-describedby"] as string)).toBe(shut.props.title);
+    expect((shut.props.title as string).length).toBeGreaterThan(10);
+    expect(btn(reg(null), "run_fit").props["aria-describedby"]).toBeNull();
   });
 });
 

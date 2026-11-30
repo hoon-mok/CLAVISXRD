@@ -114,7 +114,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `node .litclaude/tmp/etoh.mjs guests_etoh60` prints the table with the two new rows; failure = without `CLAVISXRD_ETOH60` the test prints `skipped`. Evidence .litclaude/evidence/clavisxrd-p3f-carry-and-leftovers/task-3.txt
   Commit: Y | test: EtOH60 from the searched start with the background fixed and refined
 
-- [ ] 4. A visible reason beside a disabled control
+- [x] 4. A visible reason beside a disabled control
   What to do / Must NOT do:
   - `btn` and `segmented` (`web/src/views/common.ts`) give a disabled control an `aria-describedby` that points to a reason line; the line is shown once per group of controls (toolbar, plot tools, fit panel), in `.ui-meta`, for the control that has the focus or the pointer and, on touch, for the last one tapped. `title` stays. No new strings unless a reason is missing in ko. Must NOT rename ids, add a control on phones, or shift the layout when no reason is shown (the line keeps its height).
   References: `web/src/views/common.ts:49,75`, `web/src/main.ts` (`plotTools`), `web/src/style.css` (`.xrd-set-row`), `web/src/strings.ts`, `.litclaude/tmp/mk_qa_p3e.mjs`.
