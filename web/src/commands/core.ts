@@ -865,6 +865,17 @@ export function createCommands(app: App, host: Host) {
     return { refine_background: app.refineBackground };
   });
 
+  define<{ on: boolean }>("set_full_cage_at_one", "gFit", "Whether the structure routine, in a single fit and in a series, fixes a cage of one guest at an occupancy of 1 when the fit asks for more and 1 lies within 3 σ of the asked value (off at first). Off, such a stage is refused and listed as held. On, the stage is undone, the cage is fixed at 1 for the rest of the routine, the stage runs again and the result carries a note with the asked value and its σ. A cage asked further above 1, or one shared by two guests, is refused in both cases.", {
+    args: obj({ on: bool("Fix such a cage at 1") }, ["on"]),
+    available: wideOnly,
+    entries: (a) => [{ title: t(a.fullCageAtOne ? "cmdFullCageOff" : "cmdFullCageOn"), args: { on: !a.fullCageAtOne } }],
+    keywords: "cage occupancy full theta 케이지 점유율 동공",
+  }, (a) => {
+    app.fullCageAtOne = a.on;
+    app.changed();
+    return { full_cage_at_one: app.fullCageAtOne };
+  });
+
   const LAMBDAS: Record<string, [number, number?]> = { cuka1: [CU_KA1], cuka12: [CU_KA1, CU_KA2] };
   define<{ radiation?: string; wavelength?: number; preset?: string; polarization?: number }>("set_instrument", "gProject", "Radiation and wavelength of the histogram.", {
     args: obj({
@@ -1019,8 +1030,8 @@ export function createCommands(app: App, host: Host) {
     if (!recipe) throw new Error(`the engine has no recipe ${kind}`);
     // A checked routine has its own order and its own number of cycles.
     if (!routine) recipe = { ...stagedRecipe(start, recipe), max_cycles: app.maxCycles };
-    else if (kind === "structure" && (app.refineOrientation || app.refineBackground))
-      recipe = { ...recipe, options: { ...recipe.options, ...(app.refineOrientation && { refine_orientation: true }), ...(app.refineBackground && { refine_background: true }) } };
+    else if (kind === "structure" && (app.refineOrientation || app.refineBackground || app.fullCageAtOne))
+      recipe = { ...recipe, options: { ...recipe.options, ...(app.refineOrientation && { refine_orientation: true }), ...(app.refineBackground && { refine_background: true }), ...(app.fullCageAtOne && { full_cage_at_one: true }) } };
     // The standard is fitted alone: a pattern of a standard holds no other phase.
     const standard = kind === "irf" ? phaseAt(start, a.standard ?? Math.min(app.standard, Math.max(start.phases.length - 1, 0))) : null;
     if (standard) {
@@ -1401,7 +1412,7 @@ export function createCommands(app: App, host: Host) {
     keywords: "series in situ patterns frames times 시리즈 인시츄 패턴 시간",
   }, async (a, ctx) => {
     if (a.clear) {
-      app.series = { ...newSeries(), routine: app.series.routine, carry: app.series.carry };
+      app.series = { ...newSeries(), routine: app.series.routine, carry: app.series.carry, atOne: app.series.atOne };
       app.shownPattern = null;
     }
     const s = app.series;
@@ -1450,13 +1461,14 @@ export function createCommands(app: App, host: Host) {
     async (a) => {
       const s = app.series;
       const [routine, carry] = [a.routine ?? s.routine, a.carry ?? s.carry];
-      if (a.restart || !s.state || !s.template || routine !== s.routine || carry !== s.carry || s.rows.every(Boolean)) {
+      const atOne = routine === "structure" && app.fullCageAtOne;
+      if (a.restart || !s.state || !s.template || routine !== s.routine || carry !== s.carry || atOne !== s.atOne || s.rows.every(Boolean)) {
         forget();
         s.template = bare(project());
       }
-      Object.assign(s, { routine, carry, error: null, stage: null, frame: null });
+      Object.assign(s, { routine, carry, atOne, error: null, stage: null, frame: null });
       const total = s.patterns.length;
-      const job = engine().series(s.template!, s.patterns, { routine, carry }, s.state, (e) => {
+      const job = engine().series(s.template!, s.patterns, { routine, carry, ...(atOne && { options: { full_cage_at_one: true } }) }, s.state, (e) => {
         if (app.series !== s) return;
         if (e.kind === "fit") {
           s.frame = e.frame;

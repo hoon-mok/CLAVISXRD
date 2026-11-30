@@ -822,7 +822,19 @@ describe("guests", () => {
     const { textOf } = await import("../ui/vdom");
     const { fitView } = await import("../views/fit");
     const panel = textOf(fitView({ app, reg: cmds.reg }));
-    for (const part of [en.fiBackground, en.fiBackgroundHint]) expect(panel).toContain(part);
+    for (const part of [en.fiBackground, en.fiBackgroundHint, en.fiFullCage, en.fiFullCageHint]) expect(panel).toContain(part);
+    // The full-cage switch is off at first and reaches the structure routine only.
+    await ok("set_refine_background", { on: false });
+    const from = sent.length;
+    await cmds.reg.run("run_fit", { recipe: "structure" });
+    expect(await ok("set_full_cage_at_one", { on: true })).toEqual({ full_cage_at_one: true });
+    await cmds.reg.run("run_fit", { recipe: "structure" });
+    await cmds.reg.run("run_fit", { recipe: "quantify" });
+    expect(sent.slice(from).map((r) => `${r.name} ${r.options?.full_cage_at_one ?? false}`)).toEqual(["structure false", "structure true", "quantify false"]);
+    await ok("set_full_cage_at_one", { on: false });
+    small = true;
+    expect(cmds.reg.available("set_full_cage_at_one")).toBe("phoneNotice");
+    small = false;
     small = true;
     expect(cmds.reg.available("set_refine_background")).toBe("phoneNotice");
     small = false;

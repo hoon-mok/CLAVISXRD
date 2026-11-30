@@ -103,6 +103,8 @@ export interface SeriesRun {
   patterns: SeriesPattern[];
   routine: "quantify" | "structure";
   carry: "template" | "previous";
+  /** Whether the series began with "Fix a full cage at 1"; a change starts it anew. */
+  atOne: boolean;
   /** One per pattern; null while it waits. */
   rows: (SeriesRow | null)[];
   /** The fits of finished patterns, for the plot; the oldest go first. */
@@ -119,7 +121,7 @@ export interface SeriesRun {
   shown: number | null;
   quantity: string;
 }
-export const newSeries = (): SeriesRun => ({ patterns: [], routine: "quantify", carry: "template", rows: [], results: new Map(), running: null, template: null, state: null, frame: null, stage: null, error: null, shown: null, quantity: "rwp" });
+export const newSeries = (): SeriesRun => ({ patterns: [], routine: "quantify", carry: "template", atOne: false, rows: [], results: new Map(), running: null, template: null, state: null, frame: null, stage: null, error: null, shown: null, quantity: "rwp" });
 export interface LogLine {
   time: string;
   level: "info" | "warn" | "error";
@@ -163,6 +165,8 @@ export class App {
   refineOrientation = false;
   /** The structure routine also refines the background terms against the structure model. */
   refineBackground = false;
+  /** The structure routine fixes a cage at θ = 1 when the fit asks for more and 1 lies within 3 σ. */
+  fullCageAtOne = false;
   private library: Molecule[] | null = null;
   mdRun: Running | null = null;
   uiso: { table: UisoTable; cuts: string[]; runs: unknown[] } | null = null;
