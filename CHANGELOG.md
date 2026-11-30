@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Web, series: "Add patterns" takes the files it can read and names the others in the series panel and in the
+  log, where one unreadable file used to refuse the whole selection. A file that is in the series already is
+  left out the same way. With nothing readable, or with a list of times to match, it is still an error.
+- Web: a file that cannot be opened is written to the log once, not twice.
+
 ## 0.1.12 (2026-12-01)
 
 - Engine: `Options.hold_guest_uiso`, off at first, so that every result with it off is byte-identical to

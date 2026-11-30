@@ -907,6 +907,40 @@ describe("a series", () => {
     expect(cmds.reg.available("series_run")).toBe("phoneNotice");
   });
 
+  it("adds the patterns it can read and names the files it left out", async () => {
+    await openRobust();
+    file("bad.csv", "two_theta,intensity\nabc,def\nNaN,1\n");
+    picked = ["f1.csv", "bad.csv", "f2.csv"].map((n) => app.shelf.get(n)!);
+    const first = (await ok("series_add")) as unknown as { patterns: { name: string }[]; skipped: string[] };
+    expect(first.patterns.map((p) => p.name)).toEqual(["f1.csv", "f2.csv"]);
+    expect(first.skipped).toEqual(["bad.csv"]);
+    expect(app.series.skipped).toHaveLength(1);
+    expect(app.series.skipped[0]).toContain("bad.csv");
+    expect(app.log.filter((l) => l.level === "warn" && l.text.includes("bad.csv"))).toHaveLength(1);
+    const { textOf } = await import("../ui/vdom");
+    const { seriesView } = await import("../views/series");
+    expect(textOf(seriesView({ app, reg: cmds.reg }))).toContain(app.series.skipped[0]);
+    // A pattern that is in the series already is left out the same way; the new one is added.
+    picked = ["f2.csv", "f3.csv"].map((n) => app.shelf.get(n)!);
+    const second = (await ok("series_add")) as unknown as { patterns: { name: string }[]; skipped: string[] };
+    expect(second.patterns.map((p) => p.name)).toEqual(["f1.csv", "f2.csv", "f3.csv"]);
+    expect(second.skipped).toEqual(["f2.csv"]);
+    // Nothing readable is an error, and so is a list of times with a file left out: the series stays as it is.
+    expect(await cmds.reg.run("series_add", { files: ["bad.csv"] })).toMatchObject({ ok: false });
+    await ok("series_add", { clear: true });
+    expect(app.series.skipped).toHaveLength(0);
+    expect(await cmds.reg.run("series_add", { files: ["f1.csv", "bad.csv"], times: [0, 10] })).toMatchObject({ ok: false });
+    expect(app.series.patterns).toHaveLength(0);
+  });
+
+  it("reports a file that cannot be opened once", async () => {
+    const failed: string[] = [];
+    cmds.reg.onCall = ({ id, result }) => void (result.ok || failed.push(id));
+    file("bad.xy", "abc def\n");
+    expect(await cmds.reg.run("open_file", { file: "bad.xy" })).toMatchObject({ ok: false });
+    expect(failed).toEqual(["open_file"]);
+  });
+
   it("lists rows as they finish, stops, resumes, shows a pattern and saves the summary", async () => {
     await openRobust();
     await ok("series_add", { files: ["f1.csv", "f2.csv", "f3.csv"], times: [0, 10, 20] }, "agent");

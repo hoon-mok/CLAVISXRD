@@ -317,7 +317,7 @@ export function createCommands(app: App, host: Host) {
     const ext = a.file.split(".").pop()?.toLowerCase() ?? "";
     const id = ext === "gro" && app.trajectories.some((x) => !x.topology) ? "load_topology" : BY_EXT[ext];
     if (!id) throw new Error(t("unknownFile", { name: a.file }));
-    const r = await reg.run(id, { file: a.file }, ctx.source);
+    const r = await reg.inner(id, { file: a.file }, ctx.source);
     if (!r.ok) throw new Error(r.error.message);
     return r.value;
   });
@@ -333,7 +333,7 @@ export function createCommands(app: App, host: Host) {
   }, async (a, ctx) => {
     const f = await host.sample(a.name);
     app.shelf.set(f.name, f);
-    const r = await reg.run("open_file", { file: f.name }, ctx.source);
+    const r = await reg.inner("open_file", { file: f.name }, ctx.source);
     if (!r.ok) throw new Error(r.error.message);
     return r.value;
   });
@@ -1440,24 +1440,32 @@ export function createCommands(app: App, host: Host) {
       for (const f of files) app.shelf.set(f.name, f);
     }
     const added: SeriesPattern[] = [];
+    const skipped: { name: string; why: string }[] = [];
     for (const f of files) {
-      if ([...s.patterns, ...added].some((p) => p.name === f.name)) throw new Error(`pattern ${f.name} is in the series already`);
+      if ([...s.patterns, ...added].some((p) => p.name === f.name)) {
+        skipped.push({ name: f.name, why: `pattern ${f.name} is in the series already` });
+        continue;
+      }
       try {
         const d = engine().parseExperimental(await f.text());
         if (d.two_theta.length < 2) throw new Error("fewer than two points");
         added.push({ name: f.name, x: d.two_theta, y: d.intensity, ...(d.sigma && { sigma: d.sigma }) });
       } catch (e) {
-        throw new Error(t("readFail", { name: f.name, err: errText(e) }));
+        skipped.push({ name: f.name, why: t("readFail", { name: f.name, err: errText(e) }) });
       }
     }
+    // The readable patterns are added and the others named; with nothing readable, or with times to match, it is an error.
+    if (skipped.length && (!added.length || a.times)) throw new Error(skipped.map((k) => k.why).join("; "));
     if (a.times && a.times.length !== s.patterns.length + added.length) throw new Error(`${a.times.length} times for ${s.patterns.length + added.length} patterns: one time per pattern`);
+    if (files.length) s.skipped = skipped.map((k) => k.why);
+    for (const k of skipped) app.say("warn", t("logSeriesSkipped", { why: k.why }));
     s.patterns.push(...added);
     if (a.times) s.patterns.forEach((p, i) => (p.time = a.times![i]));
     if (added.length || a.times) forget();
     if (added.length) app.say("info", t("logSeriesAdded", { n: added.length, total: s.patterns.length }));
     app.bottom = "series";
     app.changed();
-    return { patterns: s.patterns.map((p) => ({ name: p.name, time: p.time ?? null, points: p.x.length })) };
+    return { patterns: s.patterns.map((p) => ({ name: p.name, time: p.time ?? null, points: p.x.length })), skipped: skipped.map((k) => k.name) };
   });
 
   define<{ routine?: "quantify" | "structure"; carry?: "template" | "previous"; restart?: boolean }>(

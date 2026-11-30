@@ -119,11 +119,13 @@ export interface SeriesRun {
   frame: number | null;
   stage: Extract<FitEvent, { kind: "stage" }> | null;
   error: string | null;
+  /** Why files of the last addition were left out, one line per file. */
+  skipped: string[];
   /** The row whose fit the plot shows, and the quantity of the chart. */
   shown: number | null;
   quantity: string;
 }
-export const newSeries = (): SeriesRun => ({ patterns: [], routine: "quantify", carry: "template", atOne: false, holdUiso: false, rows: [], results: new Map(), running: null, template: null, state: null, frame: null, stage: null, error: null, shown: null, quantity: "rwp" });
+export const newSeries = (): SeriesRun => ({ patterns: [], routine: "quantify", carry: "template", atOne: false, holdUiso: false, rows: [], results: new Map(), running: null, template: null, state: null, frame: null, stage: null, error: null, skipped: [], shown: null, quantity: "rwp" });
 export interface LogLine {
   time: string;
   level: "info" | "warn" | "error";

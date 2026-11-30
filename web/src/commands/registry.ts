@@ -102,6 +102,11 @@ export class Registry<S> {
     return result;
   }
 
+  /** A command run by another command: its result goes to the caller, which reports its own. */
+  inner(id: string, args: Args, source: Source): Promise<CommandResult> {
+    return this.attempt(id, args, source);
+  }
+
   private async attempt(id: string, args: Args, source: Source): Promise<CommandResult> {
     const fail = (code: ErrorCode, message: string, details?: ArgError[]): CommandResult => ({
       ok: false,

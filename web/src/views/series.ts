@@ -48,6 +48,7 @@ export function seriesView(c: Ctx): VNode {
       s.running && h("p", { role: "status", class: "xrd-busy" }, t("sePattern", { index: (s.frame ?? done) + 1, of: s.patterns.length }), s.stage ? ` · ${stageLine(s.stage)}` : ""),
       why && !s.running && h("p", { class: "ui-callout", role: "status" }, t(why)),
       s.error && h("p", { class: "ui-callout ui-callout--negative", role: "alert" }, t("logSeriesFail", { err: s.error })),
+      s.skipped.length > 0 && h("div", { class: "ui-callout ui-callout--warning", role: "status" }, h("p", {}, t("seSkipped")), h("ul", {}, s.skipped.map((line) => h("li", {}, line)))),
     ),
     table(
       t("seRows"),
