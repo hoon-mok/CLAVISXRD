@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.10 (2026-11-30)
 
 - Engine, speed: the profile of a reflection, the structure-factor term of an atom and the background are kept
   between two pattern calculations while the values they depend on are the same to the last bit. Every result
