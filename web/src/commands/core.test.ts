@@ -835,6 +835,19 @@ describe("guests", () => {
     small = true;
     expect(cmds.reg.available("set_full_cage_at_one")).toBe("phoneNotice");
     small = false;
+    // The Uiso switch is off at first, is shown with the structure routine and reaches it alone.
+    for (const part of [en.fiHoldUiso, en.fiHoldUisoHint]) expect(panel).toContain(part);
+    expect(app.holdGuestUiso).toBe(false);
+    const before = sent.length;
+    await cmds.reg.run("run_fit", { recipe: "structure" });
+    expect(await ok("set_hold_guest_uiso", { on: true })).toEqual({ hold_guest_uiso: true });
+    await cmds.reg.run("run_fit", { recipe: "structure" });
+    await cmds.reg.run("run_fit", { recipe: "quantify" });
+    expect(sent.slice(before).map((r) => `${r.name} ${r.options?.hold_guest_uiso ?? false} ${r.options?.full_cage_at_one ?? false}`)).toEqual(["structure false false", "structure true false", "quantify false false"]);
+    await ok("set_hold_guest_uiso", { on: false });
+    small = true;
+    expect(cmds.reg.available("set_hold_guest_uiso")).toBe("phoneNotice");
+    small = false;
     small = true;
     expect(cmds.reg.available("set_refine_background")).toBe("phoneNotice");
     small = false;

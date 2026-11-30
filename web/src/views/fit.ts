@@ -108,6 +108,13 @@ export function fitView(c: Ctx): VNode {
           h("span", { class: "xrd-switch__text" }, h("span", null, t("fiFullCage")), h("small", { class: "ui-meta" }, t("fiFullCageHint"))),
           h("input", { type: "checkbox", role: "switch", checked: app.fullCageAtOne, cmd: { id: "set_full_cage_at_one", args: (on: boolean) => ({ on }) } }),
         ),
+      app.recipe === "structure" &&
+        h(
+          "label",
+          { class: "xrd-switch" },
+          h("span", { class: "xrd-switch__text" }, h("span", null, t("fiHoldUiso")), h("small", { class: "ui-meta" }, t("fiHoldUisoHint"))),
+          h("input", { type: "checkbox", role: "switch", checked: app.holdGuestUiso, cmd: { id: "set_hold_guest_uiso", args: (on: boolean) => ({ on }) } }),
+        ),
       app.recipe === "irf" &&
         app.store.project.phases.length > 0 &&
         field(t("fiStandard"), select(String(Math.min(app.standard, app.store.project.phases.length - 1)), app.store.project.phases.map((ph, i) => [String(i), ph.name]), { id: "set_recipe", args: (v: string) => ({ standard: Number(v) }) }), t("fiStandardHint")),

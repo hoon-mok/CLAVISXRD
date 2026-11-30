@@ -876,6 +876,17 @@ export function createCommands(app: App, host: Host) {
     return { full_cage_at_one: app.fullCageAtOne };
   });
 
+  define<{ on: boolean }>("set_hold_guest_uiso", "gFit", "Whether the structure routine, in a single fit and in a series, holds the Uiso of a guest atom when a fit puts it below zero and zero lies within 3 σ of the fitted value (off at first). Off, such a stage is refused and listed as held. On, the stage is undone, the atom keeps the Uiso it had before that stage for the rest of the routine, with the Uiso tied to it, the stage runs again and the result carries a note with the value kept, the fitted value and its σ. A Uiso further below zero, and a negative Uiso of the host, are refused in both cases.", {
+    args: obj({ on: bool("Hold such a Uiso") }, ["on"]),
+    available: wideOnly,
+    entries: (a) => [{ title: t(a.holdGuestUiso ? "cmdHoldUisoOff" : "cmdHoldUisoOn"), args: { on: !a.holdGuestUiso } }],
+    keywords: "uiso displacement thermal negative guest 변위 열진동 음수 객체",
+  }, (a) => {
+    app.holdGuestUiso = a.on;
+    app.changed();
+    return { hold_guest_uiso: app.holdGuestUiso };
+  });
+
   const LAMBDAS: Record<string, [number, number?]> = { cuka1: [CU_KA1], cuka12: [CU_KA1, CU_KA2] };
   define<{ radiation?: string; wavelength?: number; preset?: string; polarization?: number }>("set_instrument", "gProject", "Radiation and wavelength of the histogram.", {
     args: obj({
@@ -1030,8 +1041,8 @@ export function createCommands(app: App, host: Host) {
     if (!recipe) throw new Error(`the engine has no recipe ${kind}`);
     // A checked routine has its own order and its own number of cycles.
     if (!routine) recipe = { ...stagedRecipe(start, recipe), max_cycles: app.maxCycles };
-    else if (kind === "structure" && (app.refineOrientation || app.refineBackground || app.fullCageAtOne))
-      recipe = { ...recipe, options: { ...recipe.options, ...(app.refineOrientation && { refine_orientation: true }), ...(app.refineBackground && { refine_background: true }), ...(app.fullCageAtOne && { full_cage_at_one: true }) } };
+    else if (kind === "structure" && (app.refineOrientation || app.refineBackground || app.fullCageAtOne || app.holdGuestUiso))
+      recipe = { ...recipe, options: { ...recipe.options, ...(app.refineOrientation && { refine_orientation: true }), ...(app.refineBackground && { refine_background: true }), ...(app.fullCageAtOne && { full_cage_at_one: true }), ...(app.holdGuestUiso && { hold_guest_uiso: true }) } };
     // The standard is fitted alone: a pattern of a standard holds no other phase.
     const standard = kind === "irf" ? phaseAt(start, a.standard ?? Math.min(app.standard, Math.max(start.phases.length - 1, 0))) : null;
     if (standard) {
@@ -1412,7 +1423,7 @@ export function createCommands(app: App, host: Host) {
     keywords: "series in situ patterns frames times 시리즈 인시츄 패턴 시간",
   }, async (a, ctx) => {
     if (a.clear) {
-      app.series = { ...newSeries(), routine: app.series.routine, carry: app.series.carry, atOne: app.series.atOne };
+      app.series = { ...newSeries(), routine: app.series.routine, carry: app.series.carry, atOne: app.series.atOne, holdUiso: app.series.holdUiso };
       app.shownPattern = null;
     }
     const s = app.series;
@@ -1462,13 +1473,15 @@ export function createCommands(app: App, host: Host) {
       const s = app.series;
       const [routine, carry] = [a.routine ?? s.routine, a.carry ?? s.carry];
       const atOne = routine === "structure" && app.fullCageAtOne;
-      if (a.restart || !s.state || !s.template || routine !== s.routine || carry !== s.carry || atOne !== s.atOne || s.rows.every(Boolean)) {
+      const holdUiso = routine === "structure" && app.holdGuestUiso;
+      if (a.restart || !s.state || !s.template || routine !== s.routine || carry !== s.carry || atOne !== s.atOne || holdUiso !== s.holdUiso || s.rows.every(Boolean)) {
         forget();
         s.template = bare(project());
       }
-      Object.assign(s, { routine, carry, atOne, error: null, stage: null, frame: null });
+      Object.assign(s, { routine, carry, atOne, holdUiso, error: null, stage: null, frame: null });
       const total = s.patterns.length;
-      const job = engine().series(s.template!, s.patterns, { routine, carry, ...(atOne && { options: { full_cage_at_one: true } }) }, s.state, (e) => {
+      const options = { ...(atOne && { full_cage_at_one: true }), ...(holdUiso && { hold_guest_uiso: true }) };
+      const job = engine().series(s.template!, s.patterns, { routine, carry, ...((atOne || holdUiso) && { options }) }, s.state, (e) => {
         if (app.series !== s) return;
         if (e.kind === "fit") {
           s.frame = e.frame;

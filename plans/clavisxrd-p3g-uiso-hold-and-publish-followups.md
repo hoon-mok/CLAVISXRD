@@ -117,7 +117,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `bash .litclaude/tmp/p3g.sh evid task-3-table.txt series_lab series_lab_carry_options` prints the table; failure = a Uiso simulated far below zero stays refused with the option on. Evidence .litclaude/evidence/clavisxrd-p3g-uiso-hold-and-publish-followups/task-3.txt
   Commit: Y | feat(refine): an option, off at first, holds a guest Uiso the fit takes below zero within its sigma
 
-- [ ] 4. The switch in the fit panel, and a fit and a series in the browser with the switches on
+- [x] 4. The switch in the fit panel, and a fit and a series in the browser with the switches on
   What to do / Must NOT do:
   - `app.holdGuestUiso`, command `set_hold_guest_uiso` (group `gFit`, `wideOnly`, palette entries on/off), a switch under "Fix a full cage at 1" for the structure routine, passed to `run_fit` and to a series with the structure routine (a change starts the series anew, as `atOne`). Strings en + ko. Must NOT show the switch on phones or for other routines.
   - vitest: the option reaches the structure routine only; unavailable on a phone; the panel shows label and hint.
