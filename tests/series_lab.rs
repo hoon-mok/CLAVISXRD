@@ -183,3 +183,47 @@ fn series_lab_in_situ_frames() {
     assert_eq!(csv.lines().count(), frames.len() + 1);
     println!("{}", csv.lines().next().unwrap());
 }
+
+/// P3-F row 2: the frames under the two options that are off at first, one table per way of
+/// running. A row says what gate codes are left and whether the next frame would start from it.
+#[test]
+fn series_lab_carry_options() {
+    use clavisxrd::refine::series::carries;
+    let Some((template, frames, phase)) = frames() else { return };
+    let ways = [
+        ("template, neither option", Carry::Template, false, false),
+        ("template, full cage at one", Carry::Template, false, true),
+        ("previous, neither option", Carry::Previous, false, false),
+        ("previous, carry over aborted", Carry::Previous, true, false),
+        ("previous, full cage at one", Carry::Previous, false, true),
+        ("previous, both options", Carry::Previous, true, true),
+    ];
+    for (name, carry, over_aborted, at_one) in ways {
+        let o = SeriesOptions {
+            routine: Purpose::Structure,
+            carry,
+            carry_over_aborted: over_aborted,
+            options: Options { full_cage_at_one: at_one, ..Options::default() },
+            ..SeriesOptions::default()
+        };
+        let mut s = Series::new(template.clone(), frames.to_vec(), o).unwrap();
+        println!("\n== {name}");
+        println!("| frame | status | Rwp | {phase} fraction | held | gate codes left | a start for the next | cages fixed |");
+        let mut starts = 0;
+        while let Some((row, fitted)) = s.advance_fitted(&mut |_| true) {
+            let Some(f) = fitted else {
+                println!("| {} | failed | | | | | no | |", row.name);
+                continue;
+            };
+            let mut codes: Vec<&str> = f.checked.held.iter().map(|h| h.code.as_str()).filter(|c| !["unstable", "plateau", "not_adopted", "loop_limit"].contains(c)).collect();
+            codes.sort();
+            codes.dedup();
+            let start = carries(&f.checked.held, over_aborted);
+            starts += start as usize;
+            let fraction = row.fractions.iter().find(|w| w.0 == phase).map_or(f64::NAN, |w| w.1);
+            let fixed: Vec<&str> = f.checked.notes.iter().filter(|n| n.contains("fixed at 1: the fit asked")).map(|n| n.as_str()).collect();
+            println!("| {} | {} | {:.3} | {fraction:.3} | {} | {} | {} | {} |", row.name, row.status, row.rwp.unwrap_or(f64::NAN), row.held, codes.join(" "), if start { "yes" } else { "no" }, fixed.join("; "));
+        }
+        println!("frames that are a start for the next: {starts} of {}", frames.len());
+    }
+}

@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::refine::engine::Held;
 use crate::refine::lsq::Observed;
 use crate::refine::model::Project;
 use crate::refine::recipe::{Progress, Run};
@@ -45,12 +46,23 @@ pub struct SeriesOptions {
     pub options: Options,
     /// Keep every frame's fitted project in the state.
     pub keep_projects: bool,
+    /// `carry: previous` also starts from a pattern in which a stage stopped without an accepted
+    /// step (`aborted`): such a stage changed no value.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub carry_over_aborted: bool,
 }
 
 impl Default for SeriesOptions {
     fn default() -> Self {
-        SeriesOptions { routine: Purpose::Quantify, carry: Carry::Template, options: Options::default(), keep_projects: false }
+        SeriesOptions { routine: Purpose::Quantify, carry: Carry::Template, options: Options::default(), keep_projects: false, carry_over_aborted: false }
     }
+}
+
+/// Whether the values of a pattern with these held entries may start the next one. A stage that
+/// only did not settle, or a loop that ran out of rounds, left valid values; a value refused by a
+/// gate did not. A stopped stage (`aborted`) counts as valid only when the series says so.
+pub fn carries(held: &[Held], over_aborted: bool) -> bool {
+    held.iter().all(|h| matches!(h.code.as_str(), "unstable" | "plateau" | "not_adopted" | "loop_limit") || (over_aborted && h.code == "aborted"))
 }
 
 /// The summary of one frame.
@@ -265,9 +277,7 @@ impl Series {
                 row.fractions = run.weight_fractions.iter().map(|w| (w.phase.clone(), w.fraction)).collect();
                 row.theta = run.occupancy.cages.iter().map(|c| (format!("{}/{}/{}", c.phase, c.cage, c.guest.as_deref().unwrap_or("")), c.theta)).collect();
                 row.cells = project.phases.iter().map(|ph| (ph.name.clone(), ph.cell)).collect();
-                // A stage that only did not settle, or a loop that ran out of rounds, left valid
-                // values; a value refused by a gate did not.
-                if checked.held.iter().all(|h| matches!(h.code.as_str(), "unstable" | "plateau" | "not_adopted" | "loop_limit")) {
+                if carries(&checked.held, o.carry_over_aborted) {
                     self.state.carried = Some(project.clone());
                 }
                 kept = Some(project.clone());
@@ -424,6 +434,15 @@ mod tests {
 
     /// What may start the next pattern: a run that ended at the loop limit may, a run with a
     /// value refused by a gate may not.
+    #[test]
+    fn a_stopped_stage_carries_only_when_the_series_says_so() {
+        let held = |code: &str| Held { stage: "R06_sI_lgmix".into(), blocks: vec!["lgmix@0".into()], code: code.into(), reason: String::new() };
+        assert!(carries(&[], false));
+        assert!(!carries(&[held("unstable"), held("aborted")], false));
+        assert!(carries(&[held("unstable"), held("aborted")], true));
+        assert!(!carries(&[held("aborted"), held("cage_theta")], true), "a gate refusal blocks the carry in both cases");
+    }
+
     #[test]
     fn carry_takes_a_loop_limit_and_no_gate_refusal() {
         let (frames, _) = frames_of(&[0.2, 0.4]);

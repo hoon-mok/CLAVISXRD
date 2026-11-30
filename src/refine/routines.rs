@@ -114,6 +114,11 @@ pub struct Options {
     /// one estimated under the Le Bail model.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub refine_background: bool,
+    /// A cage of one guest whose occupancy a stage asks above 1, with 1 within 3 σ of the asked
+    /// value, is fixed at 1 and the stage is run again; the result says so in a note. Off, such
+    /// a stage is refused (`cage_theta`), as is every value further above 1 in both cases.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub full_cage_at_one: bool,
     /// `irf`: refine the wavelength in place of the standard's cell, which stays certified.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub free_wavelength: bool,
@@ -150,6 +155,7 @@ impl Default for Options {
             rwp_plateau: 0.005,
             refine_orientation: false,
             refine_background: false,
+            full_cage_at_one: false,
             free_wavelength: false,
             free_cell: false,
             structure_intensities: false,
@@ -843,6 +849,7 @@ pub fn run_routine(
         rec.notes.push(format!("{dropped} declared background peak(s) left out: their fitted intensity was not positive"));
     }
     let mut e = Engine::new(&start, obs, o.max_cycles, progress);
+    e.full_cage_at_one = o.full_cage_at_one;
     let parts = match purpose {
         Purpose::Identify => 1,
         Purpose::Quantify => 2,
@@ -950,6 +957,7 @@ pub fn run_routine(
         }
     }
     rec.notes.extend(recovery_notes);
+    rec.notes.extend(e.notes.iter().cloned());
     let cancelled = e.cancelled;
     let last = e.last.clone().ok_or(if cancelled { "cancelled before the first stage" } else { "nothing could be refined" })?;
     let settled = convergence_class(last.converged, last.max_shift_esd) == Convergence::Strict;

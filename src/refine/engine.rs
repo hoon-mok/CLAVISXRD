@@ -86,6 +86,10 @@ pub struct Engine<'a, 'b> {
     /// Scale blocks a structure stage is tried with: the histogram scale and, in a project of
     /// several phases whose scales sum to 1, the phase scales.
     pub scale_blocks: Vec<String>,
+    /// Fix a cage at 1 and run the stage again when a fit asks it above 1 within 3 σ.
+    pub full_cage_at_one: bool,
+    /// What the engine did on its own account (a cage fixed at 1), for the result.
+    pub notes: Vec<String>,
     progress: &'a mut (dyn FnMut(&Progress) -> bool + 'b),
 }
 
@@ -107,8 +111,48 @@ impl<'a, 'b> Engine<'a, 'b> {
                 0 | 1 => vec!["hist_scale".into()],
                 _ => vec!["hist_scale".into(), "phase_scales".into()],
             },
+            full_cage_at_one: false,
+            notes: Vec::new(),
             progress,
         }
+    }
+
+    /// The cages of one guest that `fit` put above 1 with 1 inside 3 σ: index of the group, θ, σ.
+    /// Empty when any cage lies further above 1, so that such a fit stays refused as a whole.
+    fn cages_near_full(&self, fit: &Fit) -> Vec<(usize, f64, f64)> {
+        let mut near = Vec::new();
+        for (n, g) in self.project.cages.iter().enumerate() {
+            let Some(p) = self.project.phases.iter().position(|ph| ph.name == g.phase) else { continue };
+            let Some(i) = self.project.phases[p].atoms.iter().position(|a| g.atoms.first() == Some(&a.label)) else { continue };
+            let a = &self.project.phases[p].atoms[i];
+            let per = a.mult as f64 / g.cages_per_cell;
+            let theta = per * a.occ;
+            if theta <= 1.0 + 1e-6 {
+                continue;
+            }
+            let alone = !self.project.cages.iter().any(|o| !std::ptr::eq(o, g) && o.phase == g.phase && o.cage == g.cage);
+            let id = crate::refine::params::ParamId::Frac(p, i).name();
+            let sigma = fit.names.iter().position(|v| *v == id).map(|k| fit.sigma[k]).or_else(|| fit.dependent.iter().find(|d| d.name == id).map(|d| d.sigma)).map(|s| per * s);
+            match sigma {
+                Some(s) if alone && s.is_finite() && s > 0.0 && theta - 1.0 <= 3.0 * s => near.push((n, theta, s)),
+                _ => return Vec::new(),
+            }
+        }
+        near
+    }
+
+    /// Put the atoms of cage group `n` at θ = 1 and mark the cage as filled, which takes its
+    /// occupancy out of every later vary list.
+    fn fix_at_one(&mut self, n: usize, asked: f64, sigma: f64) {
+        let g = self.project.cages[n].clone();
+        let Some(ph) = self.project.phases.iter_mut().find(|ph| ph.name == g.phase) else { return };
+        let Some(first) = ph.atoms.iter().find(|a| g.atoms.first() == Some(&a.label)) else { return };
+        let now = first.mult as f64 * first.occ / g.cages_per_cell;
+        if now > 0.0 {
+            ph.atoms.iter_mut().filter(|a| g.atoms.contains(&a.label)).for_each(|a| a.occ /= now);
+        }
+        self.project.cages[n].full = true;
+        self.notes.push(format!("θ of {} in {} fixed at 1: the fit asked for {asked:.3} ± {sigma:.3}", g.cage, g.phase));
     }
 
     /// Tell the caller something happened; a false answer stops the run at the next boundary.
@@ -137,7 +181,7 @@ impl<'a, 'b> Engine<'a, 'b> {
     /// One stage as a transaction. A stage that cannot run in this project (nothing to refine)
     /// is skipped; a block name that does not exist is an error.
     pub fn stage(&mut self, label: &str, blocks: &[String], o: StageOpts) -> Result<Outcome, String> {
-        let vary = vary_list(&self.project, blocks).map_err(|e| format!("stage {label}: {e}"))?;
+        let mut vary = vary_list(&self.project, blocks).map_err(|e| format!("stage {label}: {e}"))?;
         let refinable = !vary.is_empty() && !ConstraintMap::new(&self.project, &vary).map_err(|e| format!("stage {label}: {e}"))?.independent.is_empty();
         if !refinable || self.cancelled {
             return Ok(Outcome { skipped: true, strict: true, ..Outcome::default() });
@@ -151,7 +195,9 @@ impl<'a, 'b> Engine<'a, 'b> {
         }
         let (mut accepted, mut error, mut attempts) = (false, None, 0);
         let mut kept: Option<Fit> = None;
-        for _ in 0..o.repeats.max(1) {
+        let mut left = o.repeats.max(1);
+        while left > 0 {
+            left -= 1;
             let before = (self.project.clone(), self.lebail.clone());
             attempts += 1;
             let progress = &mut *self.progress;
@@ -165,16 +211,25 @@ impl<'a, 'b> Engine<'a, 'b> {
                 Some(lb) => lb.refine(&mut self.project, self.obs, &vary, &self.controls, &mut on_cycle),
                 None => refine(&mut self.project, self.obs, &vary, &self.controls, &mut on_cycle),
             };
-            let verdict = result.map_err(|message| Reject { code: "failed".into(), message }).and_then(|fit| {
-                let check = Check {
-                    limits: &self.project.limits,
-                    start_cells: &self.start_cells,
-                    host: self.host.as_ref(),
-                    blocks,
-                    structural: o.structural,
-                };
-                validate(&self.project, &fit, &check).map(|()| fit)
-            });
+            let verdict = match result {
+                Err(message) => Err((Reject { code: "failed".into(), message }, Vec::new())),
+                Ok(fit) => {
+                    let check = Check {
+                        limits: &self.project.limits,
+                        start_cells: &self.start_cells,
+                        host: self.host.as_ref(),
+                        blocks,
+                        structural: o.structural,
+                    };
+                    match validate(&self.project, &fit, &check) {
+                        Ok(()) => Ok(fit),
+                        Err(r) => {
+                            let near = if self.full_cage_at_one && matches!(r.code.as_str(), "cage_theta" | "occupancy") { self.cages_near_full(&fit) } else { Vec::new() };
+                            Err((r, near))
+                        }
+                    }
+                }
+            };
             match verdict {
                 Ok(fit) => {
                     accepted = true;
@@ -186,10 +241,21 @@ impl<'a, 'b> Engine<'a, 'b> {
                         break;
                     }
                 }
-                Err(r) => {
+                Err((r, near)) => {
                     (self.project, self.lebail) = before;
-                    error = Some(r);
-                    break;
+                    if near.is_empty() {
+                        error = Some(r);
+                        break;
+                    }
+                    // The cage is full as far as the data can tell: the stage runs again without it.
+                    for (n, theta, sigma) in near {
+                        self.fix_at_one(n, theta, sigma);
+                    }
+                    vary = vary_list(&self.project, blocks).map_err(|e| format!("stage {label}: {e}"))?;
+                    if vary.is_empty() || ConstraintMap::new(&self.project, &vary).map_err(|e| format!("stage {label}: {e}"))?.independent.is_empty() {
+                        return Ok(Outcome { skipped: true, strict: true, ..Outcome::default() });
+                    }
+                    left += 1;
                 }
             }
         }
@@ -461,6 +527,73 @@ mod tests {
         println!("attempts {}, Rwp {:?}", check.attempts, out.rwp);
         assert!(out.strict && e.held.is_empty() && check.attempts >= 3, "two stable transitions need three calls");
         assert_ne!(e.project, before);
+    }
+
+    /// The fixture's model with its large cage at θ = `theta`, and a pattern simulated from it
+    /// with counting noise of the given seed.
+    fn large_cage_at(theta: f64, seed: u64) -> (Project, Observed) {
+        let (start, obs) = syn();
+        let mut truth = start.clone();
+        let now = truth.phases[0].atoms.iter().find(|a| a.label == "LMC").unwrap().occ;
+        truth.phases[0].atoms.iter_mut().filter(|a| a.label.starts_with("LM")).for_each(|a| a.occ *= theta / now);
+        let y = crate::refine::forward::Forward::new(&truth, obs.x.clone()).unwrap().calc(&truth).unwrap().ycalc;
+        let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut uniform = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let sigma: Vec<f64> = y.iter().map(|v| v.max(1.0).sqrt()).collect();
+        let noisy = y.iter().zip(&sigma).map(|(v, s)| v + s * (-2.0 * uniform().max(1e-300).ln()).sqrt() * (std::f64::consts::TAU * uniform()).cos()).collect();
+        (start, Observed::from_sigma(obs.x.clone(), noisy, &sigma))
+    }
+
+    /// The scale, cell and occupancy stages; what is held and the engine's notes.
+    fn occupancy_stages(p: &Project, obs: &Observed, at_one: bool) -> (Project, Vec<String>, Vec<String>) {
+        let mut quiet = |_: &Progress| true;
+        let mut e = Engine::new(p, obs, 20, &mut quiet);
+        e.full_cage_at_one = at_one;
+        for b in ["hist_scale", "cells", "guest_occ"] {
+            e.stage(b, &blocks(&[b]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
+        }
+        (e.project.clone(), e.held.iter().map(|h| h.code.clone()).collect(), e.notes.clone())
+    }
+
+    /// A cage that is full in the sample is asked a little above 1 by about every second pattern.
+    /// Off, that stage is refused; on, the cage is fixed at 1, the note says what the fit asked,
+    /// and the other cage is refined as before. A cage asked far above 1 stays refused.
+    #[test]
+    fn a_full_cage_is_fixed_at_one_only_within_its_sigma() {
+        let theta = |p: &Project, label: &str| p.phases[0].atoms.iter().find(|a| a.label == label).unwrap().occ;
+        let mut seen = false;
+        for seed in 1..12 {
+            let (p, obs) = large_cage_at(1.0, seed);
+            let (_, held, notes) = occupancy_stages(&p, &obs, false);
+            if held.is_empty() {
+                continue;
+            }
+            println!("seed {seed}: held {held:?}");
+            assert!(held.iter().all(|c| c == "occupancy" || c == "cage_theta") && notes.is_empty(), "{held:?} {notes:?}");
+            let (fixed, held, notes) = occupancy_stages(&p, &obs, true);
+            println!("{notes:?}, small cage {:.4}", theta(&fixed, "SMC"));
+            assert!(held.is_empty(), "{held:?}");
+            assert!(notes.len() == 1 && notes[0].starts_with("θ of LC in sI-CH4 fixed at 1: the fit asked for 1.0"), "{notes:?}");
+            assert_eq!(theta(&fixed, "LMC"), 1.0);
+            assert!(fixed.cages[1].full && !fixed.cages[0].full);
+            // The small cage is still refined (σ about 0.1 on this pattern, with the start's Uiso).
+            assert!((theta(&fixed, "SMC") - 0.6).abs() < 0.25 && theta(&fixed, "SMC") != 0.6, "the small cage keeps its own value");
+            seen = true;
+            break;
+        }
+        assert!(seen, "no seed put the full cage above 1");
+        // Simulated at 1.6, more than 3 σ (σ is about 0.1 here) above 1: refused with the option
+        // on, and nothing is fixed.
+        let (p, obs) = large_cage_at(1.6, 1);
+        let (after, held, notes) = occupancy_stages(&p, &obs, true);
+        println!("at 1.6: held {held:?}, notes {notes:?}");
+        assert!(!held.is_empty() && held.iter().all(|c| c == "occupancy" || c == "cage_theta"), "{held:?}");
+        assert!(notes.is_empty() && !after.cages[1].full);
     }
 
     /// A stage of two blocks that cannot settle whole is split; the block that fails alone is

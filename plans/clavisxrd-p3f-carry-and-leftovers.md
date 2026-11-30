@@ -96,7 +96,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `node tools/routine_bench.mjs --json` writes the reference; failure = `bash scripts/p3f_done.sh` exits non-zero while rows are open. Evidence .litclaude/evidence/clavisxrd-p3f-carry-and-leftovers/task-1.txt
   Commit: Y | chore: done check of the carry plan
 
-- [ ] 2. Series options and their lab table
+- [x] 2. Series options and their lab table
   What to do / Must NOT do:
   - (a) `SeriesOptions.carry_over_aborted` (off): with it, `aborted` counts among the codes the carry tolerates (`src/refine/series.rs:270`). (b) `Options.full_cage_at_one` (off): when a stage is refused with `cage_theta` and 1 lies within 3 σ of the asked θ, the cage's occupancy is fixed at 1, the stage runs again without that value, and the result carries the note "θ of <cage> in <phase> fixed at 1: the fit asked for <value> ± <σ>"; the held entry of that stage is then what the second run leaves. Further than 3 σ above 1: refused as today. Both reach the WASM surface and the series worker as plain option fields; no switch on the page in this plan. Run the eight in-situ patterns four ways (neither, a, b, both) under `carry: previous` and under single runs, and record per pattern: held codes left, status, whether the carry acted, sI fraction and Rwp. Must NOT change a default, a gate limit or `recipe.rs`.
   References: `src/refine/series.rs:270,428`, `src/refine/gates.rs:386`, `src/refine/routines.rs`, `src/wasm_series.rs`, `tests/series_lab.rs`, `tests/robust_recipes.rs`, `task-5.txt` of P3-E.
