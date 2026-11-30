@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.12 (2026-12-01)
 
 - Engine: `Options.hold_guest_uiso`, off at first, so that every result with it off is byte-identical to
   0.1.11. When a fit puts the Uiso of a guest atom below zero and zero lies within 3 σ of the fitted value,
