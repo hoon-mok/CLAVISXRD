@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- Engine, speed: the profile of a reflection, the structure-factor term of an atom and the background are kept
+  between two pattern calculations while the values they depend on are the same to the last bit. Every result
+  is byte-identical to 0.1.9. On the simulated sI + ice pattern the routines take 6.5 s (`identify`), 7.8 s
+  (`quantify`) and 10.9 s (`structure`) as WebAssembly in Node, where 0.1.9 took 14.8, 17.1 and 55.0 s; natively
+  the structure routine takes 3.9 s (19.8 s before) and about 19 s on the lab's TBPB case (213.5 s before).
+- Engine, series: the cell of a phase with a few percent of the Bragg intensity that does not settle on its own
+  leaves a note and no held entry; its values are the last accepted ones, as before. Of the 117 held entries of
+  the lab's eight in-situ patterns this ends one. The others are values the data refuse (a large cage of sI
+  asked past full, a negative Uiso, a microstrain past its limit), described in the README; every pattern still
+  needs review and `carry: previous` still acts on none of them.
+- Web, plot: a logarithmic axis has ticks at 1, 2 and 5 times each power of ten and labels only where the pattern
+  has intensities; the cumulative χ² axis runs from 0 to 1. The keys `w`, `X` and `b` do nothing before a fit.
+  In the background view the scale control is shown as linear and cannot be changed. Shift-drag stops at the
+  ends of the data and ends when the button is released outside the window.
+- Web, covariance: at most 60 values are drawn, with a line that says how many are left to the CSV, which keeps
+  all of them.
+- Web, layout: nothing is stored from a screen narrower than 768 px, and a wide screen gets its own tabs back
+  after a phone-sized visit; the splitters report their size after `reset_layout`.
+
 ## 0.1.9 (2026-11-30)
 
 - Engine: the width stages that `quantify` runs against the structures (`R03_…`) leave out a phase with a few

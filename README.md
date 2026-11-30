@@ -241,7 +241,7 @@ Besides the staged recipe there are three routines that check every step they ta
 
 **Minor phases.** A phase with less than 3 % of the Bragg intensity keeps its size and microstrain fixed and is left out of the joint cell stages, and a phase with a weight fraction below 0.10 keeps its atoms fixed (`Options.minor_phase_share`, `min_weight_fraction`). Such a phase owns too little of the pattern to determine those values. Its cell is tried alone; where that does not settle, the cell stays at its last accepted value and the result carries a note in place of a held entry.
 
-A single pattern takes 20 to 50 s natively; the TBPB semiclathrate takes about 5 minutes.
+The structure routine takes 3.9 s natively on the simulated sI + ice pattern of the tests (3 251 points) and 3 to 9 s on each of the lab's in-situ patterns; the TBPB semiclathrate takes about 20 s. As WebAssembly in Node the same simulated pattern takes 6.5 s for `identify`, 7.8 s for `quantify` and 10.9 s for `structure` (`tools/routine_bench.mjs`). The engine keeps the profile of a reflection, the term of an atom and the background for as long as the values they depend on are the same to the last bit, so the results are those of the plain calculation.
 
 ## Guest models and start positions
 

@@ -239,9 +239,9 @@ Besides the staged recipe there are three routines that check every step they ta
 
 **Choices of the routines.** Host hydrogens follow their oxygen by its shift; they are not rebuilt from the hydrogen-bond network. Guest molecules keep the orientation of the input unless the orientation switch is on. After the structure stages the routine refines Zero and the cells once more against the structure.
 
-**Minor phases.** A phase with less than 3 % of the Bragg intensity keeps its cell, size and microstrain fixed, and a phase with a weight fraction below 0.10 keeps its atoms fixed (`Options.minor_phase_share`, `min_weight_fraction`). Such a phase owns too little of the pattern to determine those values.
+**Minor phases.** A phase with less than 3 % of the Bragg intensity keeps its size and microstrain fixed and is left out of the joint cell stages, and a phase with a weight fraction below 0.10 keeps its atoms fixed (`Options.minor_phase_share`, `min_weight_fraction`). Such a phase owns too little of the pattern to determine those values. Its cell is tried alone; where that does not settle, the cell stays at its last accepted value and the result carries a note in place of a held entry.
 
-A single pattern takes 20 to 50 s natively; the TBPB semiclathrate takes about 5 minutes.
+The structure routine takes 3.9 s natively on the simulated sI + ice pattern of the tests (3 251 points) and 3 to 9 s on each of the lab's in-situ patterns; the TBPB semiclathrate takes about 20 s. As WebAssembly in Node the same simulated pattern takes 6.5 s for `identify`, 7.8 s for `quantify` and 10.9 s for `structure` (`tools/routine_bench.mjs`). The engine keeps the profile of a reflection, the term of an atom and the background for as long as the values they depend on are the same to the last bit, so the results are those of the plain calculation.
 
 ## Guest models and start positions
 
@@ -317,16 +317,26 @@ On a simulated ramp of five patterns (sI with 1.5 to 10 wt % ice) the sI fractio
 
 | time (min) | Rwp (%) | sI fraction | held | seconds |
 |---|---|---|---|---|
-| 0 | 4.13 | 0.045 | 7 | 24 |
-| 20 | 5.84 | 0.226 | 22 | 21 |
-| 30 | 5.34 | 0.362 | 18 | 20 |
-| 48 | 5.14 | 0.553 | 18 | 20 |
-| 128 | 2.58 | 0.976 | 15 | 28 |
-| 134 | 4.44 | 0.947 | 15 | 22 |
-| 152 | 2.45 | 0.988 | 12 | 23 |
-| 160 | 1.00 | 0.660 | 13 | 20 |
+| 0 | 4.13 | 0.045 | 7 | 9 |
+| 20 | 5.84 | 0.226 | 21 | 5 |
+| 30 | 5.34 | 0.362 | 18 | 4 |
+| 48 | 5.14 | 0.553 | 18 | 3 |
+| 128 | 2.58 | 0.976 | 15 | 4 |
+| 134 | 4.44 | 0.947 | 15 | 3 |
+| 152 | 2.45 | 0.988 | 10 | 3 |
+| 160 | 1.00 | 0.660 | 12 | 5 |
 
-These are the numbers of the eight single runs. `carry: previous` gives the same table here: every one of these patterns ends with at least one value refused by a gate (cage occupancy above 1, a negative Uiso, a microstrain above its limit), so none qualifies as a start for the next. All eight need review; the last pattern has little hydrate signal left and its fraction should be read with that in mind.
+These are the numbers of the eight single runs. `carry: previous` gives the same table here: every one of these patterns ends with at least one value refused by a gate, so none qualifies as a start for the next. All eight need review; the last pattern has little hydrate signal left and its fraction should be read with that in mind.
+
+What the refusals say about these patterns, by code (116 held entries; 38 of them are stages that did not settle, which the carry rule passes):
+
+- `cage_theta` (39 entries, 20 to 152 min): the large cage of sI asks for an occupancy of 1.00 to 1.04 in every pattern in which the sI atoms are refined. The data put the cage at full, and the fit has nothing that stops it there.
+- `occupancy` (6, at 128 and 152 min): with Uiso free, the CO2 carbon of the large cage goes to 1.10 to 1.11.
+- `uiso_negative` (13): the CO2 carbon of the small cage goes to −0.0001 to −0.13 Å² between 20 and 134 min, and the host oxygen O1 to −0.004 to −0.006 Å² at 160 min. The patterns do not hold enough to place a displacement on these sites.
+- `profile` (4, at 0, 20 and 160 min): the Lorentzian fraction leaves 0 to 1 in the stage after a refused microstrain.
+- `microstrain_max` (3, at 0, 20 and 160 min): sI microstrain of 57 000 to 256 000 against the limit of 30 000. With the limit raised to 100 000 or 300 000 the fit is never better and is worse in three of six runs (Rwp 4.13 to 4.22, 5.84 to 8.48, 1.00 to 1.54), so the limit stays.
+- `guest_uiso_max` (8): the CO2 carbon of the large cage reaches 0.23 to 0.26 Å² against the limit of 0.2.
+- `aborted` (5, at 20 to 48 min): a Lorentzian-fraction stage stopped without an accepted step; no value changed.
 
 Limits. One histogram per pattern, constant wavelength. Where two phases overlap strongly, `quantify` refines size and microstrain once more against the structures after the scales, because extracted intensities fit almost any peak width there. On simulated sI with 18, 27 and 37 wt % ice it then reads 0.832, 0.723 and 0.607 for 0.815, 0.725 and 0.622; without that step the last one came out as 0.426.
 

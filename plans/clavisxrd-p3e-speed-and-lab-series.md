@@ -146,6 +146,7 @@ Facts the plan stands on (re-read at each row's PIN):
   Commit: Y | fix(web): log ticks, a capped covariance matrix, keys and pan before a fit, no layout kept from a phone
 
 - [ ] 7. EtOH60 measurement and the bridge pack check
+  BLOCKED: the EtOH60 package lies outside the folders this work may read (`CLAVISXRD_ETOH60` not set, no scope root for it); the bridge half is done, see task-7.txt.
   What to do / Must NOT do:
   - EtOH60 (`tests/guests_etoh60.rs`, data present): run the routine from the searched start with "Refine background with the structure" on and off and record Rwp and the background terms beside the lab's 2.85 %; say in one paragraph how much of the gap the background and the guest positions each explain now. Record only; no engine change. Bridge: `npm pack --dry-run` in `bridge/` (no network write), list the files, check that the tarball has no test fixture, lab file or secret, that `bin` runs with `node bin/clavisxrd-bridge.mjs --help`, and that the name is free with `npm view clavisxrd-bridge` (read-only). Write the readiness note. Must NOT run `npm publish` or `npm login`.
   References: `tests/guests_etoh60.rs:71,194`, `README.md` ("Guest models and start positions"), `bridge/package.json`, `bridge/README.md`.
@@ -154,7 +155,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `npm pack --dry-run` in `bridge/` lists `bin`, `src`, `README.md`, `package.json` only; failure = without `CLAVISXRD_ETOH60` the test skips and the EtOH60 half is recorded as not run. Evidence .litclaude/evidence/clavisxrd-p3e-speed-and-lab-series/task-7.txt
   Commit: Y | docs: EtOH60 with the background refined, readiness of the bridge package
 
-- [ ] 8. Documents
+- [x] 8. Documents
   What to do / Must NOT do:
   - `CHANGELOG.md` "## Unreleased" with what a user sees (speed with the measured seconds, the series, the page); README: the timing sentences and the in-situ section; `HANDOFF.md` session state; `web/pkg/README.md` copied from README. No comparison table against the lab script, its working name nowhere.
   References: `CHANGELOG.md`, `README.md`, `HANDOFF.md`, `.litclaude/tmp/doccheck.mjs`.
