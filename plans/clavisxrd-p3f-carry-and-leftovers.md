@@ -105,7 +105,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `node .litclaude/tmp/sh.mjs p3f.sh itest series_lab` prints the four-way table; failure = a cage asked for 1.2 ± 0.01 stays refused with `cage_theta` with the option on. Evidence .litclaude/evidence/clavisxrd-p3f-carry-and-leftovers/task-2.txt
   Commit: Y | feat(refine): two options for a series, off at first: carry over a stopped stage, a full cage fixed at 1
 
-- [ ] 3. EtOH60 from the searched start
+- [x] 3. EtOH60 from the searched start
   What to do / Must NOT do:
   - extend the second test of `tests/guests_etoh60.rs` with the routine from the searched start, background fixed and refined; print Rwp, θ, held and the background terms beside the lab's 2.85 %. Run with `CLAVISXRD_ETOH60` pointing into the scope root (through a script, as `.litclaude/tmp/etoh.mjs`). Update the README paragraph "Why the routine ends near 5 % on EtOH60" with the two numbers. Record only; no engine change. If the folder is absent: write "not run" with the reason in `task-3.txt`, leave the README, tick the row.
   References: `tests/guests_etoh60.rs:71,194`, `.litclaude/tmp/etoh.mjs`, `README.md` ("Guest models and start positions").

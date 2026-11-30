@@ -246,3 +246,35 @@ fn etoh60_where_the_routine_and_the_hand_refinement_differ() {
     }
     assert!(with.fit.rwp < run.fit.rwp - 1.0, "refining the background closes most of the gap");
 }
+
+/// P3-F row 3: the routine from the searched start, with the background fixed after its estimate
+/// and with its terms refined, beside the lab's hand refinement.
+#[test]
+fn etoh60_from_the_search_with_the_background_fixed_and_refined() {
+    let Some(lab) = md_lab::etoh60() else { return };
+    let (centre, phase, lab_theta) = rebuilt(&lab);
+    let obs = observed(&centre);
+    let targets: Vec<Target> = GUESTS.iter().map(|(guest, cage)| Target { phase: phase.clone(), guest: guest.to_string(), cage: cage.to_string() }).collect();
+    let mut searched = centre.clone();
+    let mut search = Search::new(&centre, &obs, &targets, SearchOptions::default()).unwrap();
+    let ranked = search.run(&mut |_| true).unwrap();
+    for f in &ranked[0].poses {
+        apply_pose(&mut searched, &phase, &f.guest, &f.cage, &f.pose).unwrap();
+    }
+    println!("lab model: θ {}", GUESTS.iter().zip(&lab_theta).map(|((g, c), t)| format!("{g}/{c} {t:.3}")).collect::<Vec<_>>().join(", "));
+    println!("| searched start, seed 1 | Rwp | θ | status | held |");
+    for (name, refine_background) in [("background fixed after its estimate (default)", false), ("background terms refined", true)] {
+        let mut p = searched.clone();
+        let (run, checked) = run_routine(&mut p, &obs, Purpose::Structure, &Options { refine_background, ..Options::default() }, &mut |_| true).unwrap();
+        let theta: Vec<String> = run.occupancy.cages.iter().filter(|r| r.phase == phase).map(|r| format!("{}/{} {:.3}{}", r.guest.as_deref().unwrap_or("?"), r.cage, r.theta, r.sigma.map_or(String::new(), |s| format!(" ± {s:.3}")))).collect();
+        let status = if checked.status == Status::StableCandidate { "stable_candidate" } else { "needs_review" };
+        println!("| {name} | {:.3} | {} | {status} | {} |", run.fit.rwp, theta.join(", "), checked.held.len());
+        for n in checked.notes.iter().filter(|n| n.contains("background")) {
+            println!("    note {n}");
+        }
+        for h in &checked.held {
+            println!("    held {} [{}]: {}", h.stage, h.code, h.reason);
+        }
+        assert!(run.fit.rwp.is_finite(), "{name}");
+    }
+}
