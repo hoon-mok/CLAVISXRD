@@ -613,6 +613,90 @@ mod tests {
         assert!(notes.is_empty() && !after.cages[1].full);
     }
 
+    /// A stage that is refused again after the cage was fixed leaves nothing of the fix: the
+    /// project, the cage's mark and the notes are those from before the stage.
+    #[test]
+    fn a_refused_retry_undoes_the_cage_fix() {
+        // The occupancies with the Uiso of the large cage: what the stage holds, whether the
+        // project is as before the stage, the notes, and the cage's mark.
+        let run = |p: &Project, obs: &Observed, at_one: bool| {
+            let mut quiet = |_: &Progress| true;
+            let mut e = Engine::new(p, obs, 20, &mut quiet);
+            e.full_cage_at_one = at_one;
+            for b in ["hist_scale", "cells"] {
+                e.stage(b, &blocks(&[b]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
+            }
+            let before = serde_json::to_string(&e.project).unwrap();
+            e.stage("large", &blocks(&["guest_occ", "guest_uiso@0/LC"]), StageOpts { structural: true, recover: false, ..StageOpts::default() }).unwrap();
+            let codes: Vec<String> = e.held.iter().map(|h| h.code.clone()).collect();
+            (codes, before == serde_json::to_string(&e.project).unwrap(), e.notes.clone(), e.project.cages[1].full)
+        };
+        let mut seen = false;
+        for seed in 1..40 {
+            let (mut p, obs) = large_cage_at(1.0, seed);
+            if run(&p, &obs, false).0 != ["occupancy"] {
+                continue;
+            }
+            // A guest Uiso limit that no fit can meet: the first fit is refused for the cage
+            // above 1, as before, and the fit with the cage fixed for its Uiso.
+            p.limits.guest_uiso.max = Some(1e-6);
+            if run(&p, &obs, false).0 != ["occupancy"] {
+                continue;
+            }
+            let (held, same, notes, full) = run(&p, &obs, true);
+            println!("seed {seed}: held {held:?}, notes {notes:?}");
+            if held == ["occupancy"] {
+                // The cage lies further than 3 σ above 1 in this fit: nothing was tried.
+                continue;
+            }
+            assert_eq!(held, ["guest_uiso_max"], "the fit with the cage fixed is the one refused");
+            assert!(same && notes.is_empty() && !full, "the project, the notes and the cage are as before the stage");
+            seen = true;
+            break;
+        }
+        assert!(seen, "no seed led to a refused retry");
+    }
+
+    /// A stage that refines the occupancy of the fixed cage alone has nothing left after the fix:
+    /// the cage stays at 1 with its note, nothing is held, and a stopped run returns that project.
+    #[test]
+    fn a_stage_left_with_nothing_to_refine_keeps_the_cage_fix() {
+        let occ = |p: &Project| p.phases[0].atoms.iter().find(|a| a.label == "LMC").unwrap().occ;
+        let mut seen = false;
+        for seed in 1..40 {
+            let (p, obs) = large_cage_at(1.0, seed);
+            for at_one in [false, true] {
+                let mut quiet = |_: &Progress| true;
+                let mut e = Engine::new(&p, &obs, 20, &mut quiet);
+                e.full_cage_at_one = at_one;
+                for b in ["hist_scale", "cells"] {
+                    e.stage(b, &blocks(&[b]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
+                }
+                let out = e.stage("large", &blocks(&["guest_occ@0/LC"]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
+                let held: Vec<String> = e.held.iter().map(|h| h.code.clone()).collect();
+                if !at_one {
+                    if held != ["occupancy"] {
+                        break;
+                    }
+                    continue;
+                }
+                println!("seed {seed}: held {held:?}, notes {:?}, skipped {}", e.notes, out.skipped);
+                if held == ["occupancy"] {
+                    // Further than 3 σ above 1 in this fit: nothing was tried.
+                    break;
+                }
+                assert!(held.is_empty() && out.skipped && e.notes.len() == 1 && e.project.cages[1].full, "{held:?} {:?}", e.notes);
+                assert_eq!(occ(&e.project), 1.0);
+                assert_eq!(e.at_last.as_ref().map(occ), Some(1.0), "the project of a stopped run has the fix");
+                seen = true;
+            }
+            if seen {
+                break;
+            }
+        }
+        assert!(seen, "no seed put the large cage alone above 1 within 3 σ");
+    }
+
     /// A stage of two blocks that cannot settle whole is split; the block that fails alone is
     /// held, the other keeps its result.
     #[test]

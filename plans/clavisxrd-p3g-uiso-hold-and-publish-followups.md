@@ -96,7 +96,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `bash .litclaude/tmp/p3g.sh bench .litclaude/tmp/bench_g0.json` writes the reference; failure = `bash scripts/p3g_done.sh` exits non-zero while rows are open. Evidence .litclaude/evidence/clavisxrd-p3g-uiso-hold-and-publish-followups/task-1.txt
   Commit: Y | chore: done check of the Uiso and follow-ups plan
 
-- [ ] 2. The two unit tests of the full-cage retry
+- [x] 2. The two unit tests of the full-cage retry
   What to do / Must NOT do:
   - in `src/refine/engine.rs` tests: (a) a stage whose retry is refused again leaves the project, the cage's `full` flag and the notes as they were before the stage; (b) a stage that varies only the occupancy of the cage that is fixed ends with the cage at 1, its note, and no held entry, and a stopped run returns the project with the fix. Build the second refusal from the fixture by a limit of the project that the retried fit cannot meet (for example a guest Uiso limit with `guest_uiso` in the stage), not by a test hook in the engine. If no such input exists after three tries, record that with the tries and close the row with test (b) alone. Must NOT change engine behaviour; a defect a test finds is fixed in its own commit and named in `task-2.txt`.
   References: `src/refine/engine.rs` (stage loop, `large_cage_at`, `occupancy_stages`), `f2-reviews.md` of P3-F.
@@ -138,7 +138,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `npx --yes clavisxrd-bridge@0.1.0 --version` prints 0.1.0; failure = `npm view clavisxrd-bridge version` answering anything but 0.1.0 stops the row with the answer recorded. Evidence .litclaude/evidence/clavisxrd-p3g-uiso-hold-and-publish-followups/task-5.txt
   Commit: Y | docs: start the bridge with npx; stale handoff lines; ignore the README facts folder
 
-- [ ] 6. Live check of v0.1.11
+- [x] 6. Live check of v0.1.11
   What to do / Must NOT do:
   - on `https://clavisxrd.vercel.app/` in the browser session: the page loads without console errors; with nothing loaded the toolbar shows the reason of "Run fit" (1440 px); after loading the fixture and choosing the structure routine the fit panel shows "Fix a full cage at 1", off; `#whys` is hidden; at 390 px no fit control. Must NOT submit a form, change a setting that leaves the browser, or enter a key. If the deploy is older than v0.1.11, record what it shows and tell the owner; do not redeploy.
   References: `.litclaude/tmp/qa_switch.sh`, `task-4.txt` of P3-F.
