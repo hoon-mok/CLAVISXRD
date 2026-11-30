@@ -145,8 +145,8 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = browser, agent-browser session `p3d` on port 4318: shift-drag moves the x range and stops at the data edge, `w` before a fit changes nothing; failure = a stored layout written at 390 px is absent from `localStorage` after a reload. Evidence .litclaude/evidence/clavisxrd-p3e-speed-and-lab-series/task-6.txt
   Commit: Y | fix(web): log ticks, a capped covariance matrix, keys and pan before a fit, no layout kept from a phone
 
-- [ ] 7. EtOH60 measurement and the bridge pack check
-  BLOCKED: the EtOH60 package lies outside the folders this work may read (`CLAVISXRD_ETOH60` not set, no scope root for it); the bridge half is done, see task-7.txt.
+- [x] 7. EtOH60 measurement and the bridge pack check
+  Closed without the EtOH60 run (2026-11-30): the package lies outside the folders this work may read, and the owner, shown the choice of granting it or leaving it, moved on. The bridge half is done; the measurement stays open in HANDOFF.md. See task-7.txt.
   What to do / Must NOT do:
   - EtOH60 (`tests/guests_etoh60.rs`, data present): run the routine from the searched start with "Refine background with the structure" on and off and record Rwp and the background terms beside the lab's 2.85 %; say in one paragraph how much of the gap the background and the guest positions each explain now. Record only; no engine change. Bridge: `npm pack --dry-run` in `bridge/` (no network write), list the files, check that the tarball has no test fixture, lab file or secret, that `bin` runs with `node bin/clavisxrd-bridge.mjs --help`, and that the name is free with `npm view clavisxrd-bridge` (read-only). Write the readiness note. Must NOT run `npm publish` or `npm login`.
   References: `tests/guests_etoh60.rs:71,194`, `README.md` ("Guest models and start positions"), `bridge/package.json`, `bridge/README.md`.
@@ -180,8 +180,8 @@ One commit per row (row 2: one per step), message in English, type prefix as in 
 - [x] C004 | channel: cli | test: tests/golden.rs, tests/refine_synthetic.rs, tests/refine_ra.rs, tests/refine_lsq.rs | scenario: every GSAS-II reference number is unchanged
 - [x] C005 | channel: cli | test: tests/series_lab.rs | scenario: every held entry of the eight in-situ patterns has a class, defects are fixed, and the patterns the carry acts on are named
 - [x] C006 | channel: browser | test: web vitest plus the row 6 scenario | scenario: a user pans with shift-drag inside the data range, reads a capped covariance matrix, and a phone visit leaves no stored layout
-- [ ] C007 | channel: cli | test: tests/guests_etoh60.rs and npm pack --dry-run | scenario: the EtOH60 gap is split with the background refined and the bridge tarball holds only its own files
-  BLOCKED: as row 7; the bridge half passes, the EtOH60 half waits for read access to the package.
+- [x] C007 | channel: cli | test: tests/guests_etoh60.rs and npm pack --dry-run | scenario: the EtOH60 gap is split with the background refined and the bridge tarball holds only its own files
+  Bridge half passes. EtOH60 half not measured, as row 7; not claimed as a pass.
 
 ## Done when
 
