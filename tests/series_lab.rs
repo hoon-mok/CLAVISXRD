@@ -69,6 +69,66 @@ fn run(template: &Project, frames: &[Frame], carry: Carry) -> (Series, Vec<f64>,
     (s, seconds, held)
 }
 
+/// The points of a frame inside the limits of the template.
+fn observed(template: &Project, f: &Frame) -> Observed {
+    let [lo, hi] = template.histogram.limits;
+    let keep: Vec<usize> = (0..f.x.len()).filter(|&i| (lo..=hi).contains(&f.x[i])).collect();
+    let sigma: Vec<f64> = keep.iter().map(|&i| if f.sigma.is_empty() { f.y[i].max(1.0).sqrt() } else { f.sigma[i] }).collect();
+    Observed::from_sigma(keep.iter().map(|&i| f.x[i]).collect(), keep.iter().map(|&i| f.y[i]).collect(), &sigma)
+}
+
+/// Every held entry of every frame with what a reader needs to judge it: the phase shares of the
+/// Bragg intensity, the phases the routine set aside, the reason with the refused value, and the
+/// Rwp of the refused call beside the Rwp the frame ends at. For the frames with a microstrain
+/// refusal, the same run with the limit at 100 000 and at 300 000.
+#[test]
+fn series_lab_held_entries() {
+    let Some((template, frames, _)) = frames() else { return };
+    let names: Vec<String> = template.phases.iter().map(|p| p.name.clone()).collect();
+    let line = |v: &[f64]| v.iter().map(|s| format!("{s:.3}")).collect::<Vec<_>>().join(" ");
+    for f in &frames {
+        let obs = observed(&template, f);
+        let mut p = template.clone();
+        let (run, c) = run_routine(&mut p, &obs, Purpose::Structure, &Options::default(), &mut |_| true).unwrap();
+        let fractions: Vec<f64> = names.iter().map(|n| run.weight_fractions.iter().find(|w| &w.phase == n).map_or(f64::NAN, |w| w.fraction)).collect();
+        println!("\n== {}: Rwp {:.3}, status {:?}, loop {} x{}", f.name, run.fit.rwp, c.status, c.loop_end, c.loops);
+        println!("   phases {names:?}; shares of the Bragg intensity {}; weight fractions {}", line(&c.shares), line(&fractions));
+        println!("   profile fixed for {:?}; atoms fixed for {:?}", c.minor_profile, c.minor_structure);
+        println!("   size µm {}; microstrain {}", line(&p.phases.iter().map(|ph| ph.size.value).collect::<Vec<_>>()), line(&p.phases.iter().map(|ph| ph.mustrain.value).collect::<Vec<_>>()));
+        for h in &c.held {
+            let call = run.stages.iter().rev().find(|s| s.stage == h.stage);
+            let rwp = call.map_or("no call recorded".to_string(), |s| format!("Rwp of the last call {:.3}, {} values", s.rwp, s.vary.len()));
+            // A stage on a phase the routine itself set aside would be the routine's own doing.
+            let set_aside = h.blocks.iter().any(|b| {
+                let Some(p) = b.split('@').nth(1).and_then(|t| t.split('/').next()).and_then(|t| t.parse::<usize>().ok()) else { return false };
+                let profile = ["mustrain", "lgmix", "size", "cells"].iter().any(|k| b.starts_with(k));
+                if profile { c.minor_profile.contains(&names[p]) } else { c.minor_structure.contains(&names[p]) }
+            });
+            let class = match h.code.as_str() {
+                _ if set_aside => "a defect: a stage on a phase that was set aside",
+                "unstable" | "plateau" | "not_adopted" | "loop_limit" => "no gate: did not settle, the carry rule passes it",
+                "cage_theta" | "occupancy" | "uiso_negative" | "profile" => "b limit of the data: the value leaves its physical range",
+                "microstrain_max" | "guest_uiso_max" | "host_shift" | "aborted" => "c criterion: a limit or a rule that is a choice",
+                other => panic!("{}: held code {other} has no class", f.name),
+            };
+            println!("   held | {} | {:?} | {} | {} | {rwp} | {class}", h.stage, h.blocks, h.code, h.reason);
+        }
+        for n in &c.notes {
+            println!("   note | {n}");
+        }
+        if c.held.iter().any(|h| h.code == "microstrain_max") {
+            for max in [100_000.0, 300_000.0] {
+                let mut q = template.clone();
+                q.limits.microstrain.max = Some(max);
+                let (run, c) = run_routine(&mut q, &obs, Purpose::Structure, &Options::default(), &mut |_| true).unwrap();
+                let fractions: Vec<f64> = names.iter().map(|n| run.weight_fractions.iter().find(|w| &w.phase == n).map_or(f64::NAN, |w| w.fraction)).collect();
+                let codes: Vec<&str> = c.held.iter().map(|h| h.code.as_str()).collect();
+                println!("   microstrain limit {max}: Rwp {:.3}, weight fractions {}, microstrain {}, held codes {codes:?}", run.fit.rwp, line(&fractions), line(&q.phases.iter().map(|ph| ph.mustrain.value).collect::<Vec<_>>()));
+            }
+        }
+    }
+}
+
 #[test]
 fn series_lab_in_situ_frames() {
     let Some((template, frames, phase)) = frames() else { return };

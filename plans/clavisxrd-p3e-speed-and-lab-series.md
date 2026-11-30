@@ -117,7 +117,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `cargo test --release --lib jacobian` passes with the new columns and the bench table is in the evidence; failure = `wrong_sign_fails` still fails a flipped column. Evidence .litclaude/evidence/clavisxrd-p3e-speed-and-lab-series/task-3.txt
   Commit: Y | perf(refine): analytic derivatives of the structure factor for position, occupancy and Uiso
 
-- [ ] 4. In-situ series: every held entry classified
+- [x] 4. In-situ series: every held entry classified
   What to do / Must NOT do:
   - in `tests/series_lab.rs` (lab data present), for each of the eight patterns and each held entry record: stage, block, code, the refused value and its limit, the phase's share of the Bragg intensity, the Rwp before and after the refused trial, and what the same stage does when the phase is fixed. For `microstrain_max` at 20 and 160 min also record the result with the limit at 100 000 and 300 000 through `Project.limits` in the test only. Classify each entry: (a) defect, the routine refined a block it had no ground to refine (phase under the minor share, a cage with no guest density, a stage repeated after a refusal); (b) limit of the data, the value really leaves the physical range; (c) criterion, a limit that is a choice. No engine change in this row.
   References: `tests/series_lab.rs`, `src/refine/gates.rs:310-386`, `src/refine/routines.rs` (S-stages, `minor`, `small`), `src/refine/series.rs` (carry rule), `.litclaude/evidence/clavisxrd-p3d-familiar-workspace/task-1.txt:26-34`.
