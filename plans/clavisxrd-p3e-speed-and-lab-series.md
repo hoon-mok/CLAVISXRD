@@ -98,7 +98,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, the bench prints the per-kind table; failure = `bash scripts/p3e_done.sh` exits non-zero while rows are open. Evidence .litclaude/evidence/clavisxrd-p3e-speed-and-lab-series/task-1.txt
   Commit: Y | chore: done check and a profile of the refinement core
 
-- [ ] 2. Savings that leave every result bit-identical
+- [x] 2. Savings that leave every result bit-identical
   What to do / Must NOT do:
   - take the ranked list of row 1 from the top and keep only steps whose arithmetic is the same operations in the same order. Candidates named by the code today: one `Forward` kept across the calls of a stage instead of `lsq.rs:476` building it anew; in `numeric`, recompute only the phase the value belongs to and reuse the stored patterns of the other phases and the background; for a value that changes F² only (position, occupancy, Uiso), reuse the placed peak shapes and recompute the intensities; no project clone per difference. Each step is its own commit with the bench before and after. A step that changes a single byte of the bench results is not part of this row: move it to row 3 or drop it.
   References: `src/refine/jacobian.rs`, `src/refine/forward.rs`, `src/refine/lsq.rs`, `tools/routine_bench.mjs`, `.litclaude/tmp/same_results.mjs`.
@@ -107,7 +107,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `node .litclaude/tmp/same_results.mjs <before> <after>` prints "byte-identical" and the bench shows fewer seconds; failure = a deliberately reordered sum in a scratch build makes the same comparison report a difference (run once, not committed). Evidence .litclaude/evidence/clavisxrd-p3e-speed-and-lab-series/task-2.txt
   Commit: Y | perf(refine): reuse of the forward state between differences
 
-- [ ] 3. Derivatives under tolerance
+- [x] 3. Derivatives under tolerance
   What to do / Must NOT do:
   - only if row 1 shows that the differences of position, occupancy and Uiso still dominate after row 2: analytic dF²/dp for these three kinds, written from the structure-factor expression already in the repository (GSAS-II convention, NOTICE kept), with the peak shapes reused. RED: extend `analytic_columns_match_finite_differences` to the new columns at 1e-5 before the code exists. Cell and profile terms stay numeric. Must NOT touch the step sizes in `jacobian.rs:26`.
   Failure/decision branch: if any fixture or lab case changes status or held list, or a refined value moves by more than 0.1 σ, or Rwp by more than 0.001 points, revert the step, keep the test as `#[ignore]` with the measured deviation in its doc comment, and record the refusal in `task-3.txt`. If row 1 shows these kinds are not the cost, record "not needed" with the numbers and tick the row.
