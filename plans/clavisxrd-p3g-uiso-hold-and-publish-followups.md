@@ -159,19 +159,19 @@ Facts the plan stands on (re-read at each row's PIN):
 ## Final verification wave
 - [x] F1. Plan compliance audit: each Must have against its evidence file; each Must NOT against `git diff a4a7eb3 --stat`.
 - [x] F2. Code quality review: `litclaude:quality-reviewer` on the engine diff and on the web diff; every finding fixed or answered in `f2-reviews.md`.
-- [ ] F3. Real Manual-QA: one pass through row 4 on a fresh build, light and dark, 1440 and 390 px, with the cleanup receipt; `bash scripts/check.sh` recorded in `final-check.txt`.
+- [x] F3. Real Manual-QA: one pass through row 4 on a fresh build, light and dark, 1440 and 390 px, with the cleanup receipt; `bash scripts/check.sh` recorded in `final-check.txt`.
 - [x] F4. Scope fidelity: no edit in `recipe.rs` or GSAS-II goldens, no lab file tracked, nothing under `REF_*`, no default changed, no push, tag, bump or publish.
 
 ## Commit strategy
 One commit per row, message in English, type prefix as in the history, no AI attribution. `web/pkg/` is rebuilt and committed with any Rust change.
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: tools/routine_bench.mjs with .litclaude/tmp/same_results.mjs | scenario: with the new option off the three routine results are byte-identical to v0.1.11
-- [ ] C002 | channel: cli | test: unit tests of engine.rs | scenario: a refused retry leaves no cage fix behind, and a guest Uiso within 3 σ of zero is held with a note while one further below stays refused
-- [ ] C003 | channel: cli | test: tests/series_lab.rs | scenario: the eight in-situ patterns are run with and without the option and the table says on how many the carry acts
-- [ ] C004 | channel: browser | test: web vitest plus the row 4 scenario | scenario: a user turns both switches on, runs a structure fit and a three-pattern series, and sees no switch on a phone
-- [ ] C005 | channel: cli | test: npx clavisxrd-bridge@0.1.0 --version and the greps of row 5 | scenario: the documents and the Agent panel start the published bridge, and the package answers with its version
-- [ ] C006 | channel: browser | test: the row 6 observations | scenario: the live site shows v0.1.11's switch and reason lines, or the finding that the deploy is behind
+- [x] C001 | channel: cli | test: tools/routine_bench.mjs with .litclaude/tmp/same_results.mjs | scenario: with the new option off the three routine results are byte-identical to v0.1.11
+- [x] C002 | channel: cli | test: unit tests of engine.rs | scenario: a refused retry leaves no cage fix behind, and a guest Uiso within 3 σ of zero is held with a note while one further below stays refused
+- [x] C003 | channel: cli | test: tests/series_lab.rs | scenario: the eight in-situ patterns are run with and without the option and the table says on how many the carry acts
+- [x] C004 | channel: browser | test: web vitest plus the row 4 scenario | scenario: a user turns both switches on, runs a structure fit and a three-pattern series, and sees no switch on a phone
+- [x] C005 | channel: cli | test: npx clavisxrd-bridge@0.1.0 --version and the greps of row 5 | scenario: the documents and the Agent panel start the published bridge, and the package answers with its version
+- [x] C006 | channel: browser | test: the row 6 observations | scenario: the live site shows v0.1.11's switch and reason lines, or the finding that the deploy is behind
 
 ## Done when
 
