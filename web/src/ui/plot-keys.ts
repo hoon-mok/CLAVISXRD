@@ -6,6 +6,8 @@ export interface PlotState {
   diff: "plain" | "weighted";
   axis: "tth" | "q" | "d";
   mode: "fit" | "background";
+  /** A calculated pattern is shown; without one there is no difference or background to switch. */
+  fitted: boolean;
 }
 export interface KeyPress {
   key: string;
@@ -23,21 +25,23 @@ export interface KeyTarget {
 /** The command of a key press, or null when the key is not the plot's to take. */
 export function plotKeyCommand(e: KeyPress, at: KeyTarget, s: PlotState): { id: string; args: Record<string, unknown> } | null {
   if (!at.inPlot || at.typing || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null;
+  // The background view is drawn on a linear axis; a scale chosen there would show nothing.
+  const linearOnly = s.fitted && s.mode === "background";
   switch (e.key) {
     case "n":
-      return { id: "set_plot_scale", args: { scale: s.scale === "log" ? "linear" : "log" } };
+      return linearOnly ? null : { id: "set_plot_scale", args: { scale: s.scale === "log" ? "linear" : "log" } };
     case "s":
-      return { id: "set_plot_scale", args: { scale: s.scale === "sqrt" ? "linear" : "sqrt" } };
+      return linearOnly ? null : { id: "set_plot_scale", args: { scale: s.scale === "sqrt" ? "linear" : "sqrt" } };
     case "q":
       return { id: "set_axis", args: { axis: s.axis === "q" ? "tth" : "q" } };
     case "t":
       return { id: "set_axis", args: { axis: s.axis === "d" ? "tth" : "d" } };
     case "w":
-      return { id: "set_plot_diff", args: { diff: s.diff === "weighted" ? "plain" : "weighted" } };
+      return s.fitted ? { id: "set_plot_diff", args: { diff: s.diff === "weighted" ? "plain" : "weighted" } } : null;
     case "X":
-      return { id: "toggle_cumulative_chi2", args: {} };
+      return s.fitted ? { id: "toggle_cumulative_chi2", args: {} } : null;
     case "b":
-      return { id: "show_view", args: { plot: s.mode === "background" ? "fit" : "background" } };
+      return s.fitted ? { id: "show_view", args: { plot: s.mode === "background" ? "fit" : "background" } } : null;
     default:
       return null;
   }

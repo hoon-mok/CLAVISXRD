@@ -38,8 +38,11 @@ function focusOnly(all: HTMLElement[], el: HTMLElement | undefined) {
   el.focus();
 }
 
-/** A separator that sets a size variable of `app`, by dragging or with arrow keys. */
-export function splitter(bar: HTMLElement, app: HTMLElement, name: string, opts: { min: number; max: number; sign: 1 | -1; vertical: boolean }, done: () => void) {
+/**
+ * A separator that sets a size variable of `app`, by dragging or with arrow keys. Returns a
+ * function that reads the size again, for when something else changed it.
+ */
+export function splitter(bar: HTMLElement, app: HTMLElement, name: string, opts: { min: number; max: number; sign: 1 | -1; vertical: boolean }, done: () => void): () => void {
   const size = () => {
     const v = parseFloat(getComputedStyle(app).getPropertyValue(name));
     return Number.isFinite(v) ? v : opts.min;
@@ -74,4 +77,5 @@ export function splitter(bar: HTMLElement, app: HTMLElement, name: string, opts:
     e.preventDefault();
     set(size() + opts.sign * step);
   });
+  return () => bar.setAttribute("aria-valuenow", String(Math.round(size())));
 }

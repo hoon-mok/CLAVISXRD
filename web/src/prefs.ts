@@ -36,6 +36,19 @@ export function cleanLayout(raw: unknown, tabs: { view: readonly string[]; sideT
   return out;
 }
 
+/** What a visit may store: nothing under 768 px, where the page has one side tab and no splitters. */
+export function layoutToStore(phone: boolean, l: Layout): Layout | null {
+  return phone ? null : l;
+}
+
+/**
+ * The tabs across a change of screen. A phone forces its own tabs; `kept` holds what the desk had
+ * when the phone layout began, and the desk gets it back.
+ */
+export function deskTabs<T>(phone: boolean, current: T, kept: T | null): { show: T; kept: T | null } {
+  return phone ? { show: current, kept: kept ?? current } : { show: kept ?? current, kept: null };
+}
+
 export function loadLayout(tabs: Parameters<typeof cleanLayout>[1]): Layout {
   try {
     return cleanLayout(JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}"), tabs);

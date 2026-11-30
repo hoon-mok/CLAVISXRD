@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
 import { BOTTOMS, SIDES, VIEWS } from "./app";
-import { correlationCsv, strongest } from "./correlation";
-import { cleanLayout } from "./prefs";
+import { capped, correlationCsv, strongest } from "./correlation";
+import { cleanLayout, deskTabs, layoutToStore } from "./prefs";
 import { plotKeyCommand, type PlotState } from "./ui/plot-keys";
-import { curveColor, fromScale, PRESETS, tickAt, toScale } from "./views/plot";
+import { curveColor, fromScale, intensityLabels, logSplits, panRange, PRESETS, shareLabels, tickAt, toScale } from "./views/plot";
 
 const tabs = { view: VIEWS, sideTab: SIDES, bottomTab: BOTTOMS };
 
@@ -21,8 +21,26 @@ describe("the stored layout", () => {
   });
 });
 
+describe("the layout across a phone visit", () => {
+  it("stores nothing under 768 px", () => {
+    const layout = { tree: 300, view: "plot", sideTab: "inspect", bottomTab: "results" };
+    expect(layoutToStore(true, layout)).toBeNull();
+    expect(layoutToStore(false, layout)).toEqual(layout);
+  });
+  it("gives the desk its tabs back after the phone forced its own", () => {
+    const desk = { side: "fit", bottom: "series" };
+    const onPhone = deskTabs(true, desk, null);
+    expect(onPhone).toEqual({ show: desk, kept: desk });
+    // The phone then shows its one side tab; a later draw keeps what the desk had.
+    const later = deskTabs(true, { side: "inspect", bottom: "results" }, onPhone.kept);
+    expect(later.kept).toEqual(desk);
+    expect(deskTabs(false, { side: "inspect", bottom: "results" }, later.kept)).toEqual({ show: desk, kept: null });
+    expect(deskTabs(false, desk, null)).toEqual({ show: desk, kept: null });
+  });
+});
+
 describe("the keys of the plot", () => {
-  const state: PlotState = { scale: "linear", diff: "plain", axis: "tth", mode: "fit" };
+  const state: PlotState = { scale: "linear", diff: "plain", axis: "tth", mode: "fit", fitted: true };
   const plot = { inPlot: true, typing: false };
   it("maps each key to its command and back again", () => {
     expect(plotKeyCommand({ key: "n" }, plot, state)).toEqual({ id: "set_plot_scale", args: { scale: "log" } });
@@ -43,6 +61,17 @@ describe("the keys of the plot", () => {
     }
     expect(plotKeyCommand({ key: "x" }, plot, state)).toBeNull();
   });
+  it("leaves the keys of the difference, the cumulative curve and the background alone until a fit exists", () => {
+    const before = { ...state, fitted: false };
+    for (const key of ["w", "X", "b"]) expect(plotKeyCommand({ key }, plot, before)).toBeNull();
+    expect(plotKeyCommand({ key: "n" }, plot, before)).toEqual({ id: "set_plot_scale", args: { scale: "log" } });
+    expect(plotKeyCommand({ key: "q" }, plot, before)).toEqual({ id: "set_axis", args: { axis: "q" } });
+  });
+  it("leaves the scale alone in the background view, which is always linear", () => {
+    const background = { ...state, mode: "background" as const };
+    for (const key of ["n", "s"]) expect(plotKeyCommand({ key }, plot, background)).toBeNull();
+    expect(plotKeyCommand({ key: "b" }, plot, background)).toEqual({ id: "show_view", args: { plot: "fit" } });
+  });
 });
 
 describe("the plot's scales, ticks and colours", () => {
@@ -54,6 +83,22 @@ describe("the plot's scales, ticks and colours", () => {
     }
     expect(toScale("sqrt", 1)(-9)).toBe(-3);
     expect(toScale("log", 2)(0)).toBeCloseTo(Math.log10(2), 12);
+  });
+  it("labels a log axis from the smallest intensity up, and a share from 0 up", () => {
+    // Below the floor of the pattern lies the difference curve, which has no intensity to name.
+    expect(intensityLabels("log", 10)([-1, 0.5, 1, 2, 3])).toEqual(["", "", "10", "100", "1000"]);
+    expect(intensityLabels("sqrt", 10)([-10, 0, 10])).toEqual(["-100", "0", "100"]);
+    expect(shareLabels([-0.5, -0.25, 0, 0.25, 0.5, 1])).toEqual(["", "", "0", "0.25", "0.5", "1"]);
+    // A pattern from 227 to 3000 counts: the band below it gets no tick, and the axis more than one.
+    expect(logSplits(1.6, Math.log10(3000), 227).map((v) => Math.round(10 ** v))).toEqual([500, 1000, 2000]);
+    expect(logSplits(0, 3, 1).map((v) => Math.round(10 ** v))).toEqual([1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]);
+  });
+  it("moves the shown range inside the data and no further", () => {
+    expect(panRange(20, 30, 5, 10, 80)).toEqual([15, 25]);
+    expect(panRange(20, 30, 50, 10, 80)).toEqual([10, 20]);
+    expect(panRange(20, 30, -500, 10, 80)).toEqual([70, 80]);
+    // A range wider than the data stays where it is.
+    expect(panRange(0, 100, 5, 10, 80)).toEqual([0, 100]);
   });
   it("finds the tick under the pointer in its own row only", () => {
     const rows = [
@@ -93,6 +138,20 @@ describe("the correlation matrix as pairs and as CSV", () => {
   const c = { names: ["a", "b,c", "d"], values: [1, 2, 3], sigma: [0.1, 0.2, 0.3], matrix: [[1, 0.9, -0.2], [0.9, 1, -0.7], [-0.2, -0.7, 1]], total: 3 };
   it("lists the strongest pairs first", () => {
     expect(strongest(c)).toEqual([{ a: "a", b: "b,c", r: 0.9 }, { a: "b,c", b: "d", r: -0.7 }]);
+  });
+  it("draws at most 60 values of a large matrix and leaves the rest to the CSV", () => {
+    const n = 200;
+    const big = { names: Array.from({ length: n }, (_, i) => `v${i}`), values: Array.from({ length: n }, (_, i) => i), sigma: Array.from({ length: n }, () => 0.1), matrix: Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0.01))), total: n };
+    const cut = capped(big);
+    expect(cut.left).toBe(140);
+    expect(cut.names).toHaveLength(60);
+    expect(cut.matrix).toHaveLength(60);
+    expect(cut.matrix.every((r) => r.length === 60)).toBe(true);
+    expect(cut.names[59]).toBe("v59");
+    expect(correlationCsv(big).trim().split("\n")).toHaveLength(201);
+    const small = capped(c);
+    expect(small.left).toBe(0);
+    expect(small.matrix).toBe(c.matrix);
   });
   it("writes one row per value with its name quoted when needed", () => {
     const lines = correlationCsv(c).trim().split("\n");

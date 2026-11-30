@@ -136,7 +136,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `cargo test --release --test series_lab -- --nocapture` prints fewer class (a) entries than row 4 and names the patterns the carry acted on; failure = a pattern with a `cage_theta` refusal is still not carried from. Evidence .litclaude/evidence/clavisxrd-p3e-speed-and-lab-series/task-5.txt
   Commit: Y | fix(refine): stages the lab series had no ground to refine are skipped with a note
 
-- [ ] 6. Web leftovers
+- [x] 6. Web leftovers
   What to do / Must NOT do:
   - plot (`web/src/views/plot.ts`): on a log axis the tick labels stay out of the difference band and the cumulative axis shows no negative share (W8); `b`, `w`, `X` are ignored until a fit exists and the scale control is disabled in the background view (W9, W19); the pan is clamped to the data range and ends on a lost mouse-up (W12, W19). Covariance: the matrix draws at most 60 values, says how many are left out and points to the CSV, which keeps all (W18). Layout: nothing is stored under 768 px, so a phone visit followed by a rotation cannot store phone tabs; `aria-valuenow` of the splitters follows `reset_layout` (W12, W19). New strings en + ko. Add the shift-drag pan and the items above to the browser script as scripted checks.
   References: `web/src/views/plot.ts`, `web/src/correlation.ts`, `web/src/prefs.ts`, `web/src/strings.ts`, `web/src/commands/core.test.ts`, `.litclaude/tmp/qa_p3d.mjs`.

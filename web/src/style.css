@@ -735,6 +735,14 @@
   background: var(--c-ink);
   color: var(--c-canvas);
 }
+.xrd-set-row:disabled .xrd-seg label,
+.xrd-set-row:disabled .xrd-seg input {
+  cursor: not-allowed;
+}
+.xrd-set-row:disabled .xrd-seg label:not(:has(input:checked)) {
+  border-style: dashed;
+  color: var(--c-ink-3);
+}
 .xrd-seg label:has(input:focus-visible) {
   outline: 2px solid var(--c-focus);
   outline-offset: 2px;

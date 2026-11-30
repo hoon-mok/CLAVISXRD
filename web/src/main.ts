@@ -18,7 +18,7 @@ import { initPalette } from "./palette";
 import { points } from "./project";
 import { fetchSample, SAMPLES } from "./samples";
 import { startScene } from "./scene";
-import { loadLayout, saveLayout, SIZES, type Layout } from "./prefs";
+import { deskTabs, layoutToStore, loadLayout, saveLayout, SIZES, type Layout } from "./prefs";
 import { defaults as defaultSettings, load as loadSettings, motionReduced, onSystemMotion, save as saveSettings } from "./settings";
 import { openSignIn } from "./signin";
 import { startTour, type Step } from "./tour";
@@ -53,10 +53,14 @@ if (stored.bottomTab) app.bottom = stored.bottomTab as typeof app.bottom;
 /** Sizes someone set by hand; the others stay the stylesheet's. */
 const sized: Layout = { tree: stored.tree, side: stored.side, bottom: stored.bottom };
 let keptLayout = "";
+/** Each splitter's way to read its size again after the sizes went back to the stylesheet's. */
+const splitterSync: (() => void)[] = [];
+/** The side and bottom tabs the desk had when the phone layout began. */
+let deskKept: { side: typeof app.side; bottom: typeof app.bottom } | null = null;
 function keepLayout() {
   // The phone layout has one side tab and no splitters; it is not what a desk visit should restore.
-  if (phone.matches) return;
-  const now: Layout = { ...sized, view: app.view, sideTab: app.side, bottomTab: app.bottom };
+  const now = layoutToStore(phone.matches, { ...sized, view: app.view, sideTab: app.side, bottomTab: app.bottom });
+  if (!now) return;
   const text = JSON.stringify(now);
   if (text === keptLayout) return;
   keptLayout = text;
@@ -102,6 +106,7 @@ const host: Host = {
     }
     keptLayout = "";
     saveLayout(null);
+    for (const sync of splitterSync) sync();
   },
   startTour: () => runTour(),
   figure: async (format, width, layout, style) => {
@@ -209,9 +214,11 @@ function toolbar(): VNode[] {
 
 function plotTools(): VNode[] {
   const tof = !!app.store.project.histogram.instrument.tof;
+  // The background view is drawn on a linear axis whatever the chosen scale is.
+  const linearOnly = !!app.calculated && app.plotMode === "background";
   return [
     segmented("axis", t("plAxis"), app.axis, [["tth", tof ? "TOF" : "2θ"], ["q", "Q"], ["d", "d"]], (axis) => ({ id: "set_axis", args: { axis } }), "xrd-seg--row"),
-    segmented("plotscale", t("plScale"), app.plotScale, [["linear", t("plScaleLin")], ["sqrt", t("plScaleSqrt")], ["log", t("plScaleLog")]], (scale) => ({ id: "set_plot_scale", args: { scale } }), "xrd-seg--row"),
+    segmented("plotscale", t("plScale"), linearOnly ? "linear" : app.plotScale, [["linear", t("plScaleLin")], ["sqrt", t("plScaleSqrt")], ["log", t("plScaleLog")]], (scale) => ({ id: "set_plot_scale", args: { scale } }), "xrd-seg--row", linearOnly ? t("plScaleBkg") : ""),
     ...(app.calculated && app.plotMode === "fit"
       ? [
           segmented("plotdiff", t("plDiffMode"), app.plotDiff, [["plain", t("plDiffDelta")], ["weighted", t("plDiffWeighted")]], (diff) => ({ id: "set_plot_diff", args: { diff } }), "xrd-seg--row"),
@@ -229,6 +236,11 @@ const BOTTOM = { results: resultsView, covariance: covarianceView, series: serie
 let lastShown = "";
 let lastLine: unknown = null;
 function drawAll() {
+  // A turn of the phone to a wide screen brings back the desk's tabs, not the ones the phone forced.
+  const tabsNow = deskTabs(phone.matches, { side: app.side, bottom: app.bottom }, deskKept);
+  deskKept = tabsNow.kept;
+  app.side = tabsNow.show.side;
+  app.bottom = tabsNow.show.bottom;
   const sides = phone.matches ? (["inspect"] as const) : SIDES;
   if (!sides.some((s) => s === app.side)) app.side = "inspect";
   const bottoms = phone.matches ? BOTTOMS.filter((b) => b !== "poses" && b !== "series") : BOTTOMS;
@@ -445,9 +457,7 @@ function wire() {
       if (Number.isFinite(v)) sized[k] = v;
       resized();
     });
-  split("tree", 1);
-  split("side", -1);
-  split("bottom", -1);
+  splitterSync.push(split("tree", 1), split("side", -1), split("bottom", -1));
   // The single keys of the plot: only while the plot itself has the focus.
   const plotView = $("plot-view");
   $("plot").tabIndex = 0;
@@ -457,7 +467,7 @@ function wire() {
   document.addEventListener("keydown", (e) => {
     const el = document.activeElement as HTMLElement | null;
     const typing = !!el && (el.matches("input, textarea, select") || el.isContentEditable);
-    const cmd = plotKeyCommand(e, { inPlot: app.view === "plot" && !!el && plotView.contains(el), typing }, { scale: app.plotScale, diff: app.plotDiff, axis: app.axis, mode: app.plotMode });
+    const cmd = plotKeyCommand(e, { inPlot: app.view === "plot" && !!el && plotView.contains(el), typing }, { scale: app.plotScale, diff: app.plotDiff, axis: app.axis, mode: app.plotMode, fitted: !!app.calculated });
     if (!cmd) return;
     e.preventDefault();
     void run(cmd.id, cmd.args as Args);

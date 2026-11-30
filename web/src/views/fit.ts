@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Parameter table, fit panel and results.
 import { RECIPE_NAME, RECIPES, ROUTINES, type RecipeKind } from "../app";
-import { strongest } from "../correlation";
+import { capped, strongest } from "../correlation";
 import type { Checked, StageCheck } from "../engine";
 import { t, type Key } from "../i18n";
 import { hasPseudo, parameters, sigmas, type Param } from "../params";
@@ -256,18 +256,20 @@ function factors(rows: [string, string, Key][]): VNode {
 export function covarianceView(c: Ctx): VNode {
   const r = c.app.fit.result;
   if (!r) return empty(t("coEmpty"));
-  const m = r.correlation;
-  const n = m.names.length;
+  const n = r.correlation.names.length;
   if (n < 2) return h("div", { key: "covariance" }, empty(t("coOne")));
+  // The pairs are taken from every value; the drawn matrix holds the first 60.
+  const pairs = strongest(r.correlation);
+  const m = capped(r.correlation);
   const shade = (v: number) => `${v < 0 ? "n" : "p"}${Math.min(4, Math.floor(Math.abs(v) * 5))}`;
   const value = (i: number) => pm(m.values[i], m.sigma[i]);
-  const pairs = strongest(m);
   return h(
     "div",
     { key: "covariance", class: "xrd-cov" },
     block(
       t("coTitle"),
       h("p", { class: "ui-meta" }, t("coNote", { n }), m.total > n ? ` ${t("coCut", { n, total: m.total })}` : ""),
+      m.left ? h("p", { class: "ui-meta", id: "covariance-cut" }, t("coDrawn", { n: m.names.length, left: m.left })) : null,
       h("div", { class: "xrd-row" }, btn(c, "export_covariance", {}, t("coSave"))),
       h(
         "div",

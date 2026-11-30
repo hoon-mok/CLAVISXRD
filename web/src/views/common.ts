@@ -67,11 +67,11 @@ export function check(label: Child, checked: boolean, cmd: Cmd, props: Props = {
   return h("label", { class: "ui-check" }, h("input", { type: "checkbox", checked, cmd, ...props }), h("span", null, label));
 }
 
-/** Choices side by side. */
-export function segmented(name: string, legend: string, value: string, options: [string, string][], cmd: (v: string) => Cmd, cls = ""): VNode {
+/** Choices side by side. `off` is the reason the choice is not open now; with it the set is disabled. */
+export function segmented(name: string, legend: string, value: string, options: [string, string][], cmd: (v: string) => Cmd, cls = "", off = ""): VNode {
   return h(
     "fieldset",
-    { class: "xrd-set-row" },
+    { class: "xrd-set-row", disabled: !!off, title: off || undefined },
     h("legend", { class: "ui-field__label" }, legend),
     h("div", { class: `xrd-seg ${cls || (options.length > 2 ? "xrd-seg--3" : "")}` }, options.map(([v, label]) => h("label", null, h("input", { type: "radio", name, value: v, checked: v === value, cmd: cmd(v) }), h("span", null, label)))),
   );

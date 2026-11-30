@@ -219,6 +219,45 @@ export function figureOf(m: PlotModel, xmin: number, xmax: number, preset: Prese
 
 const short = (v: number) => (Math.abs(v) >= 1e5 || (v !== 0 && Math.abs(v) < 1e-2) ? v.toExponential(1) : String(Number(v.toPrecision(3))));
 
+/**
+ * Labels of the intensity axis on a square-root or log axis. On a log axis a tick below the
+ * smallest intensity lies in the band of the difference curve, which has no intensity to name.
+ */
+export function intensityLabels(scale: PlotScale, floor: number): (splits: number[]) => string[] {
+  const back = fromScale(scale);
+  const lowest = scale === "log" ? Math.log10(floor) - 1e-9 : -Infinity;
+  return (splits) => splits.map((v) => (v < lowest ? "" : short(back(v))));
+}
+
+/**
+ * Tick positions of a log axis, as log10 values: 1, 2 and 5 times each power of ten from the
+ * smallest intensity up. A pattern often spans less than two decades, where whole decades alone
+ * would leave one label.
+ */
+export function logSplits(min: number, max: number, floor: number): number[] {
+  const from = Math.max(min, Math.log10(floor));
+  const out: number[] = [];
+  for (let k = Math.floor(from); k <= Math.ceil(max); k++) {
+    for (const m of [1, 2, 5]) {
+      const v = k + Math.log10(m);
+      if (v >= from - 1e-9 && v <= max + 1e-9) out.push(v);
+    }
+  }
+  return out;
+}
+
+/** Labels of the cumulative share: the axis runs below 0 only to clear the tick rows. */
+export function shareLabels(splits: number[]): string[] {
+  return splits.map((v) => (v < 0 ? "" : String(Number(v.toFixed(2)))));
+}
+
+/** The shown range moved by `by`, kept inside the data from `lo` to `hi`. */
+export function panRange(min: number, max: number, by: number, lo: number, hi: number): [number, number] {
+  if (max - min >= hi - lo) return [min, max];
+  const shift = Math.max(max - hi, Math.min(min - lo, by));
+  return [min - shift, max - shift];
+}
+
 /** The tick under the pointer: the nearest one of the row at height `top`, within five pixels. */
 export function tickAt(rows: PlotModel["rows"], height: number, left: number, top: number, pos: (x: number) => number): { label: string; hkl: number[]; d: number } | null {
   const i = Math.floor((top - (height - rows.length * TICK_ROW)) / TICK_ROW);
@@ -280,6 +319,10 @@ export class Plot {
       cumulative: !!model.cumulative,
       preset,
       rows: model.rows.map((r) => ({ label: r.label, ticks: r.ticks })),
+      yFloor: model.yFloor,
+      range: () => [this.plot?.scales.x.min, this.plot?.scales.x.max],
+      // The labels the axes drew last, bottom, left and (with the cumulative curve) right.
+      labels: () => (this.plot?.axes ?? []).map((a) => (a as unknown as { _values?: string[] })._values ?? []),
     };
     const axisKey = `${model.axis}|${model.lambda}|${model.x[0]}|${model.x.length}`;
     const keep = this.plot && axisKey === this.lastAxis && opts.reset === this.lastReset ? { min: this.plot.scales.x.min, max: this.plot.scales.x.max } : null;
@@ -321,11 +364,10 @@ export class Plot {
     const rows = opts.ticks ? model.rows : [];
     const bandFrac = Math.min(0.45, (rows.length * TICK_ROW) / Math.max(height - 90, 100));
     const axis = { stroke: cssVar("--c-ink-2"), grid: { stroke: cssVar("--c-line"), width: 1 }, ticks: { stroke: cssVar("--c-line-strong"), width: 1 }, font: AXIS_FONT, labelFont: LABEL_FONT, labelSize: 28 };
-    const back = fromScale(model.yScale);
     const yLabel = model.yScale === "sqrt" ? `${t("intensity")} (√)` : model.yScale === "log" ? `${t("intensity")} (log)` : t("intensity");
     const axes: uPlot.Axis[] = [
       { ...axis, label: xLabel },
-      { ...axis, label: yLabel, size: width < 500 ? 64 : 84, ...(model.yScale !== "linear" && { values: (_u: uPlot, splits: number[]) => splits.map((v) => short(back(v))) }) },
+      { ...axis, label: yLabel, size: width < 500 ? 64 : 84, ...(model.yScale !== "linear" && { values: (_u: uPlot, splits: number[]) => intensityLabels(model.yScale, model.yFloor)(splits) }), ...(model.yScale === "log" && { splits: (_u: uPlot, _i: number, min: number, max: number) => logSplits(min, max, model.yFloor) }) },
     ];
     const scales: uPlot.Scales = {
       x: { time: false },
@@ -342,7 +384,7 @@ export class Plot {
       data.push(model.cumulative);
       series.push({ label: t("plCumulative"), scale: "c", stroke: cssVar("--c-negative"), width: 1.5 });
       scales.c = { range: () => [-(1.05 * bandFrac) / (1 - bandFrac), 1.05] };
-      axes.push({ ...axis, scale: "c", side: 1, label: t("plCumulative"), size: 56, grid: { show: false } });
+      axes.push({ ...axis, scale: "c", side: 1, label: t("plCumulative"), size: 56, grid: { show: false }, values: (_u: uPlot, splits: number[]) => shareLabels(splits) });
     }
     const readout = document.createElement("div");
     readout.className = "ui-coord xrd-plot__readout";
@@ -412,16 +454,21 @@ function pan(u: uPlot, e: MouseEvent) {
   const min = u.scales.x.min ?? 0;
   const max = u.scales.x.max ?? 1;
   const perPixel = (max - min) / (u.bbox.width / devicePixelRatio || 1);
-  const move = (m: MouseEvent) => {
-    const by = (m.clientX - from) * perPixel;
-    u.setScale("x", { min: min - by, max: max - by });
-  };
+  const xs = u.data[0];
   const up = () => {
     document.removeEventListener("mousemove", move);
     document.removeEventListener("mouseup", up);
+    window.removeEventListener("blur", up);
+  };
+  const move = (m: MouseEvent) => {
+    // The button came up outside the window: the move that follows ends the pan.
+    if (!(m.buttons & 1)) return up();
+    const [lo, hi] = panRange(min, max, (m.clientX - from) * perPixel, xs[0], xs[xs.length - 1]);
+    u.setScale("x", { min: lo, max: hi });
   };
   document.addEventListener("mousemove", move);
   document.addEventListener("mouseup", up);
+  window.addEventListener("blur", up);
 }
 
 /** The pattern as crosses, one per point in the shown range. */

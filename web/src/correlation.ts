@@ -15,6 +15,15 @@ export function strongest(c: Correlation, min = 0.5, limit = 50): Pair[] {
   return out.sort((x, y) => Math.abs(y.r) - Math.abs(x.r)).slice(0, limit);
 }
 
+/** Values a drawn matrix holds at most: 60 by 60 cells stay readable and quick to draw. */
+export const MATRIX_MAX = 60;
+
+/** The first `max` values of a matrix for drawing, and how many are left to the CSV file. */
+export function capped(c: Correlation, max = MATRIX_MAX): Correlation & { left: number } {
+  if (c.names.length <= max) return { ...c, left: 0 };
+  return { names: c.names.slice(0, max), values: c.values.slice(0, max), sigma: c.sigma.slice(0, max), matrix: c.matrix.slice(0, max).map((r) => r.slice(0, max)), total: c.total, left: c.names.length - max };
+}
+
 /** A name as a CSV cell; one a spreadsheet would read as a formula gets a leading apostrophe. */
 const cell = (name: string) => {
   const s = /^[=+\-@\t\r]/.test(name) ? `'${name}` : name;
