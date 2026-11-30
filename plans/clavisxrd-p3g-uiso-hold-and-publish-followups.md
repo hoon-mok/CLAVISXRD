@@ -147,7 +147,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = browser, the five observations pass on the live site; failure = a missing switch is recorded as "deploy behind" with the page's own version line, and the row closes with that finding. Evidence .litclaude/evidence/clavisxrd-p3g-uiso-hold-and-publish-followups/task-6.txt
   Commit: N
 
-- [ ] 7. Documents
+- [x] 7. Documents
   What to do / Must NOT do:
   - `CHANGELOG.md` "## Unreleased"; README "Series": the new option with the table's outcome in words and its switch; the EtOH60 sentence if the option changes it; `HANDOFF.md` "Session state (P3-G)"; `web/pkg/README.md` copied. No comparison table against the lab's script, its working name nowhere.
   References: `CHANGELOG.md`, `README.md`, `HANDOFF.md`, `.litclaude/tmp/doccheck_f.mjs`.

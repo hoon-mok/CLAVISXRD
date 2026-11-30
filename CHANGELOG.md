@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- Engine: `Options.hold_guest_uiso`, off at first, so that every result with it off is byte-identical to
+  0.1.11. When a fit puts the Uiso of a guest atom below zero and zero lies within 3 σ of the fitted value,
+  the stage is undone, the atom keeps the Uiso it had before that stage for the rest of the routine, with the
+  Uiso tied to it, the stage runs again, and the result carries a note with the value kept, the fitted value
+  and its σ. A Uiso further below zero and any negative Uiso of the host are refused as before. On the lab's
+  eight in-situ patterns, with the full cage fixed as well, the held entries go from 52 to 45 and three
+  patterns end without a refused value where one did; `carry: previous` then starts three patterns from an
+  earlier one and is still not the better way (56 held entries). On EtOH60 from the searched start with the
+  background refined the held entries go from 14 to 1. The README has the numbers.
+- Web, fit panel: the switch "Hold a guest Uiso the fit puts below zero" (`set_hold_guest_uiso`, off at first)
+  sets that option for the structure routine, in a single fit and in a series; changing it starts a series
+  anew.
+- Tests: a retry of a stage that is refused again leaves nothing of the cage fix or of the Uiso hold; a stage
+  that has nothing left to refine after a cage was fixed keeps the fix.
+- Documents: the bridge is on npm; the README, the bridge's README and the Agent panel start it with
+  `npx clavisxrd-bridge`.
+
 ## 0.1.11 (2026-11-30)
 
 - Engine, series: two options, both off at first, so that every result with them off is byte-identical to 0.1.10.
