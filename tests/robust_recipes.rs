@@ -110,8 +110,18 @@ fn quantify_gives_the_simulated_fractions() {
     // The same pattern with a higher threshold: ice counts as a minor phase and keeps its profile.
     let mut q = start.clone();
     let wide = Options { minor_phase_share: 0.05, ..Options::default() };
-    let (_, minor) = run_routine(&mut q, &obs, Purpose::Quantify, &wide, &mut |_| true).unwrap();
+    let (run, minor) = run_routine(&mut q, &obs, Purpose::Quantify, &wide, &mut |_| true).unwrap();
     assert_eq!(minor.minor_profile, ["Ih"]);
+    // Its cell is tried once. Where that settles the value stays, as here.
+    assert!(run.stages.iter().any(|s| s.stage == "P_Ih_cell"));
+    // Where it cannot settle (one cycle a call), the cell stays as it was and a note says so:
+    // too little of the pattern belongs to the phase for that to be a block to review.
+    let mut s = start.clone();
+    let short = Options { minor_phase_share: 0.05, max_cycles: 1, ..Options::default() };
+    let (_, c) = run_routine(&mut s, &obs, Purpose::Quantify, &short, &mut |_| true).unwrap();
+    println!("{:?}\n{:?}", c.held, c.notes);
+    assert!(c.held.iter().all(|h| h.stage != "P_Ih_cell"), "{:?}", c.held);
+    assert!(c.notes.iter().any(|n| n.starts_with("cell of Ih cannot be told from the pattern")), "{:?}", c.notes);
     assert_eq!((q.phases[1].size.value, q.phases[1].mustrain.value), (start.phases[1].size.value, start.phases[1].mustrain.value));
     assert!(minor.held.iter().all(|h| !h.stage.contains("Ih")), "{:?}", minor.held);
     // Atoms are not touched by quantify.

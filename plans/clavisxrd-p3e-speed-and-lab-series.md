@@ -126,7 +126,7 @@ Facts the plan stands on (re-read at each row's PIN):
   QA scenarios (name the exact tool + invocation): happy = cli, `cargo test --release --test series_lab -- --nocapture` prints eight blocks of entries; failure = without the lab data the test prints its skip line and the row is not ticked. Evidence .litclaude/evidence/clavisxrd-p3e-speed-and-lab-series/task-4.txt
   Commit: Y | test: held entries of the lab series with the refused value, its limit and the phase share
 
-- [ ] 5. In-situ series: defects fixed, limits recorded
+- [x] 5. In-situ series: defects fixed, limits recorded
   What to do / Must NOT do:
   - for each class (a) entry: a failing test on simulated data first (extend `tests/robust_recipes.rs` or the simulated ramp in `src/refine/series.rs`), then the fix in `routines.rs` in the manner of the R03 change of v0.1.9 (skip with a note, never a silent skip). Class (b) entries stay held; the README section on the in-situ series gains one sentence per code saying what the data does. Class (c): write the proposal (limit, what changes, on which patterns) into `task-5.txt` and the final report; change no default. Then rerun the series with `carry: previous` and record on which patterns the carry acts.
   Failure/decision branch: if no entry is class (a), no engine change is made; the row is ticked with the record and the proposal.

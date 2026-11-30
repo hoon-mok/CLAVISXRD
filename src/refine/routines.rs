@@ -94,7 +94,9 @@ pub struct Options {
     pub background_peaks: bool,
     /// Smallest relative gain of the Le Bail Rwp for a background update to be kept.
     pub background_min_gain: f64,
-    /// A phase with less of the Bragg intensity keeps size, microstrain and cell fixed.
+    /// A phase with less of the Bragg intensity keeps size and microstrain fixed and is left out
+    /// of the joint cell stages; its cell is tried alone, and a trial that does not settle leaves
+    /// a note, not a held entry.
     pub minor_phase_share: f64,
     /// A phase with a smaller weight fraction keeps its atoms fixed.
     pub min_weight_fraction: f64,
@@ -276,8 +278,22 @@ fn sample_lebail(e: &mut Engine, o: &Options, declared: &[BackgroundPeak], rec: 
             minor = (0..n).filter(|&p| rec.shares[p] < o.minor_phase_share).collect();
         }
         for p in 0..n {
-            e.stage(&format!("P_{}_cell", names[p]), &one(format!("cells@{p}")), plain)?;
+            let label = format!("P_{}_cell", names[p]);
+            e.stage(&label, &one(format!("cells@{p}")), plain)?;
             if minor.contains(&p) {
+                // A cell stage of a minor phase that did not settle went back to its checkpoint.
+                // The phase owns too little of the pattern for that to be a block to review; a
+                // value a gate refused stays held.
+                let pre = format!("{label}_pre");
+                let before = e.held.len();
+                e.held.retain(|h| !(h.code == "unstable" && (h.stage == label || h.stage == pre)));
+                if e.held.len() < before {
+                    rec.notes.push(format!(
+                        "cell of {} cannot be told from the pattern (it holds {:.1} % of the Bragg intensity): kept at its last accepted value",
+                        names[p],
+                        100.0 * rec.shares[p]
+                    ));
+                }
                 continue;
             }
             e.project.phases[p].mustrain.mix = 0.0;
