@@ -165,22 +165,23 @@ Facts the plan stands on (re-read at each row's PIN):
   Commit: Y | docs: the changelog of the unreleased work, timings and the in-situ series
 
 ## Final verification wave
-- [ ] F1. Plan compliance audit: each Must have against its evidence file; each Must NOT against `git diff 395878c --stat`.
-- [ ] F2. Code quality review: `litclaude:quality-reviewer` on the engine diff and on the web diff; every finding fixed or answered in `f2-reviews.md`.
-- [ ] F3. Real Manual-QA: one pass through row 6 on a fresh build, light and dark, 1440 and 390 px, with the cleanup receipt; `bash scripts/check.sh` recorded in `final-check.txt`.
-- [ ] F4. Scope fidelity: no edit in `recipe.rs` or GSAS-II goldens, no lab file tracked, nothing under `REF_*`, no default limit changed, no push, tag, bump or publish.
+- [x] F1. Plan compliance audit: each Must have against its evidence file; each Must NOT against `git diff 395878c --stat`.
+- [x] F2. Code quality review: `litclaude:quality-reviewer` on the engine diff and on the web diff; every finding fixed or answered in `f2-reviews.md`.
+- [x] F3. Real Manual-QA: one pass through row 6 on a fresh build, light and dark, 1440 and 390 px, with the cleanup receipt; `bash scripts/check.sh` recorded in `final-check.txt`.
+- [x] F4. Scope fidelity: no edit in `recipe.rs` or GSAS-II goldens, no lab file tracked, nothing under `REF_*`, no default limit changed, no push, tag, bump or publish.
 
 ## Commit strategy
 One commit per row (row 2: one per step), message in English, type prefix as in the history, no AI attribution. `web/pkg/` is rebuilt and committed with any Rust change.
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: the core bench of row 1 | scenario: the time of a structure run is split by kind of value and by part of the calculation
-- [ ] C002 | channel: cli | test: tools/routine_bench.mjs with .litclaude/tmp/same_results.mjs | scenario: after row 2 the three routine results are byte-identical and the run is shorter
-- [ ] C003 | channel: cli | test: jacobian.rs unit tests and the tolerance table | scenario: structure on the robust fixture is at least 2 times faster within the tolerance, or the factor reached and the reason are recorded
-- [ ] C004 | channel: cli | test: tests/golden.rs, tests/refine_synthetic.rs, tests/refine_ra.rs, tests/refine_lsq.rs | scenario: every GSAS-II reference number is unchanged
-- [ ] C005 | channel: cli | test: tests/series_lab.rs | scenario: every held entry of the eight in-situ patterns has a class, defects are fixed, and the patterns the carry acts on are named
-- [ ] C006 | channel: browser | test: web vitest plus the row 6 scenario | scenario: a user pans with shift-drag inside the data range, reads a capped covariance matrix, and a phone visit leaves no stored layout
+- [x] C001 | channel: cli | test: the core bench of row 1 | scenario: the time of a structure run is split by kind of value and by part of the calculation
+- [x] C002 | channel: cli | test: tools/routine_bench.mjs with .litclaude/tmp/same_results.mjs | scenario: after row 2 the three routine results are byte-identical and the run is shorter
+- [x] C003 | channel: cli | test: jacobian.rs unit tests and the tolerance table | scenario: structure on the robust fixture is at least 2 times faster within the tolerance, or the factor reached and the reason are recorded
+- [x] C004 | channel: cli | test: tests/golden.rs, tests/refine_synthetic.rs, tests/refine_ra.rs, tests/refine_lsq.rs | scenario: every GSAS-II reference number is unchanged
+- [x] C005 | channel: cli | test: tests/series_lab.rs | scenario: every held entry of the eight in-situ patterns has a class, defects are fixed, and the patterns the carry acts on are named
+- [x] C006 | channel: browser | test: web vitest plus the row 6 scenario | scenario: a user pans with shift-drag inside the data range, reads a capped covariance matrix, and a phone visit leaves no stored layout
 - [ ] C007 | channel: cli | test: tests/guests_etoh60.rs and npm pack --dry-run | scenario: the EtOH60 gap is split with the background refined and the bridge tarball holds only its own files
+  BLOCKED: as row 7; the bridge half passes, the EtOH60 half waits for read access to the package.
 
 ## Done when
 

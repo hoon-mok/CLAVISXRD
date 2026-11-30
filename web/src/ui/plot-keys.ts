@@ -25,7 +25,8 @@ export interface KeyTarget {
 /** The command of a key press, or null when the key is not the plot's to take. */
 export function plotKeyCommand(e: KeyPress, at: KeyTarget, s: PlotState): { id: string; args: Record<string, unknown> } | null {
   if (!at.inPlot || at.typing || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null;
-  // The background view is drawn on a linear axis; a scale chosen there would show nothing.
+  // The background view is drawn on a linear axis and has no difference curve; a scale or a
+  // difference chosen there would change what the fit view shows without a sign of it.
   const linearOnly = s.fitted && s.mode === "background";
   switch (e.key) {
     case "n":
@@ -37,9 +38,9 @@ export function plotKeyCommand(e: KeyPress, at: KeyTarget, s: PlotState): { id: 
     case "t":
       return { id: "set_axis", args: { axis: s.axis === "d" ? "tth" : "d" } };
     case "w":
-      return s.fitted ? { id: "set_plot_diff", args: { diff: s.diff === "weighted" ? "plain" : "weighted" } } : null;
+      return s.fitted && !linearOnly ? { id: "set_plot_diff", args: { diff: s.diff === "weighted" ? "plain" : "weighted" } } : null;
     case "X":
-      return s.fitted ? { id: "toggle_cumulative_chi2", args: {} } : null;
+      return s.fitted && !linearOnly ? { id: "toggle_cumulative_chi2", args: {} } : null;
     case "b":
       return s.fitted ? { id: "show_view", args: { plot: s.mode === "background" ? "fit" : "background" } } : null;
     default:

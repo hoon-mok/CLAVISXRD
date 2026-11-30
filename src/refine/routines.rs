@@ -281,13 +281,14 @@ fn sample_lebail(e: &mut Engine, o: &Options, declared: &[BackgroundPeak], rec: 
             let label = format!("P_{}_cell", names[p]);
             e.stage(&label, &one(format!("cells@{p}")), plain)?;
             if minor.contains(&p) {
-                // A cell stage of a minor phase that did not settle went back to its checkpoint.
+                // A cell stage of a minor phase that did not settle keeps its last accepted fit.
                 // The phase owns too little of the pattern for that to be a block to review; a
-                // value a gate refused stays held.
+                // value a gate refused stays held. The note is for this stage: where it settled,
+                // what the earlier try left open is over.
                 let pre = format!("{label}_pre");
-                let before = e.held.len();
+                let open = e.held.iter().any(|h| h.code == "unstable" && h.stage == label);
                 e.held.retain(|h| !(h.code == "unstable" && (h.stage == label || h.stage == pre)));
-                if e.held.len() < before {
+                if open {
                     rec.notes.push(format!(
                         "cell of {} cannot be told from the pattern (it holds {:.1} % of the Bragg intensity): kept at its last accepted value",
                         names[p],

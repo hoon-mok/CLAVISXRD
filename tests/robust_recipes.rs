@@ -120,8 +120,9 @@ fn quantify_gives_the_simulated_fractions() {
     let short = Options { minor_phase_share: 0.05, max_cycles: 1, ..Options::default() };
     let (_, c) = run_routine(&mut s, &obs, Purpose::Quantify, &short, &mut |_| true).unwrap();
     println!("{:?}\n{:?}", c.held, c.notes);
-    assert!(c.held.iter().all(|h| h.stage != "P_Ih_cell"), "{:?}", c.held);
-    assert!(c.notes.iter().any(|n| n.starts_with("cell of Ih cannot be told from the pattern")), "{:?}", c.notes);
+    assert!(c.held.iter().all(|h| h.stage != "P_Ih_cell" && h.stage != "P_Ih_cell_pre"), "{:?}", c.held);
+    // Here the first try stays open and the last one settles, so the cell is known and no note says otherwise.
+    assert!(c.notes.iter().all(|n| !n.starts_with("cell of Ih cannot be told from the pattern")), "{:?}", c.notes);
     assert_eq!((q.phases[1].size.value, q.phases[1].mustrain.value), (start.phases[1].size.value, start.phases[1].mustrain.value));
     assert!(minor.held.iter().all(|h| !h.stage.contains("Ih")), "{:?}", minor.held);
     // Atoms are not touched by quantify.

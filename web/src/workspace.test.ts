@@ -69,7 +69,7 @@ describe("the keys of the plot", () => {
   });
   it("leaves the scale alone in the background view, which is always linear", () => {
     const background = { ...state, mode: "background" as const };
-    for (const key of ["n", "s"]) expect(plotKeyCommand({ key }, plot, background)).toBeNull();
+    for (const key of ["n", "s", "w", "X"]) expect(plotKeyCommand({ key }, plot, background)).toBeNull();
     expect(plotKeyCommand({ key: "b" }, plot, background)).toEqual({ id: "show_view", args: { plot: "fit" } });
   });
 });
@@ -91,6 +91,8 @@ describe("the plot's scales, ticks and colours", () => {
     expect(shareLabels([-0.5, -0.25, 0, 0.25, 0.5, 1])).toEqual(["", "", "0", "0.25", "0.5", "1"]);
     // A pattern from 227 to 3000 counts: the band below it gets no tick, and the axis more than one.
     expect(logSplits(1.6, Math.log10(3000), 227).map((v) => Math.round(10 ** v))).toEqual([500, 1000, 2000]);
+    // 210 to 480 counts hold neither 200 nor 500: the axis names its two ends.
+    expect(logSplits(Math.log10(210), Math.log10(480), 210).map((v) => Math.round(10 ** v))).toEqual([210, 480]);
     expect(logSplits(0, 3, 1).map((v) => Math.round(10 ** v))).toEqual([1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]);
   });
   it("moves the shown range inside the data and no further", () => {

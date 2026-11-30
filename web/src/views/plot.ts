@@ -243,7 +243,8 @@ export function logSplits(min: number, max: number, floor: number): number[] {
       if (v >= from - 1e-9 && v <= max + 1e-9) out.push(v);
     }
   }
-  return out;
+  // A pattern within one step of the 1-2-5 series gets its two ends.
+  return out.length < 2 && max > from ? [from, max] : out;
 }
 
 /** Labels of the cumulative share: the axis runs below 0 only to clear the tick rows. */
@@ -462,7 +463,8 @@ function pan(u: uPlot, e: MouseEvent) {
   };
   const move = (m: MouseEvent) => {
     // The button came up outside the window: the move that follows ends the pan.
-    if (!(m.buttons & 1)) return up();
+    // So does a redraw, which leaves this plot out of the page.
+    if (!(m.buttons & 1) || !u.root.isConnected) return up();
     const [lo, hi] = panRange(min, max, (m.clientX - from) * perPixel, xs[0], xs[xs.length - 1]);
     u.setScale("x", { min: lo, max: hi });
   };
