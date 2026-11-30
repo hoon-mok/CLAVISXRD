@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::refine::background::{diagnostics, bragg_mask, initial, Diagnostics, UpdateOpts};
 use crate::refine::cages::{check_groups, check_shared, groups, guest_name, host, hydrate_constraints, is_h, occupancy, shared_cages, H_GUEST_U, H_HOST_U};
-use crate::refine::engine::{BackgroundRecord, Engine, Held, Outcome, StageOpts};
+use crate::refine::engine::{without_held, BackgroundRecord, Engine, Held, Outcome, StageOpts};
 use crate::refine::gates::{convergence_class, warnings as limit_warnings, Convergence, HostReference, State, Tracker};
 use crate::refine::lebail::LeBail;
 use crate::refine::lsq::{refine, Controls, Observed};
@@ -492,7 +492,7 @@ fn per_cage(e: &mut Engine, label: &str, g: usize, f: &str, res: Outcome) -> Res
         let split = group.guest.is_some() && shared.iter().any(|(c, _)| *c == group.cage);
         let target = if split { format!("{}/{}", group.cage, guest_name(group)) } else { group.cage.clone() };
         // A full cage has no occupancy to refine: it gets no stage of its own for that.
-        let moves = !vary_list(&e.project, &guest_blocks(g, f, Some(&target)))?.is_empty();
+        let moves = !e.vary(&guest_blocks(g, f, Some(&target)))?.is_empty();
         if moves && !cages.contains(&target) {
             cages.push(target);
         }
@@ -577,6 +577,7 @@ fn guest_stage(e: &mut Engine, s: &mut Structure, label: &str, g: usize, f: &str
     // The tied start holds seeded values no gate has seen: it replaces the accepted per-cage
     // result only when the tied stage is accepted.
     let before = (std::mem::replace(&mut e.project, tied), e.held.clone());
+    let (held_uiso, notes) = (e.held_uiso.len(), e.notes.len());
     e.held.retain(|h| !h.stage.starts_with(label));
     let out = e.rietveld_stage(&format!("{label}_cages_tied"), &guest_blocks(g, "U", None))?;
     if out.accepted {
@@ -585,6 +586,9 @@ fn guest_stage(e: &mut Engine, s: &mut Structure, label: &str, g: usize, f: &str
         let refused: Vec<_> = e.held.iter().filter(|h| h.stage.ends_with("_cages_tied")).cloned().collect();
         (e.project, e.held) = before;
         e.held.extend(refused);
+        // A Uiso held at a seeded value goes with the seeded start.
+        e.held_uiso.truncate(held_uiso);
+        e.notes.truncate(notes);
     }
     Ok(out)
 }
@@ -999,6 +1003,7 @@ pub fn run_routine(
     }
     let (stages, held) = (std::mem::take(&mut e.stages), std::mem::take(&mut e.held));
     let lebail = e.lebail.take();
+    let held_uiso = std::mem::take(&mut e.held_uiso);
     drop(e);
 
     // σ of everything the routine refined, from one evaluation of the joint Hessian at the end.
@@ -1009,7 +1014,11 @@ pub fn run_routine(
         if o.refine_orientation {
             blocks.extend(["guest_origin", "guest_rot"].map(String::from));
         }
-        let report = vary_list(&fitted, &blocks).and_then(|vary| refine(&mut fitted.clone(), obs, &vary, &Controls { max_cyc: 0, ..Controls::default() }, &mut |_| true));
+        // A held Uiso is no refined value: it gets no σ and takes none from the others.
+        let report = vary_list(&fitted, &blocks).and_then(|mut vary| {
+            without_held(&mut vary, &held_uiso);
+            refine(&mut fitted.clone(), obs, &vary, &Controls { max_cyc: 0, ..Controls::default() }, &mut |_| true)
+        });
         if let Ok(f) = report {
             fit = f;
         }

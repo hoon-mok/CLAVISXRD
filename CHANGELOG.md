@@ -10,7 +10,8 @@
   eight in-situ patterns, with the full cage fixed as well, the held entries go from 52 to 45 and three
   patterns end without a refused value where one did; `carry: previous` then starts three patterns from an
   earlier one and is still not the better way (56 held entries). On EtOH60 from the searched start with the
-  background refined the held entries go from 14 to 1. The README has the numbers.
+  background refined the held entries go from 14 to 1. The README has the numbers. A held Uiso has no σ in
+  the result and takes no part in the σ of the other values.
 - Web, fit panel: the switch "Hold a guest Uiso the fit puts below zero" (`set_hold_guest_uiso`, off at first)
   sets that option for the structure routine, in a single fit and in a series; changing it starts a series
   anew.

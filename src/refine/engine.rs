@@ -111,10 +111,15 @@ pub struct Engine<'a, 'b> {
     /// Hold a guest Uiso and run the stage again when a fit puts it below zero within 3 σ.
     pub hold_guest_uiso: bool,
     /// The guest Uiso held for the rest of this run: phase and atom.
-    held_uiso: Vec<(usize, usize)>,
+    pub(super) held_uiso: Vec<(usize, usize)>,
     /// What the engine did on its own account (a cage fixed at 1, a Uiso held), for the result.
     pub notes: Vec<String>,
     progress: &'a mut (dyn FnMut(&Progress) -> bool + 'b),
+}
+
+/// Takes the Uiso of the held atoms (phase, atom) out of a list of values to refine.
+pub(super) fn without_held(vary: &mut Vec<ParamId>, held: &[(usize, usize)]) {
+    vary.retain(|v| !matches!(v, ParamId::Uiso(p, i) if held.contains(&(*p, *i))));
 }
 
 impl<'a, 'b> Engine<'a, 'b> {
@@ -169,9 +174,9 @@ impl<'a, 'b> Engine<'a, 'b> {
     }
 
     /// The values of `blocks` without the guest Uiso this run holds.
-    fn vary(&self, blocks: &[String]) -> Result<Vec<ParamId>, String> {
+    pub(super) fn vary(&self, blocks: &[String]) -> Result<Vec<ParamId>, String> {
         let mut vary = vary_list(&self.project, blocks)?;
-        vary.retain(|v| !matches!(v, ParamId::Uiso(p, i) if self.held_uiso.contains(&(*p, *i))));
+        without_held(&mut vary, &self.held_uiso);
         Ok(vary)
     }
 
@@ -768,11 +773,11 @@ mod tests {
     #[test]
     fn a_uiso_far_below_zero_or_of_the_host_stays_refused() {
         let guest = |u: f64| move |t: &mut Project| t.phases[0].atoms.iter_mut().filter(|a| a.label.starts_with("LM")).for_each(|a| a.uiso = Some(u));
-        let host = |t: &mut Project| t.phases[0].atoms.iter_mut().filter(|a| !a.label.starts_with("LM") && !a.label.starts_with("SM")).for_each(|a| a.uiso = a.uiso.map(|_| -0.02));
+        let host = |u: f64| move |t: &mut Project| t.phases[0].atoms.iter_mut().filter(|a| !a.label.starts_with("LM") && !a.label.starts_with("SM")).for_each(|a| a.uiso = a.uiso.map(|_| u));
         for (what, stage, (p, obs)) in [
             ("guest at -0.3", "guest_uiso@0/LC", pattern_of(guest(-0.3), 1)),
             ("guest at -1", "guest_uiso@0/LC", pattern_of(guest(-1.0), 1)),
-            ("host at -0.02", "host_o", pattern_of(host, 1)),
+            ("host at -0.02", "host_o", pattern_of(host(-0.02), 1)),
         ] {
             let off = uiso_stage(&p, &obs, &[stage], false);
             let on = uiso_stage(&p, &obs, &[stage], true);

@@ -157,10 +157,10 @@ Facts the plan stands on (re-read at each row's PIN):
   Commit: Y | docs: the guest Uiso option and its lab table
 
 ## Final verification wave
-- [ ] F1. Plan compliance audit: each Must have against its evidence file; each Must NOT against `git diff a4a7eb3 --stat`.
-- [ ] F2. Code quality review: `litclaude:quality-reviewer` on the engine diff and on the web diff; every finding fixed or answered in `f2-reviews.md`.
+- [x] F1. Plan compliance audit: each Must have against its evidence file; each Must NOT against `git diff a4a7eb3 --stat`.
+- [x] F2. Code quality review: `litclaude:quality-reviewer` on the engine diff and on the web diff; every finding fixed or answered in `f2-reviews.md`.
 - [ ] F3. Real Manual-QA: one pass through row 4 on a fresh build, light and dark, 1440 and 390 px, with the cleanup receipt; `bash scripts/check.sh` recorded in `final-check.txt`.
-- [ ] F4. Scope fidelity: no edit in `recipe.rs` or GSAS-II goldens, no lab file tracked, nothing under `REF_*`, no default changed, no push, tag, bump or publish.
+- [x] F4. Scope fidelity: no edit in `recipe.rs` or GSAS-II goldens, no lab file tracked, nothing under `REF_*`, no default changed, no push, tag, bump or publish.
 
 ## Commit strategy
 One commit per row, message in English, type prefix as in the history, no AI attribution. `web/pkg/` is rebuilt and committed with any Rust change.

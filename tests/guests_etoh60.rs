@@ -303,6 +303,13 @@ fn etoh60_with_a_guest_uiso_held() {
         println!("| {name} | {:.3} | {} | {status} | {} |", run.fit.rwp, theta.join(", "), checked.held.len());
         for n in checked.notes.iter().filter(|n| n.starts_with("Uiso of ")) {
             println!("    note {n}");
+            // A held Uiso is no refined value of the result: it has no σ there.
+            let label = n["Uiso of ".len()..].split(" in ").next().unwrap();
+            for (ph, phase) in p.phases.iter().enumerate() {
+                for (i, _) in phase.atoms.iter().enumerate().filter(|(_, a)| a.label == label && n.contains(&format!(" in {} held", phase.name))) {
+                    assert!(!run.fit.names.contains(&format!("{ph}::AUiso:{i}")), "{label} is held and has a σ");
+                }
+            }
         }
         for h in &checked.held {
             println!("    held {} [{}]: {}", h.stage, h.code, h.reason);
