@@ -8,7 +8,7 @@
 //! Calculated powder pattern of a refinement [`Project`]: Σ phases + Chebyshev background.
 
 use crate::intensity::{lorentz, polarization};
-use crate::pattern::{add_peak, peak_weights, structure_factors, Instrument, Placed, Radiation, Window};
+use crate::pattern::{add_peak, peak_weights, structure_factors, unit_peak, Instrument, Placed, Radiation, Window};
 use crate::reflections::generate;
 use crate::refine::model::{cell_to_a, Histogram, Phase, Project};
 use crate::sf::UnitCell;
@@ -163,6 +163,47 @@ struct PhaseCache {
     f2: Vec<f64>,
 }
 
+/// The profile of one reflection of unit area, kept while its position and widths are the same
+/// to the last bit: a value that changes only |F|² (a coordinate, an occupancy, a Uiso) or belongs
+/// to another phase then costs one multiplication per point instead of the profile function.
+#[derive(Clone)]
+struct PeakShape {
+    /// Position, σ², γ and S/L the profile was computed with, and the Kα2 position if there is one.
+    at: [f64; 5],
+    main: (Placed, usize, Vec<f64>),
+    alpha2: Option<(Placed, usize, Vec<f64>)>,
+}
+
+impl PeakShape {
+    fn len(&self) -> usize {
+        self.main.2.len() + self.alpha2.as_ref().map_or(0, |a| a.2.len())
+    }
+
+    /// Add `area` times the profile to `y`, and `area`·`ratio` times its Kα2 partner.
+    fn add(&self, y: &mut [f64], area: f64, ratio: Option<f64>) -> Placed {
+        let put = |y: &mut [f64], (_, begin, values): &(Placed, usize, Vec<f64>), area: f64| {
+            for (yi, v) in y[*begin..].iter_mut().zip(values) {
+                *yi += area * v;
+            }
+        };
+        if self.main.0 != Placed::Added {
+            return self.main.0;
+        }
+        put(y, &self.main, area);
+        if let (Some(alpha2), Some(ratio)) = (&self.alpha2, ratio) {
+            if alpha2.0 == Placed::Beyond {
+                return Placed::Beyond;
+            }
+            put(y, alpha2, area * ratio);
+        }
+        Placed::Added
+    }
+}
+
+/// Profile values kept by one forward model at most (8 bytes each); beyond it a reflection is
+/// computed as before.
+const SHAPES_MAX: usize = 4_000_000;
+
 /// Forward model for one refinement run: the fitted points, the run reflection lists and
 /// the structure-factor cache.
 #[derive(Clone)]
@@ -170,6 +211,10 @@ pub struct Forward {
     pub x: Vec<f64>,
     pub reflections: Vec<Vec<RunReflection>>,
     cache: Vec<Option<PhaseCache>>,
+    shapes: Vec<Vec<Option<PeakShape>>>,
+    shapes_len: usize,
+    /// Profile values this model may keep; with 0 every reflection is computed as before.
+    shapes_max: usize,
     /// Extracted intensities of a phase in Le Bail mode; they stay while cell and atoms move.
     fixed: Vec<Option<Vec<f64>>>,
 }
@@ -194,7 +239,8 @@ impl Forward {
         let reflections = run_reflections(project)?;
         let cache = project.phases.iter().map(|_| None).collect();
         let fixed = project.phases.iter().map(|_| None).collect();
-        Ok(Self { x, reflections, cache, fixed })
+        let shapes = reflections.iter().map(|r| vec![None; r.len()]).collect();
+        Ok(Self { x, reflections, cache, shapes, shapes_len: 0, shapes_max: SHAPES_MAX, fixed })
     }
 
     /// Hold |F|² of phase `i` at `f2` (the order of its run list) whatever its cell and atoms do
@@ -290,14 +336,18 @@ impl Forward {
             let f2 = self.f_squared(i, ph, &inst, &a)?.to_vec();
             let _place_clock = crate::prof::span(crate::prof::Part::Place);
             let mut y = vec![0.0; self.x.len()];
-            for (r, f2) in self.reflections[i].iter().zip(f2) {
+            for ((r, f2), shape) in self.reflections[i].iter().zip(f2).zip(&mut self.shapes[i]) {
                 let d = d_from_a(&a, r.hkl);
                 let pos = peak_position(h, d);
                 if !pos.is_finite() {
                     continue;
                 }
                 let strength = f2 * r.mult;
-                match ctx.place(&self.x, &mut y, pos, d, strength) {
+                let placed = match self.shapes_max {
+                    0 => ctx.place(&self.x, &mut y, pos, d, strength),
+                    max => ctx.place_kept(&self.x, &mut y, pos, d, strength, shape, (&mut self.shapes_len, max)),
+                };
+                match placed {
                     Placed::Below => continue,
                     Placed::Beyond => break,
                     Placed::Added => {}
@@ -429,6 +479,43 @@ struct PeakCtx<'a> {
 }
 
 impl PeakCtx<'_> {
+    /// [`place`](Self::place) with the reflection's profile kept in `shape`: the same products in
+    /// the same order, so the pattern is the same to the last bit. `kept` counts the values held
+    /// and `max` is how many may be.
+    #[allow(clippy::too_many_arguments)]
+    fn place_kept(&self, x: &[f64], y: &mut [f64], pos: f64, d: f64, strength: f64, shape: &mut Option<PeakShape>, (kept, max): (&mut usize, usize)) -> Placed {
+        let h = self.h;
+        if h.instrument.tof.is_some() {
+            return self.place(x, y, pos, d, strength);
+        }
+        let mut area = strength * self.scale * lorentz(pos) * absorption(h, pos);
+        if let Some(p) = self.pol {
+            area *= polarization(p, pos);
+        }
+        let (sig, gam) = sig_gam(h, self.ph, pos);
+        let shl = h.instrument.shl.max(0.002);
+        let second = h.instrument.lam2.zip(h.instrument.i2_i1).map(|(lam2, ratio)| {
+            let lam_ratio = 360.0 * (lam2 - h.instrument.lam) / (std::f64::consts::PI * h.instrument.lam);
+            (pos + lam_ratio * (pos / 2.0).to_radians().tan(), ratio)
+        });
+        let at = [pos, sig, gam, shl, second.map_or(f64::NAN, |s| s.0)];
+        let same = |s: &PeakShape| s.at.iter().zip(&at).all(|(a, b)| a.to_bits() == b.to_bits());
+        if !shape.as_ref().is_some_and(same) {
+            let main = unit_peak(x, pos, sig, gam, shl);
+            // A peak that is not on the grid ends here, as in `place`: its Kα2 partner is not asked.
+            let alpha2 = second.filter(|_| main.0 == Placed::Added).map(|(pos2, _)| unit_peak(x, pos2, sig, gam, shl));
+            let new = PeakShape { at, main, alpha2 };
+            *kept -= shape.as_ref().map_or(0, PeakShape::len);
+            *shape = None;
+            if *kept + new.len() > max {
+                return new.add(y, area, second.map(|s| s.1));
+            }
+            *kept += new.len();
+            *shape = Some(new);
+        }
+        shape.as_ref().expect("filled above").add(y, area, second.map(|s| s.1))
+    }
+
     /// Add `strength` (|F|²·mult) × corrections × profile of a reflection of spacing `d` centred at
     /// `pos`, with its Kα2 partner. Time-of-flight peaks come in order of falling position, so none
     /// of them ends the list.
@@ -474,6 +561,42 @@ mod tests {
         assert!((b[0] - (1.0 - 2.0 + 3.0)).abs() < 1e-12);
         assert!((b[5] - (1.0 + 0.0 - 3.0)).abs() < 1e-12);
         assert!((b[10] - (1.0 + 2.0 + 3.0)).abs() < 1e-12);
+    }
+
+    /// The kept profiles give the pattern of the plain calculation to the last bit: on the first
+    /// calculation, on a repeat, after a value that moves every profile and back, with a Kα2 line,
+    /// and when only some of the profiles fit under the limit.
+    #[test]
+    fn kept_profiles_give_the_same_bits() {
+        let root = env!("CARGO_MANIFEST_DIR");
+        let text = std::fs::read_to_string(format!("{root}/fixtures/golden/robust/truth.json")).unwrap();
+        let mut one = Project::from_json(&text).unwrap();
+        one.histogram.instrument.lam2 = None;
+        one.histogram.instrument.i2_i1 = None;
+        let mut two = one.clone();
+        two.histogram.instrument.lam2 = Some(two.histogram.instrument.lam * 1.0025);
+        two.histogram.instrument.i2_i1 = Some(0.5);
+        let x: Vec<f64> = (0..3000).map(|i| 8.0 + 0.02 * i as f64).collect();
+        let bits = |c: Calc| c.ycalc.iter().map(|v| v.to_bits()).collect::<Vec<u64>>();
+        for p in [one, two] {
+            let mut moved = p.clone();
+            moved.histogram.instrument.w += 1.0;
+            moved.phases[0].atoms[0].occ *= 0.9;
+            let mut plain = Forward::new(&p, x.clone()).unwrap();
+            plain.shapes_max = 0;
+            let (want, want_moved) = (bits(plain.calc(&p).unwrap()), bits(plain.calc(&moved).unwrap()));
+            assert_ne!(want, want_moved);
+            for max in [SHAPES_MAX, 2000] {
+                let mut kept = Forward::new(&p, x.clone()).unwrap();
+                kept.shapes_max = max;
+                for (project, want) in [(&p, &want), (&p, &want), (&moved, &want_moved), (&p, &want), (&moved, &want_moved)] {
+                    assert!(&bits(kept.calc(project).unwrap()) == want, "limit {max}");
+                    assert!(kept.shapes_len <= max);
+                    assert_eq!(kept.shapes_len, kept.shapes.iter().flatten().flatten().map(PeakShape::len).sum::<usize>());
+                }
+                assert!(kept.shapes_len > 0);
+            }
+        }
     }
 
     #[test]

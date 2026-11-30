@@ -75,7 +75,7 @@ pub fn sig_gam(inst: &Instrument, sample: &Sample, pos: f64) -> (f64, f64) {
 }
 
 /// Where a peak window falls relative to the grid.
-#[derive(PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Placed {
     Below,
     Added,
@@ -99,6 +99,22 @@ pub(crate) fn add_peak(x: &[f64], y: &mut [f64], pos: f64, sig: f64, gam: f64, s
         *yi += area * fcj_voigt((xi - pos) * 100.0, pos * 100.0, sig, gam, shl / 2.0, shl / 2.0);
     }
     Placed::Added
+}
+
+/// The profile of a peak of unit area at `pos` on grid `x`: where [`add_peak`] would put it, the
+/// first grid index of its window and the values `add_peak` multiplies the area with.
+pub(crate) fn unit_peak(x: &[f64], pos: f64, sig: f64, gam: f64, shl: f64) -> (Placed, usize, Vec<f64>) {
+    let (fmin, fmax) = window(pos, sig, gam, shl);
+    let i_beg = x.partition_point(|&v| v < pos - fmin);
+    let i_fin = x.partition_point(|&v| v < pos + fmax);
+    if i_fin == 0 {
+        return (Placed::Below, 0, Vec::new());
+    }
+    if i_beg == x.len() {
+        return (Placed::Beyond, 0, Vec::new());
+    }
+    let values = x[i_beg..i_fin].iter().map(|xi| fcj_voigt((xi - pos) * 100.0, pos * 100.0, sig, gam, shl / 2.0, shl / 2.0)).collect();
+    (Placed::Added, i_beg, values)
 }
 
 /// Where a peak's window meets the grid, for the Le Bail extraction.
