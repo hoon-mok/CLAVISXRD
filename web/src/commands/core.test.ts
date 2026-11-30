@@ -819,7 +819,7 @@ describe("guests", () => {
     await cmds.reg.run("run_fit", { recipe: "quantify" });
     expect(sent.slice(3).map((r) => `${r.name} ${r.options?.refine_background ?? false} ${r.options?.refine_orientation ?? false}`)).toEqual(["structure true false", "quantify false false"]);
     app.recipe = "structure";
-    const { textOf } = await import("../ui/vdom");
+    const { textOf, commandsIn } = await import("../ui/vdom");
     const { fitView } = await import("../views/fit");
     const panel = textOf(fitView({ app, reg: cmds.reg }));
     for (const part of [en.fiBackground, en.fiBackgroundHint, en.fiFullCage, en.fiFullCageHint]) expect(panel).toContain(part);
@@ -837,6 +837,11 @@ describe("guests", () => {
     small = false;
     // The Uiso switch is off at first, is shown with the structure routine and reaches it alone.
     for (const part of [en.fiHoldUiso, en.fiHoldUisoHint]) expect(panel).toContain(part);
+    const switches = () => commandsIn(fitView({ app, reg: cmds.reg })).map((c) => c.id);
+    expect(switches()).toContain("set_hold_guest_uiso");
+    app.recipe = "quantify";
+    expect(switches()).not.toContain("set_hold_guest_uiso");
+    app.recipe = "structure";
     expect(app.holdGuestUiso).toBe(false);
     const before = sent.length;
     await cmds.reg.run("run_fit", { recipe: "structure" });
@@ -973,6 +978,31 @@ describe("a series", () => {
       expect(c, cmd.id).toBeTruthy();
       if (typeof cmd.args !== "function") expect(validate(c!.args, cmd.args ?? {}), JSON.stringify(cmd)).toEqual([]);
     }
+    // The two switches reach a structure series alone, and a series begun with another setting starts anew.
+    const asked: unknown[] = [];
+    app.engine = {
+      ...real,
+      series: (_template, _patterns, options) => {
+        asked.push(options.options ?? null);
+        throw new Error("recorded");
+      },
+    };
+    const stopped = () => Object.assign(app.series, { routine: "structure", atOne: false, holdUiso: false, rows: [rest.rows[0], null, null] });
+    stopped();
+    await cmds.reg.run("series_run", { routine: "structure" });
+    expect(app.series.rows[0]).toBeTruthy();
+    await ok("set_hold_guest_uiso", { on: true });
+    await cmds.reg.run("series_run", { routine: "structure" });
+    expect(app.series.rows.filter(Boolean)).toHaveLength(0);
+    expect(app.series.holdUiso).toBe(true);
+    await ok("set_full_cage_at_one", { on: true });
+    await cmds.reg.run("series_run", { routine: "structure" });
+    await cmds.reg.run("series_run", { routine: "quantify" });
+    expect(asked).toEqual([null, { hold_guest_uiso: true }, { full_cage_at_one: true, hold_guest_uiso: true }, null]);
+    expect(app.series.holdUiso).toBe(false);
+    await ok("set_hold_guest_uiso", { on: false });
+    await ok("set_full_cage_at_one", { on: false });
+    app.engine = real;
     // A new pattern forgets the rows of the run.
     file("f4.csv", frame(1.1));
     await ok("series_add", { files: ["f4.csv"] });

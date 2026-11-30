@@ -105,6 +105,7 @@ export interface SeriesRun {
   carry: "template" | "previous";
   /** Whether the series began with "Fix a full cage at 1"; a change starts it anew. */
   atOne: boolean;
+  /** Whether it began with "Hold a guest Uiso the fit puts below zero"; a change starts it anew. */
   holdUiso: boolean;
   /** One per pattern; null while it waits. */
   rows: (SeriesRow | null)[];
