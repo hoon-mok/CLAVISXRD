@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.9 (2026-11-30)
 
 - Engine: the width stages that `quantify` runs against the structures (`R03_…`) leave out a phase with a few
   percent of the intensity also when the profile is taken from the sample. A size these stages cannot settle
