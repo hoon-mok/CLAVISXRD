@@ -204,6 +204,10 @@ impl PeakShape {
 /// computed as before.
 const SHAPES_MAX: usize = 4_000_000;
 
+/// Atom terms of structure factors kept by one forward model at most, over all of its phases
+/// (16 bytes each); a larger structure is computed as before.
+const TERMS_MAX: usize = 4_000_000;
+
 /// Forward model for one refinement run: the fitted points, the run reflection lists and
 /// the structure-factor cache.
 #[derive(Clone)]
@@ -213,11 +217,16 @@ pub struct Forward {
     cache: Vec<Option<PhaseCache>>,
     shapes: Vec<Vec<Option<PeakShape>>>,
     shapes_len: usize,
-    /// Profile values this model may keep; with 0 every reflection and every structure factor is
-    /// computed as before.
+    /// Profile values and atom terms this model may keep.
     shapes_max: usize,
-    /// The atom terms of each phase's structure factors, kept between two calculations.
+    terms_max: usize,
+    /// Keep nothing: every profile, structure factor and background is computed as before.
+    plain: bool,
+    /// The atom terms of each phase's structure factors, kept between two calculations. They are
+    /// built when a phase's structure factors are asked for a second time, so a model that
+    /// calculates one pattern holds none.
     terms: Vec<Option<KeptTerms>>,
+    asked: Vec<bool>,
     /// The background of the last calculation with the bits of the values it was computed from.
     background: Option<(Vec<u64>, Vec<f64>)>,
     /// Extracted intensities of a phase in Le Bail mode; they stay while cell and atoms move.
@@ -245,7 +254,8 @@ impl Forward {
         let cache = project.phases.iter().map(|_| None).collect();
         let fixed = project.phases.iter().map(|_| None).collect();
         let shapes = reflections.iter().map(|r| vec![None; r.len()]).collect();
-        Ok(Self { x, reflections, cache, shapes, shapes_len: 0, shapes_max: SHAPES_MAX, terms: project.phases.iter().map(|_| None).collect(), background: None, fixed })
+        let n = project.phases.len();
+        Ok(Self { x, reflections, cache, shapes, shapes_len: 0, shapes_max: SHAPES_MAX, terms_max: TERMS_MAX, plain: false, terms: vec![None; n], asked: vec![false; n], background: None, fixed })
     }
 
     /// Hold |F|² of phase `i` at `f2` (the order of its run list) whatever its cell and atoms do
@@ -254,6 +264,11 @@ impl Forward {
         let n = self.reflections.get(i).map(Vec::len).ok_or_else(|| format!("phase {i}: no such phase"))?;
         if f2.as_ref().is_some_and(|f| f.len() != n) {
             return Err(format!("phase {i}: the intensities do not fit its {n} reflections"));
+        }
+        if f2.is_some() {
+            // Fixed intensities are never computed from the atoms: the kept terms would lie idle.
+            self.terms[i] = None;
+            self.asked[i] = false;
         }
         self.fixed[i] = f2;
         Ok(())
@@ -282,19 +297,18 @@ impl Forward {
             let _clock = crate::prof::span(crate::prof::Part::FSquared);
             let s = ph.structure()?;
             let cell = UnitCell::from_structure(&s)?;
-            let values = match self.shapes_max {
-                0 => {
-                    let f2 = structure_factors(&cell, inst)?;
-                    self.reflections[i].iter().map(|r| f2(r.hkl, d_from_a(a, r.hkl))).collect()
-                }
-                _ => {
-                    let list: Vec<([i32; 3], f64)> = self.reflections[i].iter().map(|r| (r.hkl, d_from_a(a, r.hkl))).collect();
-                    let (xray, scatter) = match inst.radiation {
-                        Radiation::XRay => (true, cell.dispersion(inst.lam1)),
-                        Radiation::Neutron => (false, cell.neutron_lengths()?),
-                    };
-                    cell.f_squared_kept(&list, xray, &scatter, &mut self.terms[i])
-                }
+            let values = if self.plain || !self.asked[i] {
+                self.asked[i] = true;
+                let f2 = structure_factors(&cell, inst)?;
+                self.reflections[i].iter().map(|r| f2(r.hkl, d_from_a(a, r.hkl))).collect()
+            } else {
+                let list: Vec<([i32; 3], f64)> = self.reflections[i].iter().map(|r| (r.hkl, d_from_a(a, r.hkl))).collect();
+                let (xray, scatter) = match inst.radiation {
+                    Radiation::XRay => (true, cell.dispersion(inst.lam1)),
+                    Radiation::Neutron => (false, cell.neutron_lengths()?),
+                };
+                let others: usize = self.terms.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, t)| t.as_ref().map_or(0, KeptTerms::len)).sum();
+                cell.f_squared_kept(&list, xray, &scatter, &mut self.terms[i], self.terms_max.saturating_sub(others))
             };
             self.cache[i] = Some(PhaseCache { key, f2: values });
         }
@@ -340,7 +354,7 @@ impl Forward {
             .chain([h.instrument.shl, h.background.peaks.len() as f64])
             .map(f64::to_bits)
             .collect();
-        if self.shapes_max == 0 || self.background.as_ref().is_none_or(|b| b.0 != key) {
+        if self.plain || self.background.as_ref().is_none_or(|b| b.0 != key) {
             let mut ybkg = background(&h.background.coeffs, &self.x);
             // GSAS-II getBackground: intensity ≥ 0.1, sig ≥ 0.01, gam ≥ 0.1, the instrument's SH/L.
             for pk in &h.background.peaks {
@@ -369,9 +383,9 @@ impl Forward {
                     continue;
                 }
                 let strength = f2 * r.mult;
-                let placed = match self.shapes_max {
-                    0 => ctx.place(&self.x, &mut y, pos, d, strength),
-                    max => ctx.place_kept(&self.x, &mut y, pos, d, strength, shape, (&mut self.shapes_len, max)),
+                let placed = match self.plain {
+                    true => ctx.place(&self.x, &mut y, pos, d, strength),
+                    false => ctx.place_kept(&self.x, &mut y, pos, d, strength, shape, (&mut self.shapes_len, self.shapes_max)),
                 };
                 match placed {
                     Placed::Below => continue,
@@ -511,7 +525,8 @@ impl PeakCtx<'_> {
     #[allow(clippy::too_many_arguments)]
     fn place_kept(&self, x: &[f64], y: &mut [f64], pos: f64, d: f64, strength: f64, shape: &mut Option<PeakShape>, (kept, max): (&mut usize, usize)) -> Placed {
         let h = self.h;
-        if h.instrument.tof.is_some() {
+        // Time of flight keeps nothing; neither does a reflection that found the limit reached.
+        if h.instrument.tof.is_some() || (shape.is_none() && *kept >= max) {
             return self.place(x, y, pos, d, strength);
         }
         let mut area = strength * self.scale * lorentz(pos) * absorption(h, pos);
@@ -589,9 +604,11 @@ mod tests {
         assert!((b[10] - (1.0 + 2.0 + 3.0)).abs() < 1e-12);
     }
 
-    /// The kept profiles give the pattern of the plain calculation to the last bit: on the first
-    /// calculation, on a repeat, after a value that moves every profile and back, with a Kα2 line,
-    /// and when only some of the profiles fit under the limit.
+    /// What a forward model keeps gives the pattern of the plain calculation to the last bit: after
+    /// each single value a profile, an atom term or the background depends on, back at the start
+    /// and at the moved value again; with and without a Kα2 line; with reflections below and
+    /// beyond the grid; when only some profiles or no terms fit under the limits; in a copy, and
+    /// with fixed intensities.
     #[test]
     fn kept_profiles_give_the_same_bits() {
         let root = env!("CARGO_MANIFEST_DIR");
@@ -602,28 +619,66 @@ mod tests {
         let mut two = one.clone();
         two.histogram.instrument.lam2 = Some(two.histogram.instrument.lam * 1.0025);
         two.histogram.instrument.i2_i1 = Some(0.5);
-        let x: Vec<f64> = (0..3000).map(|i| 8.0 + 0.02 * i as f64).collect();
+        // The grid is narrower than the limits, so reflections fall below and beyond it.
+        let x: Vec<f64> = (0..1500).map(|i| 20.0 + 0.02 * i as f64).collect();
         let bits = |c: Calc| c.ycalc.iter().map(|v| v.to_bits()).collect::<Vec<u64>>();
-        for p in [one, two] {
-            let mut moved = p.clone();
-            moved.histogram.instrument.w += 1.0;
-            moved.histogram.background.coeffs[0] += 3.0;
-            moved.phases[0].atoms[0].occ *= 0.9;
-            moved.phases[0].atoms[1].xyz[0] += 0.01;
-            moved.phases[1].atoms[0].uiso = moved.phases[1].atoms[0].uiso.map(|u| u * 1.5);
+        // One value at a time: each of the inputs a kept profile, term or background depends on.
+        type Move = (&'static str, fn(&mut Project));
+        let moves: [Move; 17] = [
+            ("nothing", |_| {}),
+            ("W", |p| p.histogram.instrument.w += 1.0),
+            ("X", |p| p.histogram.instrument.x += 0.3),
+            ("S/L", |p| p.histogram.instrument.shl += 0.004),
+            ("Zero", |p| p.histogram.instrument.zero += 0.01),
+            ("Kα2 wavelength", |p| p.histogram.instrument.lam2 = p.histogram.instrument.lam2.map(|l| l * 1.0003)),
+            ("Kα2 ratio", |p| p.histogram.instrument.i2_i1 = p.histogram.instrument.i2_i1.map(|r| r * 0.9)),
+            ("cell", |p| (0..3).for_each(|k| p.phases[0].cell[k] *= 1.0005)),
+            ("size", |p| p.phases[1].size.value *= 0.5),
+            ("microstrain mix", |p| p.phases[0].mustrain.mix = 0.4),
+            ("phase scale", |p| p.phases[1].scale *= 1.1),
+            ("background term", |p| p.histogram.background.coeffs[1] += 3.0),
+            ("background peak", |p| p.histogram.background.peaks[0].int *= 1.5),
+            ("occupancy", |p| p.phases[0].atoms[0].occ *= 0.9),
+            ("coordinate", |p| p.phases[0].atoms[1].xyz[0] += 0.01),
+            ("Uiso", |p| p.phases[1].atoms[0].uiso = p.phases[1].atoms[0].uiso.map(|u| u * 1.5)),
+            ("two atoms of two phases", |p| {
+                p.phases[0].atoms[2].occ *= 0.8;
+                p.phases[1].atoms[1].xyz[2] += 0.02;
+            }),
+        ];
+        for mut p in [one, two] {
+            p.histogram.background.peaks.push(crate::refine::model::BackgroundPeak { pos: 30.0, int: 50.0, sig: 4000.0, gam: 2.0 });
             let mut plain = Forward::new(&p, x.clone()).unwrap();
-            plain.shapes_max = 0;
-            let (want, want_moved) = (bits(plain.calc(&p).unwrap()), bits(plain.calc(&moved).unwrap()));
-            assert_ne!(want, want_moved);
-            for max in [SHAPES_MAX, 2000] {
+            plain.plain = true;
+            let base = bits(plain.calc(&p).unwrap());
+            for (shapes_max, terms_max) in [(SHAPES_MAX, TERMS_MAX), (2000, TERMS_MAX), (SHAPES_MAX, 0), (SHAPES_MAX, 3000)] {
                 let mut kept = Forward::new(&p, x.clone()).unwrap();
-                kept.shapes_max = max;
-                for (project, want) in [(&p, &want), (&p, &want), (&moved, &want_moved), (&p, &want), (&moved, &want_moved)] {
-                    assert!(&bits(kept.calc(project).unwrap()) == want, "limit {max}");
-                    assert!(kept.shapes_len <= max);
-                    assert_eq!(kept.shapes_len, kept.shapes.iter().flatten().flatten().map(PeakShape::len).sum::<usize>());
+                (kept.shapes_max, kept.terms_max) = (shapes_max, terms_max);
+                for (name, change) in moves {
+                    let mut moved = p.clone();
+                    change(&mut moved);
+                    let want = bits(plain.calc(&moved).unwrap());
+                    let skip = p.histogram.instrument.lam2.is_none() && name.starts_with("Kα2");
+                    assert!(skip || name == "nothing" || want != base, "{name} changes the pattern");
+                    // The moved model, the start again, and the moved model once more.
+                    for (project, want) in [(&moved, &want), (&p, &base), (&moved, &want)] {
+                        assert!(&bits(kept.calc(project).unwrap()) == want, "{name}, limits {shapes_max} and {terms_max}");
+                        assert!(kept.shapes_len <= shapes_max);
+                        assert_eq!(kept.shapes_len, kept.shapes.iter().flatten().flatten().map(PeakShape::len).sum::<usize>());
+                        assert!(kept.terms.iter().flatten().map(KeptTerms::len).sum::<usize>() <= terms_max);
+                    }
                 }
                 assert!(kept.shapes_len > 0);
+                assert_eq!(kept.terms.iter().any(Option::is_some), terms_max > 0, "limit {terms_max}");
+                // A copy goes on from the same state; fixed intensities drop the terms of their phase.
+                let mut copy = kept.clone();
+                assert!(bits(copy.calc(&p).unwrap()) == base);
+                let n = copy.reflections[0].len();
+                copy.fix_intensities(0, Some(vec![2.0; n])).unwrap();
+                plain.fix_intensities(0, Some(vec![2.0; n])).unwrap();
+                assert!(copy.terms[0].is_none());
+                assert!(bits(copy.calc(&p).unwrap()) == bits(plain.calc(&p).unwrap()));
+                plain.fix_intensities(0, None).unwrap();
             }
         }
     }

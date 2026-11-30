@@ -123,10 +123,11 @@ impl UnitCell {
     /// or of [`UnitCell::neutron_lengths`]. `kept` holds every atom's term of every reflection
     /// from the last call: an atom that is the same to the last bit is not computed again, and
     /// the terms are summed in the order of the atoms as [`UnitCell::f_complex`] sums them, so
-    /// the values are those of [`UnitCell::f_squared`] to the last bit.
-    pub(crate) fn f_squared_kept(&self, reflections: &[([i32; 3], f64)], xray: bool, scatter: &[(f64, f64)], kept: &mut Option<KeptTerms>) -> Vec<f64> {
+    /// the values are those of [`UnitCell::f_squared`] to the last bit. At most `max` terms are
+    /// kept (16 bytes each); a larger structure is computed as before.
+    pub(crate) fn f_squared_kept(&self, reflections: &[([i32; 3], f64)], xray: bool, scatter: &[(f64, f64)], kept: &mut Option<KeptTerms>, max: usize) -> Vec<f64> {
         let n = self.atoms.len();
-        if n == 0 || n * reflections.len() > TERMS_MAX {
+        if n == 0 || reflections.len() > max / n {
             *kept = None;
             return reflections.iter().map(|&(hkl, d)| if xray { self.f_squared(hkl, d, scatter) } else { self.f_squared_neutron(hkl, d, scatter) }).collect();
         }
@@ -149,7 +150,7 @@ impl UnitCell {
         let k = kept.as_mut().expect("set above");
         k.atoms = self.atoms.clone();
         let mut out = Vec::with_capacity(reflections.len());
-        for (&(hkl, d), terms) in reflections.iter().zip(k.terms.chunks_mut(n.max(1))) {
+        for (&(hkl, d), terms) in reflections.iter().zip(k.terms.chunks_mut(n)) {
             let sq = 1.0 / (2.0 * d).powi(2);
             if !changed.is_empty() {
                 let h = hkl.map(|v| v as f64);
@@ -162,7 +163,7 @@ impl UnitCell {
                 }
             }
             let (mut re, mut im) = (0.0, 0.0);
-            for t in terms.iter().take(n) {
+            for t in terms.iter() {
                 re += t.0;
                 im += t.1;
             }
@@ -171,10 +172,6 @@ impl UnitCell {
         out
     }
 }
-
-/// Atom terms kept at most by one phase of a forward model (16 bytes each); a larger structure
-/// is computed as before.
-const TERMS_MAX: usize = 4_000_000;
 
 /// What [`UnitCell::f_squared_kept`] keeps between two calls.
 #[derive(Debug, Clone)]
@@ -206,13 +203,83 @@ impl Atom {
 
     fn same_bits(&self, o: &Atom) -> bool {
         let bits = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(p, q)| p.to_bits() == q.to_bits());
-        self.element == o.element
-            && bits(&self.frac, &o.frac)
-            && bits(&[self.weight, self.u_iso], &[o.weight, o.u_iso])
-            && match (&self.beta, &o.beta) {
+        // Named one by one, so that a field added to `Atom` cannot be left out here.
+        let Atom { frac, weight, u_iso, beta, element } = self;
+        *element == o.element
+            && bits(frac, &o.frac)
+            && bits(&[*weight, *u_iso], &[o.weight, o.u_iso])
+            && match (beta, &o.beta) {
                 (Some(a), Some(b)) => bits(a, b),
                 (None, None) => true,
                 _ => false,
             }
+    }
+}
+
+impl KeptTerms {
+    /// Terms held.
+    pub(crate) fn len(&self) -> usize {
+        self.terms.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The kept terms give |F|² of the plain sum to the last bit, for X-rays and neutrons, with
+    /// isotropic and anisotropic atoms: on the first call, on a repeat, after a move of one atom,
+    /// of its Uiso, its weight and its anisotropic term, after another list of reflections and
+    /// other scattering values, and when the terms do not fit under the limit.
+    #[test]
+    fn kept_terms_give_the_same_bits() {
+        let elements: Vec<Species> = ["O", "C"].iter().map(|s| Species::resolve(s).unwrap().0).collect();
+        let atom = |k: usize| Atom {
+            frac: [0.11 * k as f64 + 0.03, 0.07 * k as f64 + 0.2, 0.13 * k as f64 + 0.4],
+            weight: 0.25 + 0.1 * k as f64,
+            u_iso: 0.02 + 0.005 * k as f64,
+            beta: (k % 3 == 0).then(|| [0.004, 0.005, 0.006, 0.001, -0.001, 0.0005]),
+            element: k % 2,
+        };
+        let base = UnitCell { atoms: (0..7).map(atom).collect(), elements };
+        let list = |a: f64| -> Vec<([i32; 3], f64)> {
+            let mut out = Vec::new();
+            for h in 0..4 {
+                for k in 0..3 {
+                    for l in 1..3 {
+                        out.push(([h, k, l], a / ((h * h + k * k + l * l) as f64).sqrt()));
+                    }
+                }
+            }
+            out
+        };
+        let moves: [&dyn Fn(&mut UnitCell); 5] =
+            [&|_| {}, &|c| c.atoms[2].frac[1] += 0.01, &|c| c.atoms[4].u_iso *= 1.3, &|c| c.atoms[5].weight *= 0.9, &|c| c.atoms[3].beta.as_mut().unwrap()[4] += 0.002];
+        for xray in [true, false] {
+            let scatter = |c: &UnitCell, lam: f64| if xray { c.dispersion(lam) } else { c.neutron_lengths().unwrap() };
+            let plain = |c: &UnitCell, refl: &[([i32; 3], f64)], s: &[(f64, f64)]| -> Vec<u64> {
+                refl.iter().map(|&(hkl, d)| if xray { c.f_squared(hkl, d, s) } else { c.f_squared_neutron(hkl, d, s) }.to_bits()).collect()
+            };
+            for max in [usize::MAX, 7 * 24, 7 * 24 - 1, 0] {
+                let mut kept = None;
+                let mut calls = Vec::new();
+                for (a, lam) in [(11.9, 1.5406), (11.9, 1.5406), (12.0, 1.5406), (12.0, 0.7093), (11.9, 1.5406)] {
+                    for m in moves {
+                        let mut cell = base.clone();
+                        m(&mut cell);
+                        calls.push((cell, list(a), lam));
+                    }
+                }
+                for (cell, refl, lam) in &calls {
+                    let s = scatter(cell, *lam);
+                    let got: Vec<u64> = cell.f_squared_kept(refl, xray, &s, &mut kept, max).iter().map(|v| v.to_bits()).collect();
+                    assert!(got == plain(cell, refl, &s), "xray {xray}, limit {max}");
+                    assert_eq!(kept.is_some(), max >= 7 * 24, "limit {max}");
+                }
+            }
+        }
+        assert!(base.f_squared_kept(&[], true, &base.dispersion(1.5406), &mut None, usize::MAX).is_empty());
+        let empty = UnitCell { atoms: Vec::new(), elements: Vec::new() };
+        assert_eq!(empty.f_squared_kept(&list(12.0), false, &[], &mut None, usize::MAX), vec![0.0; 24]);
     }
 }
