@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.11 (2026-11-30)
 
 - Engine, series: two options, both off at first, so that every result with them off is byte-identical to 0.1.10.
   `Options.full_cage_at_one` fixes a cage of one guest at θ = 1 when the fit asks for more and 1 lies within
@@ -9,6 +9,8 @@
   a stage stopped without an accepted step. On the lab's eight in-situ patterns the first option takes the held
   entries from 116 to 52 and lets the carry act once (160 min starts from 152 min); the second changes nothing
   there. The README has the numbers.
+- Web, fit panel: the switch "Fix a full cage at 1" (`set_full_cage_at_one`, off at first) sets that option for
+  the structure routine, in a single fit and in a series; changing it starts a series anew.
 - Tests: EtOH60 from the searched start ends at 5.05 % with the background kept and at 2.60 % with its terms
   refined, beside the hand refinement's 2.85 %; both runs need review.
 - Web: a disabled control points to its reason with `aria-describedby`. The toolbar shows the reason of
