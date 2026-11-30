@@ -11,7 +11,7 @@ use crate::intensity::{lorentz, polarization};
 use crate::pattern::{add_peak, peak_weights, structure_factors, unit_peak, Instrument, Placed, Radiation, Window};
 use crate::reflections::generate;
 use crate::refine::model::{cell_to_a, Histogram, Phase, Project};
-use crate::sf::UnitCell;
+use crate::sf::{KeptTerms, UnitCell};
 use crate::tof;
 
 /// Floor of phase and histogram scales (GSAS-II `GetIntensityCorr`).
@@ -213,8 +213,13 @@ pub struct Forward {
     cache: Vec<Option<PhaseCache>>,
     shapes: Vec<Vec<Option<PeakShape>>>,
     shapes_len: usize,
-    /// Profile values this model may keep; with 0 every reflection is computed as before.
+    /// Profile values this model may keep; with 0 every reflection and every structure factor is
+    /// computed as before.
     shapes_max: usize,
+    /// The atom terms of each phase's structure factors, kept between two calculations.
+    terms: Vec<Option<KeptTerms>>,
+    /// The background of the last calculation with the bits of the values it was computed from.
+    background: Option<(Vec<u64>, Vec<f64>)>,
     /// Extracted intensities of a phase in Le Bail mode; they stay while cell and atoms move.
     fixed: Vec<Option<Vec<f64>>>,
 }
@@ -240,7 +245,7 @@ impl Forward {
         let cache = project.phases.iter().map(|_| None).collect();
         let fixed = project.phases.iter().map(|_| None).collect();
         let shapes = reflections.iter().map(|r| vec![None; r.len()]).collect();
-        Ok(Self { x, reflections, cache, shapes, shapes_len: 0, shapes_max: SHAPES_MAX, fixed })
+        Ok(Self { x, reflections, cache, shapes, shapes_len: 0, shapes_max: SHAPES_MAX, terms: project.phases.iter().map(|_| None).collect(), background: None, fixed })
     }
 
     /// Hold |F|² of phase `i` at `f2` (the order of its run list) whatever its cell and atoms do
@@ -277,8 +282,20 @@ impl Forward {
             let _clock = crate::prof::span(crate::prof::Part::FSquared);
             let s = ph.structure()?;
             let cell = UnitCell::from_structure(&s)?;
-            let f2 = structure_factors(&cell, inst)?;
-            let values = self.reflections[i].iter().map(|r| f2(r.hkl, d_from_a(a, r.hkl))).collect();
+            let values = match self.shapes_max {
+                0 => {
+                    let f2 = structure_factors(&cell, inst)?;
+                    self.reflections[i].iter().map(|r| f2(r.hkl, d_from_a(a, r.hkl))).collect()
+                }
+                _ => {
+                    let list: Vec<([i32; 3], f64)> = self.reflections[i].iter().map(|r| (r.hkl, d_from_a(a, r.hkl))).collect();
+                    let (xray, scatter) = match inst.radiation {
+                        Radiation::XRay => (true, cell.dispersion(inst.lam1)),
+                        Radiation::Neutron => (false, cell.neutron_lengths()?),
+                    };
+                    cell.f_squared_kept(&list, xray, &scatter, &mut self.terms[i])
+                }
+            };
             self.cache[i] = Some(PhaseCache { key, f2: values });
         }
         Ok(&self.cache[i].as_ref().expect("cache filled above").f2)
@@ -318,11 +335,20 @@ impl Forward {
         let h = &project.histogram;
         let inst = instrument(h);
         let background_clock = crate::prof::span(crate::prof::Part::Background);
-        let mut ybkg = background(&h.background.coeffs, &self.x);
-        // GSAS-II getBackground: intensity ≥ 0.1, sig ≥ 0.01, gam ≥ 0.1, the instrument's SH/L.
-        for pk in &h.background.peaks {
-            add_peak(&self.x, &mut ybkg, pk.pos, pk.sig.max(0.01), pk.gam.max(0.1), h.instrument.shl, pk.int.max(0.1));
+        let key: Vec<u64> = (h.background.coeffs.iter().copied())
+            .chain(h.background.peaks.iter().flat_map(|pk| [pk.pos, pk.int, pk.sig, pk.gam]))
+            .chain([h.instrument.shl, h.background.peaks.len() as f64])
+            .map(f64::to_bits)
+            .collect();
+        if self.shapes_max == 0 || self.background.as_ref().is_none_or(|b| b.0 != key) {
+            let mut ybkg = background(&h.background.coeffs, &self.x);
+            // GSAS-II getBackground: intensity ≥ 0.1, sig ≥ 0.01, gam ≥ 0.1, the instrument's SH/L.
+            for pk in &h.background.peaks {
+                add_peak(&self.x, &mut ybkg, pk.pos, pk.sig.max(0.01), pk.gam.max(0.1), h.instrument.shl, pk.int.max(0.1));
+            }
+            self.background = Some((key, ybkg));
         }
+        let ybkg = self.background.as_ref().expect("set above").1.clone();
         drop(background_clock);
         let pol =if inst.radiation == Radiation::XRay { Some(h.instrument.polariz) } else { None };
         let hist_scale = h.scale.max(SCALE_FLOOR);
@@ -581,7 +607,10 @@ mod tests {
         for p in [one, two] {
             let mut moved = p.clone();
             moved.histogram.instrument.w += 1.0;
+            moved.histogram.background.coeffs[0] += 3.0;
             moved.phases[0].atoms[0].occ *= 0.9;
+            moved.phases[0].atoms[1].xyz[0] += 0.01;
+            moved.phases[1].atoms[0].uiso = moved.phases[1].atoms[0].uiso.map(|u| u * 1.5);
             let mut plain = Forward::new(&p, x.clone()).unwrap();
             plain.shapes_max = 0;
             let (want, want_moved) = (bits(plain.calc(&p).unwrap()), bits(plain.calc(&moved).unwrap()));

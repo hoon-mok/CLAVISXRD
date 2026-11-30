@@ -112,19 +112,107 @@ impl UnitCell {
         let h = hkl.map(|v| v as f64);
         let (mut re, mut im) = (0.0, 0.0);
         for a in &self.atoms {
-            let (f_re, f_im) = f[a.element];
-            let arg = match a.beta {
-                Some(b) => -(h[0] * h[0] * b[0] + h[1] * h[1] * b[1] + h[2] * h[2] * b[2])
-                    - 2.0 * (h[0] * h[1] * b[3] + h[0] * h[2] * b[4] + h[1] * h[2] * b[5]),
-                None => -8.0 * PI * PI * a.u_iso * sq,
-            };
-            let w = a.weight * if arg < 1.0 { arg.exp() } else { 1.0 };
-            let (fr, fi) = (f_re * w, f_im * w);
-            let phase = 2.0 * PI * (h[0] * a.frac[0] + h[1] * a.frac[1] + h[2] * a.frac[2]);
-            let (sin, cos) = phase.sin_cos();
-            re += fr * cos - fi * sin;
-            im += fr * sin + fi * cos;
+            let (t_re, t_im) = a.term(&h, sq, f);
+            re += t_re;
+            im += t_im;
         }
         (re, im)
+    }
+
+    /// |F|² of the reflections `(hkl, d)` with the scattering of [`UnitCell::dispersion`] (`xray`)
+    /// or of [`UnitCell::neutron_lengths`]. `kept` holds every atom's term of every reflection
+    /// from the last call: an atom that is the same to the last bit is not computed again, and
+    /// the terms are summed in the order of the atoms as [`UnitCell::f_complex`] sums them, so
+    /// the values are those of [`UnitCell::f_squared`] to the last bit.
+    pub(crate) fn f_squared_kept(&self, reflections: &[([i32; 3], f64)], xray: bool, scatter: &[(f64, f64)], kept: &mut Option<KeptTerms>) -> Vec<f64> {
+        let n = self.atoms.len();
+        if n == 0 || n * reflections.len() > TERMS_MAX {
+            *kept = None;
+            return reflections.iter().map(|&(hkl, d)| if xray { self.f_squared(hkl, d, scatter) } else { self.f_squared_neutron(hkl, d, scatter) }).collect();
+        }
+        let same_bits = |a: &[(f64, f64)], b: &[(f64, f64)]| a.len() == b.len() && a.iter().zip(b).all(|(p, q)| p.0.to_bits() == q.0.to_bits() && p.1.to_bits() == q.1.to_bits());
+        let usable = kept.as_ref().is_some_and(|k| {
+            k.xray == xray
+                && k.atoms.len() == n
+                && k.elements == self.elements
+                && same_bits(&k.scatter, scatter)
+                && k.reflections.len() == reflections.len()
+                && k.reflections.iter().zip(reflections).all(|(p, q)| p.0 == q.0 && p.1.to_bits() == q.1.to_bits())
+        });
+        let changed: Vec<usize> = match (usable, kept.as_ref()) {
+            (true, Some(k)) => (0..n).filter(|&j| !k.atoms[j].same_bits(&self.atoms[j])).collect(),
+            _ => (0..n).collect(),
+        };
+        if !usable {
+            *kept = Some(KeptTerms { xray, atoms: Vec::new(), elements: self.elements.clone(), scatter: scatter.to_vec(), reflections: reflections.to_vec(), terms: vec![(0.0, 0.0); n * reflections.len()] });
+        }
+        let k = kept.as_mut().expect("set above");
+        k.atoms = self.atoms.clone();
+        let mut out = Vec::with_capacity(reflections.len());
+        for (&(hkl, d), terms) in reflections.iter().zip(k.terms.chunks_mut(n.max(1))) {
+            let sq = 1.0 / (2.0 * d).powi(2);
+            if !changed.is_empty() {
+                let h = hkl.map(|v| v as f64);
+                let f: Vec<(f64, f64)> = match xray {
+                    true => self.elements.iter().zip(scatter).map(|(e, (fp, fpp))| (e.f0(sq) + fp, *fpp)).collect(),
+                    false => scatter.to_vec(),
+                };
+                for &j in &changed {
+                    terms[j] = self.atoms[j].term(&h, sq, &f);
+                }
+            }
+            let (mut re, mut im) = (0.0, 0.0);
+            for t in terms.iter().take(n) {
+                re += t.0;
+                im += t.1;
+            }
+            out.push(re * re + im * im);
+        }
+        out
+    }
+}
+
+/// Atom terms kept at most by one phase of a forward model (16 bytes each); a larger structure
+/// is computed as before.
+const TERMS_MAX: usize = 4_000_000;
+
+/// What [`UnitCell::f_squared_kept`] keeps between two calls.
+#[derive(Debug, Clone)]
+pub(crate) struct KeptTerms {
+    xray: bool,
+    atoms: Vec<Atom>,
+    elements: Vec<Species>,
+    scatter: Vec<(f64, f64)>,
+    reflections: Vec<([i32; 3], f64)>,
+    /// Row by row: the term of every atom for one reflection.
+    terms: Vec<(f64, f64)>,
+}
+
+impl Atom {
+    /// f w T exp(2πi h·x) of this image, with the complex f of its element.
+    fn term(&self, h: &[f64; 3], sq: f64, f: &[(f64, f64)]) -> (f64, f64) {
+        let (f_re, f_im) = f[self.element];
+        let arg = match self.beta {
+            Some(b) => -(h[0] * h[0] * b[0] + h[1] * h[1] * b[1] + h[2] * h[2] * b[2])
+                - 2.0 * (h[0] * h[1] * b[3] + h[0] * h[2] * b[4] + h[1] * h[2] * b[5]),
+            None => -8.0 * PI * PI * self.u_iso * sq,
+        };
+        let w = self.weight * if arg < 1.0 { arg.exp() } else { 1.0 };
+        let (fr, fi) = (f_re * w, f_im * w);
+        let phase = 2.0 * PI * (h[0] * self.frac[0] + h[1] * self.frac[1] + h[2] * self.frac[2]);
+        let (sin, cos) = phase.sin_cos();
+        (fr * cos - fi * sin, fr * sin + fi * cos)
+    }
+
+    fn same_bits(&self, o: &Atom) -> bool {
+        let bits = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(p, q)| p.to_bits() == q.to_bits());
+        self.element == o.element
+            && bits(&self.frac, &o.frac)
+            && bits(&[self.weight, self.u_iso], &[o.weight, o.u_iso])
+            && match (&self.beta, &o.beta) {
+                (Some(a), Some(b)) => bits(a, b),
+                (None, None) => true,
+                _ => false,
+            }
     }
 }
