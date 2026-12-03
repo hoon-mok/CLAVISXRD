@@ -16,3 +16,19 @@ patched runtime bundled in Rietveld_Automation.
 
 Check: `conda run -n gsas2-golden python tools/golden/smoke.py` simulates the PbSO4 test input
 shipped with the source and prints a nonzero `max_ycalc`.
+
+# RDKit golden-data environment
+
+The UFF fixtures in `fixtures/golden/uff/` come from RDKit, which the molecule builder's force
+field is checked against.
+
+- Interpreter: the base anaconda Python, `/Users/woojin/anaconda3/bin/python`.
+- RDKit 2026.03.1 (conda-forge). The version is written into every fixture and the manifest.
+- Generator: `tools/golden/make_golden_uff.py`. Each molecule is built from SMILES with `AddHs`
+  and `EmbedMolecule(randomSeed=7)`; the force field uses `vdwThresh=10.0` and
+  `ignoreInterfragInteractions=True`, with no electrostatics, as RDKit's UFF has none.
+- RDKit gives no call that returns a UFF type label, so the script derives each label from
+  RDKit's typing rules (element, hybridization, aromaticity, bond orders).
+
+Check: running the generator twice leaves `git diff --exit-code fixtures/golden/uff` clean, and
+`python3 tools/golden/check_fixtures.py` passes.

@@ -1,0 +1,100 @@
+{
+ "name": "N2",
+ "smiles": "N#N",
+ "rdkit": "2026.03.1",
+ "settings": {
+  "seed": 7,
+  "vdwThresh": 10.0,
+  "ignoreInterfragInteractions": true,
+  "electrostatics": false
+ },
+ "elements": [
+  "N",
+  "N"
+ ],
+ "xyz": [
+  [
+   0.5550057105568763,
+   0.0,
+   0.0
+  ],
+  [
+   -0.5550057105568763,
+   0.0,
+   0.0
+  ]
+ ],
+ "bonds": [
+  [
+   0,
+   1,
+   3.0
+  ]
+ ],
+ "kekule": [
+  [
+   0,
+   1,
+   3
+  ]
+ ],
+ "atoms": [
+  {
+   "label": "N_1",
+   "hybridization": "SP",
+   "aromatic": false,
+   "conjugated": false
+  },
+  {
+   "label": "N_1",
+   "hybridization": "SP",
+   "aromatic": false,
+   "conjugated": false
+  }
+ ],
+ "terms": {
+  "bond": [
+   [
+    0,
+    1,
+    3059.2648717310735,
+    1.120008274212023
+   ]
+  ],
+  "angle": [],
+  "torsion": [],
+  "inversion": [],
+  "vdw": []
+ },
+ "energy": 0.1528669866753265,
+ "gradient": [
+  -30.58302151139447,
+  0.0,
+  0.0,
+  30.58302151139447,
+  0.0,
+  0.0
+ ],
+ "minimized": {
+  "xyz": [
+   [
+    0.5600041371060116,
+    0.0,
+    0.0
+   ],
+   [
+    -0.5600041371060116,
+    0.0,
+    0.0
+   ]
+  ],
+  "energy": 7.541670175076929e-29
+ },
+ "perceived": [
+  [
+   0,
+   1,
+   3
+  ]
+ ]
+}
