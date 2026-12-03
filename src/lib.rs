@@ -12,6 +12,7 @@ pub mod intensity;
 pub mod io;
 pub mod md;
 pub mod md_thermal;
+pub mod molecule;
 pub mod pattern;
 pub mod prof;
 pub mod profile;

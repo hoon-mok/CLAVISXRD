@@ -115,7 +115,7 @@ impl Molecule {
         Ok(m)
     }
 
-    fn centre_on_mass(&mut self) {
+    pub(crate) fn centre_on_mass(&mut self) {
         let mass: Vec<f64> = self.elements.iter().map(|e| Species::resolve(e).and_then(|(s, _)| s.mass()).expect("checked in new")).collect();
         let total: f64 = mass.iter().sum();
         let com: [f64; 3] = std::array::from_fn(|k| self.xyz.iter().zip(&mass).map(|(x, m)| x[k] * m).sum::<f64>() / total);
