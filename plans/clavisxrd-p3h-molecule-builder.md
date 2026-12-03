@@ -163,7 +163,7 @@ Run a read-only `litclaude:quality-reviewer` subagent after rows 4, 5 and 9 (UFF
   QA scenarios (name the exact tool + invocation): cli `cargo test --release --test molecule_optimize`, and an `examples/molecule_opt.rs` run printing EtOH energy per slice (kept only if it is under 40 lines; otherwise the test output is the evidence). Evidence .litclaude/evidence/clavisxrd-p3h-molecule-builder/task-5.txt
   Commit: Y | feat(molecule): L-BFGS geometry optimization with frozen atoms
 
-- [ ] 6. WASM exports, molecule worker and engine interface
+- [x] 6. WASM exports, molecule worker and engine interface
   What to do / Must NOT do: Action: `src/wasm_molecule.rs` (`pub mod wasm_molecule;` in `src/lib.rs`) exporting `mol_read(text, format)`, `mol_from_smiles(smiles)`, `mol_write(structure, format)`, `mol_edit(structure, op)`, `mol_optimize(structure, options)`, `mol_measure(structure, atoms)`, `mol_from_guest(molecule)` (built-in guest → bonded structure by perception), `mol_to_guest(structure, name)`; errors as JS errors with the message. `web/src/engine.ts`: `Structure`, `MolEdit`, `OptimizeResult` types and the methods; `web/src/engine-wasm.ts` bindings; `web/src/mol-worker.ts` runs `mol_optimize` slices off the main thread, after `web/src/md-worker.ts`. `tools/wasm_smoke.mjs`: one call per export. Rebuild `web/pkg` with `cd web && npm run wasm`.
   Parallelization: Wave 3 | Blocked by: 5 | Blocks: 7
   References (the executor has NO interview context — be exhaustive): `src/wasm_guests.rs:25-126` (export style, `molecule()` validation), `web/src/engine.ts:298,396-414`, `web/src/engine-wasm.ts:108-129`, `web/src/md-worker.ts`, `web/src/fit-worker.ts` and its test, `tools/wasm_smoke.mjs:257-262`.

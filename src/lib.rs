@@ -26,4 +26,5 @@ pub mod traj;
 pub mod wasm;
 pub mod wasm_guests;
 pub mod wasm_md;
+pub mod wasm_molecule;
 pub mod wasm_series;

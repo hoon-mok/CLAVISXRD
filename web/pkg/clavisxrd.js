@@ -859,6 +859,182 @@ export function md_uiso(project_json, phase, job) {
 }
 
 /**
+ * One edit (`{op: "add_atom" | "add_bonded" | "delete" | "set_element" | "set_charge" |
+ * "set_bond" | "add_hydrogens" | "remove_hydrogens", ...}`): `{structure, added}`.
+ * @param {any} structure_js
+ * @param {any} op
+ * @returns {any}
+ */
+export function mol_edit(structure_js, op) {
+    const ret = wasm.mol_edit(structure_js, op);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * UFF energy (kcal/mol) of a structure as it stands.
+ * @param {any} structure_js
+ * @returns {number}
+ */
+export function mol_energy(structure_js) {
+    const ret = wasm.mol_energy(structure_js);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
+}
+
+/**
+ * A guest (`{name, title, elements, xyz}`) as a bonded structure, bonds found from coordinates.
+ * @param {any} guest
+ * @returns {any}
+ */
+export function mol_from_guest(guest) {
+    const ret = wasm.mol_from_guest(guest);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * A molecule from SMILES with hydrogens and a UFF-minimized geometry, as `mol_optimize` returns it.
+ * @param {string} smiles
+ * @returns {any}
+ */
+export function mol_from_smiles(smiles) {
+    const ptr0 = passStringToWasm0(smiles, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.mol_from_smiles(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Distance (Å) of two atoms, angle (degrees) of three, dihedral (degrees) of four.
+ * @param {any} structure_js
+ * @param {Uint32Array | number[]} atoms
+ * @returns {number}
+ */
+export function mol_measure(structure_js, atoms) {
+    const ptr0 = passArray32ToWasm0(atoms, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.mol_measure(structure_js, ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
+}
+
+/**
+ * UFF minimization: `options` `{max_steps, grad_tol, energy_tol, frozen}` (all optional);
+ * returns `{structure, energy, steps, converged, reason, max_gradient}`. Calling it again on the
+ * returned structure continues the descent.
+ * @param {any} structure_js
+ * @param {any} options
+ * @returns {any}
+ */
+export function mol_optimize(structure_js, options) {
+    const ret = wasm.mol_optimize(structure_js, options);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * A molecule from PDB, MOL/SDF or XYZ text; `format` is a file extension (`pdb`, `mol`, `sdf`, `xyz`).
+ * @param {string} text
+ * @param {string} format
+ * @returns {any}
+ */
+export function mol_read(text, format) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(format, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.mol_read(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * The rigid guest of a structure, about its centre of mass: `{name, title, elements, xyz}`.
+ * @param {any} structure_js
+ * @param {string} name
+ * @param {string} title
+ * @returns {any}
+ */
+export function mol_to_guest(structure_js, name, title) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(title, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.mol_to_guest(structure_js, ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * File text of a structure in `format` (`pdb`, `mol`, `sdf` or `xyz`).
+ * @param {any} structure_js
+ * @param {string} format
+ * @param {string} title
+ * @returns {string}
+ */
+export function mol_write(structure_js, format, title) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(format, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(title, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.mol_write(structure_js, ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * @param {string} text
  * @returns {any}
  */
@@ -1869,6 +2045,14 @@ function getStringFromWasm0(ptr, len) {
     return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));
 }
 
+let cachedUint32ArrayMemory0 = null;
+function getUint32ArrayMemory0() {
+    if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
+        cachedUint32ArrayMemory0 = new Uint32Array(wasm.memory.buffer);
+    }
+    return cachedUint32ArrayMemory0;
+}
+
 let cachedUint8ArrayMemory0 = null;
 function getUint8ArrayMemory0() {
     if (cachedUint8ArrayMemory0 === null || cachedUint8ArrayMemory0.byteLength === 0) {
@@ -1888,6 +2072,13 @@ function handleError(f, args) {
 
 function isLikeNone(x) {
     return x === undefined || x === null;
+}
+
+function passArray32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getUint32ArrayMemory0().set(arg, ptr / 4);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passArray8ToWasm0(arg, malloc) {
@@ -1977,6 +2168,7 @@ function __wbg_finalize_init(instance, module) {
     cachedDataViewMemory0 = null;
     cachedFloat32ArrayMemory0 = null;
     cachedFloat64ArrayMemory0 = null;
+    cachedUint32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;

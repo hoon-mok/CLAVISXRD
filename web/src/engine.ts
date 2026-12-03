@@ -357,6 +357,59 @@ export interface MdPose {
   warning?: string;
 }
 
+/** A bond of the molecule builder: atom indices from 0 and an order of 1, 2 or 3. */
+export interface MolBond {
+  a: number;
+  b: number;
+  order: number;
+}
+/** A molecule with bonds, for the builder: Cartesian Å; `charges` is left out for a neutral molecule. */
+export interface MolStructure {
+  elements: string[];
+  xyz: [number, number, number][];
+  bonds: MolBond[];
+  charges?: number[];
+}
+/** One change to a molecule; atom indices from 0. */
+export type MolEdit =
+  | { op: "add_atom"; element: string; at: [number, number, number] }
+  | { op: "add_bonded"; element: string; to: number; order: number }
+  | { op: "delete"; atoms: number[] }
+  | { op: "set_element"; atom: number; element: string }
+  | { op: "set_charge"; atom: number; charge: number }
+  | { op: "set_bond"; a: number; b: number; order: number }
+  | { op: "add_hydrogens" }
+  | { op: "remove_hydrogens" };
+export interface OptimizeOptions {
+  max_steps: number;
+  /** kcal/mol/Å. */
+  grad_tol: number;
+  energy_tol: number;
+  /** One flag per atom; frozen atoms do not move. */
+  frozen: boolean[];
+}
+export interface OptimizeResult {
+  structure: MolStructure;
+  /** UFF energy, kcal/mol. */
+  energy: number;
+  steps: number;
+  converged: boolean;
+  reason: "gradient" | "energy" | "steps" | "line search";
+  /** kcal/mol/Å. */
+  max_gradient: number;
+}
+export interface MolFile {
+  structure: MolStructure;
+  title: string;
+  /** The bonds were found from the coordinates. */
+  perceived: boolean;
+  /** Bond orders that satisfy every valence were found. */
+  orders_ok: boolean;
+}
+export type MolFormat = "pdb" | "mol" | "sdf" | "xyz";
+/** A slice of an optimization: where it got to and the steps so far. */
+export type OptimizeEvent = OptimizeResult & { total: number };
+
 export interface Progress {
   stage: string;
   replicate: number;
@@ -416,6 +469,23 @@ export interface Engine {
   /** [2θ, FWHM] of the instrument profile over the limits. */
   profileWidths(json: string, points: number): [number, number][];
   trajectory(job: TrajJob, on: (p: Progress) => void): Job<unknown>;
+  /** A molecule from PDB, MOL/SDF or XYZ text. */
+  molRead(text: string, format: MolFormat): MolFile;
+  molWrite(structure: MolStructure, format: MolFormat, title: string): string;
+  /** The molecule after one edit, and the atoms the edit added. */
+  molEdit(structure: MolStructure, edit: MolEdit): { structure: MolStructure; added: number[] };
+  /** UFF energy, kcal/mol. */
+  molEnergy(structure: MolStructure): number;
+  /** Distance (Å) of two atoms, angle of three, dihedral of four (degrees). */
+  molMeasure(structure: MolStructure, atoms: number[]): number;
+  /** A guest molecule with bonds found from its coordinates. */
+  molFromGuest(molecule: Molecule): MolStructure;
+  /** The rigid guest of a molecule, about its centre of mass. */
+  molToGuest(structure: MolStructure, name: string, title: string): Molecule;
+  /** A molecule from SMILES with a UFF-minimized geometry, built in a worker. */
+  molFromSmiles(smiles: string): Promise<OptimizeResult>;
+  /** UFF optimization in a worker, in slices; `on` gets the geometry after each. */
+  molOptimize(structure: MolStructure, options: Partial<OptimizeOptions>, on: (e: OptimizeEvent) => void): Job<OptimizeResult & { total: number; cancelled: boolean }>;
 }
 
 export class Cancelled extends Error {

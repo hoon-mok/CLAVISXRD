@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // The engine of the page: the WASM build, with MD patterns, trajectories and fits in workers.
 import init, * as wasm from "../pkg/clavisxrd.js";
-import { Cancelled, type Engine, type FitEvent, type FitResult, type Job, type MdInfo, type Molecule, type Pose, type Progress, type SearchResult, type SeriesEvent, type SeriesResult, type SimResult, type SiteReport, type StructureInfo } from "./engine";
+import { Cancelled, type Engine, type FitEvent, type FitResult, type Job, type MdInfo, type MolFile, type MolStructure, type Molecule, type OptimizeEvent, type OptimizeResult, type Pose, type Progress, type SearchResult, type SeriesEvent, type SeriesResult, type SimResult, type SiteReport, type StructureInfo } from "./engine";
 import type { FitMessage, FitReply } from "./fit-worker";
 import type { SearchMessage, SearchReply } from "./search-worker";
 import type { MdJob, MdReply } from "./md-worker";
+import type { MolMessage, MolReply } from "./mol-worker";
 import type { Recipe } from "./params";
 import type { Project } from "./project";
 import type { TrajJob, TrajReply } from "./traj-worker";
@@ -12,7 +13,7 @@ import type { TrajJob, TrajReply } from "./traj-worker";
 /** How long a worker may take to stop by itself before it is ended. */
 const STOP_MS = 400;
 
-type Reply = MdReply | TrajReply | FitReply | SearchReply;
+type Reply = MdReply | TrajReply | FitReply | SearchReply | MolReply;
 
 /** A worker that is made again after it was ended or failed. */
 class Pool {
@@ -77,6 +78,7 @@ export async function loadEngine(): Promise<Engine> {
   const traj = new Pool(() => new Worker(new URL("./traj-worker.ts", import.meta.url), { type: "module" }));
   const fits = new Pool(() => new Worker(new URL("./fit-worker.ts", import.meta.url), { type: "module" }));
   const searches = new Pool(() => new Worker(new URL("./search-worker.ts", import.meta.url), { type: "module" }));
+  const mols = new Pool(() => new Worker(new URL("./mol-worker.ts", import.meta.url), { type: "module" }));
   return {
     version: wasm.version(),
     references: () => wasm.list_references(),
@@ -131,5 +133,15 @@ export async function loadEngine(): Promise<Engine> {
     profileWidths: (json, points) => wasm.profile_widths(json, points) as [number, number][],
     trajectory: (job: TrajJob, on: (p: Progress) => void) =>
       traj.call(job, (r) => "stage" in r && on({ stage: r.stage, replicate: r.replicate, done: r.done, total: r.total })),
+    molRead: (text, format) => wasm.mol_read(text, format) as MolFile,
+    molWrite: (structure, format, title) => wasm.mol_write(structure, format, title),
+    molEdit: (structure, edit) => wasm.mol_edit(structure, edit) as { structure: MolStructure; added: number[] },
+    molEnergy: (structure) => wasm.mol_energy(structure),
+    molMeasure: (structure, atoms) => wasm.mol_measure(structure, new Uint32Array(atoms)),
+    molFromGuest: (molecule) => wasm.mol_from_guest(molecule) as MolStructure,
+    molToGuest: (structure, name, title) => wasm.mol_to_guest(structure, name, title) as Molecule,
+    molFromSmiles: (smiles) => mols.call<OptimizeResult>({ kind: "smiles", smiles } satisfies Omit<Extract<MolMessage, { kind: "smiles" }>, "id">).done,
+    molOptimize: (structure, options, on) =>
+      mols.call({ kind: "optimize", structure, options } satisfies Omit<Extract<MolMessage, { kind: "optimize" }>, "id">, (r) => "event" in r && "total" in r.event && on(r.event as OptimizeEvent)),
   };
 }

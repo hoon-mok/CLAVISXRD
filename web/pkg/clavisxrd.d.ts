@@ -201,6 +201,54 @@ export function md_pose(project_json: string, phase: number, guests: any): MdPos
  */
 export function md_uiso(project_json: string, phase: number, job: any): MdUiso;
 
+/**
+ * One edit (`{op: "add_atom" | "add_bonded" | "delete" | "set_element" | "set_charge" |
+ * "set_bond" | "add_hydrogens" | "remove_hydrogens", ...}`): `{structure, added}`.
+ */
+export function mol_edit(structure_js: any, op: any): any;
+
+/**
+ * UFF energy (kcal/mol) of a structure as it stands.
+ */
+export function mol_energy(structure_js: any): number;
+
+/**
+ * A guest (`{name, title, elements, xyz}`) as a bonded structure, bonds found from coordinates.
+ */
+export function mol_from_guest(guest: any): any;
+
+/**
+ * A molecule from SMILES with hydrogens and a UFF-minimized geometry, as `mol_optimize` returns it.
+ */
+export function mol_from_smiles(smiles: string): any;
+
+/**
+ * Distance (Å) of two atoms, angle (degrees) of three, dihedral (degrees) of four.
+ */
+export function mol_measure(structure_js: any, atoms: Uint32Array | number[]): number;
+
+/**
+ * UFF minimization: `options` `{max_steps, grad_tol, energy_tol, frozen}` (all optional);
+ * returns `{structure, energy, steps, converged, reason, max_gradient}`. Calling it again on the
+ * returned structure continues the descent.
+ */
+export function mol_optimize(structure_js: any, options: any): any;
+
+/**
+ * A molecule from PDB, MOL/SDF or XYZ text; `format` is a file extension (`pdb`, `mol`, `sdf`, `xyz`).
+ */
+export function mol_read(text: string, format: string): any;
+
+/**
+ * The rigid guest of a structure, about its centre of mass: `{name, title, elements, xyz}`.
+ */
+export function mol_to_guest(structure_js: any, name: string, title: string): any;
+
+/**
+ * File text of a structure in `format` (`pdb`, `mol`, `sdf` or `xyz`).
+ */
+export function mol_write(structure_js: any, format: string, title: string): string;
+
 export function parse_experimental(text: string): any;
 
 /**
@@ -369,6 +417,15 @@ export interface InitOutput {
     readonly mduiso_push: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly mduiso_replicate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly mduiso_table: (a: number) => [number, number, number];
+    readonly mol_edit: (a: any, b: any) => [number, number, number];
+    readonly mol_energy: (a: any) => [number, number, number];
+    readonly mol_from_guest: (a: any) => [number, number, number];
+    readonly mol_from_smiles: (a: number, b: number) => [number, number, number];
+    readonly mol_measure: (a: any, b: number, c: number) => [number, number, number];
+    readonly mol_optimize: (a: any, b: any) => [number, number, number];
+    readonly mol_read: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly mol_to_guest: (a: any, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly mol_write: (a: any, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly parse_experimental: (a: number, b: number) => [number, number, number];
     readonly parse_gpx: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly parse_image: (a: number, b: number) => [number, number, number];

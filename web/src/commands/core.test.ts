@@ -19,9 +19,10 @@ import robustTruth from "../../../fixtures/golden/robust/truth.json?raw";
 import robustData from "../../../fixtures/golden/robust/data.csv?raw";
 import pnt from "../../../fixtures/golden/tof/instrument_pnt.instprm?raw";
 import { App } from "../app";
-import type { Engine, FitEvent, FitResult, Molecule, Pose, SearchResult, SeriesEvent, SeriesResult, SimResult, SiteReport } from "../engine";
+import type { Engine, FitEvent, FitResult, MolFile, MolStructure, Molecule, OptimizeResult, Pose, SearchResult, SeriesEvent, SeriesResult, SimResult, SiteReport } from "../engine";
 import { serve, type FitReply } from "../fit-worker";
 import { serve as serveSearch, type SearchReply } from "../search-worker";
+import { serve as serveMol, type MolReply } from "../mol-worker";
 import { en, ko } from "../i18n";
 import { engineNames, flaggedRecipe, guestAtoms, guestRows, parameters, setParameter, type Recipe } from "../params";
 import { parseProject, type Project } from "../project";
@@ -101,6 +102,25 @@ const engine = (): Engine => ({
   siteReport: (json, phase, before) => wasm.site_report(json, phase, before) as SiteReport,
   profileWidths: (json, points) => wasm.profile_widths(json, points) as [number, number][],
   trajectory: () => ({ cancel() {}, done: Promise.reject(new Error("not here")) }),
+  molRead: (text, format) => wasm.mol_read(text, format) as MolFile,
+  molWrite: (structure, format, title) => wasm.mol_write(structure, format, title),
+  molEdit: (structure, edit) => wasm.mol_edit(structure, edit) as { structure: MolStructure; added: number[] },
+  molEnergy: (structure) => wasm.mol_energy(structure),
+  molMeasure: (structure, atoms) => wasm.mol_measure(structure, new Uint32Array(atoms)),
+  molFromGuest: (molecule) => wasm.mol_from_guest(molecule) as MolStructure,
+  molToGuest: (structure, name, title) => wasm.mol_to_guest(structure, name, title) as Molecule,
+  molFromSmiles: async (smiles) => wasm.mol_from_smiles(smiles) as OptimizeResult,
+  molOptimize: (structure, options, on) => {
+    const settle = {} as { resolve: (v: OptimizeResult & { total: number; cancelled: boolean }) => void; reject: (e: Error) => void };
+    const done = new Promise<OptimizeResult & { total: number; cancelled: boolean }>((resolve, reject) => Object.assign(settle, { resolve, reject }));
+    const handle = serveMol((r: MolReply) => {
+      if ("event" in r) on(r.event);
+      else if (r.ok) settle.resolve(r.value);
+      else settle.reject(new Error(r.error));
+    });
+    void handle({ kind: "optimize", id: 1, structure, options });
+    return { done, cancel: () => void handle({ kind: "cancel", id: 1 }) };
+  },
 });
 
 const bytes = (path: string): Uint8Array => readFileSync(new URL(`../../../fixtures/${path}`, import.meta.url));

@@ -386,3 +386,41 @@ check(
   `site_report: ${report.rows.length} atoms; ${hostO.label} on ${hostO.wyckoff} (${hostO.mult} sites, ${hostO.site_symmetry}); ${moved.changes.length} changed after the pose of the search`,
 );
 check(fails(() => mod.site_report(known, "nope")).includes('"nope"') && fails(() => mod.site_report("{", "sI")) !== "", "site_report: unknown phase named");
+
+// The molecule builder: SMILES, files, edits, UFF optimization in slices, guests.
+const molEtoh = mod.mol_from_smiles("CCO");
+check(molEtoh.structure.elements.length === 9 && molEtoh.converged && molEtoh.energy <= 1.536747 + 0.05, `mol_from_smiles: ethanol, ${molEtoh.energy.toFixed(4)} kcal/mol (RDKit from its own embedding 1.5367)`);
+check(fails(() => mod.mol_from_smiles("C1CC")).includes("ring 1"), "mol_from_smiles: an open ring named");
+const molPdbText = mod.mol_write(molEtoh.structure, "pdb", "ethanol");
+const molBack = mod.mol_read(molPdbText, "pdb");
+check(molPdbText.includes("CONECT") && molBack.structure.bonds.length === 8 && !molBack.perceived && molBack.orders_ok && molBack.title === "ethanol", "mol_write / mol_read: PDB with CONECT");
+check(fails(() => mod.mol_read("", "xyz")) !== "" && fails(() => mod.mol_read("x", "cif")).includes("cif"), "mol_read: empty file and unknown format named");
+const molBare = { elements: ["C"], xyz: [[0, 0, 0]], bonds: [] };
+const molMethane = mod.mol_edit(molBare, { op: "add_hydrogens" });
+check(molMethane.structure.elements.length === 5 && molMethane.added.length === 4, "mol_edit: add_hydrogens on C gives CH4");
+check(fails(() => mod.mol_edit(molBare, { op: "set_bond", a: 0, b: 7, order: 1 })) !== "", "mol_edit: a bond to a missing atom refused");
+const molStretched = { ...molEtoh.structure, xyz: molEtoh.structure.xyz.map((p) => p.map((v) => v * 1.1)) };
+const molFirst = mod.mol_energy(molStretched);
+let molSlice = mod.mol_optimize(molStretched, { max_steps: 3 });
+let molSlices = 1;
+while (!molSlice.converged && molSlices < 200) {
+  molSlice = mod.mol_optimize(molSlice.structure, { max_steps: 3 });
+  molSlices++;
+}
+check(
+  molSlice.converged && molSlices > 1 && Math.abs(molSlice.energy - molEtoh.energy) < 0.01,
+  `mol_optimize: ethanol stretched 10 % back in ${molSlices} slices of 3 steps, ${molFirst.toFixed(2)} → ${molSlice.energy.toFixed(4)} kcal/mol`,
+);
+check(fails(() => mod.mol_optimize({ elements: ["C", "C"], xyz: [[0, 0, 0], [1.5, 0, 0]], bonds: [{ a: 0, b: 1, order: 1 }] })).includes("add hydrogens"), "mol_optimize: an open valence named");
+check(fails(() => mod.mol_optimize(molEtoh.structure, { frozen: [true] })).includes("frozen"), "mol_optimize: wrong frozen list named");
+check(Math.abs(mod.mol_energy(molEtoh.structure) - molEtoh.energy) < 1e-9, "mol_energy");
+const [molC, molO] = [1, 2];
+check(Math.abs(mod.mol_measure(molEtoh.structure, new Uint32Array([0, molC])) - 1.51) < 0.05 && Math.abs(mod.mol_measure(molEtoh.structure, new Uint32Array([0, molC, molO])) - 109) < 5, "mol_measure: C–C length and C–C–O angle");
+check(fails(() => mod.mol_measure(molEtoh.structure, new Uint32Array([0]))).includes("2, 3 or 4"), "mol_measure: one atom refused");
+const molThf = mod.guest_molecules().find((m) => m.name === "THF");
+const molThfBonded = mod.mol_from_guest(molThf);
+check(molThfBonded.bonds.length === 13, `mol_from_guest: THF with ${molThfBonded.bonds.length} bonds`);
+check(fails(() => mod.mol_to_guest(molEtoh.structure, "EtOH-built", "")).includes("letters and digits"), "mol_to_guest: a name with a dash refused");
+const molGuest = mod.mol_to_guest(molEtoh.structure, "EtOHbuilt", "ethanol from SMILES");
+const molMass = molGuest.xyz.reduce((m, p, i) => m.map((v, k) => v + p[k] * ({ C: 12.011, O: 15.999, H: 1.008 })[molGuest.elements[i]]), [0, 0, 0]);
+check(molGuest.name === "EtOHbuilt" && Math.hypot(...molMass) < 1e-6, "mol_to_guest: about its centre of mass");
