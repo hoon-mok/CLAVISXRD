@@ -2,6 +2,7 @@
 // Everything the page shows that is not in the project: overlays, files, jobs, results and the view.
 import { Agent } from "./agent/agent";
 import type { Engine, FitEvent, FitResult, HostAverage, ImageInfo, Integrated, Job, MdInfo, MdPose, Molecule, Progress, SearchEvent, SearchOptions, SearchResult, SearchTarget, SeriesPattern, SeriesResult, SeriesRow, SimResult, SiteReport, StructureInfo, Tick, UisoTable } from "./engine";
+import type { MolEditor } from "./molecule";
 import { ProjectStore } from "./project";
 import type { Settings } from "./settings";
 import type { TrajIndex } from "./traj-worker";
@@ -172,6 +173,8 @@ export class App {
   /** The structure routine fixes a cage at θ = 1 when the fit asks for more and 1 lies within 3 σ. */
   fullCageAtOne = false;
   holdGuestUiso = false;
+  /** The molecule in the builder; null until one is started or opened. */
+  editor: MolEditor | null = null;
   private library: Molecule[] | null = null;
   mdRun: Running | null = null;
   uiso: { table: UisoTable; cuts: string[]; runs: unknown[] } | null = null;

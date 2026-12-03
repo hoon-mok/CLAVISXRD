@@ -162,7 +162,7 @@ function showError(msg: string | null) {
 /* ---------- Files ---------- */
 
 /** What comes first when several files arrive together: images before their masks, trajectories before their topologies. */
-const ORDER = ["instprm", "prm", "gpx", "json", "xy", "xye", "dat", "txt", "csv", "cif", "tif", "tiff", "imctrl", "bmp", "trr", "xtc", "tpr", "gro"];
+const ORDER = ["instprm", "prm", "gpx", "json", "xy", "xye", "dat", "txt", "csv", "cif", "tif", "tiff", "imctrl", "bmp", "trr", "xtc", "tpr", "gro", "pdb", "mol", "sdf", "xyz"];
 
 async function openFiles(files: Iterable<File>) {
   const ext = (f: File) => ORDER.indexOf(f.name.split(".").pop()?.toLowerCase() ?? "");

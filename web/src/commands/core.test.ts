@@ -130,6 +130,7 @@ let app: App;
 let cmds: ReturnType<typeof createCommands>;
 let asked: string[];
 let saved: string[];
+const blobs = new Map<string, Blob>();
 let answer: boolean;
 let small: boolean;
 let picked: File[];
@@ -149,7 +150,10 @@ beforeEach(() => {
   const host: Host = {
     pick: async () => null,
     pickMany: async () => picked,
-    download: (_b, name) => saved.push(name),
+    download: (b, name) => {
+      saved.push(name);
+      blobs.set(name, b);
+    },
     sample: async (name) => new File([readFileSync(new URL(`../../public/samples/${name}`, import.meta.url))], name),
     applySettings: (p) => void (app.settings = { ...app.settings, ...p }),
     resetSettings: () => void (app.settings = { ...settings }),
@@ -1149,6 +1153,116 @@ describe("the instrument profile from a standard", () => {
     expect(app.standard).toBe(0);
     expect(app.beforeFit).toBeNull();
   }, 600_000);
+});
+
+describe("the molecule builder", () => {
+  const ed = () => app.editor!;
+  const fails = async (id: string, args: Record<string, unknown>) => {
+    const r = await cmds.reg.run(id, args);
+    if (r.ok) throw new Error(`${id} ran`);
+    return r.error;
+  };
+
+  it("opens an XYZ file and a SMILES, edits with undo and redo, and optimizes", async () => {
+    file("co2.xyz", "3\ncarbon dioxide\nO 0 0 -1.16\nC 0 0 0\nO 0 0 1.16\n");
+    await ok("open_file", { file: "co2.xyz" }, "agent");
+    expect(ed().structure.elements).toEqual(["O", "C", "O"]);
+    expect(ed().structure.bonds.map((b) => b.order)).toEqual([2, 2]);
+    expect(ed().title).toBe("carbon dioxide");
+
+    const etoh = await ok("molecule_new", { smiles: "CCO" }, "agent");
+    expect(etoh).toMatchObject({ atoms: 9, bonds: 8, formula: "C2H6O" });
+    const start = ed().structure;
+    const added = await ok("molecule_edit", { op: "add_bonded", element: "Cl", to: 0 });
+    expect(added).toMatchObject({ atoms: 10, added: [9] });
+    await ok("molecule_edit", { op: "set_element", atom: 9, element: "F" });
+    await ok("molecule_undo");
+    await ok("molecule_undo");
+    expect(ed().structure).toEqual(start);
+    await ok("molecule_redo");
+    expect(ed().structure.elements[9]).toBe("Cl");
+    await ok("molecule_undo");
+    expect((await fails("molecule_undo", {})).message).toContain("nothing to undo");
+
+    // Stretch the molecule, then optimize back down.
+    await ok("molecule_select", { atoms: [0, 1] });
+    await ok("molecule_freeze", { on: true });
+    expect(ed().frozen.slice(0, 3)).toEqual([true, true, false]);
+    ed().structure = { ...ed().structure, xyz: ed().structure.xyz.map((p) => p.map((v) => v * 1.1) as [number, number, number]) };
+    const before = app.engine!.molEnergy(ed().structure);
+    const pinned = ed().structure.xyz[0];
+    const r = await ok("molecule_optimize", {}, "agent");
+    expect(r).toMatchObject({ converged: true });
+    expect(r.energy_kcal).toBeLessThan(before);
+    expect(r.energy_kj).toBeCloseTo((r.energy_kcal as number) * 4.184, 9);
+    expect(ed().structure.xyz[0]).toEqual(pinned);
+    expect(ed().energy).toBe(r.energy_kcal);
+    const angle = await ok("molecule_select", { atoms: [0, 1, 2] });
+    expect(angle).toMatchObject({ unit: "degrees" });
+  });
+
+  it("saves a guest the phase tools take, exports and opens it back, and refuses a built-in name", async () => {
+    await ok("molecule_new", { smiles: "CCO" });
+    const savedGuest = await ok("molecule_save_guest", { name: "EtOHuff", title: "ethanol, UFF" }, "agent");
+    expect(savedGuest).toMatchObject({ name: "EtOHuff", atoms: 9, replaced: false });
+    expect(app.molecules.map((m) => m.name)).toContain("EtOHuff");
+    const err = await fails("molecule_save_guest", { name: "CO2" });
+    expect(err.code).toBe("failed");
+    expect(err.message).toContain("built-in");
+
+    file("syn.csv", data);
+    await ok("load_data", { file: "syn.csv" });
+    await ok("build_phase", { framework: "sII" });
+    await ok("place_guest", { molecule: "EtOHuff", cage: "LC", theta: 1 }, "agent");
+    expect(guestRows(app.store.project, app.store.project.phases[0]).map((g) => g.guest)).toContain("EtOHuff");
+    await ok("undo");
+    await ok("undo");
+    await ok("undo");
+    await ok("undo");
+    expect(app.store.project.molecules ?? []).toEqual([]);
+
+    const bondSet = () => ed().structure.bonds.map((b) => `${Math.min(b.a, b.b)}-${Math.max(b.a, b.b)}:${b.order}`).sort();
+    const bonds = bondSet();
+    const out = (await ok("molecule_export", { format: "pdb" })) as unknown as { name: string };
+    expect(out.name).toBe("CCO.pdb");
+    file("back.pdb", await blobs.get("CCO.pdb")!.text());
+    await ok("open_file", { file: "back.pdb" });
+    expect(bondSet()).toEqual(bonds);
+    expect(ed().structure.elements).toHaveLength(9);
+  });
+
+  it("starts again after each edit with auto-optimize on and stops when it goes off", async () => {
+    await ok("molecule_new", { smiles: "CCO" });
+    // Stretched, so that the run takes many slices.
+    ed().structure = { ...ed().structure, xyz: ed().structure.xyz.map((p) => p.map((v) => v * 1.2) as [number, number, number]) };
+    await ok("molecule_auto", { on: true });
+    expect(ed().running).not.toBeNull();
+    const first = ed().running;
+    await ok("molecule_edit", { op: "set_element", atom: 3, element: "F" });
+    expect(ed().running).not.toBeNull();
+    expect(ed().running).not.toBe(first);
+    expect(ed().auto).toBe(true);
+    // An edit the force field cannot take turns auto-optimize off with a log line.
+    await ok("molecule_edit", { op: "add_bonded", element: "Cl", to: 0 });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(ed().auto).toBe(false);
+    expect(app.log.at(-1)?.level).toBe("error");
+    await ok("molecule_auto", { on: true });
+    await ok("molecule_auto", { on: false });
+    expect(ed().running).toBeNull();
+    expect(ed().auto).toBe(false);
+  });
+
+  it("is for wide screens and needs a molecule", async () => {
+    expect(cmds.reg.available("molecule_optimize")).toBe("whyNoMolecule");
+    small = true;
+    for (const id of ["molecule_new", "molecule_edit", "molecule_optimize", "molecule_auto", "molecule_freeze", "molecule_undo", "molecule_redo", "molecule_save_guest", "molecule_export", "molecule_select"]) {
+      expect(cmds.reg.available(id), id).toBe("phoneNotice");
+    }
+    file("x.xyz", "1\n\nC 0 0 0\n");
+    expect((await fails("open_file", { file: "x.xyz" })).message).toBeTruthy();
+    expect(app.editor).toBeNull();
+  });
 });
 
 describe("the phase builder", () => {

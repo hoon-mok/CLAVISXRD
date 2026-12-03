@@ -5,8 +5,9 @@ import type { SignInWindow } from "../agent/oauth";
 import { PROVIDERS, type ProviderId } from "../agent/providers";
 import { App, BOTTOMS, newSeries, PLOT_DIFFS, PLOT_MODES, PLOT_SCALES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotDiff, type PlotMode, type PlotScale, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
 import { correlationCsv, strongest } from "../correlation";
-import { Cancelled, type BuildRequest, type Engine, type FitResult, type HostAverage, type MdPose, type Molecule, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
+import { Cancelled, type BuildRequest, type Engine, type FitResult, type HostAverage, type Job, type MdPose, type MolEdit, type MolFile, type MolFormat, type MolStructure, type Molecule, type OptimizeResult, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
+import { formula, frozenAfter, KJ_PER_KCAL, MOL_STEPS, newEditor, redo, remember, undo, type MolEditor } from "../molecule";
 import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
 import { DEFAULT_LIMITS, emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Limit, type Phase, type ProfileSource, type Project } from "../project";
@@ -53,6 +54,7 @@ export const ACCEPT: Record<string, string> = {
   load_gro: ".gro",
   load_trajectory: ".trr,.xtc,.gro",
   load_topology: ".gro,.tpr",
+  molecule_new: ".pdb,.mol,.sdf,.xyz",
 };
 const SAMPLE_FILES = ["pure_THF_0026.dat", "sII_222.gro"];
 /** The detector itself (pixel, distance, centre, wavelength) has no default: a guess would give a wrong pattern. */
@@ -311,7 +313,7 @@ export function createCommands(app: App, host: Host) {
   const BY_EXT: Record<string, string> = {
     xy: "load_data", xye: "load_data", dat: "load_data", txt: "load_data", csv: "load_data", instprm: "load_instrument", prm: "load_instrument", cif: "load_cif",
     tif: "load_image", tiff: "load_image", imctrl: "load_image_controls", bmp: "load_mask", gpx: "load_gpx", json: "open_project", gro: "load_gro",
-    trr: "load_trajectory", xtc: "load_trajectory", tpr: "load_topology",
+    trr: "load_trajectory", xtc: "load_trajectory", tpr: "load_topology", pdb: "molecule_new", mol: "molecule_new", sdf: "molecule_new", xyz: "molecule_new",
   };
   define<{ file: string }>("open_file", "gFiles", "Open a file of list_files by what its name ends with.", { args: obj({ file: str("File name") }, ["file"]), available: ready, entries: () => [] }, async (a, ctx) => {
     const ext = a.file.split(".").pop()?.toLowerCase() ?? "";
@@ -661,6 +663,318 @@ export function createCommands(app: App, host: Host) {
     app.store.edit("remove cage", (p) => p.cages.splice(a.index, 1));
     return { left: project().cages.length };
   });
+
+  /* ---------- Molecule builder ---------- */
+
+  const MOL_OPS = ["add_atom", "add_bonded", "delete", "set_element", "set_bond", "add_hydrogens", "remove_hydrogens"] as const;
+  const MOL_FORMATS = ["pdb", "mol", "xyz"] as const;
+  const molReady = (a: App): Key | null => wideOnly() ?? ready(a);
+  const hasMol = (a: App): Key | null => molReady(a) ?? (a.editor ? null : "whyNoMolecule");
+  /** A plain optimization holds the molecule; auto-optimize takes edits and starts again. */
+  const molFree = (a: App): Key | null => hasMol(a) ?? (a.editor!.running && !a.editor!.auto ? "whyMolRunning" : null);
+  const atomList = (description: string) => list(int("Atom index from 0", { minimum: 0 }), description);
+
+  function editor(): MolEditor {
+    if (!app.editor) throw new Error(t("whyNoMolecule"));
+    return app.editor;
+  }
+  function energyOf(s: MolStructure): number | null {
+    try {
+      return engine().molEnergy(s);
+    } catch {
+      return null;
+    }
+  }
+  const kj = (kcal: number | null) => (kcal === null ? null : kcal * KJ_PER_KCAL);
+  function molSummary(e: MolEditor) {
+    return {
+      atoms: e.structure.elements.length,
+      bonds: e.structure.bonds.length,
+      formula: formula(e.structure),
+      energy_kcal: e.energy,
+      energy_kj: kj(e.energy),
+      frozen: e.frozen.flatMap((f, i) => (f ? [i] : [])),
+      selection: e.selection,
+    };
+  }
+
+  function stopMol(e: MolEditor) {
+    const job = e.running;
+    e.running = null;
+    job?.cancel();
+  }
+
+  /** Optimize from the molecule as it is; the geometry follows each slice. */
+  function optimizeMol(e: MolEditor, steps: number, frozen: boolean[]) {
+    // A slice may report before the job is known here; one that is known and no longer running is dropped.
+    let job: Job<OptimizeResult & { total: number; cancelled: boolean }> | null = null;
+    job = engine().molOptimize(e.structure, { max_steps: steps, frozen }, (ev) => {
+      if (app.editor !== e || (job && e.running !== job)) return;
+      e.structure = ev.structure;
+      e.energy = ev.energy;
+      app.changed();
+    });
+    e.running = job;
+    app.changed();
+    return job.done.then(
+      (r) => {
+        if (app.editor === e && e.running === job) {
+          e.running = null;
+          Object.assign(e, { structure: r.structure, energy: r.energy, last: { steps: r.total, converged: r.converged } });
+          app.changed();
+        }
+        return r;
+      },
+      (err) => {
+        if (e.running === job) e.running = null;
+        app.changed();
+        throw err;
+      },
+    );
+  }
+
+  /** With auto-optimize on, an optimization starts from the molecule as it now is. */
+  function autoMol(e: MolEditor) {
+    if (!e.auto) return;
+    stopMol(e);
+    optimizeMol(e, MOL_STEPS, e.frozen).catch((err) => {
+      if (err instanceof Cancelled) return;
+      e.auto = false;
+      app.say("error", errText(err));
+    });
+  }
+
+  function changeMol(e: MolEditor, structure: MolStructure, frozen: boolean[]) {
+    remember(e);
+    Object.assign(e, { structure, frozen, energy: energyOf(structure), last: null });
+    e.selection = e.selection.filter((i) => i < structure.elements.length);
+    autoMol(e);
+    app.changed();
+  }
+
+  function startMol(structure: MolStructure, title: string, last: MolEditor["last"] = null) {
+    if (app.editor) stopMol(app.editor);
+    const e = (app.editor = newEditor(structure, title));
+    Object.assign(e, { energy: energyOf(structure), last });
+    app.say("info", t("logMolNew", { formula: formula(structure) || "-", atoms: structure.elements.length }));
+    app.changed();
+    return molSummary(e);
+  }
+
+  define<{ guest?: string; smiles?: string; file?: string }>(
+    "molecule_new",
+    "gMolecule",
+    "Start a molecule in the builder: empty, from a guest (built-in or saved in the project), from SMILES (hydrogens added and a UFF geometry found), or from a file of list_files (.pdb, .mol, .sdf, .xyz; bonds are found from the distances when the file has none). Give at most one of guest, smiles and file. The molecule in the builder before is dropped.",
+    {
+      args: obj({ guest: str("Guest molecule"), smiles: str("SMILES", { minLength: 1, maxLength: 400 }), file: str("Name of a file of list_files") }),
+      available: molReady,
+      keywords: "molecule builder new smiles avogadro 분자 빌더 새 분자",
+    },
+    async (a, ctx) => {
+      if ([a.guest, a.smiles, a.file].filter((x) => x !== undefined).length > 1) throw new Error("give at most one of guest, smiles and file");
+      if (a.guest !== undefined) return startMol(engine().molFromGuest(molecule(a.guest)), a.guest);
+      if (a.smiles !== undefined) {
+        const r = await engine().molFromSmiles(a.smiles);
+        return startMol(r.structure, a.smiles, { steps: r.steps, converged: r.converged });
+      }
+      if (a.file !== undefined) {
+        const f = (await file("molecule_new", a.file, ctx))!;
+        const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
+        let read: MolFile;
+        try {
+          read = engine().molRead(await f.text(), ext as MolFormat);
+        } catch (e) {
+          throw new Error(t("readFail", { name: f.name, err: errText(e) }));
+        }
+        if (read.perceived) app.say("info", t("logMolPerceived", { name: f.name }));
+        if (!read.orders_ok) app.say("warn", t("logMolOrders", { name: f.name }));
+        return startMol(read.structure, read.title || f.name.replace(/\.[^.]+$/, ""));
+      }
+      return startMol({ elements: [], xyz: [], bonds: [] }, "");
+    },
+  );
+
+  define<{ op: (typeof MOL_OPS)[number]; element?: string; at?: number[]; to?: number; order?: number; atoms?: number[]; atom?: number; a?: number; b?: number }>(
+    "molecule_edit",
+    "gMolecule",
+    "Change the molecule in the builder by one edit: add_atom (element at x, y, z in Å), add_bonded (element bonded to atom to, order 1 to 3, placed by the geometry of to), delete (atoms), set_element (atom, element), set_bond (atoms a and b, order 0 to 3; 0 removes the bond), add_hydrogens (on every free valence), remove_hydrogens. Atoms count from 0 and are numbered again after a deletion. Undo goes back.",
+    {
+      args: obj(
+        {
+          op: str("Edit", { enum: [...MOL_OPS] }),
+          element: str("Element symbol"),
+          at: list(num("Å"), "Position x, y, z (Å)", { minItems: 3, maxItems: 3 }),
+          to: int("Atom the new one bonds to", { minimum: 0 }),
+          order: int("Bond order", { minimum: 0, maximum: 3 }),
+          atoms: atomList("Atoms to delete"),
+          atom: int("Atom", { minimum: 0 }),
+          a: int("First atom of the bond", { minimum: 0 }),
+          b: int("Second atom of the bond", { minimum: 0 }),
+        },
+        ["op"],
+      ),
+      available: molFree,
+      entries: () => [],
+      keywords: "molecule edit atom bond hydrogen 분자 편집 원자 결합 수소",
+    },
+    (a) => {
+      const e = editor();
+      const need = <T>(v: T | undefined, name: string): T => {
+        if (v === undefined) throw new Error(`${a.op} needs ${name}`);
+        return v;
+      };
+      const edit: MolEdit =
+        a.op === "add_atom" ? { op: a.op, element: need(a.element, "element"), at: need(a.at, "at") as [number, number, number] }
+        : a.op === "add_bonded" ? { op: a.op, element: need(a.element, "element"), to: need(a.to, "to"), order: a.order ?? 1 }
+        : a.op === "delete" ? { op: a.op, atoms: need(a.atoms, "atoms") }
+        : a.op === "set_element" ? { op: a.op, atom: need(a.atom, "atom"), element: need(a.element, "element") }
+        : a.op === "set_bond" ? { op: a.op, a: need(a.a, "a"), b: need(a.b, "b"), order: need(a.order, "order") }
+        : { op: a.op };
+      const r = engine().molEdit(e.structure, edit);
+      const frozen = frozenAfter(e, edit, r.structure);
+      if (edit.op === "delete" || edit.op === "remove_hydrogens") e.selection = [];
+      changeMol(e, r.structure, frozen);
+      return { ...molSummary(e), added: r.added };
+    },
+  );
+
+  define<{ atoms: number[]; add?: boolean }>(
+    "molecule_select",
+    "gMolecule",
+    "Select atoms of the molecule in the builder, in the order given; add keeps the atoms selected before. Two, three or four selected atoms give a distance, an angle or a dihedral.",
+    { args: obj({ atoms: atomList("Atoms"), add: bool("Keep the selection and add to it") }, ["atoms"]), available: hasMol, entries: () => [] },
+    (a) => {
+      const e = editor();
+      const n = e.structure.elements.length;
+      const bad = a.atoms.find((i) => i >= n);
+      if (bad !== undefined) throw new Error(`no atom ${bad}; the molecule has ${n}`);
+      const picked = a.add ? [...e.selection, ...a.atoms] : [...a.atoms];
+      e.selection = picked.filter((x, k) => picked.indexOf(x) === k);
+      app.changed();
+      const k = e.selection.length;
+      const measure = k >= 2 && k <= 4 ? engine().molMeasure(e.structure, e.selection) : null;
+      return { selection: e.selection, measure, unit: k === 2 ? "Å" : k > 2 && k <= 4 ? "degrees" : null };
+    },
+  );
+
+  define<{ steps?: number; frozen?: number[] }>(
+    "molecule_optimize",
+    "gMolecule",
+    "Optimize the geometry of the molecule in the builder with the UFF force field (L-BFGS) and wait for it. Frozen atoms keep their place; frozen adds atoms for this run only. Every atom needs its hydrogens first. Returns the energy in kJ/mol and kcal/mol, the steps and whether the minimum was reached. UFF geometries are approximate.",
+    {
+      args: obj({ steps: int("Most steps; 2000 when left out", { minimum: 1, maximum: MOL_STEPS }), frozen: atomList("Atoms also kept in place for this run") }),
+      available: (a) => molFree(a) ?? (a.editor?.running ? "whyMolRunning" : null),
+      keywords: "optimize geometry minimize uff force field 최적화 구조 에너지",
+    },
+    async (a) => {
+      const e = editor();
+      const frozen = e.frozen.map((f, i) => f || (a.frozen ?? []).includes(i));
+      remember(e);
+      let r: Awaited<ReturnType<typeof optimizeMol>>;
+      try {
+        r = await optimizeMol(e, a.steps ?? MOL_STEPS, frozen);
+      } catch (err) {
+        if (!(err instanceof Cancelled)) e.past.pop();
+        throw err;
+      }
+      app.say("info", t("logMolOptimized", { energy: (r.energy * KJ_PER_KCAL).toFixed(2), steps: r.total }));
+      return { energy_kcal: r.energy, energy_kj: r.energy * KJ_PER_KCAL, steps: r.total, converged: r.converged, stopped: r.cancelled };
+    },
+  );
+
+  define<{ on: boolean }>(
+    "molecule_auto",
+    "gMolecule",
+    "Auto-optimize the molecule in the builder: on starts an optimization now and again after every edit, off stops it (and any optimization that runs) where it got to.",
+    {
+      args: obj({ on: bool("On or off") }, ["on"]),
+      available: hasMol,
+      entries: () => [
+        { title: t("molAutoOn"), args: { on: true } },
+        { title: t("molAutoOff"), args: { on: false } },
+      ],
+      keywords: "auto optimize stop 자동 최적화 멈추기",
+    },
+    (a) => {
+      const e = editor();
+      e.auto = a.on;
+      if (a.on) {
+        remember(e);
+        autoMol(e);
+      } else stopMol(e);
+      app.changed();
+      return { auto: e.auto, running: !!e.running };
+    },
+  );
+
+  define<{ atoms?: number[]; on: boolean }>(
+    "molecule_freeze",
+    "gMolecule",
+    "Freeze atoms of the molecule in the builder so that optimizations leave them in place, or free them again; the selected atoms when atoms is left out.",
+    { args: obj({ atoms: atomList("Atoms; the selection when left out"), on: bool("Freeze, or free") }, ["on"]), available: molFree, entries: () => [] },
+    (a) => {
+      const e = editor();
+      const atoms = a.atoms ?? e.selection;
+      if (!atoms.length) throw new Error("select atoms or name them");
+      const n = e.structure.elements.length;
+      const bad = atoms.find((i) => i >= n);
+      if (bad !== undefined) throw new Error(`no atom ${bad}; the molecule has ${n}`);
+      changeMol(e, e.structure, e.frozen.map((f, i) => (atoms.includes(i) ? a.on : f)));
+      return molSummary(e);
+    },
+  );
+
+  for (const [id, back, description] of [
+    ["molecule_undo", true, "Undo the last change to the molecule in the builder."],
+    ["molecule_redo", false, "Redo the change to the molecule in the builder that was undone last."],
+  ] as const) {
+    define(id, "gMolecule", description, { available: molFree, keywords: back ? "undo molecule 분자 실행 취소" : "redo molecule 분자 다시 실행" }, () => {
+      const e = editor();
+      if (!e.auto) stopMol(e);
+      if (!(back ? undo(e) : redo(e))) throw new Error(back ? "nothing to undo" : "nothing to redo");
+      e.energy = energyOf(e.structure);
+      autoMol(e);
+      app.changed();
+      return molSummary(e);
+    });
+  }
+
+  define<{ name: string; title?: string }>(
+    "molecule_save_guest",
+    "gMolecule",
+    "Save the molecule in the builder as a guest of the project, about its centre of mass, so that place_guest and build_phase take it like a built-in one. The name is letters and digits and is not a built-in guest's; a guest of the project with that name is replaced. Undo takes it out.",
+    { args: obj({ name: str("Guest name", { minLength: 1, maxLength: 20 }), title: str("A line about it", { maxLength: 120 }) }, ["name"]), available: hasMol, entries: () => [] },
+    (a) => {
+      const e = editor();
+      if (engine().guestMolecules().some((m) => m.name === a.name)) throw new Error(`${a.name} is the name of a built-in guest`);
+      const guest = engine().molToGuest(e.structure, a.name, a.title ?? e.title);
+      const replaced = (project().molecules ?? []).some((m) => m.name === a.name);
+      app.store.edit(`guest ${a.name}`, (p) => {
+        p.molecules = [...(p.molecules ?? []).filter((m) => m.name !== a.name), guest];
+      });
+      app.say("info", t("logMolSaved", { name: a.name }));
+      return { name: a.name, atoms: guest.elements.length, replaced };
+    },
+  );
+
+  define<{ format: (typeof MOL_FORMATS)[number] }>(
+    "molecule_export",
+    "gMolecule",
+    "Save the molecule in the builder as a file: PDB with CONECT records, MDL MOL or XYZ.",
+    {
+      args: obj({ format: str("Format", { enum: [...MOL_FORMATS] }) }, ["format"]),
+      available: hasMol,
+      entries: () => MOL_FORMATS.map((format) => ({ title: `${t("c_molecule_export")} (.${format})`, args: { format } })),
+      keywords: "export save pdb mol xyz 내보내기 저장",
+    },
+    (a) => {
+      const e = editor();
+      const text = engine().molWrite(e.structure, a.format, e.title);
+      const name = `${e.title.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "molecule"}.${a.format}`;
+      host.download(new Blob([text], { type: "text/plain" }), name);
+      return { name, bytes: text.length };
+    },
+  );
 
   /* ---------- Guests ---------- */
 
