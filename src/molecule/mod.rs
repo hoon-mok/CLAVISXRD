@@ -10,7 +10,10 @@
 pub mod edit;
 pub mod elements;
 pub mod io;
+pub mod optimize;
 pub mod perceive;
+pub mod smiles;
+pub mod uff;
 
 use serde::{Deserialize, Serialize};
 

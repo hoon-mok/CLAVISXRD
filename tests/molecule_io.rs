@@ -6,9 +6,19 @@ use clavisxrd::molecule::io::{read, write, Format};
 use clavisxrd::molecule::{Bond, Structure};
 use serde_json::Value;
 
-const NAMES: [&str; 14] = [
-    "CO2", "N2", "CH4", "H2S", "THF", "EtOH", "R22", "propane", "cyclopentane", "neohexane", "acetone", "acetonitrile", "benzene", "CH3Br",
-];
+/// Every molecule of the RDKit UFF goldens, from their manifest.
+fn names() -> Vec<String> {
+    let path = format!("{}/fixtures/golden/uff/manifest.json", env!("CARGO_MANIFEST_DIR"));
+    let manifest: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut names: Vec<String> = manifest["sha256"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter_map(|k| k.strip_prefix("fixtures/golden/uff/")?.strip_suffix(".json").map(str::to_string))
+        .collect();
+    names.sort();
+    names
+}
 
 fn golden(name: &str) -> Value {
     let path = format!("{}/fixtures/golden/uff/{name}.json", env!("CARGO_MANIFEST_DIR"));
@@ -60,7 +70,7 @@ fn aromatic(g: &Value) -> Vec<bool> {
 
 #[test]
 fn bonds_from_coordinates_match_rdkit() {
-    for name in NAMES {
+    for name in names().iter() {
         let g = golden(name);
         let s = structure(&g);
         let r = read(&xyz_text(&s), Format::Xyz).unwrap();
@@ -72,14 +82,20 @@ fn bonds_from_coordinates_match_rdkit() {
             .iter()
             .map(|b| Bond { a: b[0].as_u64().unwrap() as usize, b: b[1].as_u64().unwrap() as usize, order: b[2].as_u64().unwrap() as u8 })
             .collect();
-        same_bonds(&expected, &r.structure, &aromatic(&g), name);
+        // RDKit's DetermineBonds makes DMSO the charged S+–O- form; ours stays neutral (S=O), as
+        // in RDKit's own Kekulé form of the SMILES, which is checked below for every molecule.
+        let charged = (0..s.len()).any(|i| expected.valence(i) != s.valence(i));
+        assert_eq!(charged, name == "DMSO", "{name}: RDKit's perception changes the valences");
+        if !charged {
+            same_bonds(&expected, &r.structure, &aromatic(&g), name);
+        }
         same_bonds(&s, &r.structure, &aromatic(&g), name);
     }
 }
 
 #[test]
 fn files_round_trip() {
-    for name in NAMES {
+    for name in names().iter() {
         let g = golden(name);
         let s = structure(&g);
         let close = |r: &Structure, tol: f64, what: &str| {
@@ -93,7 +109,7 @@ fn files_round_trip() {
         let mol = read(&write(&s, Format::Mol, name), Format::Mol).unwrap();
         close(&mol.structure, 1e-4, "mol");
         assert_eq!(mol.structure.bonds, s.bonds, "{name} mol bonds");
-        assert_eq!(mol.title, name);
+        assert_eq!(&mol.title, name);
         let pdb = read(&write(&mol.structure, Format::Pdb, name), Format::Pdb).unwrap();
         close(&pdb.structure, 1e-3, "pdb");
         assert!(!pdb.perceived, "{name}: the PDB has CONECT records");

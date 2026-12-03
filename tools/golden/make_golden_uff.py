@@ -52,6 +52,15 @@ MOLECULES = [
     ("acetonitrile", "CC#N"),
     ("benzene", "c1ccccc1"),
     ("CH3Br", "CBr"),
+    ("pyridine", "c1ccncc1"),
+    ("pyrrole", "c1cc[nH]c1"),
+    ("furan", "c1ccoc1"),
+    ("thiophene", "c1ccsc1"),
+    ("DMSO", "CS(C)=O"),
+    ("acetamide", "CC(N)=O"),
+    ("methylamine", "CN"),
+    ("SiH4", "[SiH4]"),
+    ("PH3", "P"),
 ]
 
 HYB = {

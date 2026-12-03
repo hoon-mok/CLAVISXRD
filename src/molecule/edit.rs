@@ -209,7 +209,7 @@ fn perpendicular(v: [f64; 3]) -> [f64; 3] {
 }
 
 /// Where a new atom of `element` bonded to `to` with `order` goes.
-fn new_position(s: &Structure, to: usize, element_symbol: &str, order: u8) -> [f64; 3] {
+pub(crate) fn new_position(s: &Structure, to: usize, element_symbol: &str, order: u8) -> [f64; 3] {
     let centre = s.xyz[to];
     let radius = |e: &str| element(e).map_or(0.76, |x| x.radius);
     let length = radius(&s.elements[to]) + radius(element_symbol) - ORDER_SHORTENING * (order as f64 - 1.0);

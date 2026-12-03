@@ -30,5 +30,11 @@ field is checked against.
 - RDKit gives no call that returns a UFF type label, so the script derives each label from
   RDKit's typing rules (element, hybridization, aromaticity, bond orders).
 
+- Known RDKit defect: for PH3 the gradient RDKit returns is not the derivative of the energy it
+  returns (84 kcal/mol/Å off by central differences at the fixture geometry; CH4, DMSO and EtOH
+  agree to 1e-6), apparently in the inversion term about P. RDKit's `Minimize` therefore leaves
+  PH3 where it started. The PH3 fixture is checked on types, term parameters and energy only;
+  ClavisXRD's gradient is checked against finite differences of its energy for every molecule.
+
 Check: running the generator twice leaves `git diff --exit-code fixtures/golden/uff` clean, and
 `python3 tools/golden/check_fixtures.py` passes.

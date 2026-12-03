@@ -5,16 +5,25 @@
   "fixtures/golden/uff/CH3Br.json": "13d90249c0e2b6718754078eb08a5356b21c23080984e4e0b1f4cde3fea6e465",
   "fixtures/golden/uff/CH4.json": "8969541df5af22424327746809cc173c92aa5ce67f0f422668b7f8de0d8ad0ab",
   "fixtures/golden/uff/CO2.json": "a484c0f0984b7886f43fbd5a1dc307e1912448408378455012b2af474df7130a",
+  "fixtures/golden/uff/DMSO.json": "73c31335f458951e0051ac94439bbceeaadd87e11f27553cdf3d2c2d31543aa3",
   "fixtures/golden/uff/EtOH.json": "df0a357cb87b054882d5bd53b80e12b3dda782c80238c1d24fcedbecdce7b8ce",
   "fixtures/golden/uff/H2S.json": "e8321c83171f3f96a32fb554433afd3bfef038d8cc4d2466ffdf5aed38b7de8d",
   "fixtures/golden/uff/N2.json": "96110bbb375e9263791d6029949beaed55ade565820ca963d5aedb18467c1793",
+  "fixtures/golden/uff/PH3.json": "9df8cd171bd5c78abd24979e5d7dc0b39462478d2efd816c68778f106c8dcc70",
   "fixtures/golden/uff/R22.json": "a758a38f6b3aeb3d5d622c0bf7df718aec2ff91b81ace4fd0b6f75ca380ea5d4",
+  "fixtures/golden/uff/SiH4.json": "56b57fcace231246255c8e8fc707ed5260475decdb5a06a82293c474f44f77c7",
   "fixtures/golden/uff/THF.json": "2389ae529746fa9748ebcebf5323134d3e4313920b1e2cf594b46d39c5b8e5f5",
+  "fixtures/golden/uff/acetamide.json": "914a2fdd25fcab8f50b25b7ffd417e94d3c4c24df5084ef668c4f0e026301b32",
   "fixtures/golden/uff/acetone.json": "4d8c58a88beabec86aa5b0a79bf86b94eea3c0502992f3ad703f317a57a5aa6f",
   "fixtures/golden/uff/acetonitrile.json": "570687e09a4e91502ec7e28fcb6abaff57972913ffb0068c6ffb65311e194738",
   "fixtures/golden/uff/benzene.json": "983faca338ca68b52064c9f1f5466c12746978bd03627aa62feee6d3d585adc0",
   "fixtures/golden/uff/cyclopentane.json": "f26ee2df2eef55e50049cf23267338a18674e1ec96b7826093d598be248cf90c",
+  "fixtures/golden/uff/furan.json": "5ec94807cf1aa30ad38fb990fe1c2a265a25ac213498c51c877372944e638a4b",
+  "fixtures/golden/uff/methylamine.json": "ceb857c8f856b88d6768f3bf1b1ee9dcd90492295b35c7c42a60730e535a4eeb",
   "fixtures/golden/uff/neohexane.json": "71e07ec0b2bef81bec049440539b219bb8729e88b466a22ea23b3bc6946a63f3",
-  "fixtures/golden/uff/propane.json": "be3a845b974337dfec41706ea5b8d92f174e1c146b5424b5d6184c0eacb5e957"
+  "fixtures/golden/uff/propane.json": "be3a845b974337dfec41706ea5b8d92f174e1c146b5424b5d6184c0eacb5e957",
+  "fixtures/golden/uff/pyridine.json": "578b6c5b5b9d49b0b00749273d3321150bf1274685621728677536c202131316",
+  "fixtures/golden/uff/pyrrole.json": "50a73db7e8cc91bf5e6600b0c5c98c0b538a37d26a99b90102ed85a2b8bed1eb",
+  "fixtures/golden/uff/thiophene.json": "02a65d3aa48537546ae6a9f3a7e14105447bbf617d91f4a4976e39a482828bcc"
  }
 }
