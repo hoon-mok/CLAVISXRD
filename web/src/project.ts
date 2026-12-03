@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The project in work (`clavisxrd.project/v1`, src/refine/model.rs) and its history.
+import type { Molecule } from "./engine";
 
 export interface Points {
   two_theta: number[];
@@ -131,6 +132,8 @@ export interface Project {
   /** Names of the flagged parameters. */
   refine?: string[];
   last_fit?: LastFit;
+  /** Guest molecules made for this project, beside the built-in ones. */
+  molecules?: Molecule[];
   [key: string]: unknown;
 }
 

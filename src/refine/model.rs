@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cell::Cell;
 use crate::cif::{Site, Structure};
+use crate::refine::guests::{library, Molecule};
 use crate::refine::rigid::RigidBody;
 use crate::symmetry::space_group;
 use crate::tof::TofInstrument;
@@ -477,6 +478,9 @@ pub struct Project {
     pub refine: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_fit: Option<LastFit>,
+    /// Guest molecules made for this project, beside the built-in ones; absent from the JSON while empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub molecules: Vec<Molecule>,
     /// What `from_json` changed on reading.
     #[serde(skip)]
     pub warnings: Vec<String>,
@@ -504,8 +508,24 @@ impl Project {
             p.warnings.extend(ph.prepare_bodies()?);
             ph.structure()?;
         }
+        check_molecules(&p.molecules)?;
         Ok(p)
     }
+}
+
+/// The project's own molecules: each one valid as a guest, under a name no built-in or other one has.
+pub fn check_molecules(molecules: &[Molecule]) -> Result<(), String> {
+    let builtin = library();
+    for (k, m) in molecules.iter().enumerate() {
+        Molecule::new(&m.name, m.elements.clone(), m.xyz.clone()).map_err(|e| format!("project JSON: molecules[{k}]: {e}"))?;
+        if builtin.iter().any(|b| b.name == m.name) {
+            return Err(format!("project JSON: molecules[{k}]: {} is the name of a built-in guest", m.name));
+        }
+        if molecules[..k].iter().any(|o| o.name == m.name) {
+            return Err(format!("project JSON: molecules[{k}]: a molecule {} is already in the project", m.name));
+        }
+    }
+    Ok(())
 }
 
 /// GSAS-II reciprocal metric A0..A5: A = (a*², b*², c*², 2a*b*cosγ*, 2a*c*cosβ*, 2b*c*cosα*), so

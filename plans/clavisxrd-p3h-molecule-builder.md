@@ -171,7 +171,7 @@ Run a read-only `litclaude:quality-reviewer` subagent after rows 4, 5 and 9 (UFF
   QA scenarios (name the exact tool + invocation): cli `node tools/wasm_smoke.mjs`; failure: `mol_read("x", "xyz")` throws with a message naming the line. Evidence .litclaude/evidence/clavisxrd-p3h-molecule-builder/task-6.txt
   Commit: Y | feat(wasm): molecule builder exports and worker
 
-- [ ] 7. Custom guests in the project
+- [x] 7. Custom guests in the project
   What to do / Must NOT do: Action: `Project.molecules: Vec<Molecule>` in `src/refine/model.rs` with `#[serde(default, skip_serializing_if = "Vec::is_empty")]`; `web/src/project.ts` type; `app.molecules` in `web/src/app.ts` returns built-ins plus the project's; the `molecule(name)` lookup in `web/src/commands/core.ts:684` and `build_phase` (`core.ts:1577-1602`, which passes `[]` today) pass the project's molecules; a custom name equal to a built-in name or not alphanumeric is refused; the `place_guest` description lists that custom guests are allowed. Must NOT: change the schema string `clavisxrd.project/v1` or any existing field.
   Parallelization: Wave 3 | Blocked by: 6 | Blocks: 8
   References (the executor has NO interview context — be exhaustive): `src/refine/model.rs:463-495`, `src/refine/guests.rs:52-130`, `src/wasm_series.rs:84` (`build_structure`), `web/src/app.ts:237-240`, `web/src/commands/core.ts:684-720,1577-1602`, `tests/guests_place.rs`.

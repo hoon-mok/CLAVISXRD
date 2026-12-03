@@ -281,3 +281,50 @@ fn placeholders_at_the_cage_centre_are_replaced_when_asked() {
     assert_eq!(remove_placeholders(&mut p, "sI", "SC").unwrap(), ["Xe_SC"]);
     assert_eq!(p.cages.len(), 1);
 }
+
+#[test]
+fn custom_molecules_round_trip_and_a_project_without_them_is_unchanged() {
+    use clavisxrd::io::export::to_json;
+    // Bytes of the project JSON of this golden as v0.1.13 wrote it (`project_to_json` of the WASM build).
+    let before = to_json(&Project::from_json(&text("a_truth.json")).unwrap()).unwrap();
+    assert_eq!(before.len(), 8590);
+    assert!(!before.contains("\"molecules\""));
+
+    let mut p = Project::from_json(&before).unwrap();
+    let mut own = golden_molecule("R22");
+    own.name = "R22b".into();
+    own.title = "R22 from the builder".into();
+    p.molecules.push(own.clone());
+    let saved = to_json(&p).unwrap();
+    let back = Project::from_json(&saved).unwrap();
+    assert_eq!(back.molecules, [own.clone()]);
+    assert_eq!(to_json(&back).unwrap(), saved);
+
+    // A project molecule is placed like a built-in one.
+    let mut placed = framework(&back, &json("a_truth.json"));
+    let labels = place_guest(&mut placed, "sI", "LC", &back.molecules[0], 1.0, &Pose::default(), false).unwrap();
+    assert_eq!(labels.len(), own.elements.len());
+    assert!(placed.cages.iter().any(|g| g.guest.as_deref() == Some("R22b")));
+}
+
+#[test]
+fn malformed_or_clashing_project_molecules_are_refused() {
+    let base: Value = json("a_truth.json");
+    let with = |molecules: Value| {
+        let mut v = base.clone();
+        v["molecules"] = molecules;
+        Project::from_json(&v.to_string())
+    };
+    let m = |name: &str| serde_json::json!({"name": name, "elements": ["C", "O"], "xyz": [[0.0, 0.0, -0.6], [0.0, 0.0, 0.6]]});
+    assert!(with(serde_json::json!([m("COb")])).is_ok());
+    let clash = with(serde_json::json!([m("CO2")])).unwrap_err();
+    assert!(clash.contains("molecules[0]") && clash.contains("built-in"), "{clash}");
+    let twice = with(serde_json::json!([m("COb"), m("COb")])).unwrap_err();
+    assert!(twice.contains("molecules[1]") && twice.contains("already"), "{twice}");
+    let named = with(serde_json::json!([m("CO-b")])).unwrap_err();
+    assert!(named.contains("letters and digits"), "{named}");
+    let short = with(serde_json::json!([{"name": "X1", "elements": ["C", "O"], "xyz": [[0.0, 0.0, 0.0]]}])).unwrap_err();
+    assert!(short.contains("2 elements for 1 positions"), "{short}");
+    let shape = with(serde_json::json!([{"name": "X2"}])).unwrap_err();
+    assert!(shape.contains("project JSON"), "{shape}");
+}

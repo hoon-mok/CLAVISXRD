@@ -234,10 +234,10 @@ export class App {
     return this.images.find((i) => this.selected === i.id) ?? this.images[0] ?? null;
   }
 
-  /** The built-in guest molecules. */
+  /** The built-in guest molecules, then the project's own. */
   get molecules(): Molecule[] {
     if (!this.library && this.engine) this.library = this.engine.guestMolecules();
-    return this.library ?? [];
+    return [...(this.library ?? []), ...(this.store.project.molecules ?? [])];
   }
 
   /** Whether the calculated pattern belongs to the project as it is now. */

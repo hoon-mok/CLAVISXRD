@@ -857,6 +857,7 @@ pub fn read_gpx(data: &[u8], histogram: Option<&str>) -> Result<Gpx, String> {
             limits: Default::default(),
             refine: r.refine.iter().map(ParamId::name).collect(),
             last_fit,
+            molecules: Vec::new(),
             warnings: Vec::new(),
         },
         histograms,

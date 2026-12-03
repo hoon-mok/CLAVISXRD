@@ -690,12 +690,12 @@ export function createCommands(app: App, host: Host) {
   define<{ phase?: number; cage?: string; molecule?: string; theta?: number; replace?: boolean; hypothesis?: (typeof TEMPLATES)[number] }>(
     "place_guest",
     "gProject",
-    "Put a guest molecule into every cage of one kind of a phase with a framework (sI, sII or sH): one rigid body at the cage centre with cage occupancy theta, and its cage group. molecule is one of CH4, CO2, N2, THF, R22, EtOH, Xe, neohexane; replace first takes out atoms that sit on the cage centre. Or build a mixed-guest model of R22 and N2 with hypothesis: SC_only (R22 in LC, N2 in SC), SC_LC (N2 in LC too, the large cage full), pure (R22 in LC).",
+    "Put a guest molecule into every cage of one kind of a phase with a framework (sI, sII or sH): one rigid body at the cage centre with cage occupancy theta, and its cage group. molecule is one of CH4, CO2, N2, THF, R22, EtOH, Xe, neohexane, or a molecule saved in the project from the molecule builder; replace first takes out atoms that sit on the cage centre. Or build a mixed-guest model of R22 and N2 with hypothesis: SC_only (R22 in LC, N2 in SC), SC_LC (N2 in LC too, the large cage full), pure (R22 in LC).",
     {
       args: obj({
         phase: phaseArg,
         cage: str("Cage", { enum: ["SC", "MC", "LC"] }),
-        molecule: str("Molecule of the built-in list"),
+        molecule: str("Molecule of the built-in list or of the project"),
         theta: num("Cage occupancy, 0 to 1; 1 when left out"),
         replace: bool("Take out atoms on the cage centre first"),
         hypothesis: str("Mixed-guest model of R22 and N2, in place of molecule and cage", { enum: [...TEMPLATES] }),
@@ -1577,7 +1577,7 @@ export function createCommands(app: App, host: Host) {
   define<BuildRequest>(
     "build_phase",
     "gProject",
-    "Add a hydrate phase built from a framework: sI, sII or sH with guests, or the semiclathrates TBAB and TBPB as they are. Each guest is a built-in molecule (CH4, CO2, N2, THF, R22, EtOH, Xe, NH) in a cage (SC, MC, LC) with its cage occupancy theta; guests of one cage share it, their theta adding up to at most 1, and full says they fill it. Without a cell the framework's own is used; a cell keeps the framework's symmetry and lies within 0.8 to 1.25 times its own. hypothesis builds a mixed-guest model of R22 and N2 (SC_only, SC_LC, pure) in place of guests. The phase comes with its cage groups and constraints.",
+    "Add a hydrate phase built from a framework: sI, sII or sH with guests, or the semiclathrates TBAB and TBPB as they are. Each guest is a built-in molecule (CH4, CO2, N2, THF, R22, EtOH, Xe, NH) or one saved in the project, in a cage (SC, MC, LC) with its cage occupancy theta; guests of one cage share it, their theta adding up to at most 1, and full says they fill it. Without a cell the framework's own is used; a cell keeps the framework's symmetry and lies within 0.8 to 1.25 times its own. hypothesis builds a mixed-guest model of R22 and N2 (SC_only, SC_LC, pure) in place of guests. The phase comes with its cage groups and constraints.",
     {
       args: obj(
         {
@@ -1599,7 +1599,7 @@ export function createCommands(app: App, host: Host) {
       let next: Project;
       try {
         if (a.cell && a.cell.length !== 6) throw new Error(`cell: ${a.cell.length} values given; six are needed: a, b, c (Å), α, β, γ (degrees)`);
-        next = engine().buildStructure(bare(before), a, []);
+        next = engine().buildStructure(bare(before), a, before.molecules ?? []);
       } catch (e) {
         app.builderError = builderError(errText(e), a.guests);
         app.changed();

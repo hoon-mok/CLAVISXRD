@@ -735,6 +735,27 @@ describe("guests", () => {
     expect(app.store.project).toBe(before);
   });
 
+  it("take the project's own molecules like the built-in ones, and refuse one named like a built-in", async () => {
+    const own = wasm.mol_to_guest((wasm.mol_from_smiles("CCO") as OptimizeResult).structure, "EtOHuff", "ethanol, UFF") as Molecule;
+    const p = JSON.parse(guestTruth);
+    p.histogram.data.points = wasm.parse_experimental(guestData);
+    file("own.json", JSON.stringify({ ...p, molecules: [own] }));
+    await ok("open_project", { file: "own.json" });
+    expect(app.molecules.map((m) => m.name)).toContain("EtOHuff");
+    await ok("remove_guest", { guest: "R22", cage: "LC" });
+    await ok("place_guest", { molecule: "EtOHuff", cage: "LC", theta: 1 }, "agent");
+    expect(rows()).toContain("EtOHuff LC 1.00");
+    expect(JSON.parse(app.store.toJson()).molecules).toEqual([own]);
+    await ok("build_phase", { framework: "sII", guests: [{ molecule: "EtOHuff", cage: "LC", theta: 0.8 }] }, "agent");
+    expect(app.store.project.phases.map((ph) => ph.name)).toEqual(["sI", "sII"]);
+    expect(app.store.project.cages.some((g) => g.phase === "sII" && g.guest === "EtOHuff")).toBe(true);
+    expect(wasm.fit_create(app.store.toJson())).toBeGreaterThan(0);
+
+    file("clash.json", JSON.stringify({ ...p, molecules: [{ ...own, name: "CO2" }] }));
+    expect(await fails("open_project", { file: "clash.json" })).toContain("CO2 is the name of a built-in guest");
+    expect(app.store.project.phases.map((ph) => ph.name)).toEqual(["sI", "sII"]);
+  });
+
   it("build a mixed model whose shared cage is full", async () => {
     await openGuests();
     await ok("remove_guest", { guest: "R22", cage: "LC" });
