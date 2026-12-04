@@ -187,7 +187,7 @@ Run a read-only `litclaude:quality-reviewer` subagent after rows 4, 5 and 9 (UFF
   QA scenarios (name the exact tool + invocation): cli vitest; failure: `molecule_save_guest` with name `CO2` returns `failed` with a message. Evidence .litclaude/evidence/clavisxrd-p3h-molecule-builder/task-8.txt
   Commit: Y | feat(web): molecule builder commands and file routing
 
-- [ ] 9. 3D editor panel
+- [x] 9. 3D editor panel
   What to do / Must NOT do: Action: `web/src/mol3d.ts`: canvas 2D renderer with orthographic projection, depth-sorted ball-and-stick (CPK colours from the brand palette where it has them), drag to rotate (arcball), wheel to zoom, shift-drag to pan, picking of atoms and bonds by projected distance; pure math functions exported for tests. `web/src/views/molecule.ts`: an inspect panel "Molecule" beside the builder (`web/src/views/inspect.ts:18`), wide screens only. Avogadro-style tools: Draw (click empty → atom of the current element; drag from an atom → bonded atom; click a bond → order 1→2→3→1), Select (click, shift-click adds; Delete key deletes), element bar (H C N O F S Cl Br and a field for others), Add hydrogens, Freeze selected, Optimize, Auto-optimize/Stop, a SMILES field, a guest picker (load built-in or custom), Save as guest (name field), Export PDB/MOL/XYZ, undo/redo (Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z); readouts: atom and bond counts, formula, energy in kJ/mol with steps and converged flag, distance/angle/dihedral of 2/3/4 selected atoms; a one-line note that UFF geometries are approximate. Every action goes through a command. Strings en + ko in `web/src/strings.ts`. Must NOT: WebGL or a 3D library; gradients, blur, glow or soft shadows; controls on phones.
   Parallelization: Wave 4 | Blocked by: 8 | Blocks: 10
   References (the executor has NO interview context — be exhaustive): `web/src/views/inspect.ts:18,228-335,440` (builder panel, guests block, phone-hidden block), `web/src/views/common.ts`, `web/src/style.css:71` (`.xrd-phone`), `web/src/palette.ts`, `web/src/brand/` (Terminalcore kit), `web/src/strings.ts`, `web/src/i18n.test.ts`; Avogadro tool behaviour: https://avogadro.cc/docs/tools/autoopt-tool.html and https://avogadro.cc/docs/optimizing-geometry/index.html (behaviour only).
@@ -206,12 +206,16 @@ Run a read-only `litclaude:quality-reviewer` subagent after rows 4, 5 and 9 (UFF
 ## Final verification wave
 > Runs in parallel after ALL todos. ALL must APPROVE. Surface the results, then complete the work; a commit and push still ask first.
 - [ ] F1. Plan compliance audit
+  BLOCKED: usage limit reached; F1 to F4 audit the finished rows 9 and 10, which are not done yet.
   Every row's acceptance criteria and the success criteria below met, with evidence files present.
 - [ ] F2. Code quality review
+  BLOCKED: waits on rows 9 and 10.
   `litclaude:quality-reviewer` and `litclaude:lit-verifier` on `git diff 6721bc9..HEAD`; both verdicts in `reviews.md`; HIGH findings fixed and re-checked.
 - [ ] F3. Real Manual-QA
+  BLOCKED: waits on rows 9 and 10.
   Row 9's browser scenario run fresh on the final build, plus `bash scripts/check.sh` written to `final-check.txt` with the line `commit <HEAD>` and ending `CHECK_OK`; cleanup receipt (tab closed, preview killed, scratch removed).
 - [ ] F4. Scope fidelity
+  BLOCKED: waits on rows 9 and 10.
   `git diff --stat 6721bc9..HEAD` lists only files named in this plan; `fixtures/structures/guests.json`, `src/refine/recipe.rs` and the existing goldens are unchanged; `Cargo.toml` dependencies and `web/package.json` dependencies unchanged; `HANDOFF.md` diff equals the one recorded in `task-1.txt`; no tag, push or version change.
 
 ## Commit strategy
@@ -219,11 +223,15 @@ One Conventional Commit per row on `main` (messages in the rows), no AI attribut
 
 ## Success criteria
 - [ ] C001 | channel: cli | test: tests/uff_golden.rs | scenario: UFF types, energy and gradient equal RDKit 2026.03.1 within the tolerance table for 14 guests
+  BLOCKED: usage limit reached; passed at commit 3fc5fbf, to be re-run and ticked in the final checks.
 - [ ] C002 | channel: cli | test: tests/molecule_optimize.rs | scenario: optimized geometries match RDKit's minimum; frozen atoms stay put; slices equal one run
+  BLOCKED: usage limit reached; passed at commit 3fc5fbf, to be re-run and ticked in the final checks.
 - [ ] C003 | channel: cli | test: tests/molecule_io.rs | scenario: PDB/MOL/XYZ round trips keep atoms and bonds; CO2 without bonds is perceived as O=C=O
+  BLOCKED: usage limit reached; passed at commit 3fc5fbf, to be re-run and ticked in the final checks.
 - [ ] C004 | channel: cli | test: tests/guests_place.rs | scenario: custom guests persist in the project; projects without them are byte-identical
-- [ ] C005 | channel: browser | test: web/src/commands/core.test.ts + row 9 browser run | scenario: draw ethanol, optimize, save as guest, place it in a cage, export and re-open the PDB
-- [ ] C006 | channel: browser | test: web/src/mol3d.test.ts + row 9 browser run | scenario: rotate, pick, measure; Auto-optimize stops within 1 s; phone width shows no controls
+  BLOCKED: usage limit reached; passed at commit 3fc5fbf, to be re-run and ticked in the final checks.
+- [x] C005 | channel: browser | test: web/src/commands/core.test.ts + row 9 browser run | scenario: draw ethanol, optimize, save as guest, place it in a cage, export and re-open the PDB
+- [x] C006 | channel: browser | test: web/src/mol3d.test.ts + row 9 browser run | scenario: rotate, pick, measure; Auto-optimize stops within 1 s; phone width shows no controls
 
 ### DoneClaim (what start-work returns before claiming completion)
 - Objective: a user builds or imports a guest, optimizes it with UFF matching RDKit, saves it as a guest and places it in a cage, in the page.

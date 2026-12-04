@@ -557,6 +557,42 @@
   border: 1px solid var(--c-line-strong);
   image-rendering: pixelated;
 }
+/* The molecule builder: its picture takes the pointer for turning and drawing. */
+.xrd-mol__canvas {
+  display: block;
+  width: 100%;
+  height: 340px;
+  border: 1px solid var(--c-line-strong);
+  background: var(--c-canvas);
+  touch-action: none;
+  cursor: crosshair;
+}
+.xrd-mol__canvas:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+.xrd-mol__start,
+.xrd-mol__tools {
+  display: grid;
+  gap: var(--sp-8);
+  margin-bottom: var(--sp-12);
+}
+.xrd-mol__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sp-8);
+}
+/* Delete sits among these edits; the whole row keeps the 44px target. */
+.xrd-mol__edit .ui-btn {
+  min-height: 44px;
+}
+.xrd-seg.xrd-seg--elements {
+  grid-template-columns: repeat(4, 1fr);
+}
+.xrd-seg.xrd-seg--elements label {
+  min-height: 36px;
+}
 .xrd-filter {
   position: sticky;
   top: calc(var(--sp-12) * -1);

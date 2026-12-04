@@ -5,6 +5,7 @@ import { FRAMEWORKS, guestRows, SEMI } from "../params";
 import { DEFAULT_LIMITS, isTof, points, type Limit, type Project } from "../project";
 import { h, type Child, type VNode } from "../ui/vdom";
 import { builderArgs, formRows, GUEST_ROWS } from "../workflow";
+import { moleculePanel } from "./molecule";
 import { block, btn, check, empty, facts, field, fmt, num, number, row, segmented, select, table, type Ctx } from "./common";
 
 const cellText = (cell: number[], scale = 1) => cell.map((v, k) => fmt(k < 3 ? v * scale : v, k < 3 ? 6 : 5)).join(" ");
@@ -16,6 +17,7 @@ export function inspectView(c: Ctx): VNode {
   const body: Child =
     id === "histogram" ? histogram(c)
     : id === "builder" && c.reg.available("build_phase") !== "phoneNotice" ? builder(c)
+    : id === "molecule" && c.reg.available("molecule_new") !== "phoneNotice" ? moleculePanel(c)
     : ph && app.store.project.phases[Number(ph[1])] ? phase(c, Number(ph[1]))
     : id.startsWith("image:") && app.image(id) ? image(c, id)
     : id === "md" && app.md ? gro(c)

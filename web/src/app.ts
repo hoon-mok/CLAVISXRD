@@ -175,6 +175,8 @@ export class App {
   holdGuestUiso = false;
   /** The molecule in the builder; null until one is started or opened. */
   editor: MolEditor | null = null;
+  /** The builder's mouse tool and the element it draws. */
+  molTool: { tool: "draw" | "select"; element: string } = { tool: "draw", element: "C" };
   private library: Molecule[] | null = null;
   mdRun: Running | null = null;
   uiso: { table: UisoTable; cuts: string[]; runs: unknown[] } | null = null;

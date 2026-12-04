@@ -1253,6 +1253,42 @@ describe("the molecule builder", () => {
     expect(ed().auto).toBe(false);
   });
 
+  it("has a panel that opens with a new molecule and offers its tools as commands", async () => {
+    const { textOf, commandsIn } = await import("../ui/vdom");
+    const { inspectView } = await import("../views/inspect");
+    const { treeView } = await import("../views/tree");
+    const ctx = { app, reg: cmds.reg };
+    await ok("show_view", { select: "molecule" });
+    expect(textOf(inspectView(ctx))).toContain(en.moStart);
+    await ok("molecule_new", { smiles: "CCO" });
+    expect(app.selected).toBe("molecule");
+    expect(textOf(treeView(ctx))).toContain("C2H6O");
+    const ids = commandsIn(inspectView(ctx)).map((c) => c.id);
+    for (const id of ["molecule_new", "molecule_tool", "molecule_edit", "molecule_freeze", "molecule_undo", "molecule_optimize", "molecule_auto", "molecule_save_guest", "molecule_export"]) expect(ids, id).toContain(id);
+    expect(textOf(inspectView(ctx))).toContain(en.moUffNote);
+    await ok("molecule_tool", { element: "Cl" });
+    expect(app.molTool.element).toBe("Cl");
+    expect((await fails("molecule_tool", { element: "cl" })).message).toContain("symbol");
+    small = true;
+    expect(textOf(treeView(ctx))).not.toContain(en.treeMolecule);
+    expect(textOf(inspectView(ctx))).not.toContain(en.moTitle);
+  });
+
+  it("reports a stopped optimization as stopped, with the steps it took", async () => {
+    await ok("molecule_new", { smiles: "CCCCCCCCCCCCCCCCCCCC" });
+    const e = app.editor!;
+    e.structure = { ...e.structure, xyz: e.structure.xyz.map((p) => p.map((v) => v * 1.15) as [number, number, number]) };
+    const run = cmds.reg.run("molecule_optimize", {}, "agent");
+    await new Promise((r) => setTimeout(r, 0));
+    await ok("molecule_auto", { on: false });
+    const r = await run;
+    expect(r.ok).toBe(true);
+    const v = (r as { value: Record<string, unknown> }).value;
+    expect(v).toMatchObject({ stopped: true, converged: false });
+    expect(app.editor!.last).toEqual({ steps: v.steps, converged: false });
+    expect(app.log.at(-1)!.text).toBe(en.logMolStopped.replace("{steps}", String(v.steps)).replace("{energy}", ((v.energy_kj as number)).toFixed(2)));
+  });
+
   it("is for wide screens and needs a molecule", async () => {
     expect(cmds.reg.available("molecule_optimize")).toBe("whyNoMolecule");
     small = true;

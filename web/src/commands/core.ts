@@ -708,9 +708,10 @@ export function createCommands(app: App, host: Host) {
   function optimizeMol(e: MolEditor, steps: number, frozen: boolean[]) {
     // A slice may report before the job is known here; one that is known and no longer running is dropped.
     let job: Job<OptimizeResult & { total: number; cancelled: boolean }> | null = null;
+    let shown = e.structure;
     job = engine().molOptimize(e.structure, { max_steps: steps, frozen }, (ev) => {
       if (app.editor !== e || (job && e.running !== job)) return;
-      e.structure = ev.structure;
+      e.structure = shown = ev.structure;
       e.energy = ev.energy;
       app.changed();
     });
@@ -721,6 +722,10 @@ export function createCommands(app: App, host: Host) {
         if (app.editor === e && e.running === job) {
           e.running = null;
           Object.assign(e, { structure: r.structure, energy: r.energy, last: { steps: r.total, converged: r.converged } });
+          app.changed();
+        } else if (r.cancelled && app.editor === e && !e.running && e.structure === shown) {
+          // Stopped with nothing changed since its last slice: the molecule stays where the slice left it.
+          e.last = { steps: r.total, converged: false };
           app.changed();
         }
         return r;
@@ -757,9 +762,25 @@ export function createCommands(app: App, host: Host) {
     const e = (app.editor = newEditor(structure, title));
     Object.assign(e, { energy: energyOf(structure), last });
     app.say("info", t("logMolNew", { formula: formula(structure) || "-", atoms: structure.elements.length }));
+    app.selected = "molecule";
+    app.side = "inspect";
     app.changed();
     return molSummary(e);
   }
+
+  define<{ tool?: "draw" | "select"; element?: string }>(
+    "molecule_tool",
+    "gMolecule",
+    "The mouse tool of the molecule picture and the element it draws.",
+    { args: obj({ tool: str("Tool", { enum: ["draw", "select"] }), element: str("Element symbol", { minLength: 1, maxLength: 2 }) }), available: molReady, entries: () => [], noAgent: true },
+    (a) => {
+      if (a.element !== undefined && !/^[A-Z][a-z]?$/.test(a.element)) throw new Error(`element ${a.element}: write a symbol such as C, Cl or Br`);
+      if (a.tool) app.molTool.tool = a.tool;
+      if (a.element) app.molTool.element = a.element;
+      app.changed();
+      return { ...app.molTool };
+    },
+  );
 
   define<{ guest?: string; smiles?: string; file?: string }>(
     "molecule_new",
@@ -877,7 +898,7 @@ export function createCommands(app: App, host: Host) {
         if (!(err instanceof Cancelled)) e.past.pop();
         throw err;
       }
-      app.say("info", t("logMolOptimized", { energy: (r.energy * KJ_PER_KCAL).toFixed(2), steps: r.total }));
+      app.say("info", t(r.cancelled ? "logMolStopped" : "logMolOptimized", { energy: (r.energy * KJ_PER_KCAL).toFixed(2), steps: r.total }));
       return { energy_kcal: r.energy, energy_kj: r.energy * KJ_PER_KCAL, steps: r.total, converged: r.converged, stopped: r.cancelled };
     },
   );
@@ -1958,7 +1979,7 @@ export function createCommands(app: App, host: Host) {
   /* ---------- View and settings ---------- */
 
   define<{ view?: View; side?: Side; bottom?: Bottom; select?: string; fold?: string; filter?: string; plot?: PlotMode }>("show_view", "gView", "Switch the centre view, the side panel, the bottom panel, the selected item of the tree, or what the plot shows (fit: the fit curves; background: the pattern, the first and the final background and their difference).", {
-    args: obj({ plot: str("Plot curves", { enum: [...PLOT_MODES] }), view: str("Centre", { enum: [...VIEWS] }), side: str("Side panel", { enum: [...SIDES] }), bottom: str("Bottom panel", { enum: [...BOTTOMS] }), select: str("Tree item: project, histogram, phase:N, builder (the form of build_phase), a reference id, cif:N, md, image:N, traj:N, results"), fold: str("Tree group to fold or unfold"), filter: str("Text that the parameter table shows only") }),
+    args: obj({ plot: str("Plot curves", { enum: [...PLOT_MODES] }), view: str("Centre", { enum: [...VIEWS] }), side: str("Side panel", { enum: [...SIDES] }), bottom: str("Bottom panel", { enum: [...BOTTOMS] }), select: str("Tree item: project, histogram, phase:N, builder (the form of build_phase), molecule (the molecule builder), a reference id, cif:N, md, image:N, traj:N, results"), fold: str("Tree group to fold or unfold"), filter: str("Text that the parameter table shows only") }),
     keywords: "view panel 보기 패널",
     entries: () => [
       ...VIEWS.map((v) => ({ title: t("cmdShow", { name: t(`view_${v}`) }), args: { view: v } })),
