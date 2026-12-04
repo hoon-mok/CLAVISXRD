@@ -54,6 +54,17 @@ describe("molecule worker", () => {
     expect(posted.filter((r) => "event" in r).length).toBe(1);
   });
 
+  it("still stops an optimization after a SMILES job came in between its slices", async () => {
+    let seen = 0;
+    const { posted } = await send({ kind: "optimize", id: 8, structure: stretched }, (r, handle) => {
+      if ("event" in r && ++seen === 1) void handle({ kind: "smiles", id: 9, smiles: "CO" }).then(() => handle({ kind: "cancel", id: 8 }));
+    });
+    const mine = posted.filter((r) => r.id === 8 && "ok" in r).at(-1);
+    if (!mine || !("ok" in mine) || !mine.ok) throw new Error(JSON.stringify(mine).slice(0, 300));
+    expect(mine.value.cancelled).toBe(true);
+    expect(posted.some((r) => r.id === 9 && "ok" in r && r.ok)).toBe(true);
+  });
+
   it("keeps to a smaller budget and frozen atoms", async () => {
     const frozen = ethanol.elements.map((_, i) => i === 0);
     const { last } = await send({ kind: "optimize", id: 3, structure: stretched, options: { max_steps: 30, frozen } });

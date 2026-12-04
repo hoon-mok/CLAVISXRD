@@ -7,7 +7,7 @@ import { App, BOTTOMS, newSeries, PLOT_DIFFS, PLOT_MODES, PLOT_SCALES, RECIPE_NA
 import { correlationCsv, strongest } from "../correlation";
 import { Cancelled, type BuildRequest, type Engine, type FitResult, type HostAverage, type Job, type MdPose, type MolEdit, type MolFile, type MolFormat, type MolStructure, type Molecule, type OptimizeResult, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
-import { formula, frozenAfter, KJ_PER_KCAL, MOL_STEPS, newEditor, redo, remember, undo, type MolEditor } from "../molecule";
+import { carry, formula, frozenAfter, KJ_PER_KCAL, MOL_STEPS, newEditor, redo, remember, undo, type MolEditor } from "../molecule";
 import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
 import { DEFAULT_LIMITS, emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Limit, type Phase, type ProfileSource, type Project } from "../project";
@@ -758,8 +758,10 @@ export function createCommands(app: App, host: Host) {
   }
 
   function startMol(structure: MolStructure, title: string, last: MolEditor["last"] = null) {
-    if (app.editor) stopMol(app.editor);
+    const before = app.editor;
+    if (before) stopMol(before);
     const e = (app.editor = newEditor(structure, title));
+    if (before) carry(before, e);
     Object.assign(e, { energy: energyOf(structure), last });
     app.say("info", t("logMolNew", { formula: formula(structure) || "-", atoms: structure.elements.length }));
     app.selected = "molecule";
@@ -785,7 +787,7 @@ export function createCommands(app: App, host: Host) {
   define<{ guest?: string; smiles?: string; file?: string }>(
     "molecule_new",
     "gMolecule",
-    "Start a molecule in the builder: empty, from a guest (built-in or saved in the project), from SMILES (hydrogens added and a UFF geometry found), or from a file of list_files (.pdb, .mol, .sdf, .xyz; bonds are found from the distances when the file has none). Give at most one of guest, smiles and file. The molecule in the builder before is dropped.",
+    "Start a molecule in the builder: empty, from a guest (built-in or saved in the project), from SMILES (hydrogens added and a UFF geometry found), or from a file of list_files (.pdb, .mol, .sdf, .xyz; bonds are found from the distances when the file has none). Give at most one of guest, smiles and file. SMILES stereo marks (/, \\ and @) are left out, with a warning. The molecule in the builder before stays in the undo history.",
     {
       args: obj({ guest: str("Guest molecule"), smiles: str("SMILES", { minLength: 1, maxLength: 400 }), file: str("Name of a file of list_files") }),
       available: molReady,
@@ -796,6 +798,7 @@ export function createCommands(app: App, host: Host) {
       if (a.guest !== undefined) return startMol(engine().molFromGuest(molecule(a.guest)), a.guest);
       if (a.smiles !== undefined) {
         const r = await engine().molFromSmiles(a.smiles);
+        if (/[/\\@]/.test(a.smiles)) app.say("warn", t("logMolStereo"));
         return startMol(r.structure, a.smiles, { steps: r.steps, converged: r.converged });
       }
       if (a.file !== undefined) {

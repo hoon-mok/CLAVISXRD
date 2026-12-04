@@ -23,7 +23,8 @@ const turn = () => new Promise((r) => setTimeout(r));
 
 export function serve(post: (reply: MolReply) => void): (m: MolMessage) => Promise<void> {
   const cancelled = new Set<number>();
-  let running: number | null = null;
+  // A job can come in while an optimization waits between slices, so more than one may be running.
+  const running = new Set<number>();
 
   async function optimize(m: Extract<MolMessage, { kind: "optimize" }>) {
     const { max_steps = MAX_TOTAL, ...rest } = m.options ?? {};
@@ -43,17 +44,17 @@ export function serve(post: (reply: MolReply) => void): (m: MolMessage) => Promi
 
   return async (m) => {
     if (m.kind === "cancel") {
-      if (running === m.id) cancelled.add(m.id);
+      if (running.has(m.id)) cancelled.add(m.id);
       return;
     }
-    running = m.id;
+    running.add(m.id);
     try {
       const value = m.kind === "smiles" ? { ...(mol_from_smiles(m.smiles) as OptimizeResult), total: 0, cancelled: false } : await optimize(m);
       post({ id: m.id, ok: true, value });
     } catch (e) {
       post({ id: m.id, ok: false, error: String((e as Error)?.message ?? e), cancelled: cancelled.has(m.id) });
     } finally {
-      running = null;
+      running.delete(m.id);
       cancelled.delete(m.id);
     }
   };

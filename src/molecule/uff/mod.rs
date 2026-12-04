@@ -19,8 +19,8 @@ pub const VDW_THRESH: f64 = 10.0;
 pub const MAX_NEIGHBOURS: usize = 6;
 /// Atoms closer than this (Å) are refused as one on top of the other.
 pub const MIN_SEPARATION: f64 = 0.01;
-/// cos 30°: closer to linear than this, a Fourier angle term gets RDKit's extra wall.
-const NEAR_LINEAR_COS: f64 = 0.8660;
+/// cos 30°: an angle below 30° (its cosine above this) gets RDKit's extra wall in a Fourier angle term.
+const SMALL_ANGLE_COS: f64 = 0.8660;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BondTerm {
@@ -404,8 +404,8 @@ fn angle(t: &AngleTerm, xyz: &[[f64; 3]], grad: Option<&mut [[f64; 3]]>) -> f64 
     };
     let mut e = t.ka * term;
     let mut de_dcos = t.ka * slope;
-    // Near-linear Fourier angles get RDKit's extra wall, exp(-20 (θ - θ0 + 0.25)).
-    if t.order >= 1 && c > NEAR_LINEAR_COS {
+    // Fourier angles folded below 30° get RDKit's extra wall, exp(-20 (θ - θ0 + 0.25)).
+    if t.order >= 1 && c > SMALL_ANGLE_COS {
         let wall = (-20.0 * (c.acos() - t.theta0 + 0.25)).exp();
         e += wall;
         de_dcos += 20.0 * wall / (1.0 - c * c).sqrt().max(TINY);

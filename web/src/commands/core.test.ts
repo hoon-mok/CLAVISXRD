@@ -1182,7 +1182,11 @@ describe("the molecule builder", () => {
     await ok("molecule_redo");
     expect(ed().structure.elements[9]).toBe("Cl");
     await ok("molecule_undo");
+    await ok("molecule_undo");
+    expect(ed().structure.elements).toEqual(["O", "C", "O"]);
     expect((await fails("molecule_undo", {})).message).toContain("nothing to undo");
+    await ok("molecule_redo");
+    expect(ed().structure).toEqual(start);
 
     // Stretch the molecule, then optimize back down.
     await ok("molecule_select", { atoms: [0, 1] });
@@ -1272,6 +1276,20 @@ describe("the molecule builder", () => {
     small = true;
     expect(textOf(treeView(ctx))).not.toContain(en.treeMolecule);
     expect(textOf(inspectView(ctx))).not.toContain(en.moTitle);
+  });
+
+  it("keeps the molecule a new one replaces in the undo history, and warns that SMILES stereo is not kept", async () => {
+    await ok("molecule_new", { smiles: "CCO" });
+    await ok("molecule_edit", { op: "set_element", atom: 2, element: "S" });
+    await ok("molecule_new", { smiles: "F/C=C/F" });
+    expect(app.log.at(-2)!.level).toBe("warn");
+    expect(app.log.at(-2)!.text).toBe(en.logMolStereo);
+    await ok("molecule_undo");
+    expect(app.editor!.structure.elements.filter((x) => x === "S")).toHaveLength(1);
+    await ok("molecule_undo");
+    expect(app.editor!.structure.elements).toContain("O");
+    await ok("molecule_new", { smiles: "CCO" });
+    expect(app.log.at(-2)!.text).not.toBe(en.logMolStereo);
   });
 
   it("reports a stopped optimization as stopped, with the steps it took", async () => {

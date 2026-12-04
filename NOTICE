@@ -82,7 +82,8 @@ code is copied.
 src/molecule/ is new code. The UFF parameter values in src/molecule/uff/params.rs
 (Rappé et al., J. Am. Chem. Soc. 114, 10024 (1992), doi:10.1021/ja00051a040) are
 taken from RDKit's Code/ForceField/UFF/Params.cpp at commit
-7b7a8a4e177911ad1b152718ac703cd6b3382c2d; the atom typing, the energy terms and
+7b7a8a4e177911ad1b152718ac703cd6b3382c2d ("Copyright (C) 2004-2021 Greg Landrum
+and other RDKit contributors" in that file); the atom typing, the energy terms and
 the bond perception were written from RDKit's published rules and checked against
 RDKit 2026.03.1 output (fixtures/golden/uff/), with none of its code copied. The
 parameter table is used under RDKit's licence, reproduced as its terms require:

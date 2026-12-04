@@ -43,6 +43,11 @@ export function remember(e: MolEditor) {
   e.future = [];
 }
 
+/** A new molecule takes over the history of the one it replaces, which undo then brings back. */
+export function carry(from: MolEditor, to: MolEditor) {
+  to.past = [...from.past, snapshot(from)].slice(-MOL_HISTORY);
+}
+
 function step(e: MolEditor, from: MolSnapshot[], to: MolSnapshot[]): boolean {
   const s = from.pop();
   if (!s) return false;

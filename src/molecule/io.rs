@@ -227,7 +227,7 @@ fn read_pdb(text: &str) -> Result<Read, String> {
         let key = (a.min(b), a.max(b));
         let side = usize::from(a > b);
         match listed.iter_mut().find(|(k, _)| *k == key) {
-            Some((_, c)) => c[side] += 1,
+            Some((_, c)) => c[side] = c[side].saturating_add(1),
             None => {
                 let mut c = [0u8; 2];
                 c[side] = 1;
