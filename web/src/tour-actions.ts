@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The tour's hands-on steps: sample pattern, reference phase, fit. Each one first does what the
+// The tour's hands-on steps: sample pattern, reference phase, fit, and a guest in the molecule builder. Each one first does what the
 // steps before it would have done, so a step works from any state of the tour.
 import type { App, RecipeKind } from "./app";
 import { t } from "./i18n";
@@ -8,6 +8,7 @@ import { SAMPLES } from "./samples";
 
 export const TOUR_PHASE = "sII-THF";
 export const TOUR_RECIPE: RecipeKind = "hydrate_default";
+export const TOUR_SMILES = "CCO";
 
 /** `run` executes a command and throws its error message when it fails. */
 export function tourActions(app: App, run: (id: string, args?: Record<string, unknown>) => Promise<unknown>) {
@@ -27,5 +28,10 @@ export function tourActions(app: App, run: (id: string, args?: Record<string, un
     if (r.rwp == null) throw new Error(t("logFitStop"));
     return t("tourFitDone", { rwp: r.rwp.toFixed(2) });
   };
-  return { pattern, phase, fit };
+  // Builds ethanol in the molecule builder; nothing is saved, so the project stays as it is.
+  const molecule = async () => {
+    const r = (await run("molecule_new", { smiles: TOUR_SMILES })) as { formula: string; atoms: number };
+    return t("tourMolDone", { formula: r.formula, atoms: r.atoms });
+  };
+  return { pattern, phase, fit, molecule };
 }

@@ -630,6 +630,15 @@ describe("the tour", () => {
     expect(app.fit.result!.stages.length).toBeGreaterThan(3);
   }, 120_000);
 
+  it("opens the molecule builder with ethanol from SMILES and leaves the project as it was", async () => {
+    const before = JSON.stringify(app.store.project);
+    const line = await actions().molecule();
+    expect(line).toBe(en.tourMolDone.replace("{formula}", "C2H6O").replace("{atoms}", "9"));
+    expect(app.selected).toBe("molecule");
+    expect(app.editor!.title).toBe("CCO");
+    expect(JSON.stringify(app.store.project)).toBe(before);
+  });
+
   it("runs the fit from an empty page, loading what is missing, and adds nothing twice", async () => {
     const a = actions();
     await a.fit();

@@ -384,6 +384,7 @@ function runTour() {
   ];
   const overlayOn = async () => ((await run("set_overlay", { id: TOUR_PHASE, on: true })) ? t("tourRefDone") : t("whyEngine"));
   const agent: Step = { title: "t7Title", body: "t7Body", target: () => $("side"), before: select({ side: "agent" }) };
+  const molecule: Step = { title: "tMolTitle", body: "tMolBody", target: () => $("side"), before: select({ side: "inspect", select: "molecule" }), actions: [{ label: "tourMolBuild", primary: true, run: hands.molecule }] };
   const steps: Step[] = [
     { title: "t0Title", body: "t0Body", before: select({ view: "plot", side: "inspect", select: "project" }) },
     { title: "t1Title", body: "t1Body", target: () => $("open-files"), actions: [{ label: "tourSamplePattern", primary: true, run: load(SAMPLES.pattern) }, { label: "tourSampleGro", run: load(SAMPLES.gro) }] },
@@ -391,7 +392,7 @@ function runTour() {
     { title: "t3Title", body: "t3Body", target: () => $("view"), before: select({ view: "plot" }) },
     ...(phone.matches ? [] : wide),
     { title: "t6Title", body: "t6Body", target: () => $("bottom"), before: select({ bottom: "results" }) },
-    ...(phone.matches ? [] : [agent]),
+    ...(phone.matches ? [] : [molecule, agent]),
     { title: "t8Title", body: "t8Body", target: () => $("open-palette"), before: select({ side: "inspect" }) },
   ];
   tourEnd = startTour(steps, {
