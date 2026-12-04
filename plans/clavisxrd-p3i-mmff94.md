@@ -300,7 +300,7 @@ none
 
   Commit: Y | test(molecule): RDKit MMFF94 and MMFF94s goldens
 
-- [ ] 3. MMFF parameter tables, atom typing and charges
+- [x] 3. MMFF parameter tables, atom typing and charges
   What to do / Must NOT do:
   - **Action:** create `src/molecule/mmff/` with `mod.rs`, `params.rs`, `typing.rs` and `charges.rs`.
     - **`params.rs`** reads the row 1 tables (`src/molecule/mmff/data/*.par`) with `include_str!` and parses them once in a `OnceLock`. Both the MMFF94 and the MMFF94s OOP and TOR sets are included.

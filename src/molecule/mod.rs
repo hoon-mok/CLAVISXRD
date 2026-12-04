@@ -10,6 +10,7 @@
 pub mod edit;
 pub mod elements;
 pub mod io;
+pub mod mmff;
 pub mod optimize;
 pub mod perceive;
 pub mod smiles;
