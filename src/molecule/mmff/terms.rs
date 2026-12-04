@@ -137,15 +137,17 @@ fn stretch_bend(c: &Ctx, (i, j, k): (usize, usize, usize), (bij, bjk): (usize, u
     Some(StretchBendTerm { i, j, k, sb_type, kba_ijk, kba_kji, r0_ij, r0_jk, theta0, estimated })
 }
 
-/// Whether a torsion can turn about an atom: RDKit leaves out atoms it calls sp (a triple bond or
-/// two double bonds) and those with five or more neighbours.
+/// Whether a torsion can turn about an atom: RDKit leaves out carbon, nitrogen and oxygen it calls
+/// sp (a triple bond or two double bonds), and any atom with five or more neighbours. Sulfur in
+/// N=S=N or C=S=O stays sp2.
 fn turns(c: &Ctx, i: usize) -> bool {
     let sum: u32 = c.adj[i].iter().map(|&(_, b)| c.s.bonds[b].order as u32).sum();
     let triple = c.adj[i].iter().any(|&(_, b)| c.s.bonds[b].order == 3);
-    !triple && c.adj[i].len() < 5 && !(c.adj[i].len() == 2 && sum == 4)
+    let sp = matches!(c.z[i], 6 | 7 | 8) && (triple || (c.adj[i].len() == 2 && sum == 4));
+    !sp && c.adj[i].len() < 5
 }
 
-pub fn torsions(c: &Ctx, variant: usize) -> Vec<TorsionTerm> {
+pub fn torsions(c: &Ctx, variant: usize) -> Result<Vec<TorsionTerm>, String> {
     let t = tables();
     let mut out = Vec::new();
     for bond in &c.s.bonds {
@@ -159,7 +161,7 @@ pub fn torsions(c: &Ctx, variant: usize) -> Vec<TorsionTerm> {
                 let (found_type, found) = lookup::torsion(t, variant, tt, [c.ty(i), c.ty(j), c.ty(k), c.ty(l)]);
                 let (torsion_type, (v1, v2, v3), estimated) = match found {
                     Some(v) => (found_type, v, false),
-                    None => (tt.0, rules::torsion(c, j, k), true),
+                    None => (tt.0, rules::torsion(c, j, k)?, true),
                 };
                 if v1.abs() >= ZERO || v2.abs() >= ZERO || v3.abs() >= ZERO {
                     out.push(TorsionTerm { i, j, k, l, torsion_type, v1, v2, v3, estimated });
@@ -167,7 +169,7 @@ pub fn torsions(c: &Ctx, variant: usize) -> Vec<TorsionTerm> {
             }
         }
     }
-    out
+    Ok(out)
 }
 
 pub fn oops(c: &Ctx, variant: usize) -> Vec<OopTerm> {

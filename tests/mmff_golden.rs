@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! MMFF94 and MMFF94s against RDKit 2026.03.1 (`tools/golden/make_golden_mmff.py`): atom types and
-//! charges of the 25 golden molecules, every term's parameters and energy, the total energy and
+//! charges of the 40 golden molecules, every term's parameters and energy, the total energy and
 //! gradient, the analytic gradient against finite differences, and the refusal of elements MMFF
 //! has no types for.
 
@@ -34,7 +34,7 @@ fn structure(g: &Value) -> Structure {
         elements: g["elements"].as_array().unwrap().iter().map(|e| e.as_str().unwrap().to_string()).collect(),
         xyz: g["xyz"].as_array().unwrap().iter().map(|p| std::array::from_fn(|k| p[k].as_f64().unwrap())).collect(),
         bonds: g["bonds"].as_array().unwrap().iter().map(|b| Bond { a: b[0].as_u64().unwrap() as usize, b: b[1].as_u64().unwrap() as usize, order: b[2].as_u64().unwrap() as u8 }).collect(),
-        charges: vec![],
+        charges: g.get("charges").map_or_else(Vec::new, |c| c.as_array().unwrap().iter().map(|q| q.as_i64().unwrap() as i8).collect()),
     }
 }
 
@@ -43,8 +43,8 @@ fn floats(v: &Value) -> Vec<f64> {
 }
 
 #[test]
-fn the_golden_set_is_the_25_molecules() {
-    assert_eq!(names().len(), 25);
+fn the_golden_set_is_the_40_molecules() {
+    assert_eq!(names().len(), 40);
 }
 
 #[test]
@@ -285,6 +285,129 @@ fn the_gradient_is_the_derivative_of_the_energy() {
             }
         }
     }
+}
+
+/// Heavy atoms with `bonds` as `(a, b, order)`, charges as `(atom, charge)`, and `h[i]` hydrogens
+/// on atom `i`, all at the origin: the typer reads the graph, not the geometry.
+fn with_hydrogens(heavy: &[&str], bonds: &[(usize, usize, u8)], charges: &[(usize, i8)], h: &[usize]) -> Structure {
+    let mut s = Structure { elements: heavy.iter().map(|e| e.to_string()).collect(), ..Default::default() };
+    s.bonds = bonds.iter().map(|&(a, b, order)| Bond { a, b, order }).collect();
+    for (i, &count) in h.iter().enumerate() {
+        for _ in 0..count {
+            s.elements.push("H".into());
+            s.bonds.push(Bond { a: i, b: s.elements.len() - 1, order: 1 });
+        }
+    }
+    s.xyz = vec![[0.0; 3]; s.elements.len()];
+    s.charges = vec![0; s.elements.len()];
+    for &(i, q) in charges {
+        s.charges[i] = q;
+    }
+    s
+}
+
+#[test]
+fn over_valent_atoms_are_refused_naming_the_atom() {
+    let cases = [
+        ("neutral N with four single bonds", with_hydrogens(&["N"], &[], &[], &[4]), "atom 0 (N)"),
+        ("neutral O with three bonds", with_hydrogens(&["O"], &[], &[], &[3]), "atom 0 (O)"),
+        ("H with two bonds", with_hydrogens(&["H", "H", "H"], &[(0, 1, 1), (1, 2, 1)], &[], &[0, 0, 0]), "atom 1 (H)"),
+        ("C with five bond orders", with_hydrogens(&["C", "O"], &[(0, 1, 2)], &[], &[3, 0]), "atom 0 (C)"),
+        ("nitro drawn with a neutral pentavalent N", with_hydrogens(&["C", "N", "O", "O"], &[(0, 1, 1), (1, 2, 2), (1, 3, 2)], &[], &[3, 0, 0, 0]), "atom 1 (N)"),
+        ("Cl with two bonds", with_hydrogens(&["Cl", "C", "C"], &[(0, 1, 1), (0, 2, 1)], &[], &[0, 3, 3]), "atom 0 (Cl)"),
+        ("S with five bonds and no charge", with_hydrogens(&["S", "C"], &[(0, 1, 1)], &[], &[4, 3]), "atom 0 (S)"),
+    ];
+    for (what, s, atom) in cases {
+        let e = type_atoms(&s).unwrap_err();
+        assert!(e.starts_with("MMFF94 has no type for") && e.contains(atom) && e.ends_with("use UFF"), "{what}: {e}");
+    }
+}
+
+#[test]
+fn atoms_no_rule_covers_are_refused_not_given_a_default_type() {
+    let cases = [
+        ("carbocation", with_hydrogens(&["C"], &[], &[(0, 1)], &[3]), "atom 0 (C)"),
+        ("carbanion", with_hydrogens(&["C"], &[], &[(0, -1)], &[3]), "atom 0 (C)"),
+        ("H2", with_hydrogens(&["H", "H"], &[(0, 1, 1)], &[], &[0, 0]), "atom 0 (H)"),
+        ("HF", with_hydrogens(&["H", "F"], &[(0, 1, 1)], &[], &[0, 0]), "atom 0 (H)"),
+        ("HN=S, a neutral N only the anion rule would take", with_hydrogens(&["N", "S"], &[(0, 1, 2)], &[], &[1, 0]), "atom 0 (N)"),
+    ];
+    for (what, s, atom) in cases {
+        let e = type_atoms(&s).unwrap_err();
+        assert!(e.contains(atom) && e.ends_with("use UFF"), "{what}: {e}");
+    }
+    let methyl = with_hydrogens(&["C"], &[], &[], &[3]);
+    let e = type_atoms(&methyl).unwrap_err();
+    assert!(e.contains("atom 0 (C)") && e.contains("add hydrogens"), "under-bonded C: {e}");
+}
+
+#[test]
+fn charges_the_rules_drop_are_refused_instead_of_lost() {
+    let sulfonium = with_hydrogens(&["C", "S", "C", "C"], &[(0, 1, 1), (1, 2, 1), (1, 3, 1)], &[(1, 1)], &[3, 0, 3, 3]);
+    let e = type_atoms(&sulfonium).unwrap_err();
+    assert!(e.contains("charge") && e.ends_with("use UFF"), "sulfonium: {e}");
+    let cyanide = with_hydrogens(&["C", "N"], &[(0, 1, 3)], &[(0, -1)], &[0, 0]);
+    assert!(type_atoms(&cyanide).unwrap_err().contains("charge"), "cyanide");
+    let mut ammonium = with_hydrogens(&["N"], &[], &[(0, 1)], &[4]);
+    assert!(type_atoms(&ammonium).is_ok(), "an ammonium ion is typed");
+    ammonium.charges[0] = 0;
+    assert!(type_atoms(&ammonium).is_err(), "the same atoms without the charge are not");
+}
+
+#[test]
+fn perchlorate_keeps_its_seven_bonded_chlorine() {
+    let perchlorate = with_hydrogens(&["Cl", "O", "O", "O", "O"], &[(0, 1, 1), (0, 2, 2), (0, 3, 2), (0, 4, 2)], &[(1, -1)], &[0; 5]);
+    let typed = type_atoms(&perchlorate).unwrap();
+    assert_eq!(typed.types, vec![77, 32, 32, 32, 32], "RDKit 2026.03.1 types ClO4- so");
+    assert!(typed.formal_charges[1..].iter().all(|q| (q + 0.25).abs() < 1e-9) && typed.formal_charges[0] == 0.0);
+}
+
+fn assert_finite(what: &str, ff: &ForceField, xyz: &[[f64; 3]]) {
+    let mut grad = vec![[0.0; 3]; xyz.len()];
+    let e = ff.energy_and_gradient(xyz, Some(&mut grad));
+    assert!(e.is_finite(), "{what}: energy {e}");
+    assert!(grad.iter().flatten().all(|v| v.is_finite()), "{what}: gradient {grad:?}");
+}
+
+#[test]
+fn energy_and_gradient_stay_finite_for_degenerate_geometries() {
+    let opposite = |a: [f64; 3], b: [f64; 3]| -> [f64; 3] { std::array::from_fn(|k| 2.0 * a[k] - b[k]) };
+    for variant in VARIANTS {
+        let (g, h) = (golden("propane"), golden("acetone"));
+        let (ff, xyz) = (field(&g, variant), structure(&g).xyz);
+        let mut collinear = xyz.clone();
+        collinear[2] = opposite(xyz[1], xyz[0]);
+        assert_finite("sp3 carbon chain made collinear", &ff, &collinear);
+        let mut stacked = xyz.clone();
+        stacked[ff.vdw[0].b] = xyz[ff.vdw[0].a];
+        assert_finite("coincident non-bonded atoms", &ff, &stacked);
+
+        let (ff, s) = (field(&h, variant), structure(&h));
+        let t = &ff.torsions[0];
+        let mut trans = s.xyz.clone();
+        trans[t.l] = std::array::from_fn(|k| s.xyz[t.k][k] + s.xyz[t.j][k] - s.xyz[t.i][k]);
+        let flat = Structure { xyz: trans.clone(), ..s.clone() };
+        assert!(clavisxrd::molecule::dihedral(&flat, t.i, t.j, t.k, t.l).abs() > 179.999, "the torsion is 180 degrees");
+        assert_finite("180 degree torsion", &ff, &trans);
+        let o = &ff.oops[0];
+        let mut planar = s.xyz.clone();
+        planar[o.j] = std::array::from_fn(|k| (s.xyz[o.i][k] + s.xyz[o.k][k] + s.xyz[o.l][k]) / 3.0);
+        assert_finite("planar out-of-plane centre", &ff, &planar);
+        let mut parallel = s.xyz.clone();
+        parallel[o.k] = opposite(s.xyz[o.j], s.xyz[o.i]);
+        assert_finite("out-of-plane centre with its two bonds collinear", &ff, &parallel);
+    }
+    let co2 = golden("CO2");
+    let mut line = structure(&co2).xyz;
+    line[2] = opposite(line[1], line[0]);
+    assert_finite("CO2 at exactly 180 degrees", &field(&co2, "MMFF94"), &line);
+}
+
+#[test]
+#[should_panic(expected = "given 3 positions")]
+fn a_force_field_given_the_wrong_number_of_positions_says_so() {
+    let g = golden("CH4");
+    field(&g, "MMFF94").energy(&structure(&g).xyz[..3]);
 }
 
 #[test]

@@ -46,6 +46,10 @@ pub fn heavy_type(g: &Graph, i: usize) -> u8 {
 }
 
 fn carbon(g: &Graph, i: usize) -> u8 {
+    if g.chg(i) != 0 {
+        // MMFF94 types no carbocation or carbanion; only the isonitrile carbon is charged.
+        return if g.chg(i) == -1 && g.deg(i) == 1 { 60 } else { 0 };
+    }
     match g.deg(i) {
         4 if g.in_ring_size(i, 3) => 22,
         4 if g.in_ring_size(i, 4) => 20,

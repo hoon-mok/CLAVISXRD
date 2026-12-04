@@ -6,7 +6,8 @@ Writes ``<out>/<name>.json`` and ``<out>/manifest.json`` (``--out``, default
 embedded with a fixed seed; the embedded coordinates are the input geometry. Each file holds:
 
 - ``elements``, ``xyz`` (Å), ``bonds`` as ``[a, b, order]`` (Kekulé orders 1, 2, 3; ``aromatic``
-  lists the aromatic bonds RDKit sees);
+  lists the aromatic bonds RDKit sees; ``charges`` lists the formal charge of every atom and is
+  present only for an ion or a zwitterion);
 - for each variant (``MMFF94``, ``MMFF94s``):
   - ``types``, ``formal_charges`` and ``partial_charges`` per atom;
   - the term parameters RDKit uses, each with ``estimated`` (no table row was found, so one of
@@ -72,6 +73,24 @@ MOLECULES = [
     ("aniline", "Nc1ccccc1"),
     ("acetic_acid", "CC(=O)O"),
     ("methylamine", "CN"),
+    # Charged, hypervalent, cage and small-ring cases: the rules for ions, nitro, N-oxide and
+    # sulfonyl groups, the shared charge of carboxylate and amidinium, rings that need
+    # symmetrisation, and the 3- and 4-ring angle and stretch-bend types.
+    ("nitromethane", "C[N+](=O)[O-]"),
+    ("acetate", "CC(=O)[O-]"),
+    ("methylammonium", "C[NH3+]"),
+    ("imidazole", "c1cnc[nH]1"),
+    ("imidazolium", "c1c[nH+]c[nH]1"),
+    ("pyrrole", "c1cc[nH]c1"),
+    ("pyridine_N_oxide", "[O-][n+]1ccccc1"),
+    ("dimethyl_sulfone", "CS(C)(=O)=O"),
+    ("methanesulfonamide", "CS(N)(=O)=O"),
+    ("guanidinium", "NC(=[NH2+])N"),
+    ("naphthalene", "c1ccc2ccccc2c1"),
+    ("bicyclooctane", "C1CC2CCC1CC2"),
+    ("cyclopropane", "C1CC1"),
+    ("oxirane", "C1CO1"),
+    ("cyclobutane", "C1CCC1"),
 ]
 
 
@@ -260,8 +279,9 @@ def build(name: str, smiles: str, t: dict) -> dict:
     Chem.Kekulize(kek, clearAromaticFlags=True)
     bonds = [[b.GetBeginAtomIdx(), b.GetEndAtomIdx(), int(b.GetBondTypeAsDouble())] for b in kek.GetBonds()]
     aromatic = [[b.GetBeginAtomIdx(), b.GetEndAtomIdx()] for b in mol.GetBonds() if b.GetIsAromatic()]
+    charges = [a.GetFormalCharge() for a in mol.GetAtoms()]
     dist = Chem.GetDistanceMatrix(mol)
-    return {
+    data = {
         "name": name,
         "smiles": smiles,
         "rdkit": rdkit.__version__,
@@ -275,6 +295,9 @@ def build(name: str, smiles: str, t: dict) -> dict:
         # so minimizing one variant would otherwise move the input geometry of the next.
         "variants": {v: variant_data(name, Chem.Mol(mol), v, t, dist) for v in VARIANTS},
     }
+    if any(charges):
+        data["charges"] = charges
+    return data
 
 
 def main() -> None:

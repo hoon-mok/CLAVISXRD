@@ -17,6 +17,9 @@ const C3: f64 = 7.0 / 12.0;
 const CB: f64 = -0.006981317;
 /// Shorter than this (Å), a vector has no direction and its term no gradient.
 pub const TINY: f64 = 1e-8;
+/// A cross product shorter than this fraction of the product of its two vectors' lengths is the
+/// float noise of parallel vectors: the plane or the dihedral is undefined and the term is skipped.
+const REL_TINY: f64 = 1e-8;
 
 type Grad<'g> = Option<&'g mut [[f64; 3]]>;
 
@@ -115,7 +118,7 @@ pub fn oops(terms: &[OopTerm], xyz: &[[f64; 3]], mut grad: Grad) -> f64 {
         let (a, b, l) = (sub(xyz[t.i], xyz[t.j]), sub(xyz[t.k], xyz[t.j]), sub(xyz[t.l], xyz[t.j]));
         let n = cross(a, b);
         let (ln, ll) = (norm(n), norm(l));
-        if ln < TINY * TINY || ll < TINY {
+        if ln <= REL_TINY * norm(a) * norm(b) || ll < TINY {
             continue;
         }
         let (nh, lh) = (scale(n, 1.0 / ln), scale(l, 1.0 / ll));
@@ -143,12 +146,11 @@ pub fn torsions(terms: &[TorsionTerm], xyz: &[[f64; 3]], mut grad: Grad) -> f64 
         let (c1, d1) = (scale(b, -1.0), sub(xyz[t.l], xyz[t.k]));
         let (t1, t2) = (cross(a, b), cross(c1, d1));
         let (l1, l2) = (norm(t1), norm(t2));
-        let degenerate = l1 < TINY * TINY || l2 < TINY * TINY;
-        let c = if degenerate { 0.0 } else { (dot(t1, t2) / (l1 * l2)).clamp(-1.0, 1.0) };
-        e += 0.5 * (t.v1 * (1.0 + c) + t.v2 * (2.0 - 2.0 * c * c) + t.v3 * (1.0 + 4.0 * c * c * c - 3.0 * c));
-        if degenerate {
+        if l1 <= REL_TINY * norm(a) * norm(b) || l2 <= REL_TINY * norm(c1) * norm(d1) {
             continue;
         }
+        let c = (dot(t1, t2) / (l1 * l2)).clamp(-1.0, 1.0);
+        e += 0.5 * (t.v1 * (1.0 + c) + t.v2 * (2.0 - 2.0 * c * c) + t.v3 * (1.0 + 4.0 * c * c * c - 3.0 * c));
         let de_dc = 0.5 * (t.v1 - 4.0 * t.v2 * c + t.v3 * (12.0 * c * c - 3.0));
         let (h1, h2) = (scale(t1, 1.0 / l1), scale(t2, 1.0 / l2));
         let g1 = scale(sub(h2, scale(h1, c)), de_dc / l1);

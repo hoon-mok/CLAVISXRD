@@ -4,15 +4,14 @@
 //! The non-bonded MMFF94 terms (Halgren 1996, as implemented in RDKit, BSD-3, commit 7b7a8a4e):
 //! buffered 14-7 van der Waals with the MMFFVDW combination rules and donor/acceptor scaling, and
 //! buffered Coulomb (delta 0.05, constant dielectric 1, 1-4 pairs scaled by 0.75). Pairs are the
-//! atoms three or more bonds apart in one fragment, closer than `NON_BONDED_THRESH` at set-up.
+//! atoms three or more bonds apart in one fragment, at any distance: a chain that folds during an
+//! optimisation keeps every pair.
 
 use super::ctx::Ctx;
 use super::kernels::{put, TINY};
 use super::params::tables;
 use crate::molecule::{norm, scale, sub};
 
-/// RDKit's `nonBondedThresh` (Å).
-pub const NON_BONDED_THRESH: f64 = 100.0;
 const COULOMB: f64 = 332.0716;
 const BUFFER: f64 = 0.05;
 const SCALE_1_4: f64 = 0.75;
@@ -76,7 +75,7 @@ pub fn build(c: &Ctx) -> (Vec<VdwTerm>, Vec<EleTerm>) {
     for a in 0..c.s.len() {
         let dist = topological_distances(c, a);
         for b in a + 1..c.s.len() {
-            if dist[b] < 3 || dist[b] == usize::MAX || norm(sub(c.s.xyz[a], c.s.xyz[b])) > NON_BONDED_THRESH {
+            if dist[b] < 3 || dist[b] == usize::MAX {
                 continue;
             }
             if let Some((rstar, eps)) = vdw_params(c.ty(a), c.ty(b)) {

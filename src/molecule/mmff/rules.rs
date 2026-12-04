@@ -89,7 +89,14 @@ fn uvw(z: u8) -> (f64, f64, f64) {
 }
 
 /// Torsion (V1, V2, V3) about the bond j-k.
-pub fn torsion(c: &Ctx, j: usize, k: usize) -> (f64, f64, f64) {
+pub fn torsion(c: &Ctx, j: usize, k: usize) -> Result<(f64, f64, f64), String> {
+    if (c.prop(j).crd as f64 - 1.0) * (c.prop(k).crd as f64 - 1.0) == 0.0 {
+        return Err(format!("MMFF94 has no torsion rule for atoms {j} ({}) and {k} ({}); use UFF", c.s.elements[j], c.s.elements[k]));
+    }
+    Ok(torsion_values(c, j, k))
+}
+
+fn torsion_values(c: &Ctx, j: usize, k: usize) -> (f64, f64, f64) {
     let (pj, pk) = (c.prop(j), c.prop(k));
     let (tj, tk) = (c.ty(j), c.ty(k));
     let kind = c.bond(j, k).map_or(Kind::Single, |b| c.kind(b));

@@ -26,6 +26,7 @@ mod lookup;
 mod nitrogen;
 mod rings;
 mod rules;
+mod valence;
 
 pub use field::{ForceField, Variant};
 pub use graph::Kind;

@@ -40,7 +40,12 @@ pub fn compute(g: &Graph, types: &[u8], bond_types: &[u8]) -> Result<(Vec<f64>, 
             let (lo, hi, sign) = if types[i] > types[j] { (types[j], types[i], 1.0) } else { (types[i], types[j], -1.0) };
             sum_partial += match t.chg.get(&(bond_types[k], lo, hi)) {
                 Some(bci) => sign * bci,
-                None => me.pbci - t.pbci.get(&types[j]).map_or(0.0, |p| p.pbci),
+                None => {
+                    let Some(other) = t.pbci.get(&types[j]) else {
+                        return Err(format!("MMFF94 has no charge parameters for type {} of atom {j}", types[j]));
+                    };
+                    me.pbci - other.pbci
+                }
             };
             sum_formal += formal[j];
         }

@@ -64,8 +64,16 @@ impl ForceField {
         let bond_terms = terms::bonds(&c)?;
         let (angle_terms, stretch_bend_terms) = terms::angles(&c, &bond_terms);
         let (vdw, ele) = nonbonded::build(&c);
-        let (oop_terms, torsion_terms) = (terms::oops(&c, index), terms::torsions(&c, index));
+        let (oop_terms, torsion_terms) = (terms::oops(&c, index), terms::torsions(&c, index)?);
         Ok(ForceField { variant, bonds: bond_terms, angles: angle_terms, stretch_bends: stretch_bend_terms, oops: oop_terms, torsions: torsion_terms, vdw, ele, typed })
+    }
+
+    fn check_lengths(&self, xyz: &[[f64; 3]], grad: Option<&[[f64; 3]]>) {
+        let n = self.typed.types.len();
+        assert_eq!(xyz.len(), n, "MMFF94 force field of {n} atoms given {} positions", xyz.len());
+        if let Some(g) = grad {
+            assert_eq!(g.len(), n, "MMFF94 force field of {n} atoms given a gradient of {} entries", g.len());
+        }
     }
 
     /// Energy (kcal/mol) at positions `xyz`.
@@ -73,8 +81,10 @@ impl ForceField {
         self.energy_and_gradient(xyz, None)
     }
 
-    /// Energy, adding its gradient (kcal/mol/Å) to `grad` when given.
+    /// Energy, adding its gradient (kcal/mol/Å) to `grad` when given. The positions and the
+    /// gradient must hold one entry per atom of the molecule the field was built from.
     pub fn energy_and_gradient(&self, xyz: &[[f64; 3]], mut grad: Option<&mut [[f64; 3]]>) -> f64 {
+        self.check_lengths(xyz, grad.as_deref());
         bonds(&self.bonds, xyz, grad.as_deref_mut())
             + angles(&self.angles, xyz, grad.as_deref_mut())
             + stretch_bends(&self.stretch_bends, xyz, grad.as_deref_mut())
@@ -87,6 +97,7 @@ impl ForceField {
     /// The energy of each term family alone, in the order bond, angle, stretch-bend,
     /// out-of-plane, torsion, van der Waals, electrostatic.
     pub fn term_energies(&self, xyz: &[[f64; 3]]) -> [f64; 7] {
+        self.check_lengths(xyz, None);
         [
             bonds(&self.bonds, xyz, None),
             angles(&self.angles, xyz, None),

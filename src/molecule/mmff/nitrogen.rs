@@ -8,7 +8,7 @@
 
 use super::graph::{Graph, Kind};
 
-/// The type of a non-aromatic nitrogen, 0 when no rule matches.
+/// The type of a non-aromatic nitrogen, 0 when no rule matches (so no type is invented).
 pub fn nitrogen_type(g: &Graph, i: usize) -> u8 {
     let (deg, val) = (g.deg(i), g.val(i));
     let term_o = g.count_nbrs(i, 8, 1);
@@ -37,7 +37,12 @@ pub fn nitrogen_type(g: &Graph, i: usize) -> u8 {
             return 47;
         }
     }
-    8
+    // Amine: a neutral nitrogen with three single bonds that no other rule took.
+    if deg == 3 && val == 3 && g.chg(i) == 0 {
+        8
+    } else {
+        0
+    }
 }
 
 fn three_neighbours(g: &Graph, i: usize, val: u32, term_o: usize, sulfonamide: &mut bool) -> Option<u8> {
@@ -111,7 +116,7 @@ fn two_neighbours(g: &Graph, i: usize, val: u32, term_o: usize, sulfonamide: boo
         if g.adj[i].iter().any(|&(nb, _)| g.z[nb] == 16 && g.count_nbrs(nb, 8, 1) == 1) {
             return Some(48);
         }
-        if !sulfonamide {
+        if !sulfonamide && g.chg(i) == -1 {
             return Some(62);
         }
     }

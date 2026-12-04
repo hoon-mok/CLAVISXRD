@@ -11,7 +11,7 @@ use super::charges;
 use super::graph::{Graph, Kind};
 use super::heavy::heavy_type;
 use super::params::tables;
-use crate::molecule::elements::valences;
+use super::valence::{self, no_type};
 use crate::molecule::Structure;
 
 /// The MMFF view of a molecule, one entry per atom, bond or ring as named.
@@ -34,24 +34,14 @@ pub struct MmffTyped {
 
 const SUPPORTED: [&str; 10] = ["H", "C", "N", "O", "F", "P", "S", "Cl", "Br", "I"];
 
-fn no_type(i: usize, el: &str) -> String {
-    format!("MMFF94 has no type for atom {i} ({el}); use UFF")
-}
-
 /// Types every atom and computes the charges; an atom the rules do not cover is an error naming
-/// it (0-based) and pointing to UFF.
+/// it (0-based) and pointing to UFF, and so is a structure whose MMFF formal charges do not add up
+/// to its own.
 pub fn type_atoms(s: &Structure) -> Result<MmffTyped, String> {
     if let Some(i) = (0..s.len()).find(|&i| !SUPPORTED.contains(&s.elements[i].as_str())) {
         return Err(no_type(i, &s.elements[i]));
     }
-    for i in 0..s.len() {
-        let el = s.elements[i].as_str();
-        if let Some(&least) = valences(el, s.charge(i)).first() {
-            if s.valence(i) < least {
-                return Err(format!("atom {i} ({el}) has {} of its {least} bonds; add hydrogens first", s.valence(i)));
-            }
-        }
-    }
+    valence::check(s)?;
     let mut g = Graph::new(s);
     (g.atom_arom, g.bond_arom) = aromatic::perceive(&g);
     let mut types = vec![0u8; s.len()];
@@ -66,7 +56,21 @@ pub fn type_atoms(s: &Structure) -> Result<MmffTyped, String> {
     }
     let bond_types: Vec<u8> = (0..s.bonds.len()).map(|k| bond_type(&g, &types, k)).collect();
     let (formal_charges, partial_charges) = charges::compute(&g, &types, &bond_types)?;
+    let mmff: f64 = (0..s.len()).filter(|&i| !shared_in_neutral_pair(&g, i)).map(|i| formal_charges[i]).sum();
+    let own: f64 = (0..s.len()).map(|i| f64::from(s.charge(i))).sum();
+    if (mmff - own).abs() > 1e-6 {
+        return Err(format!("MMFF94 formal charges add up to {mmff:.3} but the structure carries {own}; use UFF"));
+    }
     Ok(MmffTyped { types, formal_charges, partial_charges, aromatic: g.atom_arom, bond_aromatic: g.bond_arom, bond_types, rings: g.rings })
+}
+
+/// A terminal oxygen of a carbon whose terminal oxygens are all neutral. RDKit shares a carboxylate
+/// charge over such a pair, so the two oxygens of CO2 get -1/2 each although the molecule is
+/// neutral; its values are the reference, so these atoms stay out of the charge sum.
+fn shared_in_neutral_pair(g: &Graph, i: usize) -> bool {
+    let &[(c, _)] = g.adj[i].as_slice() else { return false };
+    let terminal_o = |&&(j, _): &&(usize, usize)| g.z[j] == 8 && g.deg(j) == 1;
+    g.z[i] == 8 && g.z[c] == 6 && g.adj[c].iter().filter(terminal_o).count() == 2 && g.adj[c].iter().filter(terminal_o).all(|&(j, _)| g.chg(j) == 0)
 }
 
 /// MMFF bond type: 1 for a single bond whose two atom types both have the sbmb property or both
