@@ -781,11 +781,12 @@ export function createCommands(app: App, host: Host) {
         await guestWatch(r);
         if (app.editor === e && e.running === job) {
           e.running = null;
-          Object.assign(e, { structure: r.structure, energy: r.energy, last: { steps: r.total, converged: r.converged } });
+          Object.assign(e, { structure: r.structure, energy: r.energy, last: { steps: r.total, converged: r.converged }, estimated: r.estimated });
           e.energyTrail = [];
           app.changed();
         } else if (r.cancelled && app.editor === e && !e.running && e.structure === shown) {
           e.last = { steps: r.total, converged: false };
+          e.estimated = r.estimated;
           e.energyTrail = [];
           app.changed();
         }
@@ -813,7 +814,7 @@ export function createCommands(app: App, host: Host) {
 
   function changeMol(e: MolEditor, structure: MolStructure, frozen: boolean[]) {
     remember(e);
-    Object.assign(e, { structure, frozen, energy: energyOf(structure, e.forceField), last: null });
+    Object.assign(e, { structure, frozen, energy: energyOf(structure, e.forceField), last: null, estimated: [] });
     e.selection = e.selection.filter((i) => i < structure.elements.length);
     autoMol(e);
     app.changed();
@@ -956,6 +957,7 @@ export function createCommands(app: App, host: Host) {
   function setField(e: MolEditor, forceField: ForceFieldName): boolean {
     if (e.forceField === forceField) return false;
     e.forceField = forceField;
+    e.estimated = [];
     e.energyTrail = [];
     e.energy = energyOf(e.structure, forceField);
     return true;
@@ -1060,6 +1062,7 @@ export function createCommands(app: App, host: Host) {
       if (!e.auto) stopMol(e);
       if (!(back ? undo(e) : redo(e))) throw new Error(back ? "nothing to undo" : "nothing to redo");
       e.energy = energyOf(e.structure, e.forceField);
+      e.estimated = [];
       autoMol(e);
       app.changed();
       return molSummary(e);

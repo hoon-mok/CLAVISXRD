@@ -71,6 +71,8 @@ export interface MolEditor extends MolSnapshot {
   forceField: ForceFieldName;
   /** The last optimization: its steps and whether it reached the minimum. */
   last: { steps: number; converged: boolean } | null;
+  /** Atoms (0-based) of each MMFF term the last optimization estimated; empty for UFF and after any change. */
+  estimated: number[][];
   /** Auto-optimize: every change starts an optimization. */
   auto: boolean;
   running: Job<unknown> | null;
@@ -79,7 +81,7 @@ export interface MolEditor extends MolSnapshot {
 }
 
 export function newEditor(structure: MolStructure, title = ""): MolEditor {
-  return { structure, title, frozen: structure.elements.map(() => false), selection: [], past: [], future: [], energy: null, forceField: "uff", last: null, auto: false, running: null, energyTrail: [] };
+  return { structure, title, frozen: structure.elements.map(() => false), selection: [], past: [], future: [], energy: null, forceField: "uff", last: null, estimated: [], auto: false, running: null, energyTrail: [] };
 }
 
 const snapshot = (e: MolEditor): MolSnapshot => ({ structure: e.structure, frozen: e.frozen, title: e.title });

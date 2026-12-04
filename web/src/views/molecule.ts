@@ -4,7 +4,7 @@
 import type { MolStructure } from "../engine";
 import { t } from "../i18n";
 import { arcball, centre, drawMolecule, ELEMENT_TOKEN, fitZoom, measure, mul, pick, unproject, type View3 } from "../mol3d";
-import { formula, KJ_PER_KCAL, type MolEditor } from "../molecule";
+import { FORCE_FIELD_LABEL, FORCE_FIELDS, formula, KJ_PER_KCAL, type MolEditor } from "../molecule";
 import { h, type Child, type VNode } from "../ui/vdom";
 import { block, btn, facts, field, fmt, segmented, type Ctx } from "./common";
 
@@ -185,7 +185,15 @@ const draw = (c: Ctx) => (el: HTMLCanvasElement) => {
   paint(el);
 };
 
-function energySpark(trail: number[]): Child {
+const MOST_TERMS = 6;
+
+/** The estimated MMFF terms as `C1–O2, O2–C1–O3`: element and 1-based number, once per term. */
+function termList(e: MolEditor): string {
+  const names = [...new Set(e.estimated.map((atoms) => atoms.map((i) => `${e.structure.elements[i]}${i + 1}`).join("–")))];
+  return names.length > MOST_TERMS ? `${names.slice(0, MOST_TERMS).join(", ")} +${names.length - MOST_TERMS}` : names.join(", ");
+}
+
+function energySpark(trail: number[], ff: string): Child {
   if (trail.length < 2) return "";
   const lo = Math.min(...trail);
   const hi = Math.max(...trail);
@@ -193,7 +201,7 @@ function energySpark(trail: number[]): Child {
   const at = (v: number, i: number) => `${(i / (trail.length - 1)) * 300},${56 - ((v - lo) / span) * 50}`;
   return h(
     "svg",
-    { class: "xrd-spark", viewBox: "0 0 300 56", role: "img", "aria-label": t("moEnergyTrace", { lo: (lo * KJ_PER_KCAL).toFixed(1), hi: (hi * KJ_PER_KCAL).toFixed(1) }) },
+    { class: "xrd-spark", viewBox: "0 0 300 56", role: "img", "aria-label": t("moEnergyTrace", { ff, lo: (lo * KJ_PER_KCAL).toFixed(1), hi: (hi * KJ_PER_KCAL).toFixed(1) }) },
     h("polyline", { points: trail.map(at).join(" ") }),
   );
 }
@@ -206,7 +214,7 @@ function readout(e: MolEditor): Child {
   return facts([
     [t("moFormula"), formula(s) || "-"],
     [t("moCounts"), t("moAtomsBonds", { atoms: s.elements.length, bonds: s.bonds.length })],
-    [t("moEnergy"), e.energy === null ? t("moEnergyNone") : `${fmt(e.energy * KJ_PER_KCAL, 6)} kJ/mol · ${fmt(e.energy, 6)} kcal/mol`],
+    [t("moEnergy", { ff: FORCE_FIELD_LABEL[e.forceField] }), e.energy === null ? t(e.forceField === "uff" ? "moEnergyNone" : "moEnergyNoneMmff") : `${fmt(e.energy * KJ_PER_KCAL, 6)} kJ/mol · ${fmt(e.energy, 6)} kcal/mol`],
     [t("moLast"), e.running ? t("moRunning") : e.last ? t(e.last.converged ? "moConverged" : "moNotConverged", { steps: e.last.steps }) : "-"],
     [t("moSelection"), m === null ? (k ? t("moPicked", { n: k }) : t("moNone")) : `${kind} ${m.toFixed(k === 2 ? 3 : 1)}${k === 2 ? " Å" : "°"}`],
   ]);
@@ -237,7 +245,9 @@ export function moleculePanel(c: Ctx): VNode {
 
   const sel = e.selection;
   const running = !!e.running;
-  const off = (id: string, extra = false) => !!c.reg.available(id) || extra;
+  const ff = FORCE_FIELD_LABEL[e.forceField];
+  const ffOff = c.reg.available("molecule_force_field");
+  const off =(id: string, extra = false) => !!c.reg.available(id) || extra;
   return h(
     "div",
     { class: "xrd-wide", key: "molecule" },
@@ -260,7 +270,7 @@ export function moleculePanel(c: Ctx): VNode {
         drawKey: `${idOf(e)} ${idOf(e.structure)} ${idOf(e.frozen)} ${sel.join(",")} ${e.running ? e.energyTrail.length : 0} ${app.settings.theme}`,
       }),
       h("p", { class: "ui-meta" }, t(tool.tool === "draw" ? "moDrawHint" : "moSelectHint")),
-      e.running && e.energyTrail.length >= 2 ? h("div", { class: "xrd-mol__energy" }, h("p", { class: "ui-meta" }, t("moEnergyLive")), energySpark(e.energyTrail)) : "",
+      e.running && e.energyTrail.length >= 2 ? h("div", { class: "xrd-mol__energy" }, h("p", { class: "ui-meta" }, t("moEnergyLive", { ff })), energySpark(e.energyTrail, ff)) : "",
       readout(e),
       h(
         "div",
@@ -272,13 +282,15 @@ export function moleculePanel(c: Ctx): VNode {
         btn(c, "molecule_undo", {}, t("undoBtn"), "", { disabled: off("molecule_undo", !e.past.length) }),
         btn(c, "molecule_redo", {}, t("redoBtn"), "", { disabled: off("molecule_redo", !e.future.length) }),
       ),
+      segmented("mol-force-field", t("moForceField"), e.forceField, FORCE_FIELDS.map((f) => [f, FORCE_FIELD_LABEL[f]]), (v) => ({ id: "molecule_force_field", args: { force_field: v } }), "", ffOff ? t(ffOff) : ""),
       h(
         "div",
         { class: "xrd-row", role: "group", "aria-label": t("moOptimizeGroup") },
         btn(c, "molecule_optimize", {}, t("moOptimize"), "ui-btn--primary"),
         e.auto || running ? btn(c, "molecule_auto", { on: false }, t("moStop")) : btn(c, "molecule_auto", { on: true }, t("moAuto")),
       ),
-      h("p", { class: "ui-meta" }, t("moUffNote")),
+      h("p", { class: "ui-meta" }, e.forceField === "uff" ? t("moUffNote") : t("moMmffNote", { ff })),
+      e.estimated.length && !running ? h("p", { class: "ui-callout ui-callout--warning", role: "status" }, t("moEstimated", { ff, terms: termList(e) })) : "",
       h(
         "form",
         { class: "xrd-form xrd-mol__line", cmd: { id: "molecule_save_guest", args: (f: Record<string, string>) => (f.title?.trim() ? { name: f.name.trim(), title: f.title.trim() } : { name: f.name.trim() }) } },

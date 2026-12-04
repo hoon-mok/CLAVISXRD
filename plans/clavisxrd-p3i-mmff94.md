@@ -443,7 +443,7 @@ none
 
   Commit: Y | feat(web): force-field option for the molecule commands and worker
 
-- [ ] 7. Force-field picker in the builder panel
+- [x] 7. Force-field picker in the builder panel
   What to do / Must NOT do:
   - **Action:** in `web/src/views/molecule.ts`:
     - Add a segmented control "Force field: UFF | MMFF94 | MMFF94s" above Optimize, dispatching `molecule_force_field`.
