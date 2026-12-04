@@ -58,6 +58,29 @@ export class MdUiso {
 }
 
 /**
+ * A UFF minimization the page steps a slice at a time (`run`), so it can draw each slice and see
+ * a stop in between. It keeps its L-BFGS memory between slices: the slices walk the path of one
+ * `mol_optimize` call with the same options. Call `free()` when done with it.
+ */
+export class MolDescent {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Whether the descent has ended (converged, stalled or out of steps).
+     */
+    done(): boolean;
+    /**
+     * `options` as for `mol_optimize`; `max_steps` is the budget of the whole descent.
+     */
+    constructor(structure_js: any, options: any);
+    /**
+     * Up to `steps` more steps: `{structure, energy, steps, converged, reason, max_gradient}`,
+     * with `steps` counted from the start of the descent.
+     */
+    run(steps: number): any;
+}
+
+/**
  * Frame index of a trajectory, by the ranges it asks for.
  */
 export class TrajIndexer {
@@ -386,6 +409,7 @@ export interface InitOutput {
     readonly __wbg_mdaveragef_free: (a: number, b: number) => void;
     readonly __wbg_mdposes_free: (a: number, b: number) => void;
     readonly __wbg_mduiso_free: (a: number, b: number) => void;
+    readonly __wbg_moldescent_free: (a: number, b: number) => void;
     readonly __wbg_trajindexer_free: (a: number, b: number) => void;
     readonly apply_md_uiso: (a: number, b: number, c: any) => [number, number, number];
     readonly apply_pose: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: any) => [number, number, number, number];
@@ -432,6 +456,9 @@ export interface InitOutput {
     readonly mol_read: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly mol_to_guest: (a: any, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly mol_write: (a: any, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly moldescent_done: (a: number) => number;
+    readonly moldescent_new: (a: any, b: any) => [number, number, number];
+    readonly moldescent_run: (a: number, b: number) => [number, number, number];
     readonly parse_experimental: (a: number, b: number) => [number, number, number];
     readonly parse_gpx: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly parse_image: (a: number, b: number) => [number, number, number];

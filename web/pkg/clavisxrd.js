@@ -261,6 +261,60 @@ export class MdUiso {
 if (Symbol.dispose) MdUiso.prototype[Symbol.dispose] = MdUiso.prototype.free;
 
 /**
+ * A UFF minimization the page steps a slice at a time (`run`), so it can draw each slice and see
+ * a stop in between. It keeps its L-BFGS memory between slices: the slices walk the path of one
+ * `mol_optimize` call with the same options. Call `free()` when done with it.
+ */
+export class MolDescent {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        MolDescentFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_moldescent_free(ptr, 0);
+    }
+    /**
+     * Whether the descent has ended (converged, stalled or out of steps).
+     * @returns {boolean}
+     */
+    done() {
+        const ret = wasm.moldescent_done(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * `options` as for `mol_optimize`; `max_steps` is the budget of the whole descent.
+     * @param {any} structure_js
+     * @param {any} options
+     */
+    constructor(structure_js, options) {
+        const ret = wasm.moldescent_new(structure_js, options);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        MolDescentFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * Up to `steps` more steps: `{structure, energy, steps, converged, reason, max_gradient}`,
+     * with `steps` counted from the start of the descent.
+     * @param {number} steps
+     * @returns {any}
+     */
+    run(steps) {
+        const ret = wasm.moldescent_run(this.__wbg_ptr, steps);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+}
+if (Symbol.dispose) MolDescent.prototype[Symbol.dispose] = MolDescent.prototype.free;
+
+/**
  * Frame index of a trajectory, by the ranges it asks for.
  */
 export class TrajIndexer {
@@ -1948,6 +2002,9 @@ const MdPosesFinalization = (typeof FinalizationRegistry === 'undefined')
 const MdUisoFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_mduiso_free(ptr, 1));
+const MolDescentFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_moldescent_free(ptr, 1));
 const TrajIndexerFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_trajindexer_free(ptr, 1));

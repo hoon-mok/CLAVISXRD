@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Geometry optimization of the molecule builder runs here, off the page thread, a slice of steps at
 // a time: after each slice the page gets the geometry to draw, and a stop is seen before the next.
-import init, { mol_embed_smiles, mol_optimize } from "../pkg/clavisxrd.js";
+import init, { mol_embed_smiles, MolDescent } from "../pkg/clavisxrd.js";
 import type { MolStructure, OptimizeOptions, OptimizeResult } from "./engine";
 
 export type MolMessage =
@@ -28,17 +28,21 @@ export function serve(post: (reply: MolReply) => void): (m: MolMessage) => Promi
 
   async function optimize(m: Extract<MolMessage, { kind: "optimize" }>) {
     const { max_steps = MAX_TOTAL, ...rest } = m.options ?? {};
-    let structure = m.structure;
-    let total = 0;
-    for (;;) {
-      const r = mol_optimize(structure, { ...rest, max_steps: Math.min(SLICE, max_steps - total) }) as OptimizeResult;
-      total += r.steps;
-      structure = r.structure;
-      const done = r.converged || r.reason === "line search" || total >= max_steps;
-      if (done) return { ...r, total, cancelled: false };
-      post({ id: m.id, event: { ...r, total } });
-      await turn();
-      if (cancelled.has(m.id)) return { ...r, total, cancelled: true };
+    // One descent for the whole run: it keeps its L-BFGS memory from slice to slice.
+    const descent = new MolDescent(m.structure, { ...rest, max_steps });
+    try {
+      let total = 0;
+      for (;;) {
+        const r = descent.run(SLICE) as OptimizeResult;
+        const slice = { ...r, steps: r.steps - total, total: r.steps };
+        total = r.steps;
+        if (r.converged || descent.done()) return { ...slice, cancelled: false };
+        post({ id: m.id, event: slice });
+        await turn();
+        if (cancelled.has(m.id)) return { ...slice, cancelled: true };
+      }
+    } finally {
+      descent.free();
     }
   }
 

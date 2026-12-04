@@ -9,7 +9,7 @@ use wasm_bindgen::prelude::*;
 
 use crate::molecule::edit::{apply, Edit};
 use crate::molecule::io::{self, Format};
-use crate::molecule::optimize::{optimize, Options};
+use crate::molecule::optimize::{optimize, Descent, Options};
 use crate::molecule::smiles::{embed_smiles, from_smiles};
 use crate::molecule::uff::ForceField;
 use crate::molecule::{angle, dihedral, Structure};
@@ -89,6 +89,35 @@ pub fn mol_optimize(structure_js: JsValue, options: JsValue) -> Result<JsValue, 
     let mut options: Options = if options.is_undefined() || options.is_null() { Options::default() } else { read("options", options)? };
     options.max_steps = options.max_steps.min(MAX_STEPS);
     to_js(&optimize(&s, &options).map_err(fail)?)
+}
+
+/// A UFF minimization the page steps a slice at a time (`run`), so it can draw each slice and see
+/// a stop in between. It keeps its L-BFGS memory between slices: the slices walk the path of one
+/// `mol_optimize` call with the same options. Call `free()` when done with it.
+#[wasm_bindgen]
+pub struct MolDescent(Descent);
+
+#[wasm_bindgen]
+impl MolDescent {
+    /// `options` as for `mol_optimize`; `max_steps` is the budget of the whole descent.
+    #[wasm_bindgen(constructor)]
+    pub fn new(structure_js: JsValue, options: JsValue) -> Result<MolDescent, JsError> {
+        let s = structure(structure_js)?;
+        let mut options: Options = if options.is_undefined() || options.is_null() { Options::default() } else { read("options", options)? };
+        options.max_steps = options.max_steps.min(MAX_STEPS);
+        Ok(MolDescent(Descent::new(&s, &options).map_err(fail)?))
+    }
+
+    /// Up to `steps` more steps: `{structure, energy, steps, converged, reason, max_gradient}`,
+    /// with `steps` counted from the start of the descent.
+    pub fn run(&mut self, steps: usize) -> Result<JsValue, JsError> {
+        to_js(&self.0.run(steps))
+    }
+
+    /// Whether the descent has ended (converged, stalled or out of steps).
+    pub fn done(&self) -> bool {
+        self.0.done()
+    }
 }
 
 /// UFF energy (kcal/mol) of a structure as it stands.

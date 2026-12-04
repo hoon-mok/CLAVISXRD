@@ -60,42 +60,102 @@ fn dotv(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
+fn max_abs(g: &[f64]) -> f64 {
+    g.iter().fold(0.0f64, |m, v| if v.is_nan() || m.is_nan() { f64::NAN } else { m.max(v.abs()) })
+}
+
 /// Minimizes the UFF energy of a molecule from its current geometry.
 pub fn optimize(s: &Structure, options: &Options) -> Result<Optimized, String> {
-    let n = s.len();
-    if !options.frozen.is_empty() && options.frozen.len() != n {
-        return Err(format!("{} frozen flags for {n} atoms", options.frozen.len()));
+    let mut d = Descent::new(s, options)?;
+    Ok(d.run(options.max_steps))
+}
+
+/// One L-BFGS descent that can be stepped a few steps at a time: its memory of past steps is kept
+/// between calls, so stepping it in slices walks exactly the path of one uninterrupted run.
+pub struct Descent {
+    base: Structure,
+    ff: ForceField,
+    options: Options,
+    x: Vec<f64>,
+    e: f64,
+    g: Vec<f64>,
+    s_mem: Vec<Vec<f64>>,
+    y_mem: Vec<Vec<f64>>,
+    steps: usize,
+    /// Why the descent ended; `None` while it can go on.
+    reason: Option<&'static str>,
+}
+
+impl Descent {
+    pub fn new(s: &Structure, options: &Options) -> Result<Descent, String> {
+        let n = s.len();
+        if !options.frozen.is_empty() && options.frozen.len() != n {
+            return Err(format!("{} frozen flags for {n} atoms", options.frozen.len()));
+        }
+        let ff = ForceField::new(s)?;
+        let mut d = Descent {
+            base: s.clone(),
+            ff,
+            options: options.clone(),
+            x: flat(&s.xyz),
+            e: 0.0,
+            g: Vec::new(),
+            s_mem: Vec::new(),
+            y_mem: Vec::new(),
+            steps: 0,
+            reason: None,
+        };
+        let (e, g) = d.eval(&d.x.clone());
+        if !e.is_finite() || !max_abs(&g).is_finite() {
+            return Err("the UFF energy of this geometry is not finite".into());
+        }
+        d.e = e;
+        d.g = g;
+        Ok(d)
     }
-    let ff = ForceField::new(s)?;
-    let frozen = |k: usize| options.frozen.get(k / 3).copied().unwrap_or(false);
-    let eval = |x: &[f64]| -> (f64, Vec<f64>) {
-        let mut g = vec![[0.0; 3]; n];
-        let e = ff.energy_and_gradient(&unflat(x), Some(&mut g));
+
+    /// Whether the descent has ended: converged, stalled or out of its step budget.
+    pub fn done(&self) -> bool {
+        self.reason.is_some() || self.steps >= self.options.max_steps
+    }
+
+    fn frozen(&self, k: usize) -> bool {
+        self.options.frozen.get(k / 3).copied().unwrap_or(false)
+    }
+
+    fn eval(&self, x: &[f64]) -> (f64, Vec<f64>) {
+        let mut g = vec![[0.0; 3]; self.base.len()];
+        let e = self.ff.energy_and_gradient(&unflat(x), Some(&mut g));
         let mut g = flat(&g);
         for (k, v) in g.iter_mut().enumerate() {
-            if frozen(k) {
+            if self.frozen(k) {
                 *v = 0.0;
             }
         }
         (e, g)
-    };
-    let max_abs = |g: &[f64]| g.iter().fold(0.0f64, |m, v| if v.is_nan() || m.is_nan() { f64::NAN } else { m.max(v.abs()) });
-
-    let mut x = flat(&s.xyz);
-    let (mut e, mut g) = eval(&x);
-    if !e.is_finite() || !max_abs(&g).is_finite() {
-        return Err("the UFF energy of this geometry is not finite".into());
     }
-    let mut s_mem: Vec<Vec<f64>> = Vec::new();
-    let mut y_mem: Vec<Vec<f64>> = Vec::new();
-    let mut steps = 0;
-    let mut reason = "steps";
-    while steps < options.max_steps {
-        if max_abs(&g) < options.grad_tol {
-            reason = "gradient";
-            break;
+
+    /// Takes up to `more` steps and returns where the descent stands.
+    pub fn run(&mut self, more: usize) -> Optimized {
+        let stop = self.steps.saturating_add(more).min(self.options.max_steps);
+        while self.reason.is_none() && self.steps < stop {
+            self.step();
+        }
+        if self.reason.is_none() && self.steps >= self.options.max_steps {
+            self.reason = Some("steps");
+        }
+        self.snapshot()
+    }
+
+    /// One accepted step, or a reset of the memory after a failed line search, or the end.
+    fn step(&mut self) {
+        let g = &self.g;
+        if max_abs(g) < self.options.grad_tol {
+            self.reason = Some("gradient");
+            return;
         }
         // Two-loop recursion: d = -H g.
+        let (s_mem, y_mem) = (&self.s_mem, &self.y_mem);
         let mut q: Vec<f64> = g.clone();
         let mut alpha = vec![0.0; s_mem.len()];
         for k in (0..s_mem.len()).rev() {
@@ -118,16 +178,16 @@ pub fn optimize(s: &Structure, options: &Options) -> Result<Optimized, String> {
         }
         let mut d: Vec<f64> = q.iter().map(|v| -v).collect();
         for (k, v) in d.iter_mut().enumerate() {
-            if frozen(k) {
+            if self.frozen(k) {
                 *v = 0.0;
             }
         }
-        let mut slope = dotv(&d, &g);
+        let mut slope = dotv(&d, g);
         if slope >= 0.0 {
-            s_mem.clear();
-            y_mem.clear();
-            d = g.iter().map(|v| -v).collect();
-            slope = dotv(&d, &g);
+            self.s_mem.clear();
+            self.y_mem.clear();
+            d = self.g.iter().map(|v| -v).collect();
+            slope = dotv(&d, &self.g);
         }
         let longest = d.chunks(3).map(|c| (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt()).fold(0.0, f64::max);
         if longest > MAX_MOVE {
@@ -139,50 +199,53 @@ pub fn optimize(s: &Structure, options: &Options) -> Result<Optimized, String> {
         let mut t = 1.0;
         let mut accepted = None;
         for _ in 0..40 {
-            let xn: Vec<f64> = x.iter().zip(&d).map(|(a, b)| a + t * b).collect();
-            let (en, gn) = eval(&xn);
-            if en.is_finite() && max_abs(&gn).is_finite() && en <= e + 1e-4 * t * slope {
+            let xn: Vec<f64> = self.x.iter().zip(&d).map(|(a, b)| a + t * b).collect();
+            let (en, gn) = self.eval(&xn);
+            if en.is_finite() && max_abs(&gn).is_finite() && en <= self.e + 1e-4 * t * slope {
                 accepted = Some((xn, en, gn));
                 break;
             }
             t *= 0.5;
         }
         let Some((xn, en, gn)) = accepted else {
-            if s_mem.is_empty() {
-                reason = "line search";
-                break;
+            if self.s_mem.is_empty() {
+                self.reason = Some("line search");
             }
-            s_mem.clear();
-            y_mem.clear();
-            continue;
+            self.s_mem.clear();
+            self.y_mem.clear();
+            return;
         };
-        steps += 1;
-        let sk: Vec<f64> = xn.iter().zip(&x).map(|(a, b)| a - b).collect();
-        let yk: Vec<f64> = gn.iter().zip(&g).map(|(a, b)| a - b).collect();
+        self.steps += 1;
+        let sk: Vec<f64> = xn.iter().zip(&self.x).map(|(a, b)| a - b).collect();
+        let yk: Vec<f64> = gn.iter().zip(&self.g).map(|(a, b)| a - b).collect();
         if dotv(&sk, &yk) > 1e-12 {
-            s_mem.push(sk);
-            y_mem.push(yk);
-            if s_mem.len() > MEMORY {
-                s_mem.remove(0);
-                y_mem.remove(0);
+            self.s_mem.push(sk);
+            self.y_mem.push(yk);
+            if self.s_mem.len() > MEMORY {
+                self.s_mem.remove(0);
+                self.y_mem.remove(0);
             }
         }
-        let drop = e - en;
-        x = xn;
-        e = en;
-        g = gn;
-        if drop.abs() <= options.energy_tol * (e.abs() + 1.0) {
-            reason = "energy";
-            break;
+        let drop = self.e - en;
+        self.x = xn;
+        self.e = en;
+        self.g = gn;
+        if drop.abs() <= self.options.energy_tol * (self.e.abs() + 1.0) {
+            self.reason = Some("energy");
         }
     }
-    let max_gradient = max_abs(&g);
-    if reason == "steps" && max_gradient < options.grad_tol {
-        reason = "gradient";
+
+    /// The geometry and state so far, in the form `optimize` returns.
+    fn snapshot(&self) -> Optimized {
+        let max_gradient = max_abs(&self.g);
+        let mut reason = self.reason.unwrap_or("steps");
+        if reason == "steps" && max_gradient < self.options.grad_tol {
+            reason = "gradient";
+        }
+        let mut out = self.base.clone();
+        out.xyz = unflat(&self.x);
+        // A flat energy with a steep gradient is a stalled line search, not a minimum.
+        let converged = reason == "gradient" || (reason == "energy" && max_gradient < ENERGY_STOP_GRADIENT);
+        Optimized { structure: out, energy: self.e, steps: self.steps, converged, reason: reason.into(), max_gradient }
     }
-    let mut out = s.clone();
-    out.xyz = unflat(&x);
-    // A flat energy with a steep gradient is a stalled line search, not a minimum.
-    let converged = reason == "gradient" || (reason == "energy" && max_gradient < ENERGY_STOP_GRADIENT);
-    Ok(Optimized { structure: out, energy: e, steps, converged, reason: reason.into(), max_gradient })
 }

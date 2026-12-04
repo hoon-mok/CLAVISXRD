@@ -2,7 +2,7 @@
 //! The L-BFGS minimizer against RDKit's UFF minima (`fixtures/golden/uff`): energies, bond
 //! lengths and angles, shifted starts, frozen atoms, and runs in slices.
 
-use clavisxrd::molecule::optimize::{optimize, Optimized, Options};
+use clavisxrd::molecule::optimize::{optimize, Descent, Optimized, Options};
 use clavisxrd::molecule::uff::ForceField;
 use clavisxrd::molecule::{angle, Bond, Structure};
 use serde_json::Value;
@@ -146,4 +146,26 @@ fn the_same_input_gives_the_same_output() {
     let a = serde_json::to_string(&run(&structure(&g), 500)).unwrap();
     let b = serde_json::to_string(&run(&structure(&g), 500)).unwrap();
     assert_eq!(a, b);
+}
+
+/// A descent stepped a few steps at a time keeps its L-BFGS memory, so it walks the same path as one
+/// run: THF from the raw SMILES embedding, whose ring needs the memory to converge, in slices of 5.
+#[test]
+fn a_descent_stepped_in_slices_is_one_run() {
+    let start = clavisxrd::molecule::smiles::embed_smiles("C1CCOC1").unwrap().structure;
+    let whole = optimize(&start, &Options { max_steps: 2000, ..Options::default() }).unwrap();
+    assert!(whole.converged, "{whole:?}");
+    let mut d = Descent::new(&start, &Options { max_steps: 2000, ..Options::default() }).unwrap();
+    let mut last = d.run(5);
+    let mut slices = 1;
+    while !d.done() {
+        let r = d.run(5);
+        assert!(r.steps > last.steps || d.done(), "no progress at {}", r.steps);
+        last = r;
+        slices += 1;
+    }
+    assert!(slices > 10);
+    assert_eq!((last.steps, last.converged, last.reason.as_str()), (whole.steps, whole.converged, whole.reason.as_str()));
+    assert_eq!(last.energy, whole.energy);
+    assert_eq!(last.structure.xyz, whole.structure.xyz);
 }

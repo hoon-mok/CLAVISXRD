@@ -4,7 +4,7 @@
 // @ts-expect-error the page code has no Node types
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import init, { mol_energy, mol_from_smiles, mol_optimize } from "../pkg/clavisxrd.js";
+import init, { mol_embed_smiles, mol_energy, mol_from_smiles, mol_optimize } from "../pkg/clavisxrd.js";
 import type { MolStructure, OptimizeResult } from "./engine";
 import { serve, SLICE, type MolMessage, type MolReply } from "./mol-worker";
 
@@ -40,6 +40,17 @@ describe("molecule worker", () => {
     expect(last.value.converged).toBe(true);
     const whole = mol_optimize(stretched, { max_steps: 2000 }) as OptimizeResult;
     expect(last.value.energy).toBeCloseTo(whole.energy, 5);
+  });
+
+  it("keeps the descent's memory across slices: THF from its raw embedding takes the steps of one run", async () => {
+    const thf = (mol_embed_smiles("C1CCOC1") as OptimizeResult).structure;
+    const whole = mol_optimize(thf, { max_steps: 2000 }) as OptimizeResult;
+    const { last, posted } = await send({ kind: "optimize", id: 10, structure: thf });
+    if (!("ok" in last) || !last.ok) throw new Error(JSON.stringify(last).slice(0, 300));
+    expect(posted.filter((r) => "event" in r).length).toBeGreaterThan(10);
+    expect(last.value.converged).toBe(true);
+    expect(last.value.total).toBe(whole.steps);
+    expect(last.value.energy).toBe(whole.energy);
   });
 
   it("stops between two slices when cancelled and returns where it got to", async () => {
