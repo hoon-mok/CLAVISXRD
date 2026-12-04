@@ -516,15 +516,15 @@ none
 
 ## Final verification wave
 > Runs in parallel after ALL todos. ALL must APPROVE. Surface the results, then complete the work; a commit and push still ask first.
-- [ ] F1. Plan compliance audit
+- [x] F1. Plan compliance audit
   Every row's acceptance criteria and the success criteria below are met, and the evidence files are present.
-- [ ] F2. Code quality review
+- [x] F2. Code quality review
   Run `litclaude:quality-reviewer` and `litclaude:lit-verifier` on `git diff c96dbbc..HEAD`. Both verdicts go in `reviews.md`; HIGH findings are fixed and re-checked.
-- [ ] F3. Real Manual-QA
+- [x] F3. Real Manual-QA
   - Run row 7's agent-browser scenario fresh on the final build.
   - Run `bash scripts/check.sh` and write its output to `final-check.txt`, with the line `commit <HEAD>` and ending `CHECK_OK`.
   - Record the cleanup receipt (preview killed, browser closed, scratch removed).
-- [ ] F4. Scope fidelity
+- [x] F4. Scope fidelity
   - `git diff --stat c96dbbc..HEAD` lists only files named in this plan.
   - These are unchanged: `fixtures/structures/guests.json`, `src/refine/**`, `src/molecule/uff/**`, the existing goldens, and the UFF tests.
   - `Cargo.toml` and `web/package.json` dependencies are unchanged.
@@ -542,11 +542,11 @@ none
   - deploy and npm publish.
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: tests/mmff_golden.rs | scenario: MMFF94 and MMFF94s types, charges, term parameters, term energies, total energy and gradient equal RDKit 2026.03.1 within the tolerance table for 25 molecules
-- [ ] C002 | channel: cli | test: tests/molecule_optimize_mmff.rs | scenario: MMFF minimized geometries match RDKit; slices equal one run; UFF tests pass unedited
-- [ ] C003 | channel: cli | test: tests/mmff_golden.rs | scenario: CO2 and N2 are flagged estimated, EtOH is not; Xe and Fe return the "use UFF" error
-- [ ] C004 | channel: browser | test: web/src/commands/core.test.ts + row 7 agent-browser run | scenario: THF optimized with MMFF94 in the panel equals the engine's result within 0.05 kJ/mol; switching back to UFF gives 38.13 kJ/mol; CO2 shows the estimated warning
-- [ ] C005 | channel: browser | test: row 7 agent-browser run | scenario: Xe with MMFF94 shows the "use UFF" error with no uncaught console error; the phone width shows no picker
+- [x] C001 | channel: cli | test: tests/mmff_golden.rs | scenario: MMFF94 and MMFF94s types, charges, term parameters, term energies, total energy and gradient equal RDKit 2026.03.1 within the tolerance table for 25 molecules
+- [x] C002 | channel: cli | test: tests/molecule_optimize_mmff.rs | scenario: MMFF minimized geometries match RDKit; slices equal one run; UFF tests pass unedited
+- [x] C003 | channel: cli | test: tests/mmff_golden.rs | scenario: CO2 and N2 are flagged estimated, EtOH is not; Xe and Fe return the "use UFF" error
+- [x] C004 | channel: browser | test: web/src/commands/core.test.ts + row 7 agent-browser run | scenario: THF optimized with MMFF94 in the panel equals the engine's result within 0.05 kJ/mol; switching back to UFF gives 38.13 kJ/mol; CO2 shows the estimated warning
+- [x] C005 | channel: browser | test: row 7 agent-browser run | scenario: Xe with MMFF94 shows the "use UFF" error with no uncaught console error; the phone width shows no picker
 
 ### DoneClaim (what start-work returns before claiming completion)
 - **Objective:** a user picks UFF, MMFF94 or MMFF94s in the builder and optimizes a guest. MMFF results match RDKit, and estimated or unsupported cases are announced.
