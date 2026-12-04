@@ -380,6 +380,8 @@ export type MolEdit =
   | { op: "set_bond"; a: number; b: number; order: number }
   | { op: "add_hydrogens" }
   | { op: "remove_hydrogens" };
+/** The force fields the builder minimizes in. */
+export type ForceFieldName = "uff" | "mmff94" | "mmff94s";
 export interface OptimizeOptions {
   max_steps: number;
   /** kcal/mol/Å. */
@@ -387,16 +389,21 @@ export interface OptimizeOptions {
   energy_tol: number;
   /** One flag per atom; frozen atoms do not move. */
   frozen: boolean[];
+  /** UFF when left out. */
+  force_field?: ForceFieldName;
 }
 export interface OptimizeResult {
   structure: MolStructure;
-  /** UFF energy, kcal/mol. */
+  /** Energy in the force field below, kcal/mol. */
   energy: number;
   steps: number;
   converged: boolean;
   reason: "gradient" | "energy" | "steps" | "line search";
   /** kcal/mol/Å. */
   max_gradient: number;
+  force_field: ForceFieldName;
+  /** Atoms of each bond, angle, stretch-bend or torsion term MMFF had no tabulated parameter for; empty for UFF. */
+  estimated: number[][];
 }
 export interface MolFile {
   structure: MolStructure;
@@ -474,8 +481,8 @@ export interface Engine {
   molWrite(structure: MolStructure, format: MolFormat, title: string): string;
   /** The molecule after one edit, and the atoms the edit added. */
   molEdit(structure: MolStructure, edit: MolEdit): { structure: MolStructure; added: number[] };
-  /** UFF energy, kcal/mol. */
-  molEnergy(structure: MolStructure): number;
+  /** Energy in `forceField` (UFF when left out), kcal/mol. */
+  molEnergy(structure: MolStructure, forceField?: ForceFieldName): number;
   /** Distance (Å) of two atoms, angle of three, dihedral of four (degrees). */
   molMeasure(structure: MolStructure, atoms: number[]): number;
   /** A guest molecule with bonds found from its coordinates. */

@@ -400,7 +400,7 @@ none
 
   Commit: Y | feat(molecule): optimizer takes UFF, MMFF94 or MMFF94s
 
-- [ ] 6. WASM, worker, engine types and commands
+- [x] 6. WASM, worker, engine types and commands
   What to do / Must NOT do:
   - **Action:**
     - **WASM** (`src/wasm_molecule.rs`): `mol_optimize` and `MolDescent::new` pass `force_field` through `Options`. `mol_energy(structure, force_field: Option<String>)` calls `molecule::energy`. A missing argument means UFF, so the existing one-argument callers (`web/src/engine-wasm.ts:139`, `web/src/mol-worker.test.ts:38`, `web/src/commands/core.test.ts:108`) keep working unchanged.

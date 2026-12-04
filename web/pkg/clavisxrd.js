@@ -261,7 +261,7 @@ export class MdUiso {
 if (Symbol.dispose) MdUiso.prototype[Symbol.dispose] = MdUiso.prototype.free;
 
 /**
- * A UFF minimization the page steps a slice at a time (`run`), so it can draw each slice and see
+ * A minimization the page steps a slice at a time (`run`), so it can draw each slice and see
  * a stop in between. It keeps its L-BFGS memory between slices: the slices walk the path of one
  * `mol_optimize` call with the same options. Call `free()` when done with it.
  */
@@ -299,8 +299,8 @@ export class MolDescent {
         return this;
     }
     /**
-     * Up to `steps` more steps: `{structure, energy, steps, converged, reason, max_gradient}`,
-     * with `steps` counted from the start of the descent.
+     * Up to `steps` more steps: `{structure, energy, steps, converged, reason, max_gradient,
+     * force_field, estimated}`, with `steps` counted from the start of the descent.
      * @param {number} steps
      * @returns {any}
      */
@@ -943,12 +943,16 @@ export function mol_embed_smiles(smiles) {
 }
 
 /**
- * UFF energy (kcal/mol) of a structure as it stands.
+ * Energy (kcal/mol) of a structure as it stands in `force_field` (`uff`, `mmff94` or `mmff94s`);
+ * UFF when left out.
  * @param {any} structure_js
+ * @param {string | null} [force_field]
  * @returns {number}
  */
-export function mol_energy(structure_js) {
-    const ret = wasm.mol_energy(structure_js);
+export function mol_energy(structure_js, force_field) {
+    var ptr0 = isLikeNone(force_field) ? 0 : passStringToWasm0(force_field, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len0 = WASM_VECTOR_LEN;
+    const ret = wasm.mol_energy(structure_js, ptr0, len0);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -1000,9 +1004,10 @@ export function mol_measure(structure_js, atoms) {
 }
 
 /**
- * UFF minimization: `options` `{max_steps, grad_tol, energy_tol, frozen}` (all optional);
- * returns `{structure, energy, steps, converged, reason, max_gradient}`. Calling it again on the
- * returned structure continues the descent.
+ * Minimization in UFF (the default), MMFF94 or MMFF94s: `options` `{max_steps, grad_tol,
+ * energy_tol, frozen, force_field}` (all optional; `force_field` is `uff`, `mmff94` or `mmff94s`);
+ * returns `{structure, energy, steps, converged, reason, max_gradient, force_field, estimated}`.
+ * Calling it again on the returned structure continues the descent.
  * @param {any} structure_js
  * @param {any} options
  * @returns {any}

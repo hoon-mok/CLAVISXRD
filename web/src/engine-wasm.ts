@@ -136,7 +136,7 @@ export async function loadEngine(): Promise<Engine> {
     molRead: (text, format) => wasm.mol_read(text, format) as MolFile,
     molWrite: (structure, format, title) => wasm.mol_write(structure, format, title),
     molEdit: (structure, edit) => wasm.mol_edit(structure, edit) as { structure: MolStructure; added: number[] },
-    molEnergy: (structure) => wasm.mol_energy(structure),
+    molEnergy: (structure, forceField) => wasm.mol_energy(structure, forceField),
     molMeasure: (structure, atoms) => wasm.mol_measure(structure, new Uint32Array(atoms)),
     molFromGuest: (molecule) => wasm.mol_from_guest(molecule) as MolStructure,
     molToGuest: (structure, name, title) => wasm.mol_to_guest(structure, name, title) as Molecule,

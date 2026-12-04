@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import init, { mol_embed_smiles, mol_energy, mol_from_smiles, mol_optimize } from "../pkg/clavisxrd.js";
+import thfGolden from "../../fixtures/golden/mmff/THF.json?raw";
 import type { MolStructure, OptimizeResult } from "./engine";
 import { serve, SLICE, type MolMessage, type MolReply } from "./mol-worker";
 
@@ -82,6 +83,35 @@ describe("molecule worker", () => {
     if (!("ok" in last) || !last.ok) throw new Error(JSON.stringify(last).slice(0, 300));
     expect(last.value.total).toBe(30);
     expect(last.value.structure.xyz[0]).toEqual(stretched.xyz[0]);
+  });
+
+  it("optimizes THF with MMFF94 to the RDKit minimum energy, in kcal/mol, and reports the field", async () => {
+    const golden = JSON.parse(thfGolden) as { variants: { MMFF94: { minimized: { energy: number } } } };
+    const thf = (mol_embed_smiles("C1CCOC1") as OptimizeResult).structure;
+    const { last } = await send({ kind: "optimize", id: 11, structure: thf, options: { force_field: "mmff94" } });
+    if (!("ok" in last) || !last.ok) throw new Error(JSON.stringify(last).slice(0, 300));
+    expect(last.value.converged).toBe(true);
+    expect(last.value.force_field).toBe("mmff94");
+    expect(last.value.estimated).toEqual([]);
+    expect(Math.abs(last.value.energy - golden.variants.MMFF94.minimized.energy)).toBeLessThan(0.01);
+    expect(mol_energy(last.value.structure, "mmff94")).toBeCloseTo(last.value.energy, 4);
+  });
+
+  it("reports UFF when no force field is asked for, and the estimated terms of CO2 under MMFF94", async () => {
+    const plain = await send({ kind: "optimize", id: 12, structure: ethanol });
+    expect(plain.last).toMatchObject({ ok: true, value: { force_field: "uff", estimated: [] } });
+    const co2 = (mol_from_smiles("O=C=O") as OptimizeResult).structure;
+    const mmff = await send({ kind: "optimize", id: 13, structure: co2, options: { force_field: "mmff94" } });
+    if (!("ok" in mmff.last) || !mmff.last.ok) throw new Error(JSON.stringify(mmff.last).slice(0, 300));
+    expect(mmff.last.value.estimated.length).toBeGreaterThan(0);
+  });
+
+  it("refuses an element MMFF94 has no type for, and a force field it does not know", async () => {
+    const xe: MolStructure = { elements: ["Xe"], xyz: [[0, 0, 0]], bonds: [] };
+    const bad = await send({ kind: "optimize", id: 14, structure: xe, options: { force_field: "mmff94" } });
+    expect("error" in bad.last && bad.last.error).toContain("use UFF");
+    const odd = await send({ kind: "optimize", id: 15, structure: ethanol, options: { force_field: "gaff" as "uff" } });
+    expect("error" in odd.last && odd.last.error).toContain("gaff");
   });
 
   it("embeds SMILES without minimizing so a later optimize can run", async () => {

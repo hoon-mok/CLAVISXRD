@@ -11,8 +11,7 @@ use crate::molecule::edit::{apply, Edit};
 use crate::molecule::io::{self, Format};
 use crate::molecule::optimize::{optimize, Descent, Options};
 use crate::molecule::smiles::{embed_smiles, from_smiles};
-use crate::molecule::uff::ForceField;
-use crate::molecule::{angle, dihedral, Structure};
+use crate::molecule::{angle, dihedral, energy, Structure};
 use crate::refine::guests::Molecule;
 use crate::wasm::to_js;
 use crate::wasm_guests::{fail, molecule, read};
@@ -80,9 +79,10 @@ pub fn mol_edit(structure_js: JsValue, op: JsValue) -> Result<JsValue, JsError> 
     to_js(&Edited { structure: s, added })
 }
 
-/// UFF minimization: `options` `{max_steps, grad_tol, energy_tol, frozen}` (all optional);
-/// returns `{structure, energy, steps, converged, reason, max_gradient}`. Calling it again on the
-/// returned structure continues the descent.
+/// Minimization in UFF (the default), MMFF94 or MMFF94s: `options` `{max_steps, grad_tol,
+/// energy_tol, frozen, force_field}` (all optional; `force_field` is `uff`, `mmff94` or `mmff94s`);
+/// returns `{structure, energy, steps, converged, reason, max_gradient, force_field, estimated}`.
+/// Calling it again on the returned structure continues the descent.
 #[wasm_bindgen]
 pub fn mol_optimize(structure_js: JsValue, options: JsValue) -> Result<JsValue, JsError> {
     let s = structure(structure_js)?;
@@ -91,7 +91,7 @@ pub fn mol_optimize(structure_js: JsValue, options: JsValue) -> Result<JsValue, 
     to_js(&optimize(&s, &options).map_err(fail)?)
 }
 
-/// A UFF minimization the page steps a slice at a time (`run`), so it can draw each slice and see
+/// A minimization the page steps a slice at a time (`run`), so it can draw each slice and see
 /// a stop in between. It keeps its L-BFGS memory between slices: the slices walk the path of one
 /// `mol_optimize` call with the same options. Call `free()` when done with it.
 #[wasm_bindgen]
@@ -108,8 +108,8 @@ impl MolDescent {
         Ok(MolDescent(Descent::new(&s, &options).map_err(fail)?))
     }
 
-    /// Up to `steps` more steps: `{structure, energy, steps, converged, reason, max_gradient}`,
-    /// with `steps` counted from the start of the descent.
+    /// Up to `steps` more steps: `{structure, energy, steps, converged, reason, max_gradient,
+    /// force_field, estimated}`, with `steps` counted from the start of the descent.
     pub fn run(&mut self, steps: usize) -> Result<JsValue, JsError> {
         to_js(&self.0.run(steps))
     }
@@ -120,11 +120,12 @@ impl MolDescent {
     }
 }
 
-/// UFF energy (kcal/mol) of a structure as it stands.
+/// Energy (kcal/mol) of a structure as it stands in `force_field` (`uff`, `mmff94` or `mmff94s`);
+/// UFF when left out.
 #[wasm_bindgen]
-pub fn mol_energy(structure_js: JsValue) -> Result<f64, JsError> {
+pub fn mol_energy(structure_js: JsValue, force_field: Option<String>) -> Result<f64, JsError> {
     let s = structure(structure_js)?;
-    Ok(ForceField::new(&s).map_err(fail)?.energy(&s.xyz))
+    energy(&s, force_field.as_deref().unwrap_or("uff")).map_err(fail)
 }
 
 /// Distance (Å) of two atoms, angle (degrees) of three, dihedral (degrees) of four.

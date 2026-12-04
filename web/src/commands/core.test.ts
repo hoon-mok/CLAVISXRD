@@ -105,7 +105,7 @@ const engine = (): Engine => ({
   molRead: (text, format) => wasm.mol_read(text, format) as MolFile,
   molWrite: (structure, format, title) => wasm.mol_write(structure, format, title),
   molEdit: (structure, edit) => wasm.mol_edit(structure, edit) as { structure: MolStructure; added: number[] },
-  molEnergy: (structure) => wasm.mol_energy(structure),
+  molEnergy: (structure, forceField) => wasm.mol_energy(structure, forceField),
   molMeasure: (structure, atoms) => wasm.mol_measure(structure, new Uint32Array(atoms)),
   molFromGuest: (molecule) => wasm.mol_from_guest(molecule) as MolStructure,
   molToGuest: (structure, name, title) => wasm.mol_to_guest(structure, name, title) as Molecule,
@@ -1224,6 +1224,60 @@ describe("the molecule builder", () => {
     expect(ed().energy).toBe(r.energy_kcal);
     const angle = await ok("molecule_select", { atoms: [0, 1, 2] });
     expect(angle).toMatchObject({ unit: "degrees" });
+  });
+
+  it("optimizes with the force field the builder is set to, UFF until it is changed", async () => {
+    await ok("molecule_new", { smiles: "CCO" });
+    expect(ed().forceField).toBe("uff");
+    expect(await ok("molecule_optimize", {}, "agent")).toMatchObject({ force_field: "uff", estimated: [] });
+    const uff = ed().energy!;
+    ed().energyTrail = [1, 2, 3];
+    const set = await ok("molecule_force_field", { force_field: "mmff94" }, "agent");
+    expect(set).toMatchObject({ force_field: "mmff94" });
+    expect(ed().forceField).toBe("mmff94");
+    expect(ed().energyTrail).toEqual([]);
+    expect(ed().energy).toBeCloseTo(app.engine!.molEnergy(ed().structure, "mmff94"), 9);
+    expect(ed().energy).not.toBeCloseTo(uff, 3);
+    const r = await ok("molecule_optimize", {}, "agent");
+    expect(r).toMatchObject({ force_field: "mmff94", converged: true });
+    expect(r.energy_kcal).toBeCloseTo(app.engine!.molEnergy(ed().structure, "mmff94"), 6);
+    await ok("molecule_optimize", { force_field: "mmff94s" }, "agent");
+    expect(ed().forceField).toBe("mmff94s");
+    expect(await ok("molecule_force_field", { force_field: "uff" })).toMatchObject({ force_field: "uff" });
+  });
+
+  it("optimizes with the field of auto-optimize too", async () => {
+    await ok("molecule_new", { smiles: "CCO" });
+    await ok("molecule_force_field", { force_field: "mmff94" });
+    ed().structure = { ...ed().structure, xyz: ed().structure.xyz.map((p) => p.map((v) => v * 1.2) as [number, number, number]) };
+    await ok("molecule_auto", { on: true });
+    const job = ed().running!;
+    expect(job).not.toBeNull();
+    const done = (await job.done) as OptimizeResult;
+    expect(done.force_field).toBe("mmff94");
+    await ok("molecule_auto", { on: false });
+  });
+
+  it("reports the estimated terms of CO2 under MMFF94, and names what it refuses", async () => {
+    file("co2.xyz", "3\ncarbon dioxide\nO 0 0 -1.16\nC 0 0 0\nO 0 0 1.16\n");
+    await ok("open_file", { file: "co2.xyz" });
+    expect(await ok("molecule_optimize", {}, "agent")).toMatchObject({ force_field: "uff", estimated: [] });
+    await ok("molecule_force_field", { force_field: "mmff94" });
+    const r = await ok("molecule_optimize", {}, "agent");
+    expect((r.estimated as unknown as number[][]).length).toBeGreaterThan(0);
+
+    await ok("molecule_new", {});
+    await ok("molecule_edit", { op: "add_atom", element: "Xe", at: [0, 0, 0] });
+    expect(ed().forceField).toBe("mmff94");
+    const err = await fails("molecule_optimize", {});
+    expect(err.message).toContain("use UFF");
+    await ok("molecule_force_field", { force_field: "uff" });
+    expect(await ok("molecule_optimize", {}, "agent")).toMatchObject({ force_field: "uff" });
+
+    const unknown = await fails("molecule_force_field", { force_field: "gaff" });
+    expect(unknown.message).toContain("gaff");
+    expect(ed().forceField).toBe("uff");
+    expect((await fails("molecule_optimize", { force_field: "amber" })).message).toContain("amber");
   });
 
   it("saves a guest the phase tools take, exports and opens it back, and refuses a built-in name", async () => {

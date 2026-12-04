@@ -5,9 +5,9 @@ import type { SignInWindow } from "../agent/oauth";
 import { PROVIDERS, type ProviderId } from "../agent/providers";
 import { App, BOTTOMS, newSeries, PLOT_DIFFS, PLOT_MODES, PLOT_SCALES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotDiff, type PlotMode, type PlotScale, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
 import { correlationCsv, strongest } from "../correlation";
-import { Cancelled, type BuildRequest, type Engine, type FitResult, type HostAverage, type Job, type MdPose, type MolEdit, type MolFile, type MolFormat, type MolStructure, type Molecule, type OptimizeResult, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
+import { Cancelled, type BuildRequest, type Engine, type FitResult, type ForceFieldName, type HostAverage, type Job, type MdPose, type MolEdit, type MolFile, type MolFormat, type MolStructure, type Molecule, type OptimizeResult, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
-import { between, carry, catchUp, formula, frozenAfter, KJ_PER_KCAL, MOL_GUEST_ATOMS, MOL_GUEST_WATCH_MS, MOL_STEPS, MOL_TWEEN, newEditor, nextMolFrame, optimizeFrameDue, redo, remember, undo, type MolEditor } from "../molecule";
+import { between, carry, catchUp, FORCE_FIELD_LABEL, FORCE_FIELDS, formula, frozenAfter, KJ_PER_KCAL, MOL_GUEST_ATOMS, MOL_GUEST_WATCH_MS, MOL_STEPS, MOL_TWEEN, newEditor, nextMolFrame, optimizeFrameDue, redo, remember, undo, type MolEditor } from "../molecule";
 import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
 import { DEFAULT_LIMITS, emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Limit, type Phase, type ProfileSource, type Project } from "../project";
@@ -678,9 +678,9 @@ export function createCommands(app: App, host: Host) {
     if (!app.editor) throw new Error(t("whyNoMolecule"));
     return app.editor;
   }
-  function energyOf(s: MolStructure): number | null {
+  function energyOf(s: MolStructure, forceField: ForceFieldName): number | null {
     try {
-      return engine().molEnergy(s);
+      return engine().molEnergy(s, forceField);
     } catch {
       return null;
     }
@@ -768,7 +768,7 @@ export function createCommands(app: App, host: Host) {
       const wait = MOL_GUEST_WATCH_MS - (performance.now() - watchT0);
       if (wait > 0) await new Promise((res) => setTimeout(res, wait));
     };
-    job = engine().molOptimize(e.structure, { max_steps: steps, frozen }, (ev) => {
+    job = engine().molOptimize(e.structure, { max_steps: steps, frozen, force_field: e.forceField }, (ev) => {
       if (app.editor !== e || (job && e.running !== job)) return;
       queue(ev);
     });
@@ -813,7 +813,7 @@ export function createCommands(app: App, host: Host) {
 
   function changeMol(e: MolEditor, structure: MolStructure, frozen: boolean[]) {
     remember(e);
-    Object.assign(e, { structure, frozen, energy: energyOf(structure), last: null });
+    Object.assign(e, { structure, frozen, energy: energyOf(structure, e.forceField), last: null });
     e.selection = e.selection.filter((i) => i < structure.elements.length);
     autoMol(e);
     app.changed();
@@ -823,8 +823,11 @@ export function createCommands(app: App, host: Host) {
     const before = app.editor;
     if (before) stopMol(before);
     const e = (app.editor = newEditor(structure, title));
-    if (before) carry(before, e);
-    Object.assign(e, { energy: energyOf(structure), last });
+    if (before) {
+      carry(before, e);
+      e.forceField = before.forceField;
+    }
+    Object.assign(e, { energy: energyOf(structure, e.forceField), last });
     app.say("info", t("logMolNew", { formula: formula(structure) || "-", atoms: structure.elements.length }));
     app.selected = "molecule";
     app.side = "inspect";
@@ -943,17 +946,37 @@ export function createCommands(app: App, host: Host) {
     },
   );
 
-  define<{ steps?: number; frozen?: number[] }>(
+  const FIELD_NAMES = FORCE_FIELDS.map((f) => FORCE_FIELD_LABEL[f]).join(", ");
+  function parseField(value: string): ForceFieldName {
+    const found = FORCE_FIELDS.find((f) => f === value);
+    if (!found) throw new Error(`unknown force field "${value}"; use ${FORCE_FIELDS.join(", ")}`);
+    return found;
+  }
+  /** Change the force field of the builder: the energy follows it, and the sparkline of the old one goes. */
+  function setField(e: MolEditor, forceField: ForceFieldName): boolean {
+    if (e.forceField === forceField) return false;
+    e.forceField = forceField;
+    e.energyTrail = [];
+    e.energy = energyOf(e.structure, forceField);
+    return true;
+  }
+
+  define<{ steps?: number; frozen?: number[]; force_field?: string }>(
     "molecule_optimize",
     "gMolecule",
-    "Optimize the geometry of the molecule in the builder with the UFF force field (L-BFGS) and wait for it. Frozen atoms keep their place; frozen adds atoms for this run only. Every atom needs its hydrogens first. Returns the energy in kJ/mol and kcal/mol, the steps and whether the minimum was reached. UFF geometries are approximate.",
+    `Optimize the geometry of the molecule in the builder (L-BFGS) and wait for it. The force field is the one of the builder (UFF until molecule_force_field changes it: ${FIELD_NAMES}); force_field sets it first. MMFF94 and MMFF94s suit organic molecules and refuse an element they have no atom type for (use UFF then); MMFF terms without a tabulated parameter are estimated and listed in estimated. Frozen atoms keep their place; frozen adds atoms for this run only. Every atom needs its hydrogens first. Returns the force field, the energy in kJ/mol and kcal/mol, the steps and whether the minimum was reached. Force-field geometries are approximate.`,
     {
-      args: obj({ steps: int("Most steps; 2000 when left out", { minimum: 1, maximum: MOL_STEPS }), frozen: atomList("Atoms also kept in place for this run") }),
+      args: obj({
+        steps: int("Most steps; 2000 when left out", { minimum: 1, maximum: MOL_STEPS }),
+        frozen: atomList("Atoms also kept in place for this run"),
+        force_field: str("Force field: uff, mmff94 or mmff94s; the builder's own when left out"),
+      }),
       available: (a) => molFree(a) ?? (a.editor?.running ? "whyMolRunning" : null),
-      keywords: "optimize geometry minimize uff force field 최적화 구조 에너지",
+      keywords: "optimize geometry minimize uff mmff94 mmff94s force field 최적화 구조 에너지 힘장",
     },
     async (a) => {
       const e = editor();
+      if (a.force_field !== undefined) setField(e, parseField(a.force_field));
       const frozen = e.frozen.map((f, i) => f || (a.frozen ?? []).includes(i));
       remember(e);
       let r: Awaited<ReturnType<typeof optimizeMol>>;
@@ -964,7 +987,25 @@ export function createCommands(app: App, host: Host) {
         throw err;
       }
       app.say("info", t(r.cancelled ? "logMolStopped" : "logMolOptimized", { energy: (r.energy * KJ_PER_KCAL).toFixed(2), steps: r.total }));
-      return { energy_kcal: r.energy, energy_kj: r.energy * KJ_PER_KCAL, steps: r.total, converged: r.converged, stopped: r.cancelled };
+      return { force_field: r.force_field, estimated: r.estimated, energy_kcal: r.energy, energy_kj: r.energy * KJ_PER_KCAL, steps: r.total, converged: r.converged, stopped: r.cancelled };
+    },
+  );
+
+  define<{ force_field: string }>(
+    "molecule_force_field",
+    "gMolecule",
+    `Set the force field of the molecule in the builder: uff (any element; the default), mmff94 or mmff94s (organic molecules; a molecule with an element they have no type for needs UFF). The energy shown and every optimization after it use it; an auto-optimization starts again. Energies of different force fields do not compare.`,
+    {
+      args: obj({ force_field: str("Force field: uff, mmff94 or mmff94s") }, ["force_field"]),
+      available: molFree,
+      entries: () => FORCE_FIELDS.map((force_field) => ({ title: `${t("c_molecule_force_field")}: ${FORCE_FIELD_LABEL[force_field]}`, args: { force_field } })),
+      keywords: "force field uff mmff94 mmff94s molecule 힘장 분자 힘 장",
+    },
+    (a) => {
+      const e = editor();
+      if (setField(e, parseField(a.force_field))) autoMol(e);
+      app.changed();
+      return { force_field: e.forceField, energy_kcal: e.energy, energy_kj: kj(e.energy) };
     },
   );
 
@@ -1018,7 +1059,7 @@ export function createCommands(app: App, host: Host) {
       const e = editor();
       if (!e.auto) stopMol(e);
       if (!(back ? undo(e) : redo(e))) throw new Error(back ? "nothing to undo" : "nothing to redo");
-      e.energy = energyOf(e.structure);
+      e.energy = energyOf(e.structure, e.forceField);
       autoMol(e);
       app.changed();
       return molSummary(e);

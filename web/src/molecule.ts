@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // The state of the molecule builder: the molecule, its selection and frozen atoms, and its history.
 // No engine and no DOM here; the commands change it.
-import type { Job, MolEdit, MolStructure } from "./engine";
+import type { ForceFieldName, Job, MolEdit, MolStructure } from "./engine";
 
 export const KJ_PER_KCAL = 4.184;
+/** The force fields of the builder, in the order the page offers them. */
+export const FORCE_FIELDS: readonly ForceFieldName[] = ["uff", "mmff94", "mmff94s"];
+/** How each force field is written for people. */
+export const FORCE_FIELD_LABEL: Record<ForceFieldName, string> = { uff: "UFF", mmff94: "MMFF94", mmff94s: "MMFF94s" };
 /** Steps of one optimization unless fewer are asked for. */
 export const MOL_STEPS = 2000;
 /** Minimum milliseconds between optimization redraws on the page. */
@@ -61,8 +65,10 @@ export interface MolEditor extends MolSnapshot {
   selection: number[];
   past: MolSnapshot[];
   future: MolSnapshot[];
-  /** UFF energy (kcal/mol) of the molecule as it is; null while an atom has a free valence. */
+  /** Energy (kcal/mol), in `forceField`, of the molecule as it is; null while an atom has a free valence or MMFF has no type for an atom. */
   energy: number | null;
+  /** The force field of the energy and of every optimization. */
+  forceField: ForceFieldName;
   /** The last optimization: its steps and whether it reached the minimum. */
   last: { steps: number; converged: boolean } | null;
   /** Auto-optimize: every change starts an optimization. */
@@ -73,7 +79,7 @@ export interface MolEditor extends MolSnapshot {
 }
 
 export function newEditor(structure: MolStructure, title = ""): MolEditor {
-  return { structure, title, frozen: structure.elements.map(() => false), selection: [], past: [], future: [], energy: null, last: null, auto: false, running: null, energyTrail: [] };
+  return { structure, title, frozen: structure.elements.map(() => false), selection: [], past: [], future: [], energy: null, forceField: "uff", last: null, auto: false, running: null, energyTrail: [] };
 }
 
 const snapshot = (e: MolEditor): MolSnapshot => ({ structure: e.structure, frozen: e.frozen, title: e.title });
