@@ -315,6 +315,7 @@ none
   - **Must NOT:** copy RDKit's typer code, or touch `src/molecule/uff/`.
   - **Decision branch:** if an atom in the golden set is typed differently from RDKit and neither RDKit's typer source nor MMFFSYMB settles it, STOP and ask the owner. Their choices are to drop that chemistry from the supported set (an error, not a wrong type) or to keep working on it. A dropped molecule becomes an error-case test, and the molecule count in rows 2–5 and C001 drops with it.
 
+  Typing branch: not needed — every atom of the 40 goldens (and 43 more checked in scratch) is typed like RDKit; environments no rule covers are refused with the use-UFF error (8856e46).
   Parallelization: Wave 2 | Blocked by: 2 | Blocks: 4
 
   References (the executor has NO interview context — be exhaustive):
@@ -486,7 +487,7 @@ none
 
   Commit: Y | feat(web): UFF, MMFF94 and MMFF94s picker in the molecule builder
 
-- [ ] 8. Documents and notices
+- [x] 8. Documents and notices
   What to do / Must NOT do:
   - **Action:**
     - **README:** in the "Building a guest molecule" section, add the force-field choice. Cover when MMFF94 or MMFF94s helps (organic guests), why UFF stays the default (CO2 1.405 Å and N2 1.46 Å under MMFF94, vs UFF 1.24 / 1.12 and experiment 1.16 / 1.10), the estimated-parameters warning, and the supported elements.
@@ -495,6 +496,7 @@ none
     - **CHANGELOG:** add an "Unreleased" entry.
   - **Must NOT:** add a version heading or a bump; add a comparison table with another program; mention the lab script's working name.
 
+  Taken over by main: the herdr lanes were parked by the start-work guard; the main session wrote the documents.
   Parallelization: Wave 3 | Blocked by: 7 | Blocks: F1
 
   References (the executor has NO interview context — be exhaustive):

@@ -10,6 +10,12 @@
 - Engine: `src/molecule/` (bonded structures, bond perception, file readers and writers, a SMILES reader,
   UFF and L-BFGS) and project field `molecules`. A project without saved molecules is byte-identical to
   0.1.13.
+- Molecule builder: a force-field choice, UFF (default), MMFF94 or MMFF94s, for Optimize and the energy
+  readout. MMFF94 and MMFF94s are a partial implementation: the organic atom types of H, C, N, O, F, P, S,
+  Cl, Br and I, checked against RDKit 2026.03.1 on 40 molecules; other elements, and atoms no MMFF rule
+  covers, are refused with a pointer to UFF. Terms whose parameters come from MMFF's empirical rules are
+  named in a warning. SMILES embedding stays UFF. Agent commands: `molecule_force_field {force_field}`, and
+  `molecule_optimize` takes `force_field` and returns `force_field` and `estimated`.
 
 ## 0.1.13 (2026-12-01)
 

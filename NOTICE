@@ -118,6 +118,21 @@ parameter table is used under RDKit's licence, reproduced as its terms require:
   OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+The MMFF94 and MMFF94s parameter tables in src/molecule/mmff/data/*.par (Halgren,
+J. Comput. Chem. 17, 490-641 (1996) and 20, 720-729 (1999)) are taken as data from
+the tables embedded in RDKit's Code/ForceField/MMFF/Params.cpp at the same commit
+7b7a8a4e177911ad1b152718ac703cd6b3382c2d, which RDKit distributes under the BSD
+3-Clause licence reproduced above. Each table keeps the notice it carries there,
+as published:
+
+            Copyright (c) Merck and Co., Inc., 1994, 1995, 1996
+                            All Rights Reserved
+
+(the MMFF94s out-of-plane and torsion tables: 1994-1999). The atom typing, the
+charges, the energy terms and the empirical rules in src/molecule/mmff/ were
+written from Halgren's papers and RDKit's published rules and checked against
+RDKit 2026.03.1 output (fixtures/golden/mmff/), with none of its code copied.
+
 The built page (web/dist) contains:
 - web/src/brand/: the Woojin Go Terminalcore brand kit, by Woojin Go.
 - Pretendard (web/src/brand/fonts and css/fonts, SIL Open Font License 1.1, Pretendard-OFL.txt),
