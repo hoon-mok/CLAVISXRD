@@ -20,6 +20,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::refine::guests::Molecule;
 
+/// Energy (kcal/mol) of a structure as it stands in `uff`, `mmff94` or `mmff94s`.
+pub fn energy(s: &Structure, force_field: &str) -> Result<f64, String> {
+    Ok(optimize::Field::new(s, force_field)?.energy_and_gradient(&s.xyz, None))
+}
+
 /// Largest molecule the builder takes, as a guest PDB.
 pub const MAX_ATOMS: usize = 200;
 

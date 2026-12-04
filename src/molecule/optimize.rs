@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 
-//! Geometry optimization with UFF: limited-memory BFGS with a backtracking line search, frozen
+//! Geometry optimization with UFF, MMFF94 or MMFF94s: limited-memory BFGS with a backtracking line search, frozen
 //! atoms and a step budget. A run continues from its own output, which is how the builder's
 //! Auto-optimize works: it asks for a few steps at a time and shows each result.
 
 use serde::{Deserialize, Serialize};
 
-use super::uff::ForceField;
+use super::mmff::{self, Variant};
+use super::uff;
 use super::Structure;
 
 /// Steps kept in the L-BFGS memory.
@@ -27,11 +28,46 @@ pub struct Options {
     pub energy_tol: f64,
     /// Atoms that do not move; empty for none.
     pub frozen: Vec<bool>,
+    /// `uff`, `mmff94` or `mmff94s`.
+    pub force_field: String,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { max_steps: 500, grad_tol: 1e-4, energy_tol: 1e-10, frozen: Vec::new() }
+        Options { max_steps: 500, grad_tol: 1e-4, energy_tol: 1e-10, frozen: Vec::new(), force_field: "uff".into() }
+    }
+}
+
+/// The force field an optimization runs on.
+pub(super) enum Field {
+    Uff(uff::ForceField),
+    Mmff(mmff::ForceField),
+}
+
+impl Field {
+    /// The force field named `name` (`uff`, `mmff94` or `mmff94s`) for a molecule.
+    pub(super) fn new(s: &Structure, name: &str) -> Result<Field, String> {
+        match name {
+            "uff" => Ok(Field::Uff(uff::ForceField::new(s)?)),
+            "mmff94" => Ok(Field::Mmff(mmff::ForceField::new(s, Variant::Mmff94)?)),
+            "mmff94s" => Ok(Field::Mmff(mmff::ForceField::new(s, Variant::Mmff94s)?)),
+            other => Err(format!("unknown force field \"{other}\"; use uff, mmff94 or mmff94s")),
+        }
+    }
+
+    pub(super) fn energy_and_gradient(&self, xyz: &[[f64; 3]], grad: Option<&mut [[f64; 3]]>) -> f64 {
+        match self {
+            Field::Uff(f) => f.energy_and_gradient(xyz, grad),
+            Field::Mmff(f) => f.energy_and_gradient(xyz, grad),
+        }
+    }
+
+    /// Atoms of the terms whose parameters were estimated by rule; always empty for UFF.
+    fn estimated(&self) -> Vec<Vec<usize>> {
+        match self {
+            Field::Uff(_) => Vec::new(),
+            Field::Mmff(f) => f.estimated(),
+        }
     }
 }
 
@@ -46,6 +82,11 @@ pub struct Optimized {
     pub reason: String,
     /// Largest gradient component of a free atom (kcal/mol/Å).
     pub max_gradient: f64,
+    /// The force field of the run: `uff`, `mmff94` or `mmff94s`.
+    pub force_field: String,
+    /// Atoms of every MMFF term whose parameter came from an empirical rule instead of a table;
+    /// empty for UFF and for molecules the MMFF tables cover fully.
+    pub estimated: Vec<Vec<usize>>,
 }
 
 fn flat(xyz: &[[f64; 3]]) -> Vec<f64> {
@@ -64,7 +105,7 @@ fn max_abs(g: &[f64]) -> f64 {
     g.iter().fold(0.0f64, |m, v| if v.is_nan() || m.is_nan() { f64::NAN } else { m.max(v.abs()) })
 }
 
-/// Minimizes the UFF energy of a molecule from its current geometry.
+/// Minimizes the energy of a molecule from its current geometry in the chosen force field.
 pub fn optimize(s: &Structure, options: &Options) -> Result<Optimized, String> {
     let mut d = Descent::new(s, options)?;
     Ok(d.run(options.max_steps))
@@ -74,7 +115,7 @@ pub fn optimize(s: &Structure, options: &Options) -> Result<Optimized, String> {
 /// between calls, so stepping it in slices walks exactly the path of one uninterrupted run.
 pub struct Descent {
     base: Structure,
-    ff: ForceField,
+    ff: Field,
     options: Options,
     x: Vec<f64>,
     e: f64,
@@ -92,7 +133,7 @@ impl Descent {
         if !options.frozen.is_empty() && options.frozen.len() != n {
             return Err(format!("{} frozen flags for {n} atoms", options.frozen.len()));
         }
-        let ff = ForceField::new(s)?;
+        let ff = Field::new(s, &options.force_field)?;
         let mut d = Descent {
             base: s.clone(),
             ff,
@@ -107,7 +148,12 @@ impl Descent {
         };
         let (e, g) = d.eval(&d.x.clone());
         if !e.is_finite() || !max_abs(&g).is_finite() {
-            return Err("the UFF energy of this geometry is not finite".into());
+            let label = match options.force_field.as_str() {
+                "mmff94" => "MMFF94",
+                "mmff94s" => "MMFF94s",
+                _ => "UFF",
+            };
+            return Err(format!("the {label} energy of this geometry is not finite"));
         }
         d.e = e;
         d.g = g;
@@ -246,6 +292,15 @@ impl Descent {
         out.xyz = unflat(&self.x);
         // A flat energy with a steep gradient is a stalled line search, not a minimum.
         let converged = reason == "gradient" || (reason == "energy" && max_gradient < ENERGY_STOP_GRADIENT);
-        Optimized { structure: out, energy: self.e, steps: self.steps, converged, reason: reason.into(), max_gradient }
+        Optimized {
+            structure: out,
+            energy: self.e,
+            steps: self.steps,
+            converged,
+            reason: reason.into(),
+            max_gradient,
+            force_field: self.options.force_field.clone(),
+            estimated: self.ff.estimated(),
+        }
     }
 }

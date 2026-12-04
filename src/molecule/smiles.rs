@@ -433,6 +433,8 @@ pub fn embed_smiles(smiles: &str) -> Result<Optimized, String> {
         converged: false,
         reason: "embed".into(),
         max_gradient,
+        force_field: "uff".into(),
+        estimated: vec![],
     })
 }
 

@@ -370,7 +370,7 @@ none
 
   Commit: Y | feat(molecule): MMFF94 and MMFF94s energy and gradient checked against RDKit
 
-- [ ] 5. Optimizer over the chosen force field
+- [x] 5. Optimizer over the chosen force field
   What to do / Must NOT do:
   - **Action:** in `src/molecule/optimize.rs`:
     - Replace the `ff: ForceField` field of `Descent` with a private enum `Field { Uff(uff::ForceField), Mmff(mmff::ForceField) }` that has one `energy_and_gradient`.
