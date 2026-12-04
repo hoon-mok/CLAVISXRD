@@ -73,9 +73,17 @@ describe("molecule worker", () => {
     expect(last.value.structure.xyz[0]).toEqual(stretched.xyz[0]);
   });
 
+  it("embeds SMILES without minimizing so a later optimize can run", async () => {
+    const { last } = await send({ kind: "smiles", id: 10, smiles: "CCO" });
+    if (!("ok" in last) || !last.ok) throw new Error(JSON.stringify(last).slice(0, 300));
+    expect(last.value).toMatchObject({ converged: false, steps: 0, total: 0 });
+    const minimized = mol_from_smiles("CCO") as OptimizeResult;
+    expect(last.value.energy).toBeGreaterThan(minimized.energy - 1e-6);
+  });
+
   it("builds from SMILES and reports errors, then takes the next job", async () => {
     const { last } = await send({ kind: "smiles", id: 4, smiles: "c1ccccc1" });
-    expect(last).toMatchObject({ ok: true, value: { converged: true } });
+    expect(last).toMatchObject({ ok: true, value: { converged: false, steps: 0 } });
     const bad = await send({ kind: "smiles", id: 5, smiles: "C1CC" });
     expect(bad.last).toMatchObject({ ok: false, cancelled: false });
     expect("error" in bad.last && bad.last.error).toContain("ring 1");

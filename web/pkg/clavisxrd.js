@@ -874,6 +874,21 @@ export function mol_edit(structure_js, op) {
 }
 
 /**
+ * A molecule from SMILES with hydrogens and a built 3D geometry only (no minimization).
+ * @param {string} smiles
+ * @returns {any}
+ */
+export function mol_embed_smiles(smiles) {
+    const ptr0 = passStringToWasm0(smiles, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.mol_embed_smiles(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * UFF energy (kcal/mol) of a structure as it stands.
  * @param {any} structure_js
  * @returns {number}

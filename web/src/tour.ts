@@ -20,6 +20,8 @@ export interface Step {
   target?: () => HTMLElement | null;
   /** Runs before the step is shown, for example to switch tabs. */
   before?: () => void;
+  /** An element inside the target to scroll into view, within its own scrolling panel, when the step shows and while its actions run. */
+  reveal?: () => HTMLElement | null;
   actions?: StepAction[];
 }
 
@@ -114,8 +116,9 @@ export function startTour(steps: Step[], opts: { reduced: () => boolean; onEnd: 
       Object.assign(card.style, { left: "", top: "", width: "" });
       return;
     }
+    card.style.width = `${CARD_W}px`;
     const ch = card.offsetHeight;
-    const w = CARD_W;
+    let w = CARD_W;
     let left: number;
     let top: number;
     if (W - x1 >= w + GAP * 2) {
@@ -133,11 +136,40 @@ export function startTour(steps: Step[], opts: { reduced: () => boolean; onEnd: 
     }
     left = Math.min(Math.max(16, left), W - w - 16);
     top = Math.min(Math.max(bar() + 16, top), H - ch - 16);
+    // A step's reveal element stays clear of the card: when the card would cover it, a wider, shorter card goes above or below it.
+    const keep = steps[i].reveal?.()?.getBoundingClientRect();
+    if (keep && left < keep.right && left + w > keep.left && top < keep.bottom && top + ch > keep.top) {
+      w = Math.min(Math.max(CARD_W, keep.width), W - 32, 720);
+      card.style.width = `${w}px`;
+      const h2 = card.offsetHeight;
+      left = Math.min(Math.max(16, keep.left), W - w - 16);
+      top = keep.top - GAP - h2 >= 16 ? keep.top - GAP - h2 : keep.bottom + GAP;
+      top = Math.min(Math.max(16, top), H - h2 - 16);
+    }
     Object.assign(card.style, { left: `${left}px`, top: `${top}px`, width: `${w}px` });
   }
   const schedule = () => {
     if (!raf) raf = requestAnimationFrame(place);
   };
+
+  /** Keeps the step's reveal element in view each frame until `until` settles, then a few frames more for the render after it. */
+  let following = 0;
+  function follow(until: Promise<unknown> = Promise.resolve()) {
+    const run = ++following;
+    const k = i;
+    let left = 6;
+    let done = false;
+    const settle = () => (done = true);
+    void until.then(settle, settle);
+    const tick = () => {
+      if (run !== following || k !== i || !root.isConnected) return;
+      steps[k].reveal?.()?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      schedule();
+      if (done && --left <= 0) return;
+      requestAnimationFrame(tick);
+    };
+    if (steps[k].reveal) requestAnimationFrame(tick);
+  }
 
   function show(k: number) {
     i = k;
@@ -169,6 +201,7 @@ export function startTour(steps: Step[], opts: { reduced: () => boolean; onEnd: 
       }
     }
     place();
+    follow();
     q<HTMLButtonElement>("[data-act=next]").focus();
   }
 
@@ -217,7 +250,9 @@ export function startTour(steps: Step[], opts: { reduced: () => boolean; onEnd: 
     all.forEach((b) => (b.disabled = true));
     setStatus(k, { ok: null, text: t("tourWorking") });
     try {
-      setStatus(k, { ok: true, text: await a.run(file) });
+      const running = a.run(file);
+      follow(running);
+      setStatus(k, { ok: true, text: await running });
     } catch (e) {
       setStatus(k, { ok: false, text: t("tourErr", { err: String((e as Error)?.message ?? e) }) });
     }

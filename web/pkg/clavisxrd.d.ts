@@ -208,6 +208,11 @@ export function md_uiso(project_json: string, phase: number, job: any): MdUiso;
 export function mol_edit(structure_js: any, op: any): any;
 
 /**
+ * A molecule from SMILES with hydrogens and a built 3D geometry only (no minimization).
+ */
+export function mol_embed_smiles(smiles: string): any;
+
+/**
  * UFF energy (kcal/mol) of a structure as it stands.
  */
 export function mol_energy(structure_js: any): number;
@@ -418,6 +423,7 @@ export interface InitOutput {
     readonly mduiso_replicate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly mduiso_table: (a: number) => [number, number, number];
     readonly mol_edit: (a: any, b: any) => [number, number, number];
+    readonly mol_embed_smiles: (a: number, b: number) => [number, number, number];
     readonly mol_energy: (a: any) => [number, number, number];
     readonly mol_from_guest: (a: any) => [number, number, number];
     readonly mol_from_smiles: (a: number, b: number) => [number, number, number];

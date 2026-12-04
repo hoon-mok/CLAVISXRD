@@ -1,11 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
 import type { MolStructure } from "./engine";
-import { formula, frozenAfter, MOL_HISTORY, newEditor, redo, remember, undo } from "./molecule";
+import { between, catchUp, formula, frozenAfter, MOL_FRAME_BACKLOG, MOL_FRAME_MS, MOL_HISTORY, newEditor, optimizeFrameDue, redo, remember, undo } from "./molecule";
 
 const mol = (elements: string[]): MolStructure => ({ elements, xyz: elements.map((_, i) => [i, 0, 0] as [number, number, number]), bonds: [] });
 
 describe("molecule builder state", () => {
+  it("paces optimization frames at a minimum interval", () => {
+    expect(optimizeFrameDue(0, MOL_FRAME_MS - 1)).toBe(false);
+    expect(optimizeFrameDue(0, MOL_FRAME_MS)).toBe(true);
+    expect(optimizeFrameDue(100, 100 + MOL_FRAME_MS - 1)).toBe(false);
+  });
+
+  it("fills in frames between two geometries, ending on the second", () => {
+    const a = mol(["C", "O"]);
+    const b = { ...a, xyz: [[0, 0, 0], [2, 0, 0]] as [number, number, number][] };
+    const f = between(a, b, 4);
+    expect(f.map((s) => s.xyz[1][0])).toEqual([1.25, 1.5, 1.75, 2]);
+    expect(f.at(-1)).toBe(b);
+    expect(between(a, mol(["C", "O", "H"]), 4)).toEqual([mol(["C", "O", "H"])]);
+  });
+
+  it("drops the oldest frames so playback never lags a long run by more than the backlog", () => {
+    const q = Array.from({ length: 400 }, (_, i) => i);
+    catchUp(q);
+    expect(q).toHaveLength(MOL_FRAME_BACKLOG);
+    expect(q.at(-1)).toBe(399);
+    const short = [1, 2, 3];
+    catchUp(short);
+    expect(short).toEqual([1, 2, 3]);
+  });
+
   it("writes formulas in Hill order", () => {
     expect(formula(mol(["O", "C", "H", "H", "C", "H", "H", "H", "H"]))).toBe("C2H6O");
     expect(formula(mol(["Cl", "H"]))).toBe("ClH");

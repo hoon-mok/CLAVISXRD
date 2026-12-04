@@ -185,6 +185,19 @@ const draw = (c: Ctx) => (el: HTMLCanvasElement) => {
   paint(el);
 };
 
+function energySpark(trail: number[]): Child {
+  if (trail.length < 2) return "";
+  const lo = Math.min(...trail);
+  const hi = Math.max(...trail);
+  const span = hi - lo || 1;
+  const at = (v: number, i: number) => `${(i / (trail.length - 1)) * 300},${56 - ((v - lo) / span) * 50}`;
+  return h(
+    "svg",
+    { class: "xrd-spark", viewBox: "0 0 300 56", role: "img", "aria-label": t("moEnergyTrace", { lo: (lo * KJ_PER_KCAL).toFixed(1), hi: (hi * KJ_PER_KCAL).toFixed(1) }) },
+    h("polyline", { points: trail.map(at).join(" ") }),
+  );
+}
+
 function readout(e: MolEditor): Child {
   const s: MolStructure = e.structure;
   const k = e.selection.length;
@@ -244,9 +257,10 @@ export function moleculePanel(c: Ctx): VNode {
         role: "img",
         "aria-label": t("moCanvasAria", { formula: formula(e.structure) || "-", atoms: e.structure.elements.length }),
         draw: draw(c),
-        drawKey: `${idOf(e)} ${idOf(e.structure)} ${idOf(e.frozen)} ${sel.join(",")} ${app.settings.theme}`,
+        drawKey: `${idOf(e)} ${idOf(e.structure)} ${idOf(e.frozen)} ${sel.join(",")} ${e.running ? e.energyTrail.length : 0} ${app.settings.theme}`,
       }),
       h("p", { class: "ui-meta" }, t(tool.tool === "draw" ? "moDrawHint" : "moSelectHint")),
+      e.running && e.energyTrail.length >= 2 ? h("div", { class: "xrd-mol__energy" }, h("p", { class: "ui-meta" }, t("moEnergyLive")), energySpark(e.energyTrail)) : "",
       readout(e),
       h(
         "div",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Geometry optimization of the molecule builder runs here, off the page thread, a slice of steps at
 // a time: after each slice the page gets the geometry to draw, and a stop is seen before the next.
-import init, { mol_from_smiles, mol_optimize } from "../pkg/clavisxrd.js";
+import init, { mol_embed_smiles, mol_optimize } from "../pkg/clavisxrd.js";
 import type { MolStructure, OptimizeOptions, OptimizeResult } from "./engine";
 
 export type MolMessage =
@@ -13,8 +13,8 @@ export type MolReply =
   | { id: number; ok: true; value: OptimizeResult & { total: number; cancelled: boolean } }
   | { id: number; ok: false; error: string; cancelled: boolean };
 
-/** Steps per slice: about one frame of the page for a guest-sized molecule. */
-export const SLICE = 20;
+/** Steps per slice: small enough that many slices reach the page for a guest-sized molecule. */
+export const SLICE = 5;
 /** Steps of a whole run unless the page asks for fewer. */
 export const MAX_TOTAL = 2000;
 
@@ -49,7 +49,7 @@ export function serve(post: (reply: MolReply) => void): (m: MolMessage) => Promi
     }
     running.add(m.id);
     try {
-      const value = m.kind === "smiles" ? { ...(mol_from_smiles(m.smiles) as OptimizeResult), total: 0, cancelled: false } : await optimize(m);
+      const value = m.kind === "smiles" ? { ...(mol_embed_smiles(m.smiles) as OptimizeResult), total: 0, cancelled: false } : await optimize(m);
       post({ id: m.id, ok: true, value });
     } catch (e) {
       post({ id: m.id, ok: false, error: String((e as Error)?.message ?? e), cancelled: cancelled.has(m.id) });

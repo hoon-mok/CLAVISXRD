@@ -384,7 +384,7 @@ function runTour() {
   ];
   const overlayOn = async () => ((await run("set_overlay", { id: TOUR_PHASE, on: true })) ? t("tourRefDone") : t("whyEngine"));
   const agent: Step = { title: "t7Title", body: "t7Body", target: () => $("side"), before: select({ side: "agent" }) };
-  const molecule: Step = { title: "tMolTitle", body: "tMolBody", target: () => $("side"), before: select({ side: "inspect", select: "molecule" }), actions: [{ label: "tourMolBuild", primary: true, run: hands.molecule }] };
+  const molecule: Step = { title: "tMolTitle", body: "tMolBody", target: () => $("side"), before: select({ side: "inspect", select: "molecule" }), reveal: () => document.querySelector<HTMLElement>("#side-panel .xrd-mol__canvas"), actions: [{ label: "tourMolBuild", primary: true, run: hands.molecule }, { label: "tourMolOpt", run: hands.optimize }] };
   const steps: Step[] = [
     { title: "t0Title", body: "t0Body", before: select({ view: "plot", side: "inspect", select: "project" }) },
     { title: "t1Title", body: "t1Body", target: () => $("open-files"), actions: [{ label: "tourSamplePattern", primary: true, run: load(SAMPLES.pattern) }, { label: "tourSampleGro", run: load(SAMPLES.gro) }] },

@@ -14,6 +14,7 @@
 use super::edit::new_position;
 use super::elements::{element, valences};
 use super::optimize::{optimize, Optimized, Options};
+use super::uff::ForceField;
 use super::perceive::assign_free_orders;
 use super::{add, cross, dot, norm, scale, sub, unit, Bond, Structure, MAX_ATOMS};
 
@@ -409,6 +410,30 @@ fn turn_rotors(s: &mut Structure, r: &mut impl FnMut() -> f64) {
             s.xyz[i] = add(origin, rotated);
         }
     }
+}
+
+/// A molecule from SMILES with hydrogens and a built 3D geometry, not minimized.
+pub fn embed_smiles(smiles: &str) -> Result<Optimized, String> {
+    let (s, parents) = topology(smiles)?;
+    let structure = build(&s, &parents);
+    let ff = ForceField::new(&structure)?;
+    let mut g = vec![[0.0; 3]; structure.len()];
+    let energy = ff.energy_and_gradient(&structure.xyz, Some(&mut g));
+    let max_gradient = g
+        .iter()
+        .flat_map(|p| p.iter())
+        .fold(0.0f64, |m, v| if v.is_nan() || m.is_nan() { f64::NAN } else { m.max(v.abs()) });
+    if !energy.is_finite() || !max_gradient.is_finite() {
+        return Err("the UFF energy of this geometry is not finite".into());
+    }
+    Ok(Optimized {
+        structure,
+        energy,
+        steps: 0,
+        converged: false,
+        reason: "embed".into(),
+        max_gradient,
+    })
 }
 
 /// A molecule from SMILES with a UFF-minimized geometry: the lowest of the starts, with its

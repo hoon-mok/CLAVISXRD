@@ -7,7 +7,7 @@ import { App, BOTTOMS, newSeries, PLOT_DIFFS, PLOT_MODES, PLOT_SCALES, RECIPE_NA
 import { correlationCsv, strongest } from "../correlation";
 import { Cancelled, type BuildRequest, type Engine, type FitResult, type HostAverage, type Job, type MdPose, type MolEdit, type MolFile, type MolFormat, type MolStructure, type Molecule, type OptimizeResult, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
-import { carry, formula, frozenAfter, KJ_PER_KCAL, MOL_STEPS, newEditor, redo, remember, undo, type MolEditor } from "../molecule";
+import { between, carry, catchUp, formula, frozenAfter, KJ_PER_KCAL, MOL_GUEST_ATOMS, MOL_GUEST_WATCH_MS, MOL_STEPS, MOL_TWEEN, newEditor, nextMolFrame, optimizeFrameDue, redo, remember, undo, type MolEditor } from "../molecule";
 import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
 import { DEFAULT_LIMITS, emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Limit, type Phase, type ProfileSource, type Project } from "../project";
@@ -704,34 +704,96 @@ export function createCommands(app: App, host: Host) {
     job?.cancel();
   }
 
-  /** Optimize from the molecule as it is; the geometry follows each slice. */
+  /** Optimize from the molecule as it is; the geometry follows each slice at a watchable frame rate. */
   function optimizeMol(e: MolEditor, steps: number, frozen: boolean[]) {
-    // A slice may report before the job is known here; one that is known and no longer running is dropped.
     let job: Job<OptimizeResult & { total: number; cancelled: boolean }> | null = null;
     let shown = e.structure;
-    job = engine().molOptimize(e.structure, { max_steps: steps, frozen }, (ev) => {
-      if (app.editor !== e || (job && e.running !== job)) return;
+    type Frame = { structure: MolStructure; energy: number };
+    const pending: Frame[] = [];
+    // The last geometry queued, so the frames of the next slice start where it ends.
+    let tail: Frame | null = e.energy === null ? null : { structure: e.structure, energy: e.energy };
+    const tween = e.structure.elements.length <= MOL_GUEST_ATOMS ? MOL_TWEEN : 1;
+    let lastFrame = 0;
+    let anim = false;
+    const apply = (ev: Frame) => {
       e.structure = shown = ev.structure;
       e.energy = ev.energy;
+      e.energyTrail.push(ev.energy);
       app.changed();
+    };
+    const pump = (t: number): boolean => {
+      if (pending.length && optimizeFrameDue(lastFrame, t)) {
+        apply(pending.shift()!);
+        lastFrame = t;
+      }
+      return pending.length > 0;
+    };
+    const frame = () => {
+      if (app.editor !== e || (job && e.running !== job)) {
+        anim = false;
+        pending.length = 0;
+        return;
+      }
+      if (pump(performance.now()) || e.running === job) nextMolFrame(frame);
+      else anim = false;
+    };
+    const queue = (ev: Frame) => {
+      const from = tail;
+      const frames = from ? between(from.structure, ev.structure, tween) : [ev.structure];
+      frames.forEach((structure, i) => pending.push({ structure, energy: from ? from.energy + ((ev.energy - from.energy) * (i + 1)) / frames.length : ev.energy }));
+      tail = ev;
+      catchUp(pending);
+      if (!anim) {
+        anim = true;
+        lastFrame = 0;
+        nextMolFrame(frame);
+      }
+    };
+    const drain = () =>
+      new Promise<void>((resolve) => {
+        const step = () => {
+          if (app.editor !== e || (job && e.running !== job)) {
+            resolve();
+            return;
+          }
+          if (pump(performance.now())) nextMolFrame(step);
+          else resolve();
+        };
+        nextMolFrame(step);
+      });
+    e.energyTrail = e.energy === null ? [] : [e.energy];
+    const watchT0 = performance.now();
+    const guestWatch = async (r: OptimizeResult & { total: number; cancelled: boolean }) => {
+      if (r.cancelled || e.structure.elements.length > MOL_GUEST_ATOMS) return;
+      const wait = MOL_GUEST_WATCH_MS - (performance.now() - watchT0);
+      if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+    };
+    job = engine().molOptimize(e.structure, { max_steps: steps, frozen }, (ev) => {
+      if (app.editor !== e || (job && e.running !== job)) return;
+      queue(ev);
     });
     e.running = job;
     app.changed();
     return job.done.then(
-      (r) => {
+      async (r) => {
+        if (!r.cancelled && app.editor === e && e.running === job) queue(r);
+        await drain();
+        await guestWatch(r);
         if (app.editor === e && e.running === job) {
           e.running = null;
           Object.assign(e, { structure: r.structure, energy: r.energy, last: { steps: r.total, converged: r.converged } });
+          e.energyTrail = [];
           app.changed();
         } else if (r.cancelled && app.editor === e && !e.running && e.structure === shown) {
-          // Stopped with nothing changed since its last slice: the molecule stays where the slice left it.
           e.last = { steps: r.total, converged: false };
+          e.energyTrail = [];
           app.changed();
         }
         return r;
       },
-      (err) => {
+      async (err) => {
         if (e.running === job) e.running = null;
+        e.energyTrail = [];
         app.changed();
         throw err;
       },
@@ -787,7 +849,7 @@ export function createCommands(app: App, host: Host) {
   define<{ guest?: string; smiles?: string; file?: string }>(
     "molecule_new",
     "gMolecule",
-    "Start a molecule in the builder: empty, from a guest (built-in or saved in the project), from SMILES (hydrogens added and a UFF geometry found), or from a file of list_files (.pdb, .mol, .sdf, .xyz; bonds are found from the distances when the file has none). Give at most one of guest, smiles and file. SMILES stereo marks (/, \\ and @) are left out, with a warning. The molecule in the builder before stays in the undo history.",
+    "Start a molecule in the builder: empty, from a guest (built-in or saved in the project), from SMILES (hydrogens added and a 3D embedding shown; press Optimize for a UFF minimum), or from a file of list_files (.pdb, .mol, .sdf, .xyz; bonds are found from the distances when the file has none). Give at most one of guest, smiles and file. SMILES stereo marks (/, \\ and @) are left out, with a warning. The molecule in the builder before stays in the undo history.",
     {
       args: obj({ guest: str("Guest molecule"), smiles: str("SMILES", { minLength: 1, maxLength: 400 }), file: str("Name of a file of list_files") }),
       available: molReady,
@@ -799,7 +861,7 @@ export function createCommands(app: App, host: Host) {
       if (a.smiles !== undefined) {
         const r = await engine().molFromSmiles(a.smiles);
         if (/[/\\@]/.test(a.smiles)) app.say("warn", t("logMolStereo"));
-        return startMol(r.structure, a.smiles, { steps: r.steps, converged: r.converged });
+        return startMol(r.structure, a.smiles, null);
       }
       if (a.file !== undefined) {
         const f = (await file("molecule_new", a.file, ctx))!;

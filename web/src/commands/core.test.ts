@@ -109,7 +109,7 @@ const engine = (): Engine => ({
   molMeasure: (structure, atoms) => wasm.mol_measure(structure, new Uint32Array(atoms)),
   molFromGuest: (molecule) => wasm.mol_from_guest(molecule) as MolStructure,
   molToGuest: (structure, name, title) => wasm.mol_to_guest(structure, name, title) as Molecule,
-  molFromSmiles: async (smiles) => wasm.mol_from_smiles(smiles) as OptimizeResult,
+  molFromSmiles: async (smiles) => wasm.mol_embed_smiles(smiles) as OptimizeResult,
   molOptimize: (structure, options, on) => {
     const settle = {} as { resolve: (v: OptimizeResult & { total: number; cancelled: boolean }) => void; reject: (e: Error) => void };
     const done = new Promise<OptimizeResult & { total: number; cancelled: boolean }>((resolve, reject) => Object.assign(settle, { resolve, reject }));
@@ -636,6 +636,17 @@ describe("the tour", () => {
     expect(line).toBe(en.tourMolDone.replace("{formula}", "C2H6O").replace("{atoms}", "9"));
     expect(app.selected).toBe("molecule");
     expect(app.editor!.title).toBe("CCO");
+    expect(JSON.stringify(app.store.project)).toBe(before);
+  });
+
+  it("optimizes ethanol in the builder, building it first when the builder is empty, and reports steps and energy", async () => {
+    const before = JSON.stringify(app.store.project);
+    const line = await actions().optimize();
+    expect(app.editor!.title).toBe("CCO");
+    expect(app.editor!.energy).not.toBeNull();
+    const steps = app.editor!.last!.steps;
+    const kj = (app.editor!.energy! * 4.184).toFixed(2);
+    expect(line).toBe(en.tourMolOptDone.replace("{steps}", String(steps)).replace("{energy}", kj));
     expect(JSON.stringify(app.store.project)).toBe(before);
   });
 
@@ -1181,6 +1192,7 @@ describe("the molecule builder", () => {
 
     const etoh = await ok("molecule_new", { smiles: "CCO" }, "agent");
     expect(etoh).toMatchObject({ atoms: 9, bonds: 8, formula: "C2H6O" });
+    expect(ed().last).toBeNull();
     const start = ed().structure;
     const added = await ok("molecule_edit", { op: "add_bonded", element: "Cl", to: 0 });
     expect(added).toMatchObject({ atoms: 10, added: [9] });
@@ -1299,6 +1311,25 @@ describe("the molecule builder", () => {
     expect(app.editor!.structure.elements).toContain("O");
     await ok("molecule_new", { smiles: "CCO" });
     expect(app.log.at(-2)!.text).not.toBe(en.logMolStereo);
+  });
+
+  it("redraws often enough while optimizing ethanol from a fresh SMILES build", async () => {
+    await ok("molecule_new", { smiles: "CCO" }, "agent");
+    const geometries = new Set<string>();
+    const watch = (async () => {
+      while (!ed().running) await new Promise((r) => setTimeout(r, 1));
+      while (ed().running) {
+        geometries.add(JSON.stringify(ed().structure.xyz));
+        await new Promise((r) => setTimeout(r, 4));
+      }
+    })();
+    const t0 = performance.now();
+    await ok("molecule_optimize", {}, "agent");
+    await watch;
+    const ms = performance.now() - t0;
+    expect(geometries.size).toBeGreaterThanOrEqual(8);
+    expect(ms).toBeGreaterThanOrEqual(400);
+    expect(ed().last).toMatchObject({ converged: true });
   });
 
   it("reports a stopped optimization as stopped, with the steps it took", async () => {

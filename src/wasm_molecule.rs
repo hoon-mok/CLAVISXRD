@@ -10,7 +10,7 @@ use wasm_bindgen::prelude::*;
 use crate::molecule::edit::{apply, Edit};
 use crate::molecule::io::{self, Format};
 use crate::molecule::optimize::{optimize, Options};
-use crate::molecule::smiles::from_smiles;
+use crate::molecule::smiles::{embed_smiles, from_smiles};
 use crate::molecule::uff::ForceField;
 use crate::molecule::{angle, dihedral, Structure};
 use crate::refine::guests::Molecule;
@@ -55,6 +55,12 @@ pub fn mol_read(text: &str, format: &str) -> Result<JsValue, JsError> {
 #[wasm_bindgen]
 pub fn mol_from_smiles(smiles: &str) -> Result<JsValue, JsError> {
     to_js(&from_smiles(smiles).map_err(fail)?)
+}
+
+/// A molecule from SMILES with hydrogens and a built 3D geometry only (no minimization).
+#[wasm_bindgen]
+pub fn mol_embed_smiles(smiles: &str) -> Result<JsValue, JsError> {
+    to_js(&embed_smiles(smiles).map_err(fail)?)
 }
 
 /// File text of a structure in `format` (`pdb`, `mol`, `sdf` or `xyz`).

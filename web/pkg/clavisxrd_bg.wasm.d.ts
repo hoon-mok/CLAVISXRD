@@ -41,6 +41,7 @@ export const mduiso_push: (a: number, b: number, c: number, d: number, e: number
 export const mduiso_replicate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
 export const mduiso_table: (a: number) => [number, number, number];
 export const mol_edit: (a: any, b: any) => [number, number, number];
+export const mol_embed_smiles: (a: number, b: number) => [number, number, number];
 export const mol_energy: (a: any) => [number, number, number];
 export const mol_from_guest: (a: any) => [number, number, number];
 export const mol_from_smiles: (a: number, b: number) => [number, number, number];
