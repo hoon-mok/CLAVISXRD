@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Web: a molecule builder for guests. Start from SMILES, a guest, an empty molecule or a `.pdb`, `.mol`,
+  `.sdf` or `.xyz` file; draw and edit atoms and bonds in a turnable picture, measure distances, angles and
+  dihedrals, add hydrogens, freeze atoms, and optimize the geometry under UFF (checked against RDKit
+  2026.03.1), with Stop and Auto-optimize. "Save as guest" keeps the molecule in the project, where the phase
+  builder and guest placement offer it; it exports as `.pdb`, `.mol` or `.xyz`. Wide screens only.
+- Engine: `src/molecule/` (bonded structures, bond perception, file readers and writers, a SMILES reader,
+  UFF and L-BFGS) and project field `molecules`. A project without saved molecules is byte-identical to
+  0.1.13.
+
 ## 0.1.13 (2026-12-01)
 
 - Web, series: "Add patterns" takes the files it can read and names the others in the series panel and in the

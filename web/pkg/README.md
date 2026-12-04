@@ -289,6 +289,16 @@ The background accounts for about 2.1 of the 2.45 points: the routine estimates 
 
 A guest that a fit moves off a special position is counted again at the end of the routine: its site count and occupancy are rewritten so that the pattern and θ stay the same, and the result names the atoms.
 
+## Building a guest molecule
+
+"Molecule builder" in the tree opens a panel where a guest molecule is drawn, optimized and saved into the project, so a guest no longer has to be built in another program and imported as a PDB (`src/molecule/`, `web/src/views/molecule.ts`). It is on wide screens only.
+
+A molecule starts from a SMILES string, from one of the guests, empty, or from a `.pdb`, `.mol`, `.sdf` or `.xyz` file opened with "Open files". A file without bonds gets them from the distances, and the log says when the bond orders had to be guessed. In the picture, the draw tool adds an atom on empty space, a bonded atom by dragging from an atom, changes an atom's element by a click and a bond's order by a click on the bond; the select tool picks atoms, and two, three or four of them give a distance, an angle or a dihedral. "Add hydrogens" fills every open valence. Selected atoms can be deleted or frozen, and undo keeps the last 100 edits. The picture turns with a drag, moves with Shift and a drag, and zooms with the wheel.
+
+"Optimize" minimizes the energy under the Universal Force Field (UFF; Rappé et al. 1992) with L-BFGS, up to 2000 steps, frozen atoms kept in place. The picture follows the run, "Stop" ends it where it is, and "Auto-optimize" starts a run after every edit. The panel shows the energy in kJ/mol and kcal/mol. Atom types, energy and gradient equal those of RDKit 2026.03.1 on 14 guests within the tolerances of `tests/uff_golden.rs`, and optimized geometries reach RDKit's minimum (`tests/molecule_optimize.rs`). UFF has no electrostatics and is a generic force field: its geometries are good starting shapes for a guest, not accurate structures. CO₂ comes out with C=O 1.24 Å against the experimental 1.16 Å, and the energy is a force-field number, not a binding or formation energy.
+
+"Save as guest" stores the molecule in the project under a name of letters and digits that is not a built-in guest's name; saving under the same name again replaces it. A saved molecule is offered wherever a guest is chosen ("New hydrate phase", placing a guest) and travels in the project file under `molecules`. A project without saved molecules is written byte for byte as before. The molecule can also be exported as `.pdb`, `.mol` or `.xyz`.
+
 ## Instrument profile from a standard
 
 The routine `irf` finds Zero, U, V, W, X and Y from the pattern of a line-profile standard such as LaB₆ (`src/refine/irf.rs`). LaB₆ with the cell of SRM 660c is one of the shipped references. In the fit panel choose "Instrument profile (standard)" and the phase that is the standard; that phase is fitted alone and the other phases of the project stay as they are. The panel then shows the width curve (FWHM over 2θ) and "Save .instprm".
@@ -538,6 +548,7 @@ python3 tools/golden/check_fixtures.py         # prints "FIXTURES_OK 33"
 - Hinuma (2025), *Acta Cryst.* A81, 279. doi:10.1107/S2053273325004620 (displacement parameters from MD)
 - Wych et al. (2019), *Struct. Dyn.* 6, 064704. doi:10.1063/1.5132692 (Bragg and diffuse intensity from MD)
 - *International Tables for Crystallography* Vol. C, Table 6.1.1.4: X-ray form-factor coefficients, as tabulated in GSAS-II.
+- A. K. Rappé, C. J. Casewit, K. S. Colwell, W. A. Goddard III & W. M. Skiff (1992), UFF, a full periodic table force field for molecular mechanics and molecular dynamics simulations, *J. Am. Chem. Soc.* 114, 10024–10035. doi:10.1021/ja00051a040 (the molecule builder's force field)
 
 ## Licence
 

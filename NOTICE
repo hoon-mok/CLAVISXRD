@@ -79,6 +79,44 @@ src/io/bmpmask.rs uses the pixel-mask convention (black = excluded) of the ACELA
 GSAS-II add-on bmp_mask.py from the Rietveld_Automation package; none of its
 code is copied.
 
+src/molecule/ is new code. The UFF parameter values in src/molecule/uff/params.rs
+(Rappé et al., J. Am. Chem. Soc. 114, 10024 (1992), doi:10.1021/ja00051a040) are
+taken from RDKit's Code/ForceField/UFF/Params.cpp at commit
+7b7a8a4e177911ad1b152718ac703cd6b3382c2d; the atom typing, the energy terms and
+the bond perception were written from RDKit's published rules and checked against
+RDKit 2026.03.1 output (fixtures/golden/uff/), with none of its code copied. The
+parameter table is used under RDKit's licence, reproduced as its terms require:
+
+  BSD 3-Clause License
+
+  Copyright (c) 2006-2015, Rational Discovery LLC, Greg Landrum, and Julie Penzotti and others
+  All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+
+  1. Redistributions of source code must retain the above copyright notice, this
+     list of conditions and the following disclaimer.
+
+  2. Redistributions in binary form must reproduce the above copyright notice,
+     this list of conditions and the following disclaimer in the documentation
+     and/or other materials provided with the distribution.
+
+  3. Neither the name of the copyright holder nor the names of its
+     contributors may be used to endorse or promote products derived from
+     this software without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+  DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+  FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+  DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+  SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+  CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+  OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 The built page (web/dist) contains:
 - web/src/brand/: the Woojin Go Terminalcore brand kit, by Woojin Go.
 - Pretendard (web/src/brand/fonts and css/fonts, SIL Open Font License 1.1, Pretendard-OFL.txt),
