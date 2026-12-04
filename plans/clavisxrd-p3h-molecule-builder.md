@@ -205,31 +205,23 @@ Run a read-only `litclaude:quality-reviewer` subagent after rows 4, 5 and 9 (UFF
 
 ## Final verification wave
 > Runs in parallel after ALL todos. ALL must APPROVE. Surface the results, then complete the work; a commit and push still ask first.
-- [ ] F1. Plan compliance audit
-  BLOCKED: usage limit reached; F1 to F4 audit the finished rows 9 and 10, which are not done yet.
+- [x] F1. Plan compliance audit
   Every row's acceptance criteria and the success criteria below met, with evidence files present.
-- [ ] F2. Code quality review
-  BLOCKED: waits on rows 9 and 10.
+- [x] F2. Code quality review
   `litclaude:quality-reviewer` and `litclaude:lit-verifier` on `git diff 6721bc9..HEAD`; both verdicts in `reviews.md`; HIGH findings fixed and re-checked.
-- [ ] F3. Real Manual-QA
-  BLOCKED: waits on rows 9 and 10.
+- [x] F3. Real Manual-QA
   Row 9's browser scenario run fresh on the final build, plus `bash scripts/check.sh` written to `final-check.txt` with the line `commit <HEAD>` and ending `CHECK_OK`; cleanup receipt (tab closed, preview killed, scratch removed).
-- [ ] F4. Scope fidelity
-  BLOCKED: waits on rows 9 and 10.
+- [x] F4. Scope fidelity
   `git diff --stat 6721bc9..HEAD` lists only files named in this plan; `fixtures/structures/guests.json`, `src/refine/recipe.rs` and the existing goldens are unchanged; `Cargo.toml` dependencies and `web/package.json` dependencies unchanged; `HANDOFF.md` diff equals the one recorded in `task-1.txt`; no tag, push or version change.
 
 ## Commit strategy
 One Conventional Commit per row on `main` (messages in the rows), no AI attribution lines. Final evidence and the ticked plan go in `docs(plan): P3-H closed`. Push, tag, bump (`Cargo.toml`, `Cargo.lock`, `web/package.json`, `web/package-lock.json`), the CHANGELOG version heading, deploy and npm publish are not part of this plan; each needs the owner's own yes afterwards.
 
 ## Success criteria
-- [ ] C001 | channel: cli | test: tests/uff_golden.rs | scenario: UFF types, energy and gradient equal RDKit 2026.03.1 within the tolerance table for 14 guests
-  BLOCKED: usage limit reached; passed at commit 3fc5fbf, to be re-run and ticked in the final checks.
-- [ ] C002 | channel: cli | test: tests/molecule_optimize.rs | scenario: optimized geometries match RDKit's minimum; frozen atoms stay put; slices equal one run
-  BLOCKED: usage limit reached; passed at commit 3fc5fbf, to be re-run and ticked in the final checks.
-- [ ] C003 | channel: cli | test: tests/molecule_io.rs | scenario: PDB/MOL/XYZ round trips keep atoms and bonds; CO2 without bonds is perceived as O=C=O
-  BLOCKED: usage limit reached; passed at commit 3fc5fbf, to be re-run and ticked in the final checks.
-- [ ] C004 | channel: cli | test: tests/guests_place.rs | scenario: custom guests persist in the project; projects without them are byte-identical
-  BLOCKED: usage limit reached; passed at commit 3fc5fbf, to be re-run and ticked in the final checks.
+- [x] C001 | channel: cli | test: tests/uff_golden.rs | scenario: UFF types, energy and gradient equal RDKit 2026.03.1 within the tolerance table for 14 guests
+- [x] C002 | channel: cli | test: tests/molecule_optimize.rs | scenario: optimized geometries match RDKit's minimum; frozen atoms stay put; slices equal one run
+- [x] C003 | channel: cli | test: tests/molecule_io.rs | scenario: PDB/MOL/XYZ round trips keep atoms and bonds; CO2 without bonds is perceived as O=C=O
+- [x] C004 | channel: cli | test: tests/guests_place.rs | scenario: custom guests persist in the project; projects without them are byte-identical
 - [x] C005 | channel: browser | test: web/src/commands/core.test.ts + row 9 browser run | scenario: draw ethanol, optimize, save as guest, place it in a cage, export and re-open the PDB
 - [x] C006 | channel: browser | test: web/src/mol3d.test.ts + row 9 browser run | scenario: rotate, pick, measure; Auto-optimize stops within 1 s; phone width shows no controls
 
