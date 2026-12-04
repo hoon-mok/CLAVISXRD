@@ -271,7 +271,9 @@ def build(name: str, smiles: str, t: dict) -> dict:
         "xyz": xyz,
         "bonds": bonds,
         "aromatic": aromatic,
-        "variants": {v: variant_data(name, mol, v, t, dist) for v in VARIANTS},
+        # Each variant gets its own copy: RDKit's force field holds the conformer by reference,
+        # so minimizing one variant would otherwise move the input geometry of the next.
+        "variants": {v: variant_data(name, Chem.Mol(mol), v, t, dist) for v in VARIANTS},
     }
 
 

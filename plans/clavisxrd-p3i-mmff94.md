@@ -334,7 +334,7 @@ none
 
   Commit: Y | feat(molecule): MMFF94 atom typing and charges checked against RDKit
 
-- [ ] 4. MMFF energy terms, gradient and fallback rules
+- [x] 4. MMFF energy terms, gradient and fallback rules
   What to do / Must NOT do:
   - **Action:** `src/molecule/mmff/mod.rs` gets `pub struct ForceField` with `new(s, variant)` and `energy_and_gradient(xyz, grad)`, the same signature as `uff::ForceField`. The terms:
     - **Bond stretch**, cubic-quartic with cs = −2 Å⁻¹.

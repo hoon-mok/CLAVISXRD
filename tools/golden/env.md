@@ -53,6 +53,9 @@ The MMFF fixtures in `fixtures/golden/mmff/` come from the same RDKit 2026.03.1 
   one of MMFF's fallback rules did. The flag comes from RDKit's lookup order applied to the
   tables in `src/molecule/mmff/data/*.par`. For every tabulated term the generator checks that
   RDKit's values equal the row it found, and stops if one does not.
+- Each variant works on its own copy of the molecule. RDKit's force field holds the conformer by
+  reference, so with a shared molecule the MMFF94 minimization moved the geometry that MMFF94s
+  was then evaluated at. Every variant's energies and gradient are taken at `xyz`.
 
 Check: two runs into separate folders are byte-identical (`git diff --no-index --stat` prints
 nothing), and `python3 tools/golden/check_fixtures.py` passes.
