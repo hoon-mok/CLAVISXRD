@@ -784,7 +784,7 @@ export function createCommands(app: App, host: Host) {
           Object.assign(e, { structure: r.structure, energy: r.energy, last: { steps: r.total, converged: r.converged }, estimated: r.estimated });
           e.energyTrail = [];
           app.changed();
-        } else if (r.cancelled && app.editor === e && !e.running && e.structure === shown) {
+        } else if (r.cancelled && app.editor === e && !e.running && e.structure === shown && r.force_field === e.forceField) {
           e.last = { steps: r.total, converged: false };
           e.estimated = r.estimated;
           e.energyTrail = [];
@@ -988,7 +988,7 @@ export function createCommands(app: App, host: Host) {
         if (!(err instanceof Cancelled)) e.past.pop();
         throw err;
       }
-      app.say("info", t(r.cancelled ? "logMolStopped" : "logMolOptimized", { energy: (r.energy * KJ_PER_KCAL).toFixed(2), steps: r.total }));
+      app.say("info", t(r.cancelled ? "logMolStopped" : "logMolOptimized", { ff: FORCE_FIELD_LABEL[r.force_field], energy: (r.energy * KJ_PER_KCAL).toFixed(2), steps: r.total }));
       return { force_field: r.force_field, estimated: r.estimated, energy_kcal: r.energy, energy_kj: r.energy * KJ_PER_KCAL, steps: r.total, converged: r.converged, stopped: r.cancelled };
     },
   );

@@ -1398,7 +1398,107 @@ describe("the molecule builder", () => {
     const v = (r as { value: Record<string, unknown> }).value;
     expect(v).toMatchObject({ stopped: true, converged: false });
     expect(app.editor!.last).toEqual({ steps: v.steps, converged: false });
-    expect(app.log.at(-1)!.text).toBe(en.logMolStopped.replace("{steps}", String(v.steps)).replace("{energy}", ((v.energy_kj as number)).toFixed(2)));
+    expect(app.log.at(-1)!.text).toBe(en.logMolStopped.replace("{ff}", "UFF").replace("{steps}", String(v.steps)).replace("{energy}", ((v.energy_kj as number)).toFixed(2)));
+  });
+
+  // The test engine has no MMFF-estimated terms for these molecules, so every result carries a fixed list.
+  const estimating = (estimated: number[][]) => {
+    const real = app.engine!.molOptimize;
+    app.engine!.molOptimize = (s, o, on) => {
+      const job = real(s, o, on);
+      return { cancel: () => job.cancel(), done: job.done.then((r) => ({ ...r, estimated })) };
+    };
+  };
+  const stretch = () => {
+    ed().structure = { ...ed().structure, xyz: ed().structure.xyz.map((p) => p.map((v) => v * 1.15) as [number, number, number]) };
+  };
+
+  it("keeps the force field through undo and redo, clears the estimated terms and recomputes the energy in that field", async () => {
+    await ok("molecule_new", { smiles: "CCO" });
+    await ok("molecule_force_field", { force_field: "mmff94" });
+    await ok("molecule_freeze", { atoms: [0], on: true });
+    for (const [id, frozen] of [["molecule_undo", false], ["molecule_redo", true]] as const) {
+      ed().estimated = [[0, 1]];
+      ed().energy = 12345;
+      await ok(id);
+      expect(ed().frozen[0], id).toBe(frozen);
+      expect(ed().forceField, id).toBe("mmff94");
+      expect(ed().estimated, id).toEqual([]);
+      expect(ed().energy, id).toBeCloseTo(app.engine!.molEnergy(ed().structure, "mmff94"), 9);
+      expect(ed().energy, id).not.toBeCloseTo(app.engine!.molEnergy(ed().structure, "uff"), 3);
+    }
+  });
+
+  it("sets the estimated terms and the steps of a run stopped in the field it started in", async () => {
+    await ok("molecule_new", { smiles: "CCCCCCCCCCCCCCCCCCCC" });
+    await ok("molecule_force_field", { force_field: "mmff94" });
+    estimating([[0, 1], [0, 1, 2]]);
+    stretch();
+    const run = cmds.reg.run("molecule_optimize", {}, "agent");
+    await new Promise((r) => setTimeout(r, 0));
+    await ok("molecule_auto", { on: false });
+    const r = await run;
+    expect(r.ok).toBe(true);
+    const v = (r as { value: Record<string, unknown> }).value;
+    expect(v).toMatchObject({ stopped: true, force_field: "mmff94" });
+    expect(ed().estimated).toEqual([[0, 1], [0, 1, 2]]);
+    expect(ed().last).toEqual({ steps: v.steps, converged: false });
+  });
+
+  it("drops the result of a run that was stopped when the force field changes before it settles", async () => {
+    await ok("molecule_new", { smiles: "CCCCCCCCCCCCCCCCCCCC" });
+    await ok("molecule_force_field", { force_field: "mmff94" });
+    estimating([[0, 1]]);
+    stretch();
+    const run = cmds.reg.run("molecule_optimize", {}, "agent");
+    // Same turn: off stops the run, the switch lands before the cancelled job resolves.
+    const off = cmds.reg.run("molecule_auto", { on: false });
+    const swap = cmds.reg.run("molecule_force_field", { force_field: "uff" });
+    expect((await off).ok).toBe(true);
+    expect((await swap).ok).toBe(true);
+    await run;
+    expect(ed().forceField).toBe("uff");
+    expect(ed().estimated).toEqual([]);
+    expect(ed().last).toBeNull();
+  });
+
+  it("restarts auto-optimize in the new field when the force field changes mid-run, and ignores the old run", async () => {
+    await ok("molecule_new", { smiles: "CCCCCCCCCCCCCCCCCCCC" });
+    await ok("molecule_force_field", { force_field: "mmff94" });
+    estimating([[0, 1]]);
+    stretch();
+    await ok("molecule_auto", { on: true });
+    const first = ed().running!;
+    expect(first).not.toBeNull();
+    ed().energyTrail = [9, 8, 7];
+    await ok("molecule_force_field", { force_field: "uff" });
+    const second = ed().running!;
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
+    // The trail starts again from the energy in the new field, not from the old run's.
+    expect(ed().energyTrail).toHaveLength(1);
+    expect(ed().energyTrail[0]).toBeCloseTo(ed().energy!, 9);
+    const old = (await first.done) as OptimizeResult;
+    expect(old.force_field).toBe("mmff94");
+    expect(ed().running).toBe(second);
+    expect(ed().forceField).toBe("uff");
+    expect(ed().estimated).toEqual([]);
+    expect(ed().last).toBeNull();
+    const fresh = (await second.done) as OptimizeResult;
+    expect(fresh.force_field).toBe("uff");
+    await ok("molecule_auto", { on: false });
+  });
+
+  it("refuses a force field change while a plain optimization runs", async () => {
+    await ok("molecule_new", { smiles: "CCCCCCCCCCCCCCCCCCCC" });
+    stretch();
+    const run = cmds.reg.run("molecule_optimize", {}, "agent");
+    expect((await fails("molecule_force_field", { force_field: "mmff94" })).message).toBe(en.whyMolRunning);
+    expect(ed().forceField).toBe("uff");
+    expect(cmds.reg.available("molecule_force_field")).toBe("whyMolRunning");
+    await ok("molecule_auto", { on: false });
+    await run;
+    expect(cmds.reg.available("molecule_force_field")).toBeNull();
   });
 
   it("is for wide screens and needs a molecule", async () => {

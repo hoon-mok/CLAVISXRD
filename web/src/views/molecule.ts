@@ -247,7 +247,7 @@ export function moleculePanel(c: Ctx): VNode {
   const running = !!e.running;
   const ff = FORCE_FIELD_LABEL[e.forceField];
   const ffOff = c.reg.available("molecule_force_field");
-  const off =(id: string, extra = false) => !!c.reg.available(id) || extra;
+  const off = (id: string, extra = false) => !!c.reg.available(id) || extra;
   return h(
     "div",
     { class: "xrd-wide", key: "molecule" },
