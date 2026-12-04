@@ -38,3 +38,21 @@ field is checked against.
 
 Check: running the generator twice leaves `git diff --exit-code fixtures/golden/uff` clean, and
 `python3 tools/golden/check_fixtures.py` passes.
+
+## MMFF94 and MMFF94s
+
+The MMFF fixtures in `fixtures/golden/mmff/` come from the same RDKit 2026.03.1 interpreter.
+
+- Generator: `tools/golden/make_golden_mmff.py`, with `--out DIR` (default
+  `fixtures/golden/mmff`). The molecules are built and embedded as for UFF (`AddHs`,
+  `EmbedMolecule(randomSeed=7)`).
+- Each fixture holds both variants. The settings are RDKit's defaults: constant dielectric 1.0,
+  `nonBondedThresh=100.0` and `ignoreInterfragInteractions=True`.
+- Each term's energy is computed alone by switching the other six terms off (`SetMMFF*Term`).
+- `estimated` marks a bond, angle, stretch-bend or torsion parameter that no table row gave, so
+  one of MMFF's fallback rules did. The flag comes from RDKit's lookup order applied to the
+  tables in `src/molecule/mmff/data/*.par`. For every tabulated term the generator checks that
+  RDKit's values equal the row it found, and stops if one does not.
+
+Check: two runs into separate folders are byte-identical (`git diff --no-index --stat` prints
+nothing), and `python3 tools/golden/check_fixtures.py` passes.

@@ -256,7 +256,7 @@ none
 
   Commit: Y | chore(plan): P3-I plan, done script and MMFF parameter tables
 
-- [ ] 2. RDKit MMFF94 / MMFF94s goldens
+- [x] 2. RDKit MMFF94 / MMFF94s goldens
   What to do / Must NOT do:
   - **Action:** write `tools/golden/make_golden_mmff.py`, modelled on `tools/golden/make_golden_uff.py`, and run it with `/Users/woojin/anaconda3/bin/python tools/golden/make_golden_mmff.py` from the repo root.
   - **Molecule set:**

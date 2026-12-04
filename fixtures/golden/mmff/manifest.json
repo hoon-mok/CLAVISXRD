@@ -1,0 +1,31 @@
+{
+ "generator": "tools/golden/make_golden_mmff.py",
+ "rdkit": "2026.03.1",
+ "sha256": {
+  "fixtures/golden/mmff/CH3Br.json": "7e8a6d67c9767132d37ca05ae625d871348520059e56dcd63976ce304f4287ce",
+  "fixtures/golden/mmff/CH3I.json": "f47f3239fe08edbb7fc305acccfd80c7f9fe07a759d1a39cdb1d726d59da24f3",
+  "fixtures/golden/mmff/CH4.json": "2b3f4726f6f26e69f529876473b3af3b6e51e18c91289c509a6a09b5bc60825f",
+  "fixtures/golden/mmff/CO2.json": "23994d5a067aaef3ff3a56a6cf8503a9eb17552d72cb63dea91b9422bae6dfe1",
+  "fixtures/golden/mmff/DMSO.json": "bc308aa619b14c266aff0eca38cf469f788d65b060d2b2085b7f51481c254a10",
+  "fixtures/golden/mmff/EtOH.json": "d1b18f60e13affdbe56c903b6a974d483edc3251343c24aacf4b67b15286b4d4",
+  "fixtures/golden/mmff/H2O.json": "99766d7c2dae243e3f2d75ee5cf9f8e4839aee38bd76761645fd3c2d01335a04",
+  "fixtures/golden/mmff/H2S.json": "9d8a1c2e93e2a43b97bdae9bfd73a0226c82816c43d27d297a5fa80cbdacd2f4",
+  "fixtures/golden/mmff/N2.json": "5ea25c9839a7b612a965e800429138846ca0336471d4681eda3f53e365f1612e",
+  "fixtures/golden/mmff/NH3.json": "be30ac9549d7960d87b3219653df050123eefe1135174be652d590cfbce5d7f2",
+  "fixtures/golden/mmff/PH3.json": "49db164956f60d185204ab12563be004a8af67d4a35f04e4268f92026de9d6d3",
+  "fixtures/golden/mmff/R22.json": "764e94b3a865010beae0deeb586b14ae58c7dd68c4f6eb80cf50e23e9ca4dc51",
+  "fixtures/golden/mmff/THF.json": "3976a950a7719f045e93540edb0b223f28465408fb8735635264b04099fc1ec2",
+  "fixtures/golden/mmff/acetic_acid.json": "059582f91fd69653d199093f5db14ddb4b9434dcb2c22b91d876d70bce4f131c",
+  "fixtures/golden/mmff/acetone.json": "707b5f04b9949fdc53bf68130063a86f882334a667c6adf244af496691b53b4b",
+  "fixtures/golden/mmff/acetonitrile.json": "544731609ed5ad528369aec9ab93f85bafab8482ea772828cccc4e3bf1f07c6a",
+  "fixtures/golden/mmff/aniline.json": "c315b693a0bb4aa03c743c3d5b1e0874b71530c571757e97205f67a07a365eb3",
+  "fixtures/golden/mmff/benzene.json": "b0693e2b5a72a82659cf251937c7cf753e49938a614c9b2b1db4e30a3ff6d6c5",
+  "fixtures/golden/mmff/cyclopentane.json": "c90cd007aa81419eefe1940a75833643de26f930219f081b894eef28aa6cfc90",
+  "fixtures/golden/mmff/formamide.json": "9d51533ed02b29bd5d8cf8db022b96c78e7715054e3c18b342fe76ee756a681d",
+  "fixtures/golden/mmff/furan.json": "5aaca21cad2039b0e4da20a4923da679fee6bb2cc40cf8498c76f8dbcb87c907",
+  "fixtures/golden/mmff/methylamine.json": "c1834d36af960973b9454e3e8cc29baa02096fc2984684e66b4e09e96f753c27",
+  "fixtures/golden/mmff/neohexane.json": "81f03da2d6ecd30075b121197d2766cd33db37ad5ad25934610d91a3eab81075",
+  "fixtures/golden/mmff/propane.json": "3d660e42995b02d0887bb5195ccfac4bc2f496a6109f2864f329b7f0be928651",
+  "fixtures/golden/mmff/pyridine.json": "b71f1c24d0e44c389edaf0e90ab0cda033d0d6896bf85fbb8473e225ef2a3ccb"
+ }
+}
