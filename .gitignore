@@ -20,3 +20,5 @@ REF_Inbox/
 .readme-studio/
 # Notion files fetched 2026-11-28: the driver script v2 and feedback (local only)
 REF_Notion-2026-11-28/
+# Session handoff: the owner keeps it out of git and off GitHub (2026-12-05)
+HANDOFF.md
