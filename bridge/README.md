@@ -1,21 +1,27 @@
 # clavisxrd-bridge
 
-A small helper for the agent panel of [CLAVISXRD](https://clavisxrd.vercel.app). It runs on your computer and
-lets the page talk to the `claude` or `codex` command you installed and signed in to yourself.
+Links the [CLAVISXRD](https://clavisxrd.vercel.app) page to the agent CLI you already use, over MCP. Your agent
+(the `claude` or `codex` command, or any other MCP client) starts the bridge as an MCP server on stdio; the page,
+open in a browser on the same computer, pairs with it on 127.0.0.1. The agent then sees the page's commands as its
+tools and runs them in the page.
 
 ```bash
-npx clavisxrd-bridge                        # Node 20 or newer; the package has no dependencies
-node bridge/bin/clavisxrd-bridge.mjs        # the same, from a copy of the repository
+claude mcp add clavisxrd -- node /path/to/CLAVISXRD/bridge/bin/clavisxrd-bridge.mjs mcp
+codex mcp add clavisxrd -- node /path/to/CLAVISXRD/bridge/bin/clavisxrd-bridge.mjs mcp
 ```
 
-For ChatGPT, sign in once with `codex login` and start the bridge with `--agent codex`. It prints a pairing code. Open the Agent panel, choose the local bridge and type the code. Stop it with Ctrl+C.
+Node 20 or newer; the package has no dependencies. After the 0.2.0 release, `npx -y clavisxrd-bridge mcp` does the
+same without a copy of the repository. Ask the agent for the pairing code (its `link_status` tool), then type it
+under Agent link in the page.
 
 | Option | Meaning |
 | --- | --- |
 | `--port <n>` | Port on 127.0.0.1, 43117 by default |
 | `--allow-origin <url>` | One more page that may connect, such as your own preview (repeatable) |
-| `--agent <name>` | `claude` (default) or `codex` |
-| `--command <path>` | The command to run, the agent's name by default (`--claude` is the same) |
+| `--help`, `--version` | |
+
+Logs go to stderr; stdout carries MCP only. If the port is taken, the MCP server still starts and `link_status`
+says so.
 
 ## What it does and does not do
 
@@ -24,24 +30,27 @@ For ChatGPT, sign in once with `codex login` and start the bridge with `--agent 
   `--allow-origin http://127.0.0.1:4317` for a local preview of the workspace.
 - The code works once and closes after five wrong tries. The page gets a token that lives in memory on both sides;
   pairing again replaces it.
-- `claude` runs in an empty temporary folder, without its own tools, your settings or other MCP servers. `codex`
-  runs there too, once per message, with `--ephemeral --ignore-user-config --sandbox=read-only`, its shell, browser,
-  web search, plugins and memories turned off, and the conversation so far in the prompt. All it can
-  do is call the commands of the page, which you see in the page's log, and the page asks you before anything is
-  lost.
-- It offers no sign-in, and it reads, stores and sends no credential. `claude` is your own tool under your own terms
-  with Anthropic. Anthropic's public pages do not name this use of a subscription; an API key is the route they
-  document for products, and the Agent panel takes one directly.
+- The tools are `link_status` and the commands the page sends; the list changes with the page
+  (`notifications/tools/list_changed`). A call waits for the page for up to 10 minutes. Without a page, a call
+  answers with an error that gives the pairing code.
+- It runs no agent, offers no sign-in, and reads, stores and sends no credential. It cannot open your files: the
+  page runs every command, and asks you before anything is lost.
 
-## Routes
+## Routes for the page
 
 Every request needs an allowed `Origin`; all but `/pair` need `Authorization: Bearer <token>`.
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `POST /pair` | `{code}` | `{token, agent, version}`; `version` is null when the command does not start (`claude` is also sent for the claude agent) |
-| `POST /chat` | `{text, system, tools}` | Lines of JSON: `text`, `tool` (`id`, `name`, `args`), then `done` or `error` |
-| `POST /tool` | `{id, text, isError}` | The answer to a `tool` line |
-| `POST /reset` | | Ends the conversation |
+| `POST /pair` | `{code}` | `{token}` |
+| `POST /tools` | `{tools: [{name, description, inputSchema}]}` | The page's commands, offered to the agent |
+| `GET /listen` | | Lines of JSON: `{call: {id, name, args}}`, and `{ping: true}` every 20 s |
+| `POST /tool` | `{id, text, isError}` | The answer to a call |
+| `POST /unpair` | | Ends the link |
 
-Closing the `/chat` reply stops the run. `node --test` runs the tests; they use `fixtures/fake-claude.mjs` and `fixtures/fake-codex.mjs`.
+## Since 0.2.0
+
+The chat mode of 0.1.x (`POST /chat`, `--agent`, `--command`), in which the bridge ran `claude` or `codex` for
+the page's agent panel, is gone with that panel. Started without `mcp`, the bridge says so and exits.
+
+`node --test` runs the tests.

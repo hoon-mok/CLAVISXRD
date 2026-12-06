@@ -179,7 +179,7 @@ export function resultsView(c: Ctx): VNode {
   const r = app.fit.result;
   const last = app.store.project.last_fit;
   if (!r) {
-    if (!last) return empty(app.fit.running ? t("fiProgress") : t("reEmpty"));
+    if (!last) return app.fit.running ? empty(t("fiProgress")) : empty(t("reEmpty"), h("div", { class: "xrd-row" }, btn(c, "run_fit", {}, t("runFit"), "ui-btn--primary")));
     return h("div", { key: "results" }, block(t("reFile"), readouts([[t("reRwp"), `${last.rwp.toFixed(3)} %`], ...(last.gof ? [[t("reGof"), last.gof.toFixed(3)] as [string, string]] : []), [t("reState"), last.converged ? t("reConverged") : t("reNotConverged")]])));
   }
   const k = r.checked;

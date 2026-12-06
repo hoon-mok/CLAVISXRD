@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.x.ai https://openrouter.ai https://huggingface.co https://router.huggingface.co https://api.mistral.ai https://api.deepseek.com https://api.groq.com https://api.together.xyz https://api.fireworks.ai https://api.moonshot.ai http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <meta name="description" content="Rietveld refinement, cage occupancy and MD thermal vibration of clathrate hydrates from powder diffraction, in the browser." />
     <link rel="icon" href="data:," />
@@ -41,6 +41,7 @@
         <div class="xrd-ribbon__strip" id="ribbon-tabs"></div>
         <label class="ui-btn ui-btn--sm xrd-open" id="open-files">
           <input id="files" type="file" multiple accept=".xy,.xye,.dat,.txt,.csv,.instprm,.prm,.cif,.tif,.tiff,.imctrl,.bmp,.gpx,.json,.gro,.trr,.xtc,.tpr,.pdb,.mol,.sdf,.xyz" />
+          <span id="open-icon" class="xrd-open__icon"></span>
           <span data-i18n="openFile">Open files</span>
         </label>
         <span class="ui-meta xrd-open__hint" data-i18n="openFileHint">or drop them anywhere</span>
@@ -76,6 +77,7 @@
                 <button type="button" class="ui-btn ui-btn--sm" id="open-export" hidden data-i18n-aria="exportAria" aria-label="Export the plot as a figure or data"><span data-i18n="plFigure">Figure…</span></button>
               </div>
               <div id="plot" role="img" aria-label="PXRD plot" hidden></div>
+              <div class="xrd-empty" id="empty-hint"></div>
           <section class="tc-scene xrd-scene" id="scene" data-tc-scene data-drive="loop" data-frames="48" data-hold="36" aria-labelledby="scene-title">
             <div class="tc-scene__pin">
               <div class="tc-scene__head">
@@ -99,7 +101,6 @@
               </div>
             </div>
           </section>
-          <p class="ui-meta xrd-empty" id="empty-hint" data-i18n="emptyHint">Load a pattern, a .gro frame or a reference to plot.</p>
             </div>
             <div class="xrd-other" id="other-view" hidden></div>
           </div>

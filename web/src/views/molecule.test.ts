@@ -24,7 +24,6 @@ const host: Host = {
   figure: async (format) => ({ blob: new Blob(["x"]), name: `plot.${format}` }),
   hasPlot: () => true,
   reducedScreen: () => false,
-  signIn: () => null,
 };
 
 // CO2 has no free valence, so the panel offers every control.

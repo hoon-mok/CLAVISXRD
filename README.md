@@ -23,7 +23,7 @@ Simulate, refine and compare patterns with an engine checked against GSAS-II 5.1
 
 CLAVISXRD is a workspace for powder X-ray and neutron diffraction (PXRD) of clathrate hydrates. You open a page, drop in a pattern, and simulate, refine (Rietveld) and compare it there. The engine behind the page is tested against GSAS-II 5.10.3, and it can link a pattern to a molecular dynamics run. It is the PXRD companion to ClavisCage. Changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
-**Privacy:** the page runs in your browser and reads your files with the File API; we run no server. The page's Content-Security-Policy allows requests to the page itself, to 127.0.0.1 and to the API hosts of the providers listed under "The agent panel". If you connect an agent, your messages and what its commands return (names, parameters, results, the pattern when it asks) go to the provider you chose.
+**Privacy:** the page runs in your browser and reads your files with the File API; we run no server. The page's Content-Security-Policy allows requests to the page itself and to 127.0.0.1 only, and the page contacts no model provider. If you link an agent (see [Agent link](#agent-link-mcp)), what its commands return (names, parameters, results, the pattern when it asks) goes to that agent, and from there to wherever your agent sends it.
 
 ## What it does
 
@@ -31,7 +31,7 @@ CLAVISXRD is a workspace for powder X-ray and neutron diffraction (PXRD) of clat
 |---|---|---|
 | 📈 **[Simulate](#how-the-patterns-are-calculated)**<br>Patterns from a CIF, built with the conventions of GSAS-II | 🎯 **[Refine](#refinement)**<br>A staged Rietveld recipe and [three routines](#refinement-routines-and-checks) that check every step | 🧊 **[Guests](#guest-models-and-start-positions)**<br>Rigid molecules in cages, started at the centre, by search or from MD |
 | 📐 **[Instrument profile](#instrument-profile-from-a-standard)**<br>Zero and the peak widths from a standard such as LaB₆ | ⏱️ **[Series](#series)**<br>Many patterns of one run refined in sequence | 🧱 **[Builder](#building-a-phase)** and **[Sites](#sites)**<br>A hydrate phase from a framework, and where every atom sits |
-| 🧬 **[MD link](#md-thermal-link)**<br>The pattern of a [`.gro` box](#md-structures-gro) and Uiso from a trajectory | 🗂️ **[Data in and out](#data-in-and-out)**<br>Detector images, time of flight, `.gpx`, CIF and CSV | 🤖 **[Agent panel](#the-agent-panel)**<br>An agent that runs the same commands as the buttons |
+| 🧬 **[MD link](#md-thermal-link)**<br>The pattern of a [`.gro` box](#md-structures-gro) and Uiso from a trajectory | 🗂️ **[Data in and out](#data-in-and-out)**<br>Detector images, time of flight, `.gpx`, CIF and CSV | 🤖 **[Agent link](#agent-link-mcp)**<br>Your own agent CLI runs the same commands as the buttons, over MCP |
 
 ## Quick start
 
@@ -46,7 +46,7 @@ To run the page on your own computer, see [Build and run](#build-and-run).
 <summary><b>Contents</b></summary>
 
 - [The workspace](#the-workspace)
-- [The agent panel](#the-agent-panel)
+- [Agent link (MCP)](#agent-link-mcp)
 - [How the patterns are calculated](#how-the-patterns-are-calculated)
 - [Agreement with GSAS-II (T3)](#agreement-with-gsas-ii-t3)
 - [Refinement](#refinement)
@@ -71,12 +71,12 @@ To run the page on your own computer, see [Build and run](#build-and-run).
 |---|---|
 | Project tree (left) | measured pattern, phases, references, CIF overlays, MD files, images and results; a tick draws an overlay; arrow keys move |
 | Plot, Structure, Image, Settings (centre) | observed, calculated, background and difference with one row of reflection ticks per phase; 2θ, Q, d or time of flight; the atoms of a phase or overlay; detector image with integration |
-| Inspector, Parameters, Fit, Agent (right) | properties of the selected item, instrument, constraints and cages; every parameter by its GSAS-II name with value, σ and refine flag; recipe, progress and stop |
+| Inspector, Parameters, Fit, Agent link (right) | properties of the selected item, instrument, constraints and cages; every parameter by its GSAS-II name with value, σ and refine flag; recipe, progress and stop; the link to your agent CLI and its recent calls |
 | Results, Covariance, Series, Poses, MD, Log (bottom) | Rwp, Rp, Rexp, χ² and GOF, the Rwp and GOF of every stage, θ ± σ, hydration number; the correlation matrix; patterns refined one after another; pose search; trajectory tools; every command that ran |
 
 Open or drop files anywhere: `.xy`, `.xye`, `.dat`, `.csv` and `.txt` patterns, `.cif`, `.instprm`, `.gpx`, `.tif` with `.imctrl` and `.bmp`, GROMACS `.gro`, `.trr`, `.xtc` and `.tpr`, and saved projects (`.json`). The ribbon above the workspace holds the commands in the order of the work: File, Phases, Fit, Analyze, Export and View; clicking the chosen tab again folds it to its tabs, and the choice is kept in the browser. Open files, Undo, Redo, Run fit and Save stay at the right of the title row whatever the tab. Ctrl+K (⌘K) finds any command. You can undo an edit, and a command that would lose work asks first.
 
-**A fit:** load a pattern and an instrument file, add a phase (a reference or a CIF), then press Run fit. The fit runs in a worker, so the curves update after every stage and you can stop it. The cases below take up to some seconds each. A full-range synthetic time-of-flight pattern took about 6 minutes, so narrow the range first. Screens under 768 px show and compare patterns; fits and the agent need a wider screen.
+**A fit:** load a pattern and an instrument file, add a phase (a reference or a CIF), then press Run fit. The fit runs in a worker, so the curves update after every stage and you can stop it. The cases below take up to some seconds each. A full-range synthetic time-of-flight pattern took about 6 minutes, so narrow the range first. Screens under 768 px show and compare patterns; fits and the Agent link need a wider screen.
 
 **References:** each overlay is scaled to your pattern for display and has a lattice slider. For Kα1+Kα2, Q and the tick marks use Kα1. For hexagonal references the slider scales a and c together.
 
@@ -116,32 +116,23 @@ Settings has two more colour sets for the plot: blue crosses, a green line, a re
 
 What works differently: every stage of a routine is a transaction. A gate (a limit on Uiso, an occupancy outside 0 to 1, a cage with more than one molecule, a negative width) undoes the stage and lists it as held, and the result is marked "stable candidate" or "needs review". What is absent: FullProf codewords and `.pcr` files, excluded regions, a tab set per phase and a menu bar.
 
-## The agent panel
+## Agent link (MCP)
 
-An agent works through the same commands as the buttons, so it can do what you can do on the page and no more. Every call it makes is in the log, and a command that would lose work asks you first.
+The agent you already use in a terminal (the `claude` or `codex` command, or any other MCP client) can run this page's commands. It works through the same commands as the buttons, so it can do what you can do on the page and no more: it cannot open files on your computer, and the page asks you before anything is lost. Every call is in the page's log and under Agent link. The page has no chat of its own and contacts no model provider.
 
-| Provider | How to connect |
-|---|---|
-| Claude Agent, OpenAI, Google Gemini, xAI, OpenRouter, Hugging Face, Mistral, DeepSeek, Groq, Together AI, Fireworks AI or Moonshot with your own API key | paste the key; it stays in the tab's memory, or in its session storage if you tick the box, and goes to that provider only |
-| OpenRouter or Hugging Face by signing in | press Sign in; the provider's page opens and gives this tab a key or token, kept in memory only. The OpenRouter key ends after one day |
-| Claude Agent through the local bridge | `npx clavisxrd-bridge` (or `node bridge/bin/clavisxrd-bridge.mjs` from the repository), then type the pairing code; see `bridge/README.md` |
-| ChatGPT (Codex sign-in) through the local bridge | sign in once with `codex login`, start `npx clavisxrd-bridge --agent codex`, then type the pairing code |
-| opencode | `opencode serve --cors https://clavisxrd.vercel.app` with a password (`OPENCODE_SERVER_PASSWORD`), then give address, password and model. "Sign in to more providers" lists the sign-ins your opencode offers (ChatGPT, GitHub Copilot, xAI and others); opencode keeps what they grant and the page sees no token |
-| A model server on this computer (Ollama, LM Studio) | start it with this page's address allowed (`OLLAMA_ORIGINS=https://clavisxrd.vercel.app ollama serve`), then give its address |
+The link is a small helper, `clavisxrd-bridge`, that your agent starts as an MCP server. It listens on 127.0.0.1 only, so the page and the agent must run on the same computer, with the page open in a browser.
 
-The bridge runs the `claude` or `codex` command you installed and signed in to. It offers no sign-in, and it reads, stores and sends no credential; `codex` keeps its ChatGPT sign-in to itself and runs here without its shell, files, browser or web search. `claude` is your own tool under your own terms with Anthropic. Anthropic's public pages do not name this use of a subscription, and an API key is the route they document for products.
+1. Add CLAVISXRD to your agent once. From a copy of this repository (Node 20 or newer, no packages):
 
-<details>
-<summary><b>Sign-ins left out of the page itself, as of November 2026</b></summary>
+   ```bash
+   claude mcp add clavisxrd -- node /path/to/CLAVISXRD/bridge/bin/clavisxrd-bridge.mjs mcp
+   codex mcp add clavisxrd -- node /path/to/CLAVISXRD/bridge/bin/clavisxrd-bridge.mjs mcp
+   ```
 
-- **Sign in with ChatGPT in the page:** OpenAI documents a flow for open-source and locally hosted apps, but not for a static page. The Codex bridge row and the opencode row have it.
-- **xAI sign-in:** no xAI page lets third-party apps register for it. The opencode row has it (SuperGrok). The `grok` command is not offered through the bridge: in a test it kept its own file and terminal tools and the user's other MCP servers, so the page could not limit it to its commands.
-- **GitHub Copilot sign-in:** it needs a registered GitHub app with a secret, which a static page cannot keep. The opencode row has it.
-- **Google sign-in for Gemini:** it needs a Google Cloud project and a review; a key does the same.
-- **Claude.ai sign-in:** Anthropic does not allow it in other apps; the bridge runs your own `claude`.
-- **Z.ai, GitHub Models, Cerebras and Vercel AI Gateway keys:** their replies could not be read by this page when checked (no CORS header).
+   Other MCP clients take the same command in their JSON config (`"command": "node"`, `"args": [".../clavisxrd-bridge.mjs", "mcp"]`). After the 0.2.0 release of the bridge, `npx -y clavisxrd-bridge mcp` does the same without a copy of the repository; the Agent link panel shows these lines ready to copy.
+2. Ask your agent for the CLAVISXRD pairing code (its `link_status` tool gives it), open Agent link in the page, type the code and press Link. The agent now sees the page's commands as its tools, and the list follows the page.
 
-</details>
+A page served from another address, such as your own preview, needs `--allow-origin <its address>` after `mcp`; the panel adds it to the lines it shows. Unlink in the panel, closing the tab or stopping the agent ends the link. See [`bridge/README.md`](bridge/README.md) for the options and the routes.
 
 ## How the patterns are calculated
 

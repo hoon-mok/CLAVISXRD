@@ -1,20 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// The HTTP side: who may talk to the bridge, and the routes of the page and of the MCP relay.
+// The page side: who may talk to the bridge, the pairing, and the calls of the agent that the page runs.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
-import { resolve } from "node:path";
-import { Conversation, commandVersion } from "./claude.mjs";
-import { CodexConversation } from "./codex.mjs";
 
 export const DEFAULT_PORT = 43117;
 export const ORIGINS = ["https://clavisxrd.vercel.app"];
+/** How long a call may run on the page; a fit can take minutes. */
+export const CALL_MS = 10 * 60_000;
 const HOST = "127.0.0.1";
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_MISSES = 5;
 const MAX_BODY = 4 << 20;
 const MAX_TOOLS = 200;
-/** The commands the bridge can run, each signed in by the user in its own way. */
-export const AGENTS = { claude: Conversation, codex: CodexConversation };
+const KEEP_ALIVE_MS = 20_000;
 
 const hash = (s) => createHash("sha256").update(String(s)).digest();
 const same = (a, b) => typeof a === "string" && typeof b === "string" && timingSafeEqual(hash(a), hash(b));
@@ -63,24 +61,28 @@ function reply(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function chatBody(b) {
-  if (typeof b.text !== "string" || !b.text.trim()) throw new HttpError(400, "text is missing");
-  if (typeof b.system !== "string" || b.system.length > 64_000 || b.system.includes("\0")) throw new HttpError(400, "system must be a text of at most 64000 characters");
-  const ok = (t) => plainObject(t) && /^[a-z][a-z0-9_]{0,63}$/.test(t.name) && typeof t.description === "string" && plainObject(t.inputSchema);
-  if (!Array.isArray(b.tools) || b.tools.length > MAX_TOOLS || !b.tools.every(ok)) throw new HttpError(400, "tools must be a list of {name, description, inputSchema}");
-  return { text: b.text, system: b.system, tools: b.tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })) };
+function toolList(list) {
+  const ok = (t) => plainObject(t) && /^[a-z][a-z0-9_]{0,63}$/.test(t.name) && t.name !== "link_status" && typeof t.description === "string" && plainObject(t.inputSchema);
+  if (!Array.isArray(list) || list.length > MAX_TOOLS || !list.every(ok)) throw new HttpError(400, "tools must be a list of {name, description, inputSchema}");
+  return list.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
 }
 
-export function createBridge({ origins = ORIGINS, agent = "claude", command = agent, onCode = () => {}, onPaired = () => {} } = {}) {
+/**
+ * The bridge between one page and one agent. The agent's calls are queued for the page, which reads them from
+ * `GET /listen` and answers each on `POST /tool`.
+ */
+export function createBridge({ origins = ORIGINS, onCode = () => {}, onPaired = () => {}, onTools = () => {}, callMs = CALL_MS, keepAliveMs = KEEP_ALIVE_MS } = {}) {
   let code = null;
   let misses = 0;
   let token = null;
-  let relayToken = null;
-  if (!Object.hasOwn(AGENTS, agent)) throw new Error(`unknown agent ${agent}`);
-  // The command runs in an empty folder, so a path is made absolute here; a bare name is looked up in PATH.
-  if (command.includes("/")) command = resolve(command);
-  /** @type {import("./talk.mjs").Talk | null} */
-  let talk = null;
+  let pageOrigin = null;
+  let tools = [];
+  /** The open `/listen` reply, if the page is listening. */
+  let listener = null;
+  /** Calls made while the page was not listening; it gets them when it listens again. */
+  const queue = [];
+  const pending = new Map();
+  let calls = 0;
 
   function newCode() {
     code = Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
@@ -88,11 +90,31 @@ export function createBridge({ origins = ORIGINS, agent = "claude", command = ag
     onCode(code);
   }
 
-  function endTalk() {
-    const t = talk;
-    talk = null;
-    relayToken = null;
-    return t?.stop() ?? Promise.resolve();
+  function endListener() {
+    const l = listener;
+    listener = null;
+    l?.end();
+  }
+
+  /** Forgets the page: its token, its tools and the calls it did not answer. */
+  function unlink(why) {
+    token = pageOrigin = null;
+    endListener();
+    queue.length = 0;
+    for (const p of pending.values()) {
+      clearTimeout(p.timer);
+      p.ok({ text: why, isError: true });
+    }
+    pending.clear();
+    if (tools.length) {
+      tools = [];
+      onTools();
+    }
+  }
+
+  function send(line) {
+    if (listener) listener.write(JSON.stringify(line) + "\n");
+    else queue.push(line);
   }
 
   const bearer = (req) => /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? "";
@@ -108,72 +130,61 @@ export function createBridge({ origins = ORIGINS, agent = "claude", command = ag
     }
     code = null;
     // A new pairing replaces the last one, so a reloaded page can come back.
-    await endTalk();
+    unlink("the page was linked again");
     token = secret();
-    const version = await commandVersion(command);
+    pageOrigin = origin;
     onPaired(origin);
-    reply(res, 200, { token, agent, version, ...(agent === "claude" ? { claude: version } : {}) });
+    reply(res, 200, { token });
     newCode();
   }
 
-  async function chat(req, res) {
-    const b = chatBody(await readJson(req));
-    if (talk && !talk.busy && (talk.ended || talk.system !== b.system)) await endTalk();
-    if (talk?.busy) throw new HttpError(409, "a reply is still running");
-    if (!talk) {
-      relayToken = secret();
-      talk = new AGENTS[agent]({ command, system: b.system, relayUrl: `http://${HOST}:${server.address().port}`, relayToken });
-    }
-    const t = talk;
+  function listen(res) {
+    endListener();
     res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     res.flushHeaders();
-    let open = true;
-    // The page went away or pressed stop.
+    listener = res;
+    for (const line of queue.splice(0)) res.write(JSON.stringify(line) + "\n");
+    const alive = setInterval(() => res.writableEnded || res.write('{"ping":true}\n'), keepAliveMs);
     res.on("close", () => {
-      if (open && talk === t) endTalk();
-      open = false;
+      clearInterval(alive);
+      if (listener === res) listener = null;
     });
-    const last = await t.send(b.text, b.tools, (event) => open && res.write(JSON.stringify(event) + "\n"));
-    if (open) {
-      open = false;
-      res.end(JSON.stringify(last) + "\n");
-    }
-    if (last.type === "error" && talk === t) await endTalk();
   }
 
   async function fromPage(req, res, path, origin) {
     if (req.method === "OPTIONS") {
       res.writeHead(204, {
-        "access-control-allow-methods": "POST",
+        "access-control-allow-methods": "GET, POST",
         "access-control-allow-headers": "authorization, content-type",
         "access-control-allow-private-network": "true",
         "access-control-max-age": "600",
       });
       return res.end();
     }
-    if (req.method !== "POST") throw new HttpError(405, "POST only");
+    const method = path === "/listen" ? "GET" : "POST";
+    if (req.method !== method) throw new HttpError(405, `${method} only`);
     if (path === "/pair") return pair(req, res, origin);
     if (!token || !same(bearer(req), token)) throw new HttpError(401, "pair first");
-    if (path === "/chat") return chat(req, res);
+    if (path === "/listen") return listen(res);
+    if (path === "/tools") {
+      tools = toolList((await readJson(req)).tools);
+      onTools();
+      return reply(res, 200, { ok: true });
+    }
     if (path === "/tool") {
       const b = await readJson(req);
-      if (!talk?.answer(String(b.id ?? ""), String(b.text ?? ""), b.isError === true)) throw new HttpError(404, "no such call");
+      const p = pending.get(String(b.id ?? ""));
+      if (!p) throw new HttpError(404, "no such call");
+      pending.delete(String(b.id));
+      clearTimeout(p.timer);
+      p.ok({ text: String(b.text ?? ""), isError: b.isError === true });
       return reply(res, 200, { ok: true });
     }
-    if (path === "/reset") {
-      await endTalk();
+    if (path === "/unpair") {
+      unlink("the page unlinked");
+      if (!code) newCode();
       return reply(res, 200, { ok: true });
     }
-    throw new HttpError(404, "no such route");
-  }
-
-  /** The MCP server that the command started; it has no Origin and its own secret. */
-  async function fromRelay(req, res, path) {
-    if (req.method !== "POST") throw new HttpError(405, "POST only");
-    if (!relayToken || !same(bearer(req), relayToken)) throw new HttpError(401, "unauthorized");
-    const b = await readJson(req);
-    if (path === "/relay/tools") return reply(res, 200, { tools: talk?.tools ?? [] });
-    if (path === "/relay/call") return reply(res, 200, (await talk?.call(b.name, b.arguments ?? {})) ?? { text: "the page is not connected", isError: true });
     throw new HttpError(404, "no such route");
   }
 
@@ -183,10 +194,6 @@ export function createBridge({ origins = ORIGINS, agent = "claude", command = ag
       if (![`${HOST}:${port}`, `localhost:${port}`].includes(req.headers.host ?? "")) throw new HttpError(403, "host not allowed");
       const path = (req.url ?? "/").split("?")[0];
       const origin = req.headers.origin;
-      if (path.startsWith("/relay/")) {
-        if (origin !== undefined) throw new HttpError(403, "origin not allowed");
-        return fromRelay(req, res, path);
-      }
       if (!origin || !origins.includes(origin)) throw new HttpError(403, "origin not allowed");
       res.setHeader("access-control-allow-origin", origin);
       res.setHeader("vary", "Origin");
@@ -202,14 +209,35 @@ export function createBridge({ origins = ORIGINS, agent = "claude", command = ag
   return {
     server,
     newCode,
+    /** What the agent may know: whether a page is linked, from where, and the code that links one. */
+    status: () => ({ linked: !!token, listening: !!listener, origin: pageOrigin, code }),
+    tools: () => tools,
+    /** Runs a command on the page; resolves with its answer. */
+    call(name, args) {
+      if (!token) return Promise.resolve({ text: "no page is linked", isError: true });
+      if (!tools.some((t) => t.name === name)) return Promise.resolve({ text: `unknown tool ${name}`, isError: true });
+      const id = String(++calls);
+      // `until` lets the page refuse a call it gets after the agent was told it failed.
+      const line = { call: { id, name, args, until: Date.now() + callMs } };
+      return new Promise((ok) => {
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          const i = queue.indexOf(line);
+          if (i >= 0) queue.splice(i, 1);
+          ok({ text: `the page did not answer within ${Math.round(callMs / 60_000)} minutes`, isError: true });
+        }, callMs);
+        pending.set(id, { ok, timer });
+        send(line);
+      });
+    },
     listen: (port) =>
       new Promise((ok, no) => {
         server.once("error", no);
         server.listen(port, HOST, () => ok(server.address().port));
       }),
     close: async () => {
-      token = code = null;
-      await endTalk();
+      code = null;
+      unlink("the bridge stopped");
       server.closeAllConnections();
       await new Promise((ok) => server.close(ok));
     },

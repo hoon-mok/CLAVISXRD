@@ -44,7 +44,7 @@ interface Live {
   props: Props;
 }
 const live = new WeakMap<Element, Live>();
-const SVG = new Set(["svg", "g", "path", "line", "rect", "text", "circle", "polyline", "title"]);
+const SVG = new Set(["svg", "g", "path", "line", "rect", "text", "circle", "polyline", "polygon", "ellipse", "title"]);
 const PROPERTIES = new Set(["value", "checked", "disabled", "hidden", "selected", "open", "indeterminate", "readOnly"]);
 const INTERNAL = new Set(["key", "cmd", "draw", "drawKey"]);
 

@@ -16,8 +16,8 @@
 /* Workspace: tree, views over results, side panel; the splitters set the sizes. */
 .xrd {
   display: grid;
-  gap: var(--sp-12);
-  padding: var(--sp-12) var(--sp-16) var(--sp-32);
+  gap: var(--sp-8);
+  padding: var(--sp-8) var(--sp-16);
 }
 .xrd-bar {
   display: flex;
@@ -82,7 +82,7 @@
   grid-template-rows: minmax(320px, 1fr) 12px min(var(--h-bottom), 50vh);
   grid-template-areas: "tree s1 view s2 side" "tree s1 s3 s2 side" "tree s1 bottom s2 side";
   /* What is above the workspace (title row, ribbon, notices) is measured, so the page ends within the window. */
-  height: max(640px, calc(100vh - var(--ws-top, 156px) - var(--sp-32)));
+  height: max(480px, calc(100vh - var(--ws-top, 156px) - var(--sp-8)));
 }
 .xrd-pane {
   display: flex;
@@ -200,6 +200,16 @@
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   color: var(--c-ink-3);
+}
+/* Remove, at the end of a row: quiet until the pointer is on it. */
+.xrd-node__remove {
+  flex: none;
+  min-height: 20px;
+  padding: 0 var(--sp-4);
+  color: var(--c-ink-3);
+}
+.xrd-node__remove:hover {
+  color: var(--c-negative);
 }
 .xrd-node:hover {
   background: var(--c-sunken);
@@ -602,17 +612,78 @@
   background: var(--c-surface);
 }
 
-/* Save menu */
-.xrd-agent,
-.xrd-agent form {
+/* Agent link */
+.xrd-link {
+  display: grid;
+  gap: var(--sp-12);
   min-width: 0;
 }
-.xrd-agent p {
+.xrd-link p {
   margin: 0;
   text-wrap: pretty;
 }
-.xrd-agent__status {
+.xrd-link__status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  padding: var(--sp-8) var(--sp-12);
+  border: var(--bw-surface) solid var(--c-line-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
   overflow-wrap: anywhere;
+}
+.xrd-link__status > .xrd-icon {
+  color: var(--c-ink-3);
+}
+.xrd-link__status[data-state="linked"] {
+  border-color: var(--c-positive);
+}
+.xrd-link__status[data-state="linked"] > .xrd-icon {
+  color: var(--c-positive);
+}
+.xrd-link__status[data-state="retry"] > .xrd-icon {
+  color: var(--c-warning);
+}
+.xrd-link__status[data-state="lost"] {
+  border-color: var(--c-negative);
+}
+.xrd-link__status[data-state="lost"] > .xrd-icon {
+  color: var(--c-negative);
+}
+.xrd-link__line {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.xrd-link__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+.xrd-link__calls {
+  display: grid;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+.xrd-link__calls li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--sp-8);
+  min-width: 0;
+}
+.xrd-link__calls time {
+  color: var(--c-ink-3);
+}
+.xrd-link__calls code {
+  overflow-wrap: anywhere;
+}
+.xrd-link__calls [data-ok="false"] span {
+  color: var(--c-negative);
 }
 .xrd-row {
   display: flex;
@@ -627,50 +698,6 @@
   font-size: var(--fs-sm);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.xrd-chat {
-  display: grid;
-  align-content: start;
-  gap: var(--sp-12);
-  max-height: 46vh;
-  margin: 0;
-  padding: 0;
-  overflow: auto;
-  list-style: none;
-}
-.xrd-chat:focus-visible {
-  outline: 2px solid var(--c-focus);
-  outline-offset: 1px;
-}
-.xrd-chat li {
-  min-width: 0;
-}
-.xrd-chat__who {
-  color: var(--c-ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-}
-.xrd-chat__text {
-  font-size: var(--fs-md);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.xrd-chat [data-who="tool"] .xrd-chat__text {
-  color: var(--c-ink-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-}
-.xrd-chat [data-who="error"] .xrd-chat__text {
-  color: var(--c-negative);
-}
-.xrd-send {
-  position: sticky;
-  bottom: calc(-1 * var(--sp-16));
-  padding: var(--sp-8) 0 var(--sp-16);
-  background: var(--c-surface);
-}
-.xrd-message.ui-textarea {
-  min-height: 60px;
 }
 .xrd-menu {
   position: relative;
@@ -1044,8 +1071,19 @@
   color: var(--c-positive);
 }
 .xrd-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8) var(--sp-16);
   margin: 0;
-  padding: 0 var(--sp-16) var(--sp-16);
+  padding: var(--sp-12) var(--sp-16);
+  border-bottom: var(--bw-rule) solid var(--c-line);
+}
+.xrd-empty[hidden] {
+  display: none;
+}
+.xrd-empty p {
+  margin: 0;
 }
 
 .xrd-band {
@@ -1077,7 +1115,7 @@
 
 /* A small signature line: the work comes first. */
 .ui-footer:has(.xrd-footer) {
-  padding-block: var(--sp-16);
+  padding-block: var(--sp-4);
 }
 .xrd-footer {
   display: flex;
@@ -1094,7 +1132,7 @@
   color: var(--c-canvas);
 }
 .xrd-footer .tc-signature svg {
-  height: var(--sp-20);
+  height: var(--sp-12);
 }
 .xrd-footer-label {
   color: var(--c-canvas);
@@ -1114,7 +1152,7 @@
 .xrd-links a {
   display: inline-flex;
   align-items: center;
-  min-height: var(--sp-24);
+  min-height: var(--sp-16);
 }
 /* Small text, but a full-size target for a finger. */
 @media (pointer: coarse), (max-width: 48rem) {
@@ -1239,17 +1277,16 @@
 }
 
 /* First-visit offer */
+/* One line above the workspace, so the first visit opens with the whole workspace in the window. */
 .xrd-welcome {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-12) var(--sp-24);
-  max-width: 68ch;
-  margin-top: var(--sp-8);
-  padding: var(--sp-12) var(--sp-16);
-  border: var(--bw-surface) dashed var(--c-accent);
+  gap: var(--sp-4) var(--sp-16);
+  padding: var(--sp-4) var(--sp-12);
+  border: var(--bw-rule) dashed var(--c-accent);
   background: var(--c-surface);
+  font-size: var(--fs-sm);
 }
 .xrd-welcome p {
   margin: 0;
@@ -1307,21 +1344,43 @@
   align-items: center;
   gap: var(--sp-4);
 }
+/* Every command shows where it is: an outline at rest, a darker one under the pointer, dashed when it cannot run. */
 .xrd-ribbon__items .ui-btn {
+  --btn-line: var(--c-line-strong);
   padding-inline: var(--sp-8);
+  border: var(--bw-rule) solid var(--btn-line);
   white-space: nowrap;
 }
-/* Below the widest screens the title row keeps one line: a smaller title, no drop hint (the page says it on a drag), no group names. */
-@media (max-width: 1439px) {
-  .xrd-bar .xrd-title {
-    font-size: var(--fs-lg);
-  }
+.xrd-ribbon__items .ui-btn:hover:not([disabled]) {
+  --btn-line: var(--c-ink-2);
+}
+.xrd-ribbon__items .ui-btn[disabled] {
+  border-style: dashed;
+  color: var(--c-ink-3);
+}
+.xrd-ribbon__items .xrd-ribbon__main {
+  --btn-line: var(--c-ink);
+  min-width: 64px;
+  border-width: var(--bw-surface);
+  font-weight: var(--fw-strong);
+}
+/* Below the widest screens the rows keep one line each: no drop hint (the page says it on a drag) and no group names. */
+@media (max-width: 1679px) {
   .xrd-bar .xrd-open__hint,
   .xrd-ribbon__label {
     display: none;
   }
+}
+/* Below 1440 also a smaller title and narrower groups. */
+@media (max-width: 1439px) {
+  .xrd-bar .xrd-title {
+    font-size: var(--fs-lg);
+  }
   .xrd-ribbon__group {
-    padding-inline: var(--sp-8);
+    padding-inline: var(--sp-4);
+  }
+  .xrd-ribbon__items .ui-btn {
+    padding-inline: var(--sp-4);
   }
 }
 /* On a touch screen each command is a finger wide and apart from the next. */
@@ -1334,17 +1393,61 @@
     min-width: 44px;
   }
 }
-.xrd-ribbon__toggle::before {
-  content: "[ ]";
-  margin-right: var(--sp-4);
-  font-family: var(--font-mono);
+/* The site bar of a work screen: the brand row and the status line as thin as their text, so the workspace gets the room. */
+.ui-sitebar__inner {
+  min-height: 32px;
 }
-.xrd-ribbon__toggle[aria-pressed="true"] {
-  border-color: var(--c-accent);
+.ui-sitebar .ui-brand {
+  min-height: 28px;
+  font-size: var(--fs-base);
+}
+.ui-sitebar .ui-sitenav .ui-btn {
+  min-height: 24px;
+  padding-block: 0;
+}
+.ui-sitebar .tc-status__inner {
+  min-height: 20px;
+}
+
+/* Icons: Lucide line icons in the text colour, before the label. */
+.xrd-icon {
+  flex: none;
+  display: block;
+}
+.xrd-ribbon__items .ui-btn,
+.xrd-ribbon__tabs [role="tab"],
+.xrd-tools .ui-btn,
+.xrd-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.xrd-tools .xrd-icon-btn {
+  padding-inline: var(--sp-8);
+  border: var(--bw-rule) solid var(--c-line-strong);
+}
+.xrd-tools .xrd-icon-btn:hover:not([disabled]) {
+  border-color: var(--c-ink-2);
+}
+.xrd-tools .xrd-icon-btn[disabled] {
+  border-style: dashed;
+  color: var(--c-ink-3);
+}
+.xrd-ribbon__items .ui-btn > .xrd-icon {
+  color: var(--c-ink-2);
+}
+.xrd-ribbon__items .xrd-ribbon__main > .xrd-icon,
+.xrd-ribbon__items .ui-btn:hover:not([disabled]) > .xrd-icon {
+  color: inherit;
+}
+/* A switch that is on: the accent outline and wash, its icon in the accent. */
+.xrd-ribbon__items .xrd-ribbon__toggle[aria-pressed="true"] {
+  --btn-line: var(--c-accent);
+  --btn-bg: var(--c-accent-wash);
   color: var(--c-accent);
 }
-.xrd-ribbon__toggle[aria-pressed="true"]::before {
-  content: "[x]";
+.xrd-ribbon__items .xrd-ribbon__toggle[aria-pressed="true"] > .xrd-icon {
+  color: var(--c-accent);
 }
 .xrd-ribbon__menu:not([data-end]) .xrd-menu__list {
   right: auto;

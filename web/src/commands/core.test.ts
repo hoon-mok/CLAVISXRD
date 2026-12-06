@@ -162,7 +162,6 @@ beforeEach(() => {
     figure: async (format) => ({ blob: new Blob(["x"]), name: `plot.${format}` }),
     hasPlot: () => true,
     reducedScreen: () => small,
-    signIn: () => null,
   };
   cmds = createCommands(app, host);
   cmds.reg.confirm = async (c) => {
@@ -243,6 +242,16 @@ describe("every command", () => {
   });
 });
 
+describe("the Agent link", () => {
+  it("offers the agent the page's commands but not the link's own", () => {
+    const names = cmds.reg.tools().map((x) => x.name);
+    expect(names).toContain("calculate");
+    expect(names).toContain("get_results");
+    for (const own of ["link_pair", "link_unlink", "copy_text", "start_tour"]) expect(names).not.toContain(own);
+    expect(cmds.reg.available("link_unlink")).toBe("whyNoLink");
+  });
+});
+
 describe("the ribbon", () => {
   it("shows a tab, folds and unfolds it, and goes back to File with the layout", async () => {
     expect([app.ribbon, app.ribbonOpen]).toEqual(["file", true]);
@@ -258,11 +267,14 @@ describe("the ribbon", () => {
   });
 
   it("holds only registered commands, each with labels in both languages", async () => {
-    const { RIBBON } = await import("../ribbon");
+    const { RIBBON, TAB_ICONS } = await import("../ribbon");
     const { RIBBONS } = await import("../app");
+    const { ICONS } = await import("../icons/icons");
     expect(Object.keys(RIBBON)).toEqual([...RIBBONS]);
     for (const tab of RIBBONS) {
       expect([en[`rb_${tab}`], ko[`rb_${tab}`]].every(Boolean), tab).toBe(true);
+      expect(ICONS[TAB_ICONS[tab]], `${tab} icon`).toBeDefined();
+      for (const g of RIBBON[tab]) for (const it of g.items) expect(ICONS[it.icon], `${"id" in it ? it.id : it.menu} icon`).toBeDefined();
       for (const g of RIBBON[tab]) {
         expect([en[g.label], ko[g.label]].every(Boolean), g.label).toBe(true);
         for (const it of g.items) {
@@ -303,7 +315,35 @@ describe("the ribbon", () => {
     const lines = find(h("div", null, ribbonBody(ctx)), "xrd-ribbon__line").filter((n) => n.props["aria-current"] === "true");
     expect(lines.every((n) => textOf(n).includes(en.current))).toBe(true);
     app.ribbon = "fit";
-    expect(disabled({ tag: "div", props: {}, kids: ribbonBody(ctx) })).toContain(en.rbCalculate);
+    expect(disabled({ tag: "div", props: {}, kids: ribbonBody(ctx) }).map((s) => s.trim())).toContain(en.rbCalculate);
+    // A disabled button keeps its reason under the pointer; an enabled one with a short label shows its full name.
+    const calc = find(h("div", null, ribbonBody(ctx)), "ui-btn").find((n) => textOf(n).trim() === en.rbCalculate)!;
+    const why = cmds.reg.available("calculate")!;
+    expect([calc.props.disabled, calc.props.title, calc.props["aria-label"]]).toEqual([true, en[why as keyof typeof en], en.rbCalculate]);
+    app.ribbon = "view";
+    const zoom = find(h("div", null, ribbonBody(ctx)), "ui-btn").find((n) => textOf(n).trim() === en.rbResetZoom)!;
+    expect([zoom.props.disabled, zoom.props.title]).toEqual([false, en[cmds.reg.get("reset_zoom")!.title as keyof typeof en]]);
+    app.ribbon = "fit";
+    // Each tab leads with the step it is for, drawn larger; only that one.
+    const mains = Object.fromEntries(
+      RIBBONS.map((tab) => {
+        app.ribbon = tab;
+        const found = find(h("div", null, ribbonBody(ctx)), "xrd-ribbon__main");
+        return [tab, found.map((n) => (n.tag === "details" ? textOf(n.kids[0] as import("../ui/vdom").VNode) : textOf(n)).trim())];
+      }),
+    );
+    expect(mains).toEqual({ file: [en.rbData], phases: [`${en.rbAddPhase} ▾`], fit: [en.rbRunFit], analyze: [en.rbSeriesAdd], export: [en.rbSaveProject], view: [en.rbResetZoom] });
+    // Every button, menu and tab carries an icon and a name for those who cannot see it.
+    const named = (n: import("../ui/vdom").VNode) => n.kids.some((k) => typeof k !== "string" && k.tag === "svg") && (!!n.props["aria-label"] || textOf(n).trim() !== "");
+    for (const tab of RIBBONS) {
+      app.ribbon = tab;
+      const body = h("div", null, ribbonBody(ctx));
+      const controls = [...find(body, "ui-btn")].filter((n) => !String(n.props.class).includes("xrd-ribbon__line"));
+      expect(controls.length, tab).toBeGreaterThan(0);
+      expect(controls.filter((n) => !named(n)).map(textOf), tab).toEqual([]);
+    }
+    expect(ribbonTabs(app).kids.every((k) => typeof k !== "string" && named(k))).toBe(true);
+    app.ribbon = "file";
   });
 });
 
@@ -456,7 +496,6 @@ describe("a phone", () => {
     app.store.replace("open", parseProject(start));
     expect(cmds.reg.available("run_fit")).toBe("phoneNotice");
     expect(await cmds.reg.run("run_fit", {})).toMatchObject({ ok: false, error: { code: "unavailable" } });
-    expect(cmds.reg.available("agent_send")).toBe("phoneNotice");
     expect(cmds.reg.available("set_overlay")).toBeNull();
   });
 });
@@ -660,6 +699,19 @@ describe("a fit", () => {
     const r = (await ok("calculate")) as unknown as { rwp: number; points: number };
     expect(r.rwp).toBeGreaterThan(5);
     expect(app.calculated!.ticks[0].ticks.length).toBeGreaterThan(20);
+  });
+
+  it("removes a phase from its row in the tree", async () => {
+    const { treeView } = await import("../views/tree");
+    const { commandsIn } = await import("../ui/vdom");
+    file("syn.csv", data);
+    await ok("load_data", { file: "syn.csv" });
+    await ok("add_phase", { structure: "sI-CH4" });
+    const remove = commandsIn(treeView({ app, reg: cmds.reg })).filter((c) => c.id === "remove_phase");
+    expect(remove).toEqual([{ id: "remove_phase", args: { phase: 0 } }]);
+    await ok(remove[0].id, remove[0].args as Record<string, unknown>);
+    expect(app.store.project.phases).toEqual([]);
+    expect(commandsIn(treeView({ app, reg: cmds.reg })).some((c) => c.id === "remove_phase")).toBe(false);
   });
 
   it("starts from a pattern and a reference with its cages and constraints", async () => {
@@ -1655,7 +1707,7 @@ describe("the sites of a phase", () => {
 });
 
 describe("the views", () => {
-  const sources = import.meta.glob(["../main.ts", "../views/*.ts", "../ui/*.ts", "../palette.ts", "../agent/*.ts"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const sources = import.meta.glob(["../main.ts", "../views/*.ts", "../ui/*.ts", "../palette.ts", "../link.ts"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
   it("reach the engine through commands only", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(8);
@@ -1704,12 +1756,12 @@ describe("the views", () => {
     const { inspectView, settingsView } = await import("../views/inspect");
     const { fitView, paramsView, resultsView } = await import("../views/fit");
     const { imageView, logView, mdView, posesView, structureView } = await import("../views/data");
-    const { agentView } = await import("../views/agent");
+    const { linkView } = await import("../views/link");
     const ctx = { app, reg: cmds.reg };
     const seen = new Set<string>();
     for (const select of ["project", "histogram", "phase:0", "sI-CH4", "cif:0", "image:1", "results"]) {
       app.selected = select;
-      for (const view of [treeView, inspectView, settingsView, fitView, paramsView, resultsView, imageView, logView, mdView, posesView, structureView, agentView])
+      for (const view of [treeView, inspectView, settingsView, fitView, paramsView, resultsView, imageView, logView, mdView, posesView, structureView, linkView])
         for (const cmd of commandsIn(view(ctx))) {
           const c = cmds.reg.get(cmd.id);
           expect(c, cmd.id).toBeTruthy();

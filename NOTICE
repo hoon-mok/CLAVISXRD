@@ -302,3 +302,8 @@ CONTRACT, TORT (INCLUDING NEGLIGENCE OR STRICT LIABILITY), OR
 OTHERWISE, EVEN IF ANY OF SAID PARTIES HAS BEEN WARNED OF THE
 POSSIBILITY OF SUCH LOSS OR DAMAGES.
 ******************************************************************************
+
+The icons in web/src/icons/icons.ts are copied from Lucide (lucide-static
+0.469.0, https://lucide.dev), as their shapes only. Lucide is licensed under
+the ISC licence; portions come from Feather (MIT). The licence text is in
+web/src/icons/LICENSE-lucide.txt.

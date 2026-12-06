@@ -3,7 +3,22 @@
 import type { App } from "../app";
 import type { Args, Registry } from "../commands/registry";
 import { t, type Key } from "../i18n";
+import { ICONS, type IconName } from "../icons/icons";
 import { h, type Child, type Cmd, type Props, type VNode } from "../ui/vdom";
+
+/** A Lucide icon, drawn in the text colour; the control around it carries the name. */
+export function icon(name: IconName, size = 16): VNode {
+  return h(
+    "svg",
+    { class: "xrd-icon", viewBox: "0 0 24 24", width: size, height: size, "aria-hidden": "true", focusable: "false", fill: "none", stroke: "currentColor", "stroke-width": 1.75, "stroke-linecap": "round", "stroke-linejoin": "round" },
+    ICONS[name].map(([tag, attrs]) => h(tag, { ...attrs })),
+  );
+}
+
+/** An icon before a label, the label in its own span so a narrow ribbon can hide it. */
+export function withIcon(name: IconName, label: string): Child[] {
+  return [icon(name), h("span", { class: "xrd-btn__label" }, label)];
+}
 
 export interface Ctx {
   app: App;
@@ -75,7 +90,7 @@ export function describe(text: string): string {
   return id;
 }
 
-export function btn(c: Ctx, id: string, args: Cmd["args"] = {}, label?: string, cls = "", props: Props = {}): VNode {
+export function btn(c: Ctx, id: string, args: Cmd["args"] = {}, label?: Child, cls = "", props: Props = {}): VNode {
   const why = c.reg.available(id);
   return h("button", { class: `ui-btn ui-btn--sm ${cls}`.trim(), cmd: { id, args }, disabled: !!why, title: why ? t(why) : null, "aria-describedby": why ? describe(t(why)) : null, ...props }, label ?? t(c.reg.get(id)!.title));
 }

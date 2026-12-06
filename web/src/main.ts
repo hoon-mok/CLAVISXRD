@@ -21,14 +21,14 @@ import { startScene } from "./scene";
 import { ribbonBody, ribbonTabs } from "./ribbon";
 import { deskTabs, layoutToStore, loadLayout, saveLayout, SIZES, type Layout } from "./prefs";
 import { defaults as defaultSettings, load as loadSettings, motionReduced, onSystemMotion, save as saveSettings } from "./settings";
-import { openSignIn } from "./signin";
 import { startTour, type Step } from "./tour";
 import { TOUR_PHASE, tourActions } from "./tour-actions";
 import { moveWithKeys, splitter } from "./ui/keys";
 import { plotKeyCommand } from "./ui/plot-keys";
 import { delegate, h, render, type VNode } from "./ui/vdom";
-import { agentView } from "./views/agent";
-import { btn, segmented, tabs, whyLine, type Ctx } from "./views/common";
+import { linkView } from "./views/link";
+import { btn, icon, segmented, tabs, whyLine, withIcon, type Ctx } from "./views/common";
+import { AGENT_CONFIRM_MS } from "./link";
 import { imageView, logView, mdView, posesView, structureView } from "./views/data";
 import { covarianceView, fitView, paramsView, resultsView } from "./views/fit";
 import { inspectView, settingsView } from "./views/inspect";
@@ -123,7 +123,6 @@ const host: Host = {
   },
   hasPlot: () => !plot.empty,
   reducedScreen: () => phone.matches,
-  signIn: openSignIn,
 };
 
 const { reg, pattern, requestMd, scenePeaks } = createCommands(app, host);
@@ -144,7 +143,9 @@ reg.confirm = (command, _args, source) => {
   $("confirm-text").textContent = t(`confirm_${command.id}` as Key) + (source === "agent" ? ` ${t("confirmAgent")}` : "");
   dialog.returnValue = "";
   dialog.showModal();
-  return new Promise((resolve) => dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true }));
+  // An agent's question closes unanswered before the bridge gives up on the call.
+  const late = source === "agent" ? setTimeout(() => dialog.open && dialog.close(""), AGENT_CONFIRM_MS) : undefined;
+  return new Promise((resolve) => dialog.addEventListener("close", () => (clearTimeout(late), resolve(dialog.returnValue === "yes")), { once: true }));
 };
 
 reg.onCall = ({ id, args, source, result }) => {
@@ -205,13 +206,14 @@ function toolbar(): VNode[] {
   // The phone has no fit; what it says instead is in the notice of the page.
   const runWhy = running || series || phone.matches ? null : ctx.reg.available("run_fit");
   return [
-    btn(ctx, "undo", {}, t("undoBtn"), "ui-btn--quiet"),
-    btn(ctx, "redo", {}, t("redoBtn"), "ui-btn--quiet"),
-    running ? btn(ctx, "stop_fit", {}, t("stopFit"), "ui-btn--danger", { key: "stop" }) : series ? btn(ctx, "series_stop", {}, t("seStop"), "ui-btn--danger", { key: "stop-series" }) : btn(ctx, "run_fit", {}, t("runFit"), "ui-btn--primary xrd-run", { key: "run" }),
+    // Undo and Redo are known by their arrows; the name is the title and the accessible name.
+    btn(ctx, "undo", {}, icon("undo-2"), "ui-btn--quiet xrd-icon-btn", { "aria-label": t("undoBtn"), ...(ctx.reg.available("undo") ? {} : { title: t("undoBtn") }) }),
+    btn(ctx, "redo", {}, icon("redo-2"), "ui-btn--quiet xrd-icon-btn", { "aria-label": t("redoBtn"), ...(ctx.reg.available("redo") ? {} : { title: t("redoBtn") }) }),
+    running ? btn(ctx, "stop_fit", {}, withIcon("square", t("stopFit")), "ui-btn--danger", { key: "stop" }) : series ? btn(ctx, "series_stop", {}, withIcon("square", t("seStop")), "ui-btn--danger", { key: "stop-series" }) : btn(ctx, "run_fit", {}, withIcon("play", t("runFit")), "ui-btn--primary xrd-run", { key: "run" }),
     h(
       "details",
       { class: "xrd-menu", key: "save" },
-      h("summary", { class: "ui-btn ui-btn--sm" }, t("exMenu")),
+      h("summary", { class: "ui-btn ui-btn--sm" }, withIcon("save", t("exMenu"))),
       h("div", { class: "xrd-menu__list" }, btn(ctx, "export_project"), btn(ctx, "export_bundle"), app.store.project.phases.map((p, i) => btn(ctx, "export_cif", { phase: i }, t("cmdExportCif", { name: p.name }))), btn(ctx, "export_csv"), btn(ctx, "export_figure", { format: "png" })),
     ),
     whyLine("toolbar-why", runWhy ? t(runWhy) : ""),
@@ -236,11 +238,10 @@ function plotTools(): VNode[] {
   ];
 }
 
-const SIDE = { inspect: inspectView, params: paramsView, fit: fitView, agent: agentView } as const;
+const SIDE = { inspect: inspectView, params: paramsView, fit: fitView, agent: linkView } as const;
 const BOTTOM = { results: resultsView, covariance: covarianceView, series: seriesView, poses: posesView, md: mdView, log: logView } as const;
 
 let lastShown = "";
-let lastLine: unknown = null;
 function drawAll() {
   // A turn of the phone to a wide screen brings back the desk's tabs, not the ones the phone forced.
   const tabsNow = deskTabs(phone.matches, { side: app.side, bottom: app.bottom }, deskKept);
@@ -270,17 +271,11 @@ function drawAll() {
   const shown = `${app.side} ${app.selected}`;
   if (shown !== lastShown) $("side-panel").scrollTop = 0;
   lastShown = shown;
-  const line = app.side === "agent" ? (app.agent.lines[app.agent.lines.length - 1] ?? null) : lastLine;
-  if (line !== lastLine) {
-    lastLine = line;
-    const chat = document.querySelector(".xrd-chat");
-    if (chat) chat.scrollTop = chat.scrollHeight;
-  }
   render($("bottom-panel"), BOTTOM[app.bottom](ctx));
   const local = $("local");
-  // Said only when it matters: once an agent is connected, what it reads leaves the page.
-  local.hidden = !app.agent.anyConnected;
-  local.textContent = app.agent.anyConnected ? t("filesAgent") : "";
+  // Said only when it matters: once an agent is linked, what it reads leaves the page.
+  local.hidden = !app.link.linked;
+  local.textContent = app.link.linked ? t("filesAgent") : "";
   const isPlot = app.view === "plot";
   $("plot-view").hidden = !isPlot;
   $("other-view").hidden = isPlot;
@@ -335,6 +330,8 @@ function setEmpty(empty: boolean) {
   const wasHidden = scene.hidden;
   scene.hidden = !want;
   $("empty-hint").hidden = !empty;
+  // An empty plot offers the first step: a pattern of one's own, or the sample.
+  render($("empty-hint"), empty ? [h("p", { class: "ui-meta" }, t("emptyHint")), h("div", { class: "xrd-row" }, btn(ctx, "load_data", {}, t("rbData"), "ui-btn--primary"), btn(ctx, "load_sample", { name: SAMPLES.pattern }, t("tourSamplePattern")))] : null);
   if (!want) {
     stopScene?.();
     stopScene = null;
@@ -452,17 +449,10 @@ function wireFigure() {
 /* ---------- Start ---------- */
 
 function wire() {
-  for (const id of ["tree", "toolbar", "ribbon-tabs", "ribbon", "view-tabs", "plot-tools", "other-view", "side-tabs", "side-panel", "bottom-tabs", "bottom-panel"]) delegate($(id), run);
+  for (const id of ["tree", "toolbar", "ribbon-tabs", "ribbon", "view-tabs", "plot-tools", "empty-hint", "other-view", "side-tabs", "side-panel", "bottom-tabs", "bottom-panel"]) delegate($(id), run);
+  render($("open-icon"), icon("folder-open"));
   moveWithKeys($("workspace"));
   moveWithKeys($("ribbon-tabs"));
-  // Enter sends; Shift+Enter breaks the line, and Enter that ends a Korean syllable does neither.
-  $("side-panel").addEventListener("keydown", (e) => {
-    const field = e.target as HTMLElement;
-    if (e.key !== "Enter" || e.shiftKey || e.isComposing || !field.matches("textarea[data-send]")) return;
-    e.preventDefault();
-    const form = (field as HTMLTextAreaElement).form;
-    if (form?.querySelector("button[type=submit]:not(:disabled)")) form.requestSubmit();
-  });
   wireFiles();
   wireFigure();
   const resized = () => app.changed();

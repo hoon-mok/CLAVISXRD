@@ -1,39 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, readdirSync } from "node:fs";
-import { request } from "node:http";
+import { spawn, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { request, createServer } from "node:http";
 import { connect } from "node:net";
-import { networkInterfaces, tmpdir } from "node:os";
+import { networkInterfaces } from "node:os";
+import { createInterface } from "node:readline";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
 import { ORIGINS, allowedOrigin, createBridge } from "../src/server.mjs";
+import { linkStatus } from "../src/mcp.mjs";
 
-const FAKE = fileURLToPath(new URL("../fixtures/fake-claude.mjs", import.meta.url));
-const FAKE_CODEX = fileURLToPath(new URL("../fixtures/fake-codex.mjs", import.meta.url));
 const BIN = fileURLToPath(new URL("../bin/clavisxrd-bridge.mjs", import.meta.url));
-chmodSync(FAKE, 0o755);
-const PAGE = "http://127.0.0.1:4317";
+const PAGE = "http://127.0.0.1:4318";
 const TOOLS = [{ name: "get_project", description: "The project", inputSchema: { type: "object", properties: {} } }];
 
-let bridge, port, codes;
+let bridge, port, codes, changes;
 beforeEach(async () => {
   codes = [];
-  bridge = createBridge({ origins: [...ORIGINS, PAGE], command: FAKE, onCode: (c) => codes.push(c) });
+  changes = 0;
+  bridge = createBridge({ origins: [...ORIGINS, PAGE], onCode: (c) => codes.push(c), onTools: () => changes++ });
   port = await bridge.listen(0);
   bridge.newCode();
 });
 afterEach(() => bridge.close());
 
 /** node:http, so that Origin and Host are sent as given. */
-function call(path, { method = "POST", origin = PAGE, token, body, headers = {}, raw } = {}) {
+function call(path, { method = "POST", origin = PAGE, token, body, headers = {}, raw, at = port } = {}) {
   return new Promise((ok, no) => {
     const h = { ...headers };
     if (origin) h.origin = origin;
     if (token) h.authorization = `Bearer ${token}`;
     if (body !== undefined || raw !== undefined) h["content-type"] ??= "application/json";
-    const req = request({ host: "127.0.0.1", port, path, method, headers: h }, async (res) => {
+    const req = request({ host: "127.0.0.1", port: at, path, method, headers: h }, async (res) => {
       let text = "";
       for await (const c of res.setEncoding("utf8")) text += c;
       ok({ status: res.statusCode, headers: res.headers, text, json: () => JSON.parse(text) });
@@ -42,41 +42,40 @@ function call(path, { method = "POST", origin = PAGE, token, body, headers = {},
     req.end(raw ?? (body === undefined ? undefined : JSON.stringify(body)));
   });
 }
-const pair = async () => (await call("/pair", { body: { code: codes.at(-1) } })).json().token;
+const pair = async (at = port, code = codes.at(-1)) => (await call("/pair", { at, body: { code } })).json().token;
 
-/** The page: reads the events and answers tool calls. */
-async function chat(token, text, tool = () => ({ text: "{}" }), { system = "You help.", signal } = {}) {
-  const res = await fetch(`http://127.0.0.1:${port}/chat`, {
-    method: "POST",
-    headers: { origin: PAGE, authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ text, system, tools: TOOLS }),
-    signal,
-  });
-  const events = [];
-  let rest = "";
-  for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {
-    rest += chunk;
-    const lines = rest.split("\n");
-    rest = lines.pop();
-    for (const l of lines) {
-      const e = JSON.parse(l);
-      events.push(e);
-      if (e.type === "tool") assert.equal((await call("/tool", { token, body: { id: e.id, ...tool(e) } })).status, 200);
+/** The page: listens for calls and answers each with `answer(call)`. Returns a stop function. */
+function page(token, answer = () => ({ text: "{}" }), at = port) {
+  const abort = new AbortController();
+  const seen = [];
+  const done = (async () => {
+    const res = await fetch(`http://127.0.0.1:${at}/listen`, { headers: { origin: PAGE, authorization: `Bearer ${token}` }, signal: abort.signal });
+    assert.equal(res.status, 200);
+    let rest = "";
+    for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {
+      rest += chunk;
+      const lines = rest.split("\n");
+      rest = lines.pop();
+      for (const l of lines) {
+        const m = JSON.parse(l);
+        seen.push(m);
+        if (m.call) assert.equal((await call("/tool", { at, token, body: { id: m.call.id, ...answer(m.call) } })).status, 200);
+      }
     }
-  }
-  return events;
+  })().catch((e) => (e.name === "AbortError" ? null : e));
+  return { seen, stop: () => (abort.abort(), done) };
 }
 
-test("a page pairs once with the printed code and gets a token", async () => {
+test("a page pairs once with the code and gets a token", async () => {
   const code = codes[0];
   assert.match(code, /^[A-Z2-9]{8}$/);
   const r = await call("/pair", { body: { code: ` ${code.toLowerCase()} ` } });
   assert.equal(r.status, 200);
-  assert.equal(r.json().claude, "0.0.0 (fake)");
   assert.ok(r.json().token.length >= 40);
   assert.equal(r.headers["access-control-allow-origin"], PAGE);
   assert.equal((await call("/pair", { body: { code } })).status, 403, "the code works once");
-  assert.notEqual(codes.at(-1), code, "a new code is printed");
+  assert.notEqual(codes.at(-1), code, "a new code is made");
+  assert.deepEqual(bridge.status(), { linked: true, listening: false, origin: PAGE, code: codes.at(-1) });
 });
 
 test("a wrong code is refused, and five of them close pairing", async () => {
@@ -85,17 +84,18 @@ test("a wrong code is refused, and five of them close pairing", async () => {
   assert.match((await call("/pair", { body: {} })).json().error, /closed/);
   assert.equal((await call("/pair", { body: { code } })).status, 403);
   assert.equal(codes.at(-1), null);
+  assert.match(linkStatus(bridge.status(), { port }).text, /five wrong codes/);
 });
 
 test("a new pairing replaces the last one", async () => {
   const first = await pair();
   const second = await pair();
-  assert.equal((await call("/reset", { token: first, body: {} })).status, 401);
-  assert.equal((await call("/reset", { token: second, body: {} })).status, 200);
+  assert.equal((await call("/tools", { token: first, body: { tools: TOOLS } })).status, 401);
+  assert.equal((await call("/tools", { token: second, body: { tools: TOOLS } })).status, 200);
 });
 
 test("a page on this computer connects only when it was allowed at the start", async () => {
-  const plain = createBridge({ command: FAKE, onCode: (c) => codes.push(c) });
+  const plain = createBridge({ onCode: (c) => codes.push(c) });
   const at = await plain.listen(0);
   plain.newCode();
   try {
@@ -110,8 +110,8 @@ test("a page on this computer connects only when it was allowed at the start", a
 
 test("other origins get 403 and no CORS headers", async () => {
   const token = await pair();
-  for (const origin of ["https://evil.example", "null", "http://127.0.0.1:4318", "https://clavisxrd.vercel.app.evil.example", ""]) {
-    for (const [path, method] of [["/pair", "POST"], ["/chat", "POST"], ["/reset", "OPTIONS"]]) {
+  for (const origin of ["https://evil.example", "null", "http://127.0.0.1:4317", "https://clavisxrd.vercel.app.evil.example", ""]) {
+    for (const [path, method] of [["/pair", "POST"], ["/listen", "GET"], ["/tools", "POST"], ["/tool", "OPTIONS"]]) {
       const r = await call(path, { origin, method, token, body: method === "POST" ? { code: codes.at(-1) } : undefined });
       assert.equal(r.status, 403, `${origin} ${path}`);
       assert.equal(r.headers["access-control-allow-origin"], undefined);
@@ -125,36 +125,34 @@ test("a foreign Host header is refused, as after DNS rebinding", async () => {
 
 test("a missing or invalid token gets 401", async () => {
   const token = await pair();
-  for (const t of [undefined, "", "x", token + "x", token.slice(1)])
-    for (const path of ["/chat", "/tool", "/reset"]) assert.equal((await call(path, { token: t, body: {} })).status, 401, `${t} ${path}`);
-  for (const path of ["/relay/tools", "/relay/call"]) {
-    assert.equal((await call(path, { origin: "", token, body: {} })).status, 401, "the page token is no relay token");
-    assert.equal((await call(path, { token, body: {} })).status, 403, "a browser may not use the relay routes");
+  for (const t of [undefined, "", "x", token + "x", token.slice(1)]) {
+    for (const path of ["/tools", "/tool", "/unpair"]) assert.equal((await call(path, { token: t, body: {} })).status, 401, `${t} ${path}`);
+    assert.equal((await call("/listen", { method: "GET", token: t })).status, 401, `${t} /listen`);
   }
 });
 
-test("preflight answers with the private-network header", async () => {
-  const r = await call("/chat", { method: "OPTIONS", headers: { "access-control-request-private-network": "true" } });
+test("preflight allows GET and POST and answers with the private-network header", async () => {
+  const r = await call("/listen", { method: "OPTIONS", headers: { "access-control-request-private-network": "true" } });
   assert.equal(r.status, 204);
   assert.equal(r.headers["access-control-allow-private-network"], "true");
   assert.equal(r.headers["access-control-allow-headers"], "authorization, content-type");
+  assert.equal(r.headers["access-control-allow-methods"], "GET, POST");
 });
 
 test("malformed requests get 4xx", async () => {
   const token = await pair();
-  assert.equal((await call("/reset", { token, raw: "{" })).status, 200, "reset reads no body");
-  assert.equal((await call("/chat", { token, raw: "{" })).status, 400);
-  assert.equal((await call("/chat", { token, raw: "[]" })).status, 400);
-  assert.equal((await call("/chat", { token, raw: "{}", headers: { "content-type": "text/plain" } })).status, 415);
-  assert.equal((await call("/chat", { token, body: { text: "", system: "", tools: [] } })).status, 400);
-  assert.equal((await call("/chat", { token, body: { text: "x", system: "a\0b", tools: [] } })).status, 400);
-  assert.equal((await call("/chat", { token, body: { text: "x", system: "", tools: [{ name: "--bad", description: "", inputSchema: {} }] } })).status, 400);
+  assert.equal((await call("/tools", { token, raw: "{" })).status, 400);
+  assert.equal((await call("/tools", { token, raw: "[]" })).status, 400);
+  assert.equal((await call("/tools", { token, raw: "{}", headers: { "content-type": "text/plain" } })).status, 415);
+  assert.equal((await call("/tools", { token, body: { tools: [{ name: "--bad", description: "", inputSchema: {} }] } })).status, 400);
+  assert.equal((await call("/tools", { token, body: { tools: [{ name: "link_status", description: "", inputSchema: {} }] } })).status, 400, "the bridge's own tool");
   // The bridge may close the connection before the whole body is sent.
-  const big = await call("/chat", { token, raw: JSON.stringify({ text: "x".repeat(5 << 20) }) }).catch((e) => ({ status: e.code }));
+  const big = await call("/tools", { token, raw: JSON.stringify({ tools: "x".repeat(5 << 20) }) }).catch((e) => ({ status: e.code }));
   assert.ok([413, "EPIPE", "ECONNRESET"].includes(big.status), String(big.status));
   assert.equal((await call("/tool", { token, body: { id: "1" } })).status, 404);
   assert.equal((await call("/none", { token, body: {} })).status, 404);
   assert.equal((await call("/pair", { method: "GET" })).status, 405);
+  assert.equal((await call("/listen", { token, body: {} })).status, 405);
 });
 
 test("it listens on 127.0.0.1 only", async () => {
@@ -171,138 +169,85 @@ test("it listens on 127.0.0.1 only", async () => {
   }
 });
 
-test("claude gets no tools of its own, an empty folder and a private config", async () => {
+test("the page's tools are kept and announced; a call reaches the page and comes back", async () => {
   const token = await pair();
-  const events = await chat(token, "about", undefined, { system: "--dangerously odd" });
-  const about = JSON.parse(events[0].text);
-  for (const a of ["-p", "--restricted", "--tools=", "--strict-mcp-config", "--allowedTools=mcp__clavisxrd", "--permission-mode=dontAsk", "--no-session-persistence", "--disable-slash-commands", "--system-prompt=--dangerously odd"])
-    assert.ok(about.args.includes(a), a);
-  assert.equal(about.mode, 0o600);
-  assert.deepEqual(about.cwd, []);
-  assert.equal(about.hello.protocolVersion, "2025-06-18");
-  assert.equal(about.unknown.code, -32601);
-  assert.deepEqual(events.at(-1), { type: "done" });
+  assert.equal((await call("/tools", { token, body: { tools: TOOLS } })).status, 200);
+  assert.equal(changes, 1);
+  assert.deepEqual(bridge.tools(), TOOLS);
+  const p = page(token, (c) => ({ text: JSON.stringify({ got: c.name, args: c.args }) }));
+  assert.deepEqual(await bridge.call("get_project", { part: "phases" }), { text: '{"got":"get_project","args":{"part":"phases"}}', isError: false });
+  assert.deepEqual(await bridge.call("rm_rf", {}), { text: "unknown tool rm_rf", isError: true });
+  await p.stop();
 });
 
-test("a tool call goes to the page and back, twice in one conversation", async () => {
+test("a call made while the page is away waits for it to listen", async () => {
   const token = await pair();
-  for (const name of ["sI", "sII"]) {
-    const events = await chat(token, 'tool get_project {"part":"phases"}', (e) => {
-      assert.equal(e.name, "get_project");
-      assert.deepEqual(e.args, { part: "phases" });
-      return { text: JSON.stringify({ name }) };
-    });
-    assert.deepEqual(events.map((e) => e.type), ["tool", "text", "done"]);
-    assert.deepEqual(JSON.parse(events[1].text), { tools: ["get_project"], result: { content: [{ type: "text", text: JSON.stringify({ name }) }], isError: false } });
-  }
+  await call("/tools", { token, body: { tools: TOOLS } });
+  const waiting = bridge.call("get_project", {});
+  await sleep(50);
+  const p = page(token, () => ({ text: "declined", isError: true }));
+  assert.deepEqual(await waiting, { text: "declined", isError: true });
+  await p.stop();
 });
 
-test("an error of the page and an unknown tool come back as tool errors", async () => {
+test("unpairing ends the calls, forgets the tools and makes a new code", async () => {
   const token = await pair();
-  const failed = await chat(token, "tool get_project", () => ({ text: "declined", isError: true }));
-  assert.equal(JSON.parse(failed[1].text).result.isError, true);
-  const unknown = await chat(token, "tool rm_rf");
-  assert.deepEqual(unknown.map((e) => e.type), ["text", "done"]);
-  assert.equal(JSON.parse(unknown[0].text).result.isError, true);
+  await call("/tools", { token, body: { tools: TOOLS } });
+  const waiting = bridge.call("get_project", {});
+  const before = codes.length;
+  assert.equal((await call("/unpair", { token, body: {} })).status, 200);
+  assert.deepEqual(await waiting, { text: "the page unlinked", isError: true });
+  assert.deepEqual(bridge.tools(), []);
+  assert.equal(changes, 2);
+  assert.equal(bridge.status().linked, false);
+  assert.equal(codes.length, before, "the code made after pairing still holds");
+  assert.deepEqual(await bridge.call("get_project", {}), { text: "no page is linked", isError: true });
 });
 
-test("errors of claude reach the page", async () => {
-  const token = await pair();
-  assert.deepEqual(await chat(token, "fail"), [{ type: "error", message: "not signed in" }]);
-  assert.deepEqual(await chat(token, "exit"), [{ type: "error", message: "the claude command ended (3) going away" }]);
-  assert.deepEqual((await chat(token, "about")).at(-1), { type: "done" }, "the next message starts again");
-});
-
-test("a missing claude command is said plainly", async () => {
+test("a call the page never answers times out", async () => {
   await bridge.close();
-  bridge = createBridge({ origins: [...ORIGINS, PAGE], command: "/no/such/claude", onCode: (c) => codes.push(c) });
+  bridge = createBridge({ origins: [PAGE], onCode: (c) => codes.push(c), callMs: 100 });
   port = await bridge.listen(0);
   bridge.newCode();
-  const r = (await call("/pair", { body: { code: codes.at(-1) } })).json();
-  assert.equal(r.claude, null);
-  assert.deepEqual(await chat(r.token, "hello"), [{ type: "error", message: "the claude command was not found" }]);
-});
-
-test("closing the stream stops claude and removes its folder; a second message waits for the first", async () => {
   const token = await pair();
-  const folders = () => readdirSync(tmpdir()).filter((f) => f.startsWith("clavisxrd-bridge-"));
-  const before = folders().length;
-  const abort = new AbortController();
-  const run = chat(token, "wait", undefined, { signal: abort.signal }).catch((e) => e.name);
-  await sleep(500);
-  assert.equal(folders().length, before + 1);
-  assert.equal((await call("/chat", { token, body: { text: "x", system: "You help.", tools: [] } })).status, 409);
-  abort.abort();
-  assert.equal(await run, "AbortError");
-  for (let i = 0; i < 40 && folders().length > before; i++) await sleep(50);
-  assert.equal(folders().length, before);
-  assert.deepEqual((await chat(token, "about")).at(-1), { type: "done" });
+  await call("/tools", { token, body: { tools: TOOLS } });
+  assert.match((await bridge.call("get_project", {})).text, /did not answer/);
+  // The timed-out call is not handed to a page that listens later, and every call says when it stops counting.
+  const p = page(token);
+  await sleep(80);
+  assert.deepEqual(p.seen.filter((m) => m.call), []);
+  const late = bridge.call("get_project", {});
+  await sleep(30);
+  const sent = p.seen.find((m) => m.call)?.call;
+  assert.ok(typeof sent?.until === "number" && sent.until > Date.now() && sent.until <= Date.now() + 100, JSON.stringify(sent));
+  await late;
+  await p.stop();
 });
 
-async function codex(command = FAKE_CODEX) {
+test("the listener gets keep-alive lines, and a second listener replaces the first", async () => {
   await bridge.close();
-  bridge = createBridge({ origins: [...ORIGINS, PAGE], agent: "codex", command, onCode: (c) => codes.push(c) });
+  bridge = createBridge({ origins: [PAGE], onCode: (c) => codes.push(c), keepAliveMs: 30 });
   port = await bridge.listen(0);
   bridge.newCode();
-  return (await call("/pair", { body: { code: codes.at(-1) } })).json();
-}
-
-test("codex: pairs with its name, and runs without its own tools, settings, sessions or the secret in its arguments", async () => {
-  const r = await codex();
-  assert.deepEqual({ agent: r.agent, version: r.version, claude: r.claude }, { agent: "codex", version: "codex-cli 0.0.0 (fake)", claude: undefined });
-  const events = await chat(r.token, "about", undefined, { system: "You help." });
-  const about = JSON.parse(events[0].text);
-  for (const a of ["exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--sandbox=read-only", "--disable=shell_tool", "--disable=unified_exec", "--disable=browser_use", "--disable=computer_use", '--config=approval_policy="never"', '--config=web_search="disabled"', '--config=developer_instructions="You help."', "-"])
-    assert.ok(about.args.includes(a), a);
-  assert.ok(!about.args.join(" ").includes(r.token));
-  assert.ok(!/RELAY_TOKEN=|[A-Za-z0-9_-]{43}/.test(about.args.join(" ")), "no relay secret in the arguments");
-  assert.deepEqual(about.env.sort(), ["CLAVISXRD_RELAY_TOKEN", "CLAVISXRD_RELAY_URL"]);
-  assert.deepEqual(about.cwd, []);
-  assert.equal(about.prompt, "about");
-  assert.deepEqual(events.at(-1), { type: "done" });
+  const token = await pair();
+  const first = page(token);
+  await sleep(120);
+  assert.ok(first.seen.some((m) => m.ping), "keep-alive");
+  const second = page(token);
+  await sleep(60);
+  assert.equal(await first.stop(), undefined, "the first stream ended without an error");
+  assert.equal(bridge.status().listening, true);
+  await second.stop();
 });
 
-test("codex: tool calls reach the page, and the next message carries the conversation", async () => {
-  const { token } = await codex();
-  const events = await chat(token, 'tool get_project {"part":"phases"}', (e) => {
-    assert.deepEqual([e.name, e.args], ["get_project", { part: "phases" }]);
-    return { text: '{"name":"sI"}' };
-  });
-  assert.deepEqual(events.map((e) => e.type), ["tool", "text", "done"]);
-  assert.deepEqual(JSON.parse(events[1].text).result.content, [{ type: "text", text: '{"name":"sI"}' }]);
-  const next = JSON.parse((await chat(token, "about"))[0].text);
-  assert.match(next.prompt, /^The conversation so far:\n\nUser: tool get_project/);
-  assert.match(next.prompt, /Assistant: \{"tools":\["get_project"\]/);
-  assert.match(next.prompt, /The user's new message:\n\nabout$/);
-});
-
-test("codex: its errors reach the page, a stop ends it, and a missing command is said plainly", async () => {
-  const { token } = await codex();
-  assert.deepEqual(await chat(token, "fail"), [{ type: "error", message: "not signed in" }]);
-  assert.deepEqual(await chat(token, "exit"), [{ type: "error", message: "the codex command ended (3) going away" }]);
-  const folders = () => readdirSync(tmpdir()).filter((f) => f.startsWith("clavisxrd-bridge-"));
-  const abort = new AbortController();
-  const run = chat(token, "wait", undefined, { signal: abort.signal }).catch((e) => e.name);
-  await sleep(400);
-  const during = folders().length;
-  abort.abort();
-  assert.equal(await run, "AbortError");
-  for (let i = 0; i < 60 && folders().length >= during; i++) await sleep(50);
-  assert.equal(folders().length, during - 1);
-  const missing = await codex("/no/such/codex");
-  assert.equal(missing.version, null);
-  assert.deepEqual(await chat(missing.token, "hello"), [{ type: "error", message: "the codex command was not found" }]);
-});
-
-test("a command given by a relative path still starts in the empty folder", async () => {
-  const back = process.cwd();
-  process.chdir(fileURLToPath(new URL("..", import.meta.url)));
-  try {
-    const r = await codex("fixtures/fake-codex.mjs");
-    assert.deepEqual((await chat(r.token, "about")).at(-1), { type: "done" });
-  } finally {
-    process.chdir(back);
-  }
+test("link_status says what the agent should tell the user", () => {
+  assert.match(linkStatus({ linked: false, code: "ABCD2345" }, { port: 43117 }).text, /type the code ABCD2345\.$/);
+  assert.match(linkStatus({ linked: false, code: "ABCD2345" }, { port: 5000 }).text, /with port 5000/);
+  assert.match(linkStatus({ linked: true, listening: true, origin: PAGE }, { port }).text, /^Linked with http:\/\/127\.0\.0\.1:4318\.$/);
+  assert.match(linkStatus({ linked: true, listening: false, origin: PAGE }, { port }).text, /not listening/);
+  // A reloaded page has lost its token; the agent needs the new code to link it again.
+  assert.match(linkStatus({ linked: true, listening: false, origin: PAGE, code: "WXYZ6789" }, { port: 43117 }).text, /type the code WXYZ6789/);
+  assert.match(linkStatus({ linked: true }, { port: 43117, portError: true }).text, /in use/);
 });
 
 test("origins that can be allowed", () => {
@@ -310,12 +255,97 @@ test("origins that can be allowed", () => {
   for (const o of ["*", "null", "http://example.com", "https://example.com/", "file:///x", "https://example.com/a", "javascript:1"]) assert.ok(!allowedOrigin(o), o);
 });
 
-test("the command line: help, bad options, no secrets in the output", async () => {
+const freePort = () =>
+  new Promise((ok) => {
+    const s = createServer().listen(0, "127.0.0.1", () => {
+      const p = s.address().port;
+      s.close(() => ok(p));
+    });
+  });
+
+/** The MCP server as an agent CLI starts it: JSON-RPC on stdin and stdout. */
+function mcpServer(...args) {
+  const child = spawn(process.execPath, [BIN, "mcp", ...args], { stdio: ["pipe", "pipe", "pipe"] });
+  const out = [];
+  const waiters = [];
+  let stderr = "";
+  child.stderr.on("data", (d) => (stderr += d));
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    const m = JSON.parse(line); // every line of stdout is JSON-RPC
+    out.push(m);
+    for (const w of waiters.splice(0)) w();
+  });
+  let id = 0;
+  const next = async (pick) => {
+    for (;;) {
+      const i = out.findIndex(pick);
+      if (i >= 0) return out.splice(i, 1)[0];
+      await new Promise((ok) => waiters.push(ok));
+    }
+  };
+  return {
+    child,
+    stderr: () => stderr,
+    send: (method, params) => {
+      const n = ++id;
+      child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: n, method, params }) + "\n");
+      return next((m) => m.id === n);
+    },
+    notify: (method) => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method }) + "\n"),
+    next,
+    stop: () => new Promise((ok) => (child.once("exit", ok), child.stdin.end())),
+  };
+}
+
+test("mcp: an agent CLI lists link_status, links a page by its code, and runs the page's commands", async () => {
+  const at = await freePort();
+  const m = mcpServer("--port", String(at), "--allow-origin", PAGE);
+  try {
+    const init = await m.send("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } });
+    assert.equal(init.result.protocolVersion, "2025-06-18");
+    assert.deepEqual(init.result.capabilities, { tools: { listChanged: true } });
+    assert.match(init.result.instructions, /link_status/);
+    m.notify("notifications/initialized");
+    assert.deepEqual((await m.send("tools/list")).result.tools.map((t) => t.name), ["link_status"]);
+
+    const status = (await m.send("tools/call", { name: "link_status", arguments: {} })).result;
+    const code = /code ([A-Z2-9]{8})/.exec(status.content[0].text)[1];
+    const blocked = (await m.send("tools/call", { name: "get_project", arguments: {} })).result;
+    assert.equal(blocked.isError, true);
+    assert.match(blocked.content[0].text, new RegExp(`type the code ${code}`));
+
+    const token = await pair(at, code);
+    assert.equal((await call("/tools", { at, token, body: { tools: TOOLS } })).status, 200);
+    await m.next((x) => x.method === "notifications/tools/list_changed");
+    assert.deepEqual((await m.send("tools/list")).result.tools.map((t) => t.name), ["link_status", "get_project"]);
+    const p = page(token, (c) => ({ text: JSON.stringify({ name: "sII", args: c.args }) }), at);
+    const r = (await m.send("tools/call", { name: "get_project", arguments: { part: "phases" } })).result;
+    assert.deepEqual(r, { content: [{ type: "text", text: '{"name":"sII","args":{"part":"phases"}}' }], isError: false });
+    assert.match((await m.send("tools/call", { name: "link_status", arguments: {} })).result.content[0].text, /^Linked with http:\/\/127\.0\.0\.1:4318\.$/);
+    assert.equal((await m.send("nope")).error.code, -32601);
+    await p.stop();
+    assert.ok(!m.stderr().includes(token), "the token is never printed");
+  } finally {
+    await m.stop();
+  }
+});
+
+test("mcp: a port in use still starts the server, and link_status says why", async () => {
+  const m = mcpServer("--port", String(port));
+  try {
+    await m.send("initialize", {});
+    const s = (await m.send("tools/call", { name: "link_status", arguments: {} })).result;
+    assert.match(s.content[0].text, new RegExp(`Port ${port} on 127\\.0\\.0\\.1 is in use`));
+  } finally {
+    await m.stop();
+  }
+});
+
+test("the command line: help, bad options, the old chat mode is gone", () => {
   const run = (...a) => spawnSync(process.execPath, [BIN, ...a], { encoding: "utf8", timeout: 5000 });
-  assert.equal(run("--version").stdout.trim(), "0.1.0");
+  assert.equal(run("--version").stdout.trim(), JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
   assert.match(run("--help").stdout, /127\.0\.0\.1 only/);
-  assert.match(run("--help").stdout, /--agent <name> +claude \(default\) or codex/);
-  for (const a of [["--port", "0"], ["--port", "x"], ["--allow-origin", "http://example.com"], ["--nope"], ["--agent", "grok"], ["--agent", "__proto__"]]) assert.equal(run(...a).status, 2, a.join(" "));
-  assert.match(run("--port", String(port)).stderr, /in use/);
-  assert.ok(existsSync(BIN));
+  assert.match(run("--help").stdout, /claude mcp add clavisxrd -- npx -y clavisxrd-bridge mcp/);
+  assert.match(run().stderr, /clavisxrd-bridge mcp/);
+  for (const a of [[], ["chat"], ["mcp", "--port", "0"], ["mcp", "--port", "x"], ["mcp", "--allow-origin", "http://example.com"], ["mcp", "--nope"], ["mcp", "--agent", "claude"]]) assert.equal(run(...a).status, 2, a.join(" "));
 });

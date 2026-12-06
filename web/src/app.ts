@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Everything the page shows that is not in the project: overlays, files, jobs, results and the view.
-import { Agent } from "./agent/agent";
+import { Link } from "./link";
 import type { Engine, FitEvent, FitResult, HostAverage, ImageInfo, Integrated, Job, MdInfo, MdPose, Molecule, Progress, SearchEvent, SearchOptions, SearchResult, SearchTarget, SeriesPattern, SeriesResult, SeriesRow, SimResult, SiteReport, StructureInfo, Tick, UisoTable } from "./engine";
 import type { MolEditor } from "./molecule";
 import { ProjectStore } from "./project";
@@ -214,7 +214,7 @@ export class App {
   private listeners = new Set<() => void>();
   private queued = false;
 
-  agent = new Agent(() => this.changed());
+  link = new Link(() => this.changed());
 
   constructor(public settings: Settings) {
     this.store.onChange(() => this.changed());

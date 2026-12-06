@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Every action of the page as a command on the app state and the engine. No DOM here.
-import { isKeyProvider, takesSignIn } from "../agent/agent";
-import type { SignInWindow } from "../agent/oauth";
-import { PROVIDERS, type ProviderId } from "../agent/providers";
 import { App, BOTTOMS, newSeries, RIBBONS, type Ribbon, PLOT_DIFFS, PLOT_MODES, PLOT_SCALES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotDiff, type PlotMode, type PlotScale, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
 import { correlationCsv, strongest } from "../correlation";
 import { Cancelled, type BuildRequest, type Engine, type FitResult, type ForceFieldName, type HostAverage, type Job, type MdPose, type MolEdit, type MolFile, type MolFormat, type MolStructure, type Molecule, type OptimizeResult, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
+import { DEFAULT_PORT } from "../link";
 import { between, carry, catchUp, FORCE_FIELD_LABEL, FORCE_FIELDS, formula, frozenAfter, KJ_PER_KCAL, MOL_GUEST_ATOMS, MOL_GUEST_WATCH_MS, MOL_STEPS, MOL_TWEEN, newEditor, nextMolFrame, optimizeFrameDue, redo, remember, undo, type MolEditor } from "../molecule";
 import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
@@ -36,8 +34,6 @@ export interface Host {
   figure(format: string, width: string, layout: string, style: string): Promise<{ blob: Blob; name: string }>;
   hasPlot(): boolean;
   reducedScreen(): boolean;
-  /** A window to sign in with a provider; null when the browser blocks it. */
-  signIn(): SignInWindow | null;
 }
 
 const COLORS = ["--c-chart-2", "--c-chart-3", "--c-chart-4", "--c-chart-5"];
@@ -2215,76 +2211,18 @@ export function createCommands(app: App, host: Host) {
     host.resetSettings();
     return {};
   });
-  /* ---------- Agent ---------- */
+  /* ---------- Agent link ---------- */
 
-  const agent = app.agent;
-  const idle = (a: App): Key | null => (a.agent.running ? "whyAgentRunning" : null);
-  const linked = (a: App): Key | null => (a.agent.connected ? null : "whyNoAgent");
-  const connection: Def = { noAgent: true, available: idle, entries: () => [] };
-  define<{ provider: ProviderId }>("agent_provider", "gAgent", "Choose what the agent runs on.", { ...connection, args: obj({ provider: str("Provider", { enum: [...PROVIDERS] }) }, ["provider"]) }, (a) => {
-    agent.cancelSignIn();
-    agent.provider = a.provider;
-    app.changed();
+  define<{ code: string; port?: number }>("link_pair", "gAgent", "Link the agent CLI that gave this code.", { noAgent: true, entries: () => [], keywords: "agent mcp claude codex link pair 에이전트 연결", args: obj({ code: str("Code", { minLength: 1, maxLength: 40 }), port: int("Port", { minimum: 1, maximum: 65535 }) }, ["code"]) }, async (a) => {
+    await app.link.pair(a.code, a.port ?? DEFAULT_PORT, reg);
+    return { linked: true };
   });
-  define<{ key: string; keep?: boolean }>("agent_key", "gAgent", "Connect the chosen provider with the user's own API key.", { ...connection, args: obj({ key: str("API key", { minLength: 8, maxLength: 400 }), keep: bool("Keep the keys until the tab is closed") }, ["key"]) }, async (a) => {
-    if (!isKeyProvider(agent.provider)) throw new Error("this provider takes no key");
-    await agent.setKey(agent.provider, a.key, a.keep ?? false);
-    return { connected: true };
+  define("link_unlink", "gAgent", "Unlink the agent; the bridge forgets this page.", { noAgent: true, available: (a) => (a.link.status === "off" ? "whyNoLink" : null), keywords: "agent mcp disconnect unlink 에이전트 연결 끊기" }, () => app.link.unlink());
+  define<{ text: string }>("copy_text", "gAgent", "Copy a setup line.", { noAgent: true, entries: () => [], args: obj({ text: str("Text", { maxLength: 4000 }) }, ["text"]) }, async (a) => {
+    await navigator.clipboard.writeText(a.text);
+    app.say("info", t("lkCopied"));
+    return {};
   });
-  define("agent_sign_in", "gAgent", "Sign in with the chosen provider in a new window.", { ...connection, available: (a) => idle(a) ?? (takesSignIn(a.agent.provider) ? null : "whyNoSignIn") }, async () => {
-    const id = agent.provider;
-    if (!takesSignIn(id)) throw new Error("this provider has no sign-in here");
-    const win = host.signIn();
-    if (!win) throw new Error(t("agPopup"));
-    await agent.signIn(id, win);
-    return { connected: true };
-  });
-  define("agent_sign_in_cancel", "gAgent", "Stop waiting for a sign-in.", { ...connection }, () => agent.cancelSignIn());
-  define<{ url: string; key: string }>("agent_local", "gAgent", "Connect to a model server on this computer.", { ...connection, args: obj({ url: str("Address", { maxLength: 200 }), key: str("API key, when the server asks for one", { maxLength: 400 }) }, ["url", "key"]) }, async (a) => {
-    await agent.useLocal(a.url, a.key);
-    return { connected: true };
-  });
-  const login = (a: App): Key | null => idle(a) ?? (a.agent.opencode?.logins.length ? null : "whyNoAgent");
-  define<{ login: string }>("agent_login_choice", "gAgent", "Choose a sign-in of opencode.", { ...connection, available: login, args: obj({ login: str("provider:method") }, ["login"]) }, (a) => {
-    agent.cancelSignIn();
-    agent.login.method = agent.opencode!.logins.find((m) => `${m.provider}:${m.method}` === a.login) ?? null;
-    app.changed();
-  });
-  define<{ inputs: { key: string; value: string }[] }>("agent_login", "gAgent", "Start the chosen sign-in of opencode and wait for it.", { ...connection, available: login, args: obj({ inputs: list(obj({ key: str("Field"), value: str("Value", { maxLength: 200 }) }, ["key", "value"]), "What the sign-in asks first", { maxItems: 10 }) }, ["inputs"]) }, async (a) => {
-    const m = agent.login.method;
-    if (!m) throw new Error(t("agLoginChoose"));
-    const given = new Map(a.inputs.map((x) => [x.key, x.value.trim()]));
-    const asked = m.prompts.filter((p) => !p.when || (given.get(p.when.key) === p.when.value) === (p.when.op === "eq"));
-    await agent.startLogin(m, Object.fromEntries(asked.flatMap((p) => (given.get(p.key) ? [[p.key, given.get(p.key)!]] : []))));
-    if (!agent.login.at) app.say("info", t("agLoginDone", { name: m.label }));
-    return { open: !!agent.login.at };
-  });
-  define<{ code: string }>("agent_login_code", "gAgent", "Finish the sign-in of opencode with the code of its page.", { ...connection, available: login, args: obj({ code: str("Code", { minLength: 1, maxLength: 2000 }) }, ["code"]) }, async (a) => {
-    const m = agent.login.method;
-    await agent.finishLogin(a.code.trim());
-    app.say("info", t("agLoginDone", { name: m?.label ?? "" }));
-    return { connected: true };
-  });
-  define<{ port: number; code: string }>("agent_pair", "gAgent", "Pair with the local bridge.", { ...connection, args: obj({ port: int("Port", { minimum: 1, maximum: 65535 }), code: str("Pairing code", { minLength: 1, maxLength: 40 }) }, ["port", "code"]) }, async (a) => {
-    await agent.pair(a.port, a.code);
-    return { connected: true };
-  });
-  define<{ url: string; password: string }>("agent_opencode", "gAgent", "Connect to an opencode server on this computer.", { ...connection, args: obj({ url: str("Address", { maxLength: 200 }), password: str("Password", { maxLength: 400 }) }, ["url", "password"]) }, async (a) => {
-    await agent.useOpencode(a.url, a.password);
-    return { connected: true };
-  });
-  define<{ model: string }>("agent_model", "gAgent", "Model of the chosen provider.", { ...connection, args: obj({ model: str("Model", { maxLength: 200 }) }, ["model"]) }, (a) => {
-    if (a.model) agent.model[agent.provider] = a.model;
-    else delete agent.model[agent.provider];
-    app.changed();
-  });
-  define<{ text: string }>("agent_send", "gAgent", "Send the agent a message.", { noAgent: true, entries: () => [], available: (a) => wideOnly() ?? linked(a) ?? idle(a) ?? (a.agent.needsModel ? "whyNoModel" : null), args: obj({ text: str("Message", { minLength: 1, maxLength: 20_000 }) }, ["text"]) }, (a) => {
-    agent.send(a.text, reg, t("agStopped"));
-    return { started: true };
-  });
-  define("agent_stop", "gAgent", "Stop the agent; what it already changed stays and can be undone.", { noAgent: true, available: (a) => (a.agent.running ? null : "whyNoAgentRun"), keywords: "stop cancel 멈추기" }, () => agent.stop());
-  define("agent_reset", "gAgent", "Start a new conversation.", { noAgent: true, available: (a) => linked(a), keywords: "new conversation chat 대화" }, () => agent.reset());
-  define("agent_disconnect", "gAgent", "Forget the key or the connection of the chosen provider.", { noAgent: true, available: (a) => linked(a), keywords: "forget key disconnect 키 연결 끊기" }, () => agent.disconnect());
 
   define("start_tour", "gHelp", "Start the guided tour of the page.", { keywords: "tutorial guide help 둘러보기 도움말", noAgent: true }, () => {
     host.startTour();

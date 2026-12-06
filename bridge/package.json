@@ -1,7 +1,7 @@
 {
   "name": "clavisxrd-bridge",
-  "version": "0.1.0",
-  "description": "Lets the CLAVISXRD page talk to the claude command on your own computer",
+  "version": "0.2.0",
+  "description": "Links the CLAVISXRD page to your own agent CLI over MCP",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {

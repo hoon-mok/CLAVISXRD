@@ -2,8 +2,8 @@
 import { t } from "../i18n";
 import { formula } from "../molecule";
 import { points } from "../project";
-import { h, type VNode } from "../ui/vdom";
-import type { Ctx } from "./common";
+import { h, type Cmd, type VNode } from "../ui/vdom";
+import { icon, type Ctx } from "./common";
 
 interface Item {
   id: string;
@@ -12,6 +12,8 @@ interface Item {
   /** Shows and hides an overlay. */
   on?: boolean;
   color?: string;
+  /** Takes the item out of the project, from its row. */
+  remove?: { cmd: Cmd; name: string };
 }
 
 /** Tree of everything in work; arrow keys move in it (`keys.ts`). */
@@ -27,6 +29,7 @@ export function treeView(c: Ctx): VNode {
       x.color && h("span", { class: "swatch", "data-color": x.color.slice(2) }),
       h("span", { class: "xrd-node__label" }, x.label),
       x.meta && h("span", { class: "xrd-node__meta" }, x.meta),
+      x.remove && h("button", { type: "button", class: "ui-btn ui-btn--sm ui-btn--quiet xrd-node__remove", tabindex: "-1", "aria-label": `${x.remove.name}: ${x.label}`, title: x.remove.name, cmd: x.remove.cmd }, icon("x", 14)),
     );
   const group = (id: string, label: string, rows: Item[], none: string) => {
     const open = !app.folded.has(id);
@@ -45,7 +48,7 @@ export function treeView(c: Ctx): VNode {
   items.push(item({ id: "project", label: p.name }, 1));
   const pts = points(p);
   group("data", t("treeData"), [{ id: "histogram", label: p.histogram.data.path?.split("/").pop() || t("inInstrument"), meta: pts ? t("expCoord", { n: pts.two_theta.length }) : t("inNone") }], t("treeNoData"));
-  group("phases", t("treePhases"), p.phases.map((ph, i) => ({ id: `phase:${i}`, label: ph.name, meta: ph.framework ?? "" })), t("treeNoPhases"));
+  group("phases", t("treePhases"), p.phases.map((ph, i) => ({ id: `phase:${i}`, label: ph.name, meta: ph.framework ?? "", remove: { cmd: { id: "remove_phase", args: { phase: i } }, name: t("c_remove_phase") } })), t("treeNoPhases"));
   // The builder is a wide-screen form; a phone has no item for it.
   if (!app.folded.has("phases") && c.reg.available("build_phase") !== "phoneNotice") items.push(item({ id: "builder", label: t("treeNewPhase") }, 2));
   if (c.reg.available("molecule_new") !== "phoneNotice") items.push(item({ id: "molecule", label: t("treeMolecule"), meta: app.editor ? formula(app.editor.structure) : "" }, 1));

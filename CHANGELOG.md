@@ -25,6 +25,15 @@
 - Molecule builder: the builder knows Li, Na, K, Mg, Ca, Fe, Cu and Zn. SMILES such as `[Na+].[Cl-]` read,
   UFF takes them, and they take no bond: bond perception leaves them out and the editor refuses one.
 
+- Web: Agent link replaces the in-page agent. The agent CLI you already use (`claude`, `codex` or any MCP
+  client) runs the page's commands over MCP through `clavisxrd-bridge mcp`, paired with a code; the page lists
+  its recent calls. The in-page chat, API keys, sign-ins and provider hosts are removed, and the page's CSP now
+  allows only the page and 127.0.0.1.
+- Web: the ribbon buttons are outlined, the first step of each tab is drawn larger, Fit starts with Run fit,
+  View with Reset zoom, and the empty plot and results offer their next action.
+- Bridge 0.2.0: the `mcp` subcommand, an MCP server on stdio linked to the page on 127.0.0.1; the chat mode
+  (`/chat`, `--agent`, `--command`) is removed.
+
 ## 0.1.13 (2026-12-01)
 
 - Web, series: "Add patterns" takes the files it can read and names the others in the series panel and in the
