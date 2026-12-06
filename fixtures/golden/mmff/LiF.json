@@ -1,0 +1,146 @@
+{
+ "name": "LiF",
+ "smiles": "[Li+].[F-]",
+ "rdkit": "2026.03.1",
+ "settings": {
+  "seed": 7,
+  "nonBondedThresh": 100.0,
+  "dielectric": 1.0,
+  "dielectricModel": "constant",
+  "ignoreInterfragInteractions": true
+ },
+ "elements": [
+  "Li",
+  "F"
+ ],
+ "xyz": [
+  [
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   4.0,
+   0.0,
+   0.0
+  ]
+ ],
+ "bonds": [],
+ "aromatic": [],
+ "variants": {
+  "MMFF94": {
+   "types": [
+    92,
+    89
+   ],
+   "formal_charges": [
+    1.0,
+    -1.0
+   ],
+   "partial_charges": [
+    1.0,
+    -1.0
+   ],
+   "terms": {
+    "bond": [],
+    "angle": [],
+    "stretch_bend": [],
+    "torsion": [],
+    "oop": [],
+    "vdw": []
+   },
+   "term_energy": {
+    "Bond": 0.0,
+    "Angle": 0.0,
+    "StretchBend": 0.0,
+    "Oop": 0.0,
+    "Torsion": 0.0,
+    "VdW": 0.0,
+    "Ele": 0.0
+   },
+   "energy": 0.0,
+   "gradient": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "minimized": {
+    "xyz": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      4.0,
+      0.0,
+      0.0
+     ]
+    ],
+    "energy": 0.0
+   }
+  },
+  "MMFF94s": {
+   "types": [
+    92,
+    89
+   ],
+   "formal_charges": [
+    1.0,
+    -1.0
+   ],
+   "partial_charges": [
+    1.0,
+    -1.0
+   ],
+   "terms": {
+    "bond": [],
+    "angle": [],
+    "stretch_bend": [],
+    "torsion": [],
+    "oop": [],
+    "vdw": []
+   },
+   "term_energy": {
+    "Bond": 0.0,
+    "Angle": 0.0,
+    "StretchBend": 0.0,
+    "Oop": 0.0,
+    "Torsion": 0.0,
+    "VdW": 0.0,
+    "Ele": 0.0
+   },
+   "energy": 0.0,
+   "gradient": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "minimized": {
+    "xyz": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      4.0,
+      0.0,
+      0.0
+     ]
+    ],
+    "energy": 0.0
+   }
+  }
+ },
+ "charges": [
+  1,
+  -1
+ ]
+}

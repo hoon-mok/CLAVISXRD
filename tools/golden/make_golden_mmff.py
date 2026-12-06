@@ -14,7 +14,7 @@ embedded with a fixed seed; the embedded coordinates are the input geometry. Eac
     MMFF's fallback rules gave the value): bond ``[a, b, bt, kb, r0, est]``, angle
     ``[a, centre, c, at, ka, theta0, est]``, stretch-bend ``[a, centre, c, sbt, kbaIJK, kbaKJI,
     est]``, torsion ``[a, b, c, d, tt, V1, V2, V3, est]``, out-of-plane ``[a, centre, c, d, koop]``
-    and van der Waals ``[a, b, R*, eps]`` for every pair three or more bonds apart;
+    and van der Waals ``[a, b, R*, eps]`` for every pair three or more bonds apart in one fragment;
   - ``term_energy``: the energy of each of the seven terms alone at the input geometry;
   - ``energy`` (kcal/mol) and ``gradient`` (kcal/mol/Å, flat) at the input geometry;
   - ``minimized``: coordinates and energy at RDKit's minimum from the input geometry.
@@ -43,6 +43,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "src/molecule/mmff/data"
 SEED = 7
 NONBONDED_THRESH = 100.0
+FRAGMENT_GAP = 4.0
 DIELECTRIC = 1.0
 VARIANTS = ("MMFF94", "MMFF94s")
 TERMS = ("Bond", "Angle", "StretchBend", "Oop", "Torsion", "VdW", "Ele")
@@ -91,6 +92,26 @@ MOLECULES = [
     ("cyclopropane", "C1CC1"),
     ("oxirane", "C1CO1"),
     ("cyclobutane", "C1CCC1"),
+    # Plan P3-J: silicon (type 19) and the ions MMFF94 defines (types 87-99). An ion is a fragment
+    # of its own; like RDKit's default, no term crosses fragments, so an ion has types and charges
+    # but no energy.
+    ("TMS", "C[Si](C)(C)C"),
+    ("silane", "[SiH4]"),
+    ("trimethylsilanol", "C[Si](C)(C)O"),
+    ("hexamethyldisiloxane", "C[Si](C)(C)O[Si](C)(C)C"),
+    ("SiF4", "F[Si](F)(F)F"),
+    ("phenylsilane", "c1ccccc1[SiH3]"),
+    ("NaCl", "[Na+].[Cl-]"),
+    ("LiF", "[Li+].[F-]"),
+    ("KBr", "[K+].[Br-]"),
+    ("MgCl2", "[Mg+2].[Cl-].[Cl-]"),
+    ("Ca_water", "[Ca+2].O.O"),
+    ("Zn_water", "[Zn+2].O.O"),
+    ("Fe2_water", "[Fe+2].O"),
+    ("Fe3_water", "[Fe+3].O"),
+    ("Cu1_water", "[Cu+].O"),
+    ("Cu2_water", "[Cu+2].O"),
+    ("sodium_acetate", "CC(=O)[O-].[Na+]"),
 ]
 
 
@@ -233,7 +254,8 @@ def variant_data(name: str, mol, variant: str, t: dict, dist) -> dict:
 
     vdw = []
     for a, b in combinations(range(n), 2):
-        if dist[a][b] >= 3:
+        # Atoms of two fragments are 1e8 apart in RDKit's distance matrix; they have no pair.
+        if 3 <= dist[a][b] < 1e6:
             _, _, rstar, eps = p.GetMMFFVdWParams(a, b)
             vdw.append([a, b, rstar, eps])
 
@@ -273,6 +295,11 @@ def build(name: str, smiles: str, t: dict) -> dict:
     if not AllChem.MMFFHasAllMoleculeParams(mol):
         raise RuntimeError(f"{name}: RDKit has no MMFF parameters")
     conf = mol.GetConformer()
+    # RDKit embeds every fragment about the origin; fragment k moves FRAGMENT_GAP * k along x.
+    for k, frag in enumerate(Chem.GetMolFrags(mol)):
+        for i in frag:
+            p = conf.GetAtomPosition(i)
+            conf.SetAtomPosition(i, (p.x + FRAGMENT_GAP * k, p.y, p.z))
     n = mol.GetNumAtoms()
     xyz = [[float(c) for c in conf.GetAtomPosition(i)] for i in range(n)]
     kek = Chem.Mol(mol)
