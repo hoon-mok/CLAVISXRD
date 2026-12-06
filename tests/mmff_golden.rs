@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! MMFF94 and MMFF94s against RDKit 2026.03.1 (`tools/golden/make_golden_mmff.py`): atom types and
-//! charges of the 40 golden molecules, every term's parameters and energy, the total energy and
+//! charges of the 57 golden molecules, every term's parameters and energy, the total energy and
 //! gradient, the analytic gradient against finite differences, and the refusal of elements MMFF
 //! has no types for.
 
@@ -43,8 +43,8 @@ fn floats(v: &Value) -> Vec<f64> {
 }
 
 #[test]
-fn the_golden_set_is_the_40_molecules() {
-    assert_eq!(names().len(), 40);
+fn the_golden_set_is_the_57_molecules() {
+    assert_eq!(names().len(), 57);
 }
 
 #[test]
@@ -97,9 +97,28 @@ fn elements_without_mmff_types_are_refused_with_a_pointer_to_uff() {
         assert_eq!(e, format!("MMFF94 has no type for atom 0 ({el}); use UFF"));
     }
     let mut methane = structure(&golden("CH4"));
-    methane.elements[3] = "Si".into();
+    methane.elements[3] = "B".into();
     let e = type_atoms(&methane).unwrap_err();
-    assert!(e.contains("atom 3 (Si)") && e.contains("use UFF"), "{e}");
+    assert!(e.contains("atom 3 (B)") && e.contains("use UFF"), "{e}");
+}
+
+/// MMFF94 types a metal only as one of its ions: on its own, with the type's charge.
+#[test]
+fn metals_are_typed_only_as_their_ions() {
+    let lone = |el: &str, q: i8| Structure { elements: vec![el.into()], xyz: vec![[0.0; 3]], bonds: vec![], charges: vec![q] };
+    for (el, q, t) in [("Li", 1, 92), ("Na", 1, 93), ("K", 1, 94), ("Mg", 2, 99), ("Ca", 2, 96), ("Zn", 2, 95), ("Fe", 2, 87), ("Fe", 3, 88), ("Cu", 1, 97), ("Cu", 2, 98)] {
+        let typed = type_atoms(&lone(el, q)).unwrap_or_else(|e| panic!("{el}{q:+}: {e}"));
+        assert_eq!((typed.types[0], typed.formal_charges[0], typed.partial_charges[0]), (t, f64::from(q), f64::from(q)), "{el}{q:+}");
+    }
+    for (el, q) in [("Na", 0), ("Na", 2), ("Mg", 1), ("Fe", 1), ("Cu", 3), ("Zn", 0)] {
+        let e = type_atoms(&lone(el, q)).unwrap_err();
+        assert!(e.contains("use UFF"), "{el}{q:+}: {e}");
+    }
+    // Two wrong charges that cancel still leave each atom without a type.
+    let pair = Structure { elements: vec!["Na".into(), "Na".into()], xyz: vec![[0.0; 3], [4.0, 0.0, 0.0]], bonds: vec![], charges: vec![2, 0] };
+    assert_eq!(type_atoms(&pair).unwrap_err(), "MMFF94 has no type for atom 0 (Na); use UFF");
+    let bonded = Structure { elements: vec!["Na".into(), "Cl".into()], xyz: vec![[0.0; 3], [2.4, 0.0, 0.0]], bonds: vec![Bond { a: 0, b: 1, order: 1 }], charges: vec![] };
+    assert_eq!(type_atoms(&bonded).unwrap_err(), "MMFF94 has no type for atom 0 (Na); use UFF");
 }
 
 #[test]

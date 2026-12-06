@@ -41,6 +41,24 @@ pub fn heavy_type(g: &Graph, i: usize) -> u8 {
             _ => 0,
         },
         53 if g.deg(i) == 1 => 14,
+        14 => 19,
+        // Ions: a metal on its own, with the type's charge; any other metal has no type.
+        3 if g.deg(i) == 0 && g.chg(i) == 1 => 92,
+        11 if g.deg(i) == 0 && g.chg(i) == 1 => 93,
+        19 if g.deg(i) == 0 && g.chg(i) == 1 => 94,
+        12 if g.deg(i) == 0 && g.chg(i) == 2 => 99,
+        20 if g.deg(i) == 0 && g.chg(i) == 2 => 96,
+        30 if g.deg(i) == 0 && g.chg(i) == 2 => 95,
+        26 if g.deg(i) == 0 => match g.chg(i) {
+            2 => 87,
+            3 => 88,
+            _ => 0,
+        },
+        29 if g.deg(i) == 0 => match g.chg(i) {
+            1 => 97,
+            2 => 98,
+            _ => 0,
+        },
         _ => 0,
     }
 }

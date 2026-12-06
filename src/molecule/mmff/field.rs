@@ -11,15 +11,12 @@ use super::ctx::Ctx;
 use super::kernels::{angles, bonds, oops, stretch_bends, torsions};
 use super::nonbonded::{self, EleTerm, VdwTerm};
 use super::terms::{self, AngleTerm, BondTerm, OopTerm, StretchBendTerm, TorsionTerm};
-use super::typing::{type_atoms, MmffTyped};
+use super::typing::{type_atoms, MmffTyped, SUPPORTED};
 use crate::molecule::elements::element;
 use crate::molecule::Structure;
 
 /// Atoms closer than this (Å) are refused as one on top of the other.
 pub const MIN_SEPARATION: f64 = 0.01;
-/// The elements MMFF94 has atom types for. Checked before validation, so an element the
-/// builder does not know at all (Fe) still gets the pointer to UFF.
-const COVERED: [&str; 10] = ["H", "C", "N", "O", "F", "P", "S", "Cl", "Br", "I"];
 
 /// MMFF94s takes its out-of-plane and torsion parameters from the MMFF94s tables; everything
 /// else is MMFF94.
@@ -44,11 +41,12 @@ pub struct ForceField {
 }
 
 impl ForceField {
-    /// Types the molecule and sets up every term. The structure is validated first; an atom
-    /// MMFF has no type for is refused with a pointer to UFF. Hydrogens must be atoms.
+    /// Types the molecule and sets up every term. An element MMFF has no types for is refused with
+    /// a pointer to UFF before validation, so one the builder does not know at all gets it too;
+    /// then the structure is validated. Hydrogens must be atoms.
     pub fn new(s: &Structure, variant: Variant) -> Result<ForceField, String> {
         let symbol = |e: &str| element(e).map_or(e.to_string(), |x| x.symbol.to_string());
-        if let Some((i, el)) = s.elements.iter().map(|e| symbol(e)).enumerate().find(|(_, el)| !COVERED.contains(&el.as_str())) {
+        if let Some((i, el)) = s.elements.iter().map(|e| symbol(e)).enumerate().find(|(_, el)| !SUPPORTED.contains(&el.as_str())) {
             return Err(format!("MMFF94 has no type for atom {i} ({el}); use UFF"));
         }
         let mut s = s.clone();

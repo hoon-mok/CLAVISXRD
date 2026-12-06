@@ -32,7 +32,8 @@ pub struct MmffTyped {
     pub rings: Vec<Vec<usize>>,
 }
 
-const SUPPORTED: [&str; 10] = ["H", "C", "N", "O", "F", "P", "S", "Cl", "Br", "I"];
+/// The elements MMFF94 has atom types for: the metals only as ions, on their own.
+pub const SUPPORTED: [&str; 19] = ["H", "Li", "C", "N", "O", "F", "Na", "Mg", "Si", "P", "S", "Cl", "K", "Ca", "Fe", "Cu", "Zn", "Br", "I"];
 
 /// Types every atom and computes the charges; an atom the rules do not cover is an error naming
 /// it (0-based) and pointing to UFF, and so is a structure whose MMFF formal charges do not add up
@@ -87,7 +88,7 @@ fn bond_type(g: &Graph, types: &[u8], bond: usize) -> u8 {
 fn hydrogen_type(g: &Graph, types: &[u8], h: usize) -> u8 {
     let Some(&(nb, _)) = g.adj[h].first() else { return 0 };
     match g.z[nb] {
-        6 => 5,
+        6 | 14 => 5,
         7 => match types[nb] {
             8 | 39 | 62 | 67 | 68 => 23,
             34 | 54 | 55 | 56 | 58 | 81 => 36,
