@@ -11,11 +11,15 @@
   UFF and L-BFGS) and project field `molecules`. A project without saved molecules is byte-identical to
   0.1.13.
 - Molecule builder: a force-field choice, UFF (default), MMFF94 or MMFF94s, for Optimize and the energy
-  readout. MMFF94 and MMFF94s are a partial implementation: the organic atom types of H, C, N, O, F, P, S,
-  Cl, Br and I, checked against RDKit 2026.03.1 on 40 molecules; other elements, and atoms no MMFF rule
+  readout. MMFF94 and MMFF94s are a partial implementation: the organic atom types of H, C, N, O, F, Si, P,
+  S, Cl, Br and I, and the ions MMFF94 defines (Li⁺, Na⁺, K⁺, Mg²⁺, Ca²⁺, Zn²⁺, Fe²⁺, Fe³⁺, Cu⁺, Cu²⁺, F⁻,
+  Cl⁻, Br⁻), checked against RDKit 2026.03.1 on 57 molecules; other elements, and atoms no MMFF rule
   covers, are refused with a pointer to UFF. Terms whose parameters come from MMFF's empirical rules are
-  named in a warning. SMILES embedding stays UFF. Agent commands: `molecule_force_field {force_field}`, and
+  named in a warning. As in RDKit, no term acts between separate fragments, so an ion carries no energy.
+  SMILES embedding stays UFF. Agent commands: `molecule_force_field {force_field}`, and
   `molecule_optimize` takes `force_field` and returns `force_field` and `estimated`.
+- Molecule builder: the builder knows Li, Na, K, Mg, Ca, Fe, Cu and Zn. SMILES such as `[Na+].[Cl-]` read,
+  UFF takes them, and they take no bond: bond perception leaves them out and the editor refuses one.
 
 ## 0.1.13 (2026-12-01)
 
