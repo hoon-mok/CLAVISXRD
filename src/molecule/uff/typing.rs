@@ -5,7 +5,7 @@
 //! state it reads: hybridization from bonds and lone pairs, conjugation, and Hückel aromaticity of
 //! rings of five to seven atoms (alone or fused in pairs). Written from those rules; no RDKit code.
 
-use super::super::elements::{element, is_noble, valences};
+use super::super::elements::{element, is_metal, is_noble, valences};
 use super::super::Structure;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -244,6 +244,13 @@ pub fn type_atoms(s: &Structure) -> Result<Typed, String> {
             "H" | "F" | "Cl" | "Br" | "I" => {}
             "He" | "Ne" | "Ar" | "Kr" | "Xe" => key.push_str("4+4"),
             "Si" => key.push('3'),
+            // One label per metal: the ions carry no bonded terms (plan P3-J).
+            "Mg" => key.push_str("3+2"),
+            "Ca" => key.push_str("6+2"),
+            "Fe" => key.push_str("6+2"),
+            "Cu" => key.push_str("3+1"),
+            "Zn" => key.push_str("3+2"),
+            _ if is_metal(el) => {}
             _ => match hyb[i] {
                 Hyb::Sp => key.push('1'),
                 Hyb::Sp2 => key.push(if (aromatic[i] || has_conj(i)) && matches!(el, "C" | "N" | "O" | "S") { 'R' } else { '2' }),

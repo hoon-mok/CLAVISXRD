@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::elements::{element, is_noble, valences};
+use super::elements::{element, is_metal, is_noble, valences};
 use super::{add, cross, dot, norm, scale, sub, unit, Bond, Structure, MAX_ATOMS};
 
 /// Tetrahedral angle (degrees).
@@ -58,6 +58,9 @@ pub fn apply(s: &mut Structure, edit: &Edit) -> Result<Vec<usize>, String> {
             if is_noble(&el) || is_noble(&s.elements[to]) {
                 return Err("a noble gas takes no bond".into());
             }
+            if is_metal(&el) || is_metal(&s.elements[to]) {
+                return Err("a metal takes no bond; it enters as an ion".into());
+            }
             let at = new_position(s, to, &el, *order);
             push(s, el, at);
             s.bonds.push(Bond { a: to, b: n, order: *order });
@@ -75,6 +78,9 @@ pub fn apply(s: &mut Structure, edit: &Edit) -> Result<Vec<usize>, String> {
             let el = symbol(element)?;
             if is_noble(&el) && !s.neighbours(i).is_empty() {
                 return Err("a noble gas takes no bond; delete its bonds first".into());
+            }
+            if is_metal(&el) && !s.neighbours(i).is_empty() {
+                return Err("a metal takes no bond; delete its bonds first".into());
             }
             s.elements[i] = el;
             Ok(vec![])
@@ -110,6 +116,9 @@ pub fn apply(s: &mut Structure, edit: &Edit) -> Result<Vec<usize>, String> {
                 (None, o) => {
                     if is_noble(&s.elements[a]) || is_noble(&s.elements[b]) {
                         return Err("a noble gas takes no bond".into());
+                    }
+                    if is_metal(&s.elements[a]) || is_metal(&s.elements[b]) {
+                        return Err("a metal takes no bond; it enters as an ion".into());
                     }
                     s.bonds.push(Bond { a, b, order: *o });
                 }

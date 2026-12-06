@@ -83,3 +83,19 @@ fn bad_smiles_are_refused_with_a_reason() {
         assert!(!e.is_empty(), "{bad:?}");
     }
 }
+
+/// The metal ions MMFF94 types (plan P3-J) read from SMILES as unbonded, charged atoms with no
+/// hydrogens added, and the UFF minimisation of the default builder accepts them.
+#[test]
+fn metal_ions_read_and_embed() {
+    for (smiles, metal, charge) in [("[Na+].[Cl-]", "Na", 1), ("[Li+].[F-]", "Li", 1), ("[K+].[Br-]", "K", 1), ("[Mg+2].O.O", "Mg", 2), ("[Ca+2].O", "Ca", 2), ("[Zn+2].O", "Zn", 2), ("[Fe+2].O", "Fe", 2), ("[Fe+3].O", "Fe", 3), ("[Cu+].O", "Cu", 1), ("[Cu+2].O", "Cu", 2)] {
+        let out = from_smiles(smiles).unwrap_or_else(|e| panic!("{smiles}: {e}"));
+        let s = &out.structure;
+        let i = s.elements.iter().position(|e| e == metal).unwrap_or_else(|| panic!("{smiles}: no {metal}"));
+        assert_eq!(s.charge(i), charge, "{smiles}");
+        assert!(s.neighbours(i).is_empty(), "{smiles}: the ion has bonds");
+        assert!(out.energy.is_finite(), "{smiles}");
+    }
+    let tms = from_smiles("C[Si](C)(C)C").unwrap();
+    assert_eq!(tms.structure.len(), 17);
+}

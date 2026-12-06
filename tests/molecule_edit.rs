@@ -155,3 +155,18 @@ fn every_built_in_guest_gets_bonds() {
         }
     }
 }
+
+/// A metal takes no bond in the editor, as in bond perception: it enters as an ion.
+#[test]
+fn a_metal_takes_no_bond() {
+    let mut na = atom("Na");
+    assert!(apply(&mut na, &Edit::AddHydrogens).unwrap().is_empty());
+    assert!(apply(&mut na, &Edit::AddBonded { element: "Cl".into(), to: 0, order: 1 }).is_err());
+    let mut c = atom("C");
+    assert!(apply(&mut c, &Edit::AddBonded { element: "Mg".into(), to: 0, order: 1 }).is_err());
+    add(&mut c, "C", 0, 1);
+    assert!(apply(&mut c, &Edit::SetElement { atom: 1, element: "Mg".into() }).is_err());
+    apply(&mut c, &Edit::AddAtom { element: "Zn".into(), at: [5.0, 0.0, 0.0] }).unwrap();
+    assert!(apply(&mut c, &Edit::SetBond { a: 0, b: 2, order: 1 }).is_err());
+    assert_eq!(c.bonds.len(), 1);
+}

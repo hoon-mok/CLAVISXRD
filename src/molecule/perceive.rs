@@ -4,7 +4,7 @@
 //! Bonds from coordinates alone (an XYZ file, a PDB without CONECT, a built-in guest), then bond
 //! orders that give every atom one of its valences.
 
-use super::elements::{element, is_noble, valences};
+use super::elements::{element, is_metal, is_noble, valences};
 use super::{Bond, Structure};
 
 /// Two atoms are bonded when they are closer than this factor times the sum of their covalent
@@ -14,14 +14,15 @@ const COVALENT_FACTOR: f64 = 1.3;
 const MAX_STEPS: usize = 2_000_000;
 
 /// Replaces the bonds with single bonds between atoms closer than 1.3 times the sum of their
-/// covalent radii. Noble gases get no bond; a hydrogen keeps only its nearest partner.
+/// covalent radii. Noble gases and metals (read as ions) get no bond; a hydrogen keeps only its
+/// nearest partner.
 pub fn connect(s: &mut Structure) {
     let n = s.len();
     let radius: Vec<f64> = s.elements.iter().map(|e| element(e).map_or(0.0, |x| x.radius)).collect();
     let mut bonds = Vec::new();
     for a in 0..n {
         for b in a + 1..n {
-            if is_noble(&s.elements[a]) || is_noble(&s.elements[b]) {
+            if [a, b].iter().any(|&i| is_noble(&s.elements[i]) || is_metal(&s.elements[i])) {
                 continue;
             }
             if s.distance(a, b) < COVALENT_FACTOR * (radius[a] + radius[b]) {
