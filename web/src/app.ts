@@ -12,9 +12,12 @@ import type { BuilderError } from "./workflow";
 export const VIEWS = ["plot", "structure", "image", "settings"] as const;
 export const SIDES = ["inspect", "params", "fit", "agent"] as const;
 export const BOTTOMS = ["results", "covariance", "series", "poses", "md", "log"] as const;
+/** The ribbon tabs, in the order of the work. */
+export const RIBBONS = ["file", "phases", "fit", "analyze", "export", "view"] as const;
 export type View = (typeof VIEWS)[number];
 export type Side = (typeof SIDES)[number];
 export type Bottom = (typeof BOTTOMS)[number];
+export type Ribbon = (typeof RIBBONS)[number];
 
 export interface RefOverlay {
   id: string;
@@ -194,6 +197,9 @@ export class App {
   view: View = "plot";
   side: Side = "inspect";
   bottom: Bottom = "results";
+  /** The ribbon tab, and whether its commands show or only the tabs. */
+  ribbon: Ribbon = "file";
+  ribbonOpen = true;
   /** Tree node the inspector shows. */
   selected = "project";
   log: LogLine[] = [];

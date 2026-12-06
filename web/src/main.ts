@@ -7,7 +7,7 @@ import "./brand/css/fonts.css";
 import "./brand/css/terminal.css";
 import "./brand/css/scene.css";
 import "./style.css";
-import { App, BOTTOMS, SIDES, VIEWS } from "./app";
+import { App, BOTTOMS, RIBBONS, SIDES, VIEWS } from "./app";
 import { initTerminalcore } from "./brand/js/kinetic.js";
 import { createCommands, paletteEntries, referenceOverlays, type Host } from "./commands/core";
 import type { Args, Source } from "./commands/registry";
@@ -18,6 +18,7 @@ import { initPalette } from "./palette";
 import { points } from "./project";
 import { fetchSample, SAMPLES } from "./samples";
 import { startScene } from "./scene";
+import { ribbonBody, ribbonTabs } from "./ribbon";
 import { deskTabs, layoutToStore, loadLayout, saveLayout, SIZES, type Layout } from "./prefs";
 import { defaults as defaultSettings, load as loadSettings, motionReduced, onSystemMotion, save as saveSettings } from "./settings";
 import { openSignIn } from "./signin";
@@ -45,11 +46,13 @@ const reduced = () => motionReduced(app.settings);
 /* ---------- Layout: panel sizes and tabs, kept between visits ---------- */
 
 const SIZE_VARS = { tree: "--w-tree", side: "--w-side", bottom: "--h-bottom" } as const;
-const stored: Layout = loadLayout({ view: VIEWS, sideTab: SIDES, bottomTab: BOTTOMS });
+const stored: Layout = loadLayout({ view: VIEWS, sideTab: SIDES, bottomTab: BOTTOMS, ribbon: RIBBONS });
 // A project is not kept between visits, so only the views that need none come back.
 if (stored.view === "plot" || stored.view === "settings") app.view = stored.view;
 if (stored.sideTab) app.side = stored.sideTab as typeof app.side;
 if (stored.bottomTab) app.bottom = stored.bottomTab as typeof app.bottom;
+if (stored.ribbon) app.ribbon = stored.ribbon as typeof app.ribbon;
+if (stored.ribbonOpen !== undefined) app.ribbonOpen = stored.ribbonOpen;
 /** Sizes someone set by hand; the others stay the stylesheet's. */
 const sized: Layout = { tree: stored.tree, side: stored.side, bottom: stored.bottom };
 let keptLayout = "";
@@ -59,7 +62,7 @@ const splitterSync: (() => void)[] = [];
 let deskKept: { side: typeof app.side; bottom: typeof app.bottom } | null = null;
 function keepLayout() {
   // The phone layout has one side tab and no splitters; it is not what a desk visit should restore.
-  const now = layoutToStore(phone.matches, { ...sized, view: app.view, sideTab: app.side, bottomTab: app.bottom });
+  const now = layoutToStore(phone.matches, { ...sized, view: app.view, sideTab: app.side, bottomTab: app.bottom, ribbon: app.ribbon, ribbonOpen: app.ribbonOpen });
   if (!now) return;
   const text = JSON.stringify(now);
   if (text === keptLayout) return;
@@ -251,6 +254,12 @@ function drawAll() {
   keepLayout();
   render($("tree"), treeView(ctx));
   render($("toolbar"), toolbar());
+  render($("ribbon-tabs"), ribbonTabs(app));
+  const ribbon = $("ribbon");
+  ribbon.setAttribute("aria-labelledby", `ribbon-${app.ribbon}`);
+  ribbon.hidden = !app.ribbonOpen;
+  // The phone shows no ribbon, so it does not build one.
+  render(ribbon, app.ribbonOpen && !phone.matches ? ribbonBody(ctx) : null);
   render($("view-tabs"), tabs(t("viewsAria"), VIEWS, app.view, "view", "view-panel", "view"));
   render($("side-tabs"), tabs(t("sideAria"), sides, app.side, "side", "side-panel", "side"));
   render($("bottom-tabs"), tabs(t("bottomAria"), bottoms, app.bottom, "bottom", "bottom-panel", "bottom"));
@@ -443,8 +452,9 @@ function wireFigure() {
 /* ---------- Start ---------- */
 
 function wire() {
-  for (const id of ["tree", "toolbar", "view-tabs", "plot-tools", "other-view", "side-tabs", "side-panel", "bottom-tabs", "bottom-panel"]) delegate($(id), run);
+  for (const id of ["tree", "toolbar", "ribbon-tabs", "ribbon", "view-tabs", "plot-tools", "other-view", "side-tabs", "side-panel", "bottom-tabs", "bottom-panel"]) delegate($(id), run);
   moveWithKeys($("workspace"));
+  moveWithKeys($("ribbon-tabs"));
   // Enter sends; Shift+Enter breaks the line, and Enter that ends a Korean syllable does neither.
   $("side-panel").addEventListener("keydown", (e) => {
     const field = e.target as HTMLElement;
@@ -480,6 +490,28 @@ function wire() {
     void run(cmd.id, cmd.args as Args);
   });
   new ResizeObserver(resized).observe($("plot-view"));
+  // The workspace fills the window below whatever stands above it.
+  let top = "";
+  const fitSpace = () =>
+    requestAnimationFrame(() => {
+      const now = `${Math.round($("workspace").getBoundingClientRect().top + scrollY)}px`;
+      if (now !== top) document.documentElement.style.setProperty("--ws-top", (top = now));
+    });
+  const above = new ResizeObserver(fitSpace);
+  for (const el of [document.querySelector(".xrd-bar")!, $("ribbon"), $("welcome"), $("status"), $("whys")]) above.observe(el);
+  // A menu of the ribbon near the right edge opens towards the left.
+  document.addEventListener(
+    "toggle",
+    (e) => {
+      const menu = e.target as HTMLDetailsElement;
+      if (!menu.classList?.contains("xrd-ribbon__menu") || !menu.open) return;
+      // An attribute the vnode does not set, so a redraw while the menu is open keeps it.
+      menu.removeAttribute("data-end");
+      const list = menu.querySelector(".xrd-menu__list")!.getBoundingClientRect();
+      if (list.right > document.documentElement.clientWidth - 8) menu.setAttribute("data-end", "");
+    },
+    true,
+  );
   const palette = initPalette(() => paletteEntries(reg, app).map((e) => ({ ...e, run: () => void run(e.command, e.args, "palette") })));
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   $("kbd-hint").textContent = mac ? "⌘K" : "Ctrl K";

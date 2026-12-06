@@ -81,7 +81,8 @@
   grid-template-columns: min(var(--w-tree), 30vw) 12px minmax(0, 1fr) 12px min(var(--w-side), 40vw);
   grid-template-rows: minmax(320px, 1fr) 12px min(var(--h-bottom), 50vh);
   grid-template-areas: "tree s1 view s2 side" "tree s1 s3 s2 side" "tree s1 bottom s2 side";
-  height: max(720px, calc(100vh - 190px));
+  /* What is above the workspace (title row, ribbon, notices) is measured, so the page ends within the window. */
+  height: max(640px, calc(100vh - var(--ws-top, 156px) - var(--sp-32)));
 }
 .xrd-pane {
   display: flex;
@@ -1258,6 +1259,117 @@
   gap: var(--sp-8);
 }
 
+/* Ribbon: tabs in the title row, the chosen tab's commands in one row below, a rule between groups. */
+.xrd-ribbon__strip {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+}
+.xrd-ribbon__tabs {
+  border-bottom: 0;
+}
+.xrd-ribbon__tabs [role="tab"] {
+  min-height: 36px;
+}
+.xrd-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--sp-4) 0;
+  padding: var(--sp-4) 0;
+  border-block: var(--bw-surface) solid var(--c-line-strong);
+  background: var(--c-surface);
+}
+.xrd-ribbon[hidden] {
+  display: none;
+}
+.xrd-ribbon__group {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  padding-inline: var(--sp-12);
+  border-left: var(--bw-rule) solid var(--c-line);
+}
+.xrd-ribbon__group:first-child {
+  border-left: 0;
+}
+.xrd-ribbon__label {
+  order: -1;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--c-ink-2);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.xrd-ribbon__items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.xrd-ribbon__items .ui-btn {
+  padding-inline: var(--sp-8);
+  white-space: nowrap;
+}
+/* Below the widest screens the title row keeps one line: a smaller title, no drop hint (the page says it on a drag), no group names. */
+@media (max-width: 1439px) {
+  .xrd-bar .xrd-title {
+    font-size: var(--fs-lg);
+  }
+  .xrd-bar .xrd-open__hint,
+  .xrd-ribbon__label {
+    display: none;
+  }
+  .xrd-ribbon__group {
+    padding-inline: var(--sp-8);
+  }
+}
+/* On a touch screen each command is a finger wide and apart from the next. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .xrd-ribbon,
+  .xrd-ribbon__items {
+    gap: var(--sp-8);
+  }
+  .xrd-ribbon__items .ui-btn {
+    min-width: 44px;
+  }
+}
+.xrd-ribbon__toggle::before {
+  content: "[ ]";
+  margin-right: var(--sp-4);
+  font-family: var(--font-mono);
+}
+.xrd-ribbon__toggle[aria-pressed="true"] {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+.xrd-ribbon__toggle[aria-pressed="true"]::before {
+  content: "[x]";
+}
+.xrd-ribbon__menu:not([data-end]) .xrd-menu__list {
+  right: auto;
+  left: 0;
+}
+.xrd-ribbon__menu .xrd-menu__list {
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+}
+.xrd-ribbon__line {
+  justify-content: flex-start;
+  text-align: left;
+}
+@media (min-width: 768px) {
+  .xrd-title {
+    margin-right: 0;
+  }
+}
+@media (max-width: 767px) {
+  .xrd-ribbon__strip,
+  .xrd-ribbon {
+    display: none;
+  }
+}
+
 /* Tabs */
 .xrd-tabs {
   flex: none;
@@ -1701,7 +1813,7 @@
   text-align: right;
 }
 /* Narrower, the line would take a row of its own and push the page down; the Fit panel says the same there. */
-@media (max-width: 1439px) {
+@media (max-width: 1679px) {
   #toolbar .xrd-why {
     display: none;
   }

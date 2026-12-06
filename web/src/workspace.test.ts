@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
-import { BOTTOMS, SIDES, VIEWS } from "./app";
+import { BOTTOMS, RIBBONS, SIDES, VIEWS } from "./app";
 import { capped, correlationCsv, strongest } from "./correlation";
 import { cleanLayout, deskTabs, layoutToStore } from "./prefs";
 import { plotKeyCommand, type PlotState } from "./ui/plot-keys";
 import { btn, describe as describeWhy, reasonOf, segmented, whyLine, type Ctx } from "./views/common";
 import { curveColor, fromScale, intensityLabels, logSplits, panRange, PRESETS, shareLabels, tickAt, toScale } from "./views/plot";
 
-const tabs = { view: VIEWS, sideTab: SIDES, bottomTab: BOTTOMS };
+const tabs = { view: VIEWS, sideTab: SIDES, bottomTab: BOTTOMS, ribbon: RIBBONS };
 
 describe("the stored layout", () => {
   it("restores sizes and tabs", () => {
     expect(cleanLayout({ v: 1, tree: 300, side: 400, bottom: 250, view: "structure", sideTab: "fit", bottomTab: "covariance" }, tabs)).toEqual({ tree: 300, side: 400, bottom: 250, view: "structure", sideTab: "fit", bottomTab: "covariance" });
+  });
+  it("restores the ribbon tab and whether it is folded", () => {
+    expect(cleanLayout({ v: 1, ribbon: "fit", ribbonOpen: false }, tabs)).toEqual({ ribbon: "fit", ribbonOpen: false });
+    expect(cleanLayout({ v: 1, ribbon: "nowhere", ribbonOpen: "yes" }, tabs)).toEqual({});
   });
   it("clamps a size to the range of its splitter", () => {
     expect(cleanLayout({ v: 1, tree: 5, side: 9000, bottom: 120.4 }, tabs)).toEqual({ tree: 180, side: 620, bottom: 120 });

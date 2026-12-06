@@ -3,7 +3,7 @@
 import { isKeyProvider, takesSignIn } from "../agent/agent";
 import type { SignInWindow } from "../agent/oauth";
 import { PROVIDERS, type ProviderId } from "../agent/providers";
-import { App, BOTTOMS, newSeries, PLOT_DIFFS, PLOT_MODES, PLOT_SCALES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotDiff, type PlotMode, type PlotScale, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
+import { App, BOTTOMS, newSeries, RIBBONS, type Ribbon, PLOT_DIFFS, PLOT_MODES, PLOT_SCALES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotDiff, type PlotMode, type PlotScale, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
 import { correlationCsv, strongest } from "../correlation";
 import { Cancelled, type BuildRequest, type Engine, type FitResult, type ForceFieldName, type HostAverage, type Job, type MdPose, type MolEdit, type MolFile, type MolFormat, type MolStructure, type Molecule, type OptimizeResult, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
@@ -2087,8 +2087,8 @@ export function createCommands(app: App, host: Host) {
 
   /* ---------- View and settings ---------- */
 
-  define<{ view?: View; side?: Side; bottom?: Bottom; select?: string; fold?: string; filter?: string; plot?: PlotMode }>("show_view", "gView", "Switch the centre view, the side panel, the bottom panel, the selected item of the tree, or what the plot shows (fit: the fit curves; background: the pattern, the first and the final background and their difference).", {
-    args: obj({ plot: str("Plot curves", { enum: [...PLOT_MODES] }), view: str("Centre", { enum: [...VIEWS] }), side: str("Side panel", { enum: [...SIDES] }), bottom: str("Bottom panel", { enum: [...BOTTOMS] }), select: str("Tree item: project, histogram, phase:N, builder (the form of build_phase), molecule (the molecule builder), a reference id, cif:N, md, image:N, traj:N, results"), fold: str("Tree group to fold or unfold"), filter: str("Text that the parameter table shows only") }),
+  define<{ view?: View; side?: Side; bottom?: Bottom; ribbon?: Ribbon; ribbonOpen?: boolean; select?: string; fold?: string; filter?: string; plot?: PlotMode }>("show_view", "gView", "Switch the centre view, the side panel, the bottom panel, the ribbon tab (and whether its commands show), the selected item of the tree, or what the plot shows (fit: the fit curves; background: the pattern, the first and the final background and their difference).", {
+    args: obj({ plot: str("Plot curves", { enum: [...PLOT_MODES] }), view: str("Centre", { enum: [...VIEWS] }), side: str("Side panel", { enum: [...SIDES] }), bottom: str("Bottom panel", { enum: [...BOTTOMS] }), ribbon: str("Ribbon tab", { enum: [...RIBBONS] }), ribbonOpen: bool("Show the commands of the ribbon tab (default true); false shows the tabs only"), select: str("Tree item: project, histogram, phase:N, builder (the form of build_phase), molecule (the molecule builder), a reference id, cif:N, md, image:N, traj:N, results"), fold: str("Tree group to fold or unfold"), filter: str("Text that the parameter table shows only") }),
     keywords: "view panel 보기 패널",
     entries: () => [
       ...VIEWS.map((v) => ({ title: t("cmdShow", { name: t(`view_${v}`) }), args: { view: v } })),
@@ -2100,6 +2100,8 @@ export function createCommands(app: App, host: Host) {
     if (a.plot) app.plotMode = a.plot;
     if (a.side) app.side = a.side;
     if (a.bottom) app.bottom = a.bottom;
+    if (a.ribbon) app.ribbon = a.ribbon;
+    if (a.ribbon || a.ribbonOpen !== undefined) app.ribbonOpen = a.ribbonOpen ?? true;
     if (a.filter !== undefined) app.filter = a.filter;
     if (a.fold && !app.folded.delete(a.fold)) app.folded.add(a.fold);
     if (a.select) {
@@ -2110,7 +2112,7 @@ export function createCommands(app: App, host: Host) {
       if (a.select === "results") app.bottom = "results";
     }
     app.changed();
-    return { view: app.view, side: app.side, bottom: app.bottom, selected: app.selected };
+    return { view: app.view, side: app.side, bottom: app.bottom, ribbon: app.ribbon, ribbonOpen: app.ribbonOpen, selected: app.selected };
   });
 
   define<{ axis: "tth" | "q" | "d" }>("set_axis", "gView", "x axis of the plot: 2θ (or TOF), Q or d.", {
@@ -2178,6 +2180,8 @@ export function createCommands(app: App, host: Host) {
     app.view = "plot";
     app.side = "inspect";
     app.bottom = "results";
+    app.ribbon = "file";
+    app.ribbonOpen = true;
     app.changed();
     return {};
   });

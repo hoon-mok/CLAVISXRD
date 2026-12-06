@@ -243,6 +243,70 @@ describe("every command", () => {
   });
 });
 
+describe("the ribbon", () => {
+  it("shows a tab, folds and unfolds it, and goes back to File with the layout", async () => {
+    expect([app.ribbon, app.ribbonOpen]).toEqual(["file", true]);
+    await ok("show_view", { ribbon: "fit" });
+    expect([app.ribbon, app.ribbonOpen]).toEqual(["fit", true]);
+    await ok("show_view", { ribbon: "fit", ribbonOpen: false });
+    expect([app.ribbon, app.ribbonOpen]).toEqual(["fit", false]);
+    await ok("show_view", { ribbon: "view" });
+    expect([app.ribbon, app.ribbonOpen]).toEqual(["view", true]);
+    expect((await cmds.reg.run("show_view", { ribbon: "nowhere" })).ok).toBe(false);
+    await ok("reset_layout");
+    expect([app.ribbon, app.ribbonOpen]).toEqual(["file", true]);
+  });
+
+  it("holds only registered commands, each with labels in both languages", async () => {
+    const { RIBBON } = await import("../ribbon");
+    const { RIBBONS } = await import("../app");
+    expect(Object.keys(RIBBON)).toEqual([...RIBBONS]);
+    for (const tab of RIBBONS) {
+      expect([en[`rb_${tab}`], ko[`rb_${tab}`]].every(Boolean), tab).toBe(true);
+      for (const g of RIBBON[tab]) {
+        expect([en[g.label], ko[g.label]].every(Boolean), g.label).toBe(true);
+        for (const it of g.items) {
+          const id = "id" in it ? it.id : it.menu;
+          const c = cmds.reg.get(id);
+          expect(c, id).toBeDefined();
+          if ("menu" in it) expect(c!.entries, `${id} has palette lines`).toBeDefined();
+          if (it.label) expect([en[it.label], ko[it.label]].every(Boolean), it.label).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("runs what it shows: buttons and menu lines are commands with valid arguments; what cannot run is disabled", async () => {
+    const { ribbonBody, ribbonTabs } = await import("../ribbon");
+    const { RIBBONS } = await import("../app");
+    const { commandsIn, textOf } = await import("../ui/vdom");
+    const ctx = { app, reg: cmds.reg };
+    const disabled = (n: import("../ui/vdom").VNode): string[] => [...(n.props.disabled ? [textOf(n)] : []), ...n.kids.flatMap((k) => (typeof k === "string" ? [] : disabled(k)))];
+    expect(commandsIn(ribbonTabs(app)).map((c) => c.args)).toEqual(RIBBONS.map((r) => ({ ribbon: r, ribbonOpen: r !== "file" })));
+    for (const tab of RIBBONS) {
+      app.ribbon = tab;
+      const body = { tag: "div", props: {}, kids: ribbonBody(ctx) };
+      for (const c of commandsIn(body)) {
+        const r = await cmds.reg.run(c.id, c.args as Record<string, unknown>, "ui").catch(() => null);
+        expect(r === null || r.ok || r.error.code !== "invalid_args", `${tab}: ${c.id} ${JSON.stringify(c.args)}`).toBe(true);
+      }
+    }
+    // A new project has no data: the fit cannot be calculated, and the ribbon says so by a disabled button.
+    // An on/off line is a pressed or unpressed button; a menu marks only the current line.
+    const { h } = await import("../ui/vdom");
+    const find = (n: import("../ui/vdom").VNode, cls: string): import("../ui/vdom").VNode[] => [...(String(n.props.class ?? "").includes(cls) ? [n] : []), ...n.kids.flatMap((k) => (typeof k === "string" ? [] : find(k, cls)))];
+    app.ribbon = "fit";
+    app.refineOrientation = false;
+    const toggle = find(h("div", null, ribbonBody(ctx)), "xrd-ribbon__toggle")[0];
+    expect([toggle.props["aria-pressed"], (toggle.props.cmd as unknown as { args: { on: boolean } }).args.on]).toEqual(["false", true]);
+    app.ribbon = "view";
+    const lines = find(h("div", null, ribbonBody(ctx)), "xrd-ribbon__line").filter((n) => n.props["aria-current"] === "true");
+    expect(lines.every((n) => textOf(n).includes(en.current))).toBe(true);
+    app.ribbon = "fit";
+    expect(disabled({ tag: "div", props: {}, kids: ribbonBody(ctx) })).toContain(en.rbCalculate);
+  });
+});
+
 describe("the project", () => {
   it("round-trips through its JSON and through the engine", async () => {
     await openSynthetic();
