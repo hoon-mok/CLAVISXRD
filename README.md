@@ -36,7 +36,7 @@ CLAVISXRD is a workspace for powder X-ray and neutron diffraction (PXRD) of clat
 ## Quick start
 
 1. Open [clavisxrd.vercel.app](https://clavisxrd.vercel.app). There is nothing to install.
-2. Drop a pattern and an instrument file anywhere on the page. With no data at hand, "Load a sample" (find it with Ctrl+K or ⌘K) brings in a measured sII THF pattern, and Guide starts a tour of the page.
+2. Drop a pattern and an instrument file anywhere on the page. With no data at hand, File › Sample in the ribbon (or Ctrl+K / ⌘K) brings in a measured sII THF pattern, and Guide starts a tour of the page.
 3. Add a phase, either one of the shipped references or your own CIF.
 4. Press Run fit. The curves update after every stage, and you can stop the fit at any time.
 
@@ -74,7 +74,7 @@ To run the page on your own computer, see [Build and run](#build-and-run).
 | Inspector, Parameters, Fit, Agent (right) | properties of the selected item, instrument, constraints and cages; every parameter by its GSAS-II name with value, σ and refine flag; recipe, progress and stop |
 | Results, Covariance, Series, Poses, MD, Log (bottom) | Rwp, Rp, Rexp, χ² and GOF, the Rwp and GOF of every stage, θ ± σ, hydration number; the correlation matrix; patterns refined one after another; pose search; trajectory tools; every command that ran |
 
-Open or drop files anywhere: `.xy`, `.xye`, `.dat`, `.csv` and `.txt` patterns, `.cif`, `.instprm`, `.gpx`, `.tif` with `.imctrl` and `.bmp`, GROMACS `.gro`, `.trr`, `.xtc` and `.tpr`, and saved projects (`.json`). Ctrl+K (⌘K) finds any command. You can undo an edit, and a command that would lose work asks first.
+Open or drop files anywhere: `.xy`, `.xye`, `.dat`, `.csv` and `.txt` patterns, `.cif`, `.instprm`, `.gpx`, `.tif` with `.imctrl` and `.bmp`, GROMACS `.gro`, `.trr`, `.xtc` and `.tpr`, and saved projects (`.json`). The ribbon above the workspace holds the commands in the order of the work: File, Phases, Fit, Analyze, Export and View; clicking the chosen tab again folds it to its tabs, and the choice is kept in the browser. Open files, Undo, Redo, Run fit and Save stay at the right of the title row whatever the tab. Ctrl+K (⌘K) finds any command. You can undo an edit, and a command that would lose work asks first.
 
 **A fit:** load a pattern and an instrument file, add a phase (a reference or a CIF), then press Run fit. The fit runs in a worker, so the curves update after every stage and you can stop it. The cases below take up to some seconds each. A full-range synthetic time-of-flight pattern took about 6 minutes, so narrow the range first. Screens under 768 px show and compare patterns; fits and the agent need a wider screen.
 

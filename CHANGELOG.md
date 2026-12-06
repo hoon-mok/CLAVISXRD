@@ -18,6 +18,10 @@
   named in a warning. As in RDKit, no term acts between separate fragments, so an ion carries no energy.
   SMILES embedding stays UFF. Agent commands: `molecule_force_field {force_field}`, and
   `molecule_optimize` takes `force_field` and returns `force_field` and `estimated`.
+- Web: a ribbon above the workspace with the commands in tabs that follow the work (File, Phases, Fit, Analyze,
+  Export, View), built from the same commands as the palette; the chosen tab folds to its tabs and is kept with the
+  layout. The workspace now ends within the window below whatever stands above it. Agent command `show_view` takes
+  `ribbon` and `ribbonOpen`.
 - Molecule builder: the builder knows Li, Na, K, Mg, Ca, Fe, Cu and Zn. SMILES such as `[Na+].[Cl-]` read,
   UFF takes them, and they take no bond: bond perception leaves them out and the editor refuses one.
 
