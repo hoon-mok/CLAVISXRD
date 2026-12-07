@@ -9,6 +9,11 @@
   "How it works" opens a guide in five steps: how the parts connect, adding, linking (with Chrome's local-network
   prompt), the session's calls word for word, and every command an agent may or may not run. A failed pairing is
   explained in the panel. The times of recent calls follow the page's language.
+- Bridge 0.2.2: `add_file {path}` lets the agent add one of your files to the page: from the folder the agent CLI
+  was started in, never a hidden file, another folder, a type the page cannot open or a file over 256 MB. The page
+  shows the path and the size and asks before each file; the file is fetched once from `GET /file/<id>` and goes to
+  the page's files, from which the agent opens it. `/pair` answers `files: true`, and a page linked to an older
+  bridge does not offer the command.
 - Bridge 0.2.1: `--help` and the README give the Antigravity CLI and OpenCode lines.
 - Web: a molecule builder for guests. Start from SMILES, a guest, an empty molecule or a `.pdb`, `.mol`,
   `.sdf` or `.xyz` file; draw and edit atoms and bonds in a turnable picture, measure distances, angles and

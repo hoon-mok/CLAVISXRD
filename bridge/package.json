@@ -1,6 +1,6 @@
 {
   "name": "clavisxrd-bridge",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Links the CLAVISXRD page to your own agent CLI over MCP",
   "license": "Apache-2.0",
   "type": "module",

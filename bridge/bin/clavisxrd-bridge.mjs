@@ -20,6 +20,10 @@ OpenCode: in opencode.json, "mcp": { "clavisxrd": { "type": "local",
 The CLI starts it; ask the agent for the pairing code and type it in the page's Agent link tab.
 It listens on 127.0.0.1 only and stops with the CLI.
 
+The agent can add your files to the page (add_file): only from the folder the CLI was
+started in, and only after you allow each one in the page. Hidden files, other folders,
+types the page cannot open and files over 256 MB are refused.
+
   mcp                    Run as an MCP server on stdin and stdout
   --port <n>             Port for the page, ${DEFAULT_PORT} by default
   --allow-origin <url>   One more page that may connect (repeatable), such as
