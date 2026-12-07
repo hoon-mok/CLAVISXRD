@@ -459,6 +459,8 @@ function wire() {
   // Esc, the close button or a click beside the guide closes it; the page forgets the step.
   const guide = $<HTMLDialogElement>("connect");
   guide.addEventListener("close", () => {
+    // Opened again before this close event ran: the new step stays.
+    if (guide.open) return;
     app.connectStep = null;
     app.changed();
   });

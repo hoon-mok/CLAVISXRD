@@ -85,6 +85,8 @@ describe("the guide", () => {
     const ids = commandsIn(guideView(ctx())).filter((c) => c.id === "connect_guide");
     expect(ids.slice(0, GUIDE_STEPS.length).map((c) => (c.args as { step: number }).step)).toEqual([0, 1, 2, 3, 4]);
     expect((await cmds.reg.run("connect_guide", { step: 5 })).ok).toBe(false);
+    const guide = cmds.reg.list().find((x) => x.id === "connect_guide");
+    expect((guide?.args.properties?.step as { maximum?: number }).maximum).toBe(GUIDE_STEPS.length - 1);
   });
 
   it("shows the real session word for word", async () => {

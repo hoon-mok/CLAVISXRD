@@ -181,6 +181,10 @@ export class DemoElement extends Base {
   /** Taken out of the page while playing: plays again once it is back and seen. */
   #cut = false;
   #sized: ResizeObserver | null = null;
+  /** The cursor's place, as fractions of the view: put back when the view first gets a size. */
+  #cur: [number, number] = [0.86, 0.9];
+  /** The chapter the user chose, said once by the live region; autoplay says nothing. */
+  #say = -1;
   #timer = 0;
 
   get #p() {
@@ -200,7 +204,10 @@ export class DemoElement extends Base {
       if (!this.#hidden && !this.#playing && (this.#run === 0 || this.#cut) && !this.#still) this.#play(this.#startAt());
     });
     this.#seen.observe(this);
-    this.#sized = new ResizeObserver(() => this.#place());
+    this.#sized = new ResizeObserver(() => {
+      this.#place();
+      this.#moveCursor(...this.#cur, true);
+    });
     this.#sized.observe(this.#$(".view"));
     if (this.#still) this.#jump(this.#startAt(), false);
   }
@@ -258,7 +265,9 @@ export class DemoElement extends Base {
     });
     this.#$("ol").addEventListener("click", (e) => {
       const b = (e.target as Element).closest<HTMLButtonElement>("button[data-c]");
-      if (b) this.#jump(Number(b.dataset.c), !this.#still && !this.#userPaused);
+      if (!b) return;
+      this.#say = Number(b.dataset.c);
+      this.#jump(this.#say, !this.#still && !this.#userPaused);
     });
     this.#images();
     this.#reset();
@@ -328,6 +337,11 @@ export class DemoElement extends Base {
     if (this.#skipping()) return;
     let left = ms;
     while (left > 0) {
+      if (this.#paused()) {
+        await new Promise((ok) => setTimeout(ok, 200));
+        if (run !== this.#run) throw new Abort();
+        continue;
+      }
       const dt = await this.#frame();
       if (run !== this.#run) throw new Abort();
       if (!this.#paused()) left -= dt;
@@ -380,7 +394,10 @@ export class DemoElement extends Base {
     if (this.#holdAt >= 0 && n > this.#holdAt) return this.#halt();
     this.#chapter = n;
     this.#controls();
-    this.#$(".sr").textContent = `${n + 1}. ${t(CHAPTERS[n])}`;
+    if (n === this.#say) {
+      this.#$(".sr").textContent = `${n + 1}. ${t(CHAPTERS[n])}`;
+      this.#say = -1;
+    }
   }
 
   #halt(): never {
@@ -547,6 +564,7 @@ export class DemoElement extends Base {
   #moveCursor(fx: number, fy: number, instant: boolean) {
     const view = this.#$<HTMLElement>(".view");
     const c = this.#$<HTMLElement>(".cursor");
+    this.#cur = [fx, fy];
     if (instant || this.#still || this.#skipping()) c.style.transition = "none";
     c.style.transform = `translate(${fx * view.clientWidth}px, ${fy * view.clientHeight}px)`;
     void c.offsetWidth;
