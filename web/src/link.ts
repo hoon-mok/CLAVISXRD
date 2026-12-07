@@ -17,6 +17,8 @@ const RETRY = [1000, 2000, 4000, 8000, 16000, 30000];
 const LOOPBACK = { targetAddressSpace: "loopback", credentials: "omit", referrerPolicy: "no-referrer" } as RequestInit;
 /** A pairing, its commands and an unlink get this long for an answer, in ms. */
 const SHORT_MS = 5000;
+/** The longest wait for a file's bytes, in ms. */
+const FILE_MS = 60_000;
 /**
  * How long a confirm the agent asked for stays open, in ms: less than the bridge's 10 minutes for a call, so the user
  * cannot say yes to a call the agent was already told had failed.
@@ -141,12 +143,14 @@ export class Link {
 
   /** The bytes of a file the bridge offered under `id`, which it sends once; all `size` of them, or an error. */
   async file(id: string, size: number): Promise<Blob> {
-    if (!this.#token) throw new Error("no agent is linked");
+    if (!this.#token || !this.#stop) throw new Error("no agent is linked");
+    // Ends with the link, and a file over 127.0.0.1 never takes a minute.
+    const signal = AbortSignal.any([this.#stop.signal, AbortSignal.timeout(FILE_MS)]);
     let res: Response;
     try {
-      res = await this.io.fetch(this.#url(`/file/${encodeURIComponent(id)}`), { ...LOOPBACK, headers: { authorization: `Bearer ${this.#token}` } });
+      res = await this.io.fetch(this.#url(`/file/${encodeURIComponent(id)}`), { ...LOOPBACK, headers: { authorization: `Bearer ${this.#token}` }, signal });
     } catch {
-      throw new Unreachable(`no answer from the bridge on port ${this.port}`);
+      throw new Unreachable(signal.aborted ? "the link ended, or the bridge took over a minute, before the file came" : `no answer from the bridge on port ${this.port}`);
     }
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as { error?: unknown } | null;

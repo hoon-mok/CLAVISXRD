@@ -18,6 +18,8 @@ function fakeBridge() {
     const auth = (init.headers as Record<string, string> | undefined)?.authorization;
     if (path.startsWith("/file/")) {
       state.fetched.push({ id: path.slice(6), auth });
+      // A bridge that never answers: only the page's own signal ends the wait.
+      if (state.file.status === 0) return new Promise((_, no) => init.signal?.addEventListener("abort", () => no(new DOMException("aborted", "AbortError"))));
       return state.file.status === 200 ? new Response(state.file.body, { status: 200 }) : Response.json({ error: "no such file, or it was sent already" }, { status: state.file.status });
     }
     if (path === "/listen") {
@@ -279,6 +281,16 @@ describe("add_file: a file the agent names, added once the user allows it", () =
     expect(await cmds.reg.run("add_file", ARGS, "agent")).toMatchObject({ ok: false, error: { code: "failed", message: expect.stringMatching(/no such file/) } });
     expect([...app.shelf.keys()]).toEqual([]);
     await app.link.unlink();
+  });
+
+  it("stops waiting for the bytes when the page unlinks, and adds nothing", async () => {
+    const { app, cmds, b } = await linkedPage(true);
+    b.state.file.status = 0;
+    const r = cmds.reg.run("add_file", ARGS, "agent");
+    await until(() => b.state.fetched.length === 1);
+    await app.link.unlink();
+    expect(await r).toMatchObject({ ok: false, error: { code: "failed" } });
+    expect([...app.shelf.keys()]).toEqual([]);
   });
 
   it("refuses a name that is a path or a hidden file, and is unavailable while no agent is linked", async () => {
