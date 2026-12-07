@@ -91,7 +91,7 @@ export function createCommands(app: App, host: Host) {
   const jobFree = (a: App): Key | null => (a.fit.running ? "whyFitRunning" : a.series.running ? "whySeriesRunning" : null);
   const fitReady = (a: App): Key | null => hasData(a) ?? hasPhase(a) ?? jobFree(a);
 
-  type Def = Partial<Pick<Command<App>, "keywords" | "entries" | "noAgent" | "destructive" | "available" | "args">>;
+  type Def = Partial<Pick<Command<App>, "keywords" | "entries" | "noAgent" | "destructive" | "asks" | "available" | "args">>;
   const define = <A>(id: string, group: Key, description: string, def: Def, run: (a: A, ctx: RunContext) => unknown) =>
     reg.define({
       id,
@@ -100,6 +100,7 @@ export function createCommands(app: App, host: Host) {
       description,
       args: def.args ?? obj(),
       destructive: def.destructive ?? false,
+      asks: def.asks,
       keywords: def.keywords,
       entries: def.entries,
       noAgent: def.noAgent,
@@ -334,6 +335,17 @@ export function createCommands(app: App, host: Host) {
     const r = await reg.inner("open_file", { file: f.name }, ctx.source);
     if (!r.ok) throw new Error(r.error.message);
     return r.value;
+  });
+
+  define<{ id: string; name: string; size: number; path: string }>("add_file", "gFiles", "Add a file of the agent's folder to the files. clavisxrd-bridge fills these in from its own add_file, which takes the file's path.", {
+    asks: true,
+    entries: () => [],
+    available: (a) => (a.link.linked ? null : "whyNoLink"),
+    args: obj({ id: str("The bridge's id of the file", { maxLength: 64 }), name: str("File name, without a folder and not hidden", { maxLength: 255, pattern: "^[^./\\\\][^/\\\\]*$" }), size: int("Bytes", { minimum: 0, maximum: 256 << 20 }), path: str("Path on the agent's computer", { maxLength: 4096 }) }, ["id", "name", "size", "path"]),
+  }, async (a) => {
+    const blob = await app.link.file(a.id, a.size);
+    app.shelf.set(a.name, new File([blob], a.name));
+    return { file: a.name, bytes: a.size };
   });
 
   define("list_files", "gFiles", "The files the user handed over, and the images, trajectories and overlays loaded from them.", { entries: () => [] }, () => ({

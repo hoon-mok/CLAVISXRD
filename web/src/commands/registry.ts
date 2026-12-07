@@ -24,6 +24,8 @@ export interface Command<S> {
   args: ObjectSchema;
   /** Loses something that undo cannot bring back: the user is asked first. */
   destructive: boolean;
+  /** Brings something in from outside the page, such as a file of the agent's: the user is asked first. */
+  asks?: boolean;
   /** Search words for the palette. */
   keywords?: string;
   /** Null when it can run now, or the i18n key of why it cannot. */
@@ -62,7 +64,7 @@ export interface Tool {
 
 export class Registry<S> {
   private commands = new Map<string, Command<S>>();
-  /** Asks the user before a destructive command; a call runs only when it answers true. */
+  /** Asks the user before a destructive or an asking command; a call runs only when it answers true. */
   confirm: (command: Command<S>, args: Args, source: Source) => Promise<boolean> = async () => false;
   /** Sees every finished call. */
   onCall: (call: Call) => void = () => {};
@@ -93,7 +95,7 @@ export class Registry<S> {
   tools(): Tool[] {
     return this.list()
       .filter((c) => !c.noAgent)
-      .map((c) => ({ name: c.id, description: c.destructive ? `${c.description} The user is asked to confirm.` : c.description, schema: c.args }));
+      .map((c) => ({ name: c.id, description: c.destructive ? `${c.description} The user is asked to confirm.` : c.asks ? `${c.description} The user is asked to allow it.` : c.description, schema: c.args }));
   }
 
   async run(id: string, args: Args = {}, source: Source = "ui"): Promise<CommandResult> {
@@ -119,7 +121,7 @@ export class Registry<S> {
     const why = command.available(this.state());
     if (why) return fail("unavailable", this.text(why));
     try {
-      if (command.destructive && !(await this.confirm(command, args, source))) return fail("declined", "the user did not confirm");
+      if ((command.destructive || command.asks) && !(await this.confirm(command, args, source))) return fail("declined", "the user did not confirm");
       return { ok: true, value: await command.run(args as never, { source }) };
     } catch (e) {
       return fail("failed", String((e as Error)?.message ?? e));

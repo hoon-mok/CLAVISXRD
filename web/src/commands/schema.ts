@@ -2,7 +2,7 @@
 // The subset of JSON Schema that command arguments use. A schema is sent to agents as it is.
 
 export type Schema = { description?: string } & (
-  | { type: "string"; enum?: string[]; minLength?: number; maxLength?: number }
+  | { type: "string"; enum?: string[]; minLength?: number; maxLength?: number; pattern?: string }
   | { type: "number" | "integer"; minimum?: number; maximum?: number }
   | { type: "boolean" }
   | { type: "array"; items: Schema; minItems?: number; maxItems?: number }
@@ -36,6 +36,7 @@ export function validate(schema: Schema, value: unknown, path = ""): ArgError[] 
       if (schema.enum && !schema.enum.includes(value)) return bad(`must be one of ${schema.enum.join(", ")}`);
       if (schema.minLength !== undefined && value.length < schema.minLength) return bad(`must have at least ${schema.minLength} characters`);
       if (value.length > (schema.maxLength ?? 4096)) return bad(`must have at most ${schema.maxLength ?? 4096} characters`);
+      if (schema.pattern !== undefined && !new RegExp(schema.pattern, "u").test(value)) return bad(`must match ${schema.pattern}`);
       return [];
     }
     case "number":

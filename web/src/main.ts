@@ -136,12 +136,13 @@ async function run(id: string, args: Args = {}, source: Source = "ui"): Promise<
   return (await reg.run(id, args, source)).ok;
 }
 
-reg.confirm = (command, _args, source) => {
+reg.confirm = (command, args, source) => {
   const dialog = $<HTMLDialogElement>("confirm");
   if (dialog.open) return Promise.resolve(false);
   $("confirm-title").textContent = t("confirmTitle");
   $("confirm-what").textContent = t(command.title);
-  $("confirm-text").textContent = t(`confirm_${command.id}` as Key) + (source === "agent" ? ` ${t("confirmAgent")}` : "");
+  const vars: Record<string, string> = command.id === "add_file" ? { path: String(args.path), size: (Number(args.size) / 1e6).toFixed(1) } : {};
+  $("confirm-text").textContent = t(`confirm_${command.id}` as Key, vars) + (source === "agent" ? ` ${t("confirmAgent")}` : "");
   dialog.returnValue = "";
   dialog.showModal();
   // An agent's question closes unanswered before the bridge gives up on the call.

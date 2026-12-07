@@ -62,6 +62,8 @@ export class Link {
   why = "";
   /** Why the last pairing failed: the bridge did not answer, or it said no. */
   failed: { unreachable: boolean; message: string } | null = null;
+  /** The bridge sends files of the agent's folder (bridge 0.2.2 and later). */
+  files = false;
   #token: string | null = null;
   #stop: AbortController | null = null;
   #pairing = false;
@@ -111,10 +113,15 @@ export class Link {
     this.status = "off";
     this.port = port;
     const res = await this.#post("/pair", { code: code.trim() });
-    const body = (await res.json().catch(() => null)) as { token?: unknown; error?: unknown } | null;
+    const body = (await res.json().catch(() => null)) as { token?: unknown; error?: unknown; files?: unknown } | null;
     if (!res.ok || typeof body?.token !== "string") throw new Error(typeof body?.error === "string" ? body.error : `the bridge answered ${res.status}`);
     this.#token = body.token;
-    const tools = runner.tools().map((x) => ({ name: x.name, description: x.description, inputSchema: x.schema }));
+    this.files = body.files === true;
+    // An older bridge would hand the page's add_file to the agent, which cannot fill it in.
+    const tools = runner
+      .tools()
+      .filter((x) => this.files || x.name !== "add_file")
+      .map((x) => ({ name: x.name, description: x.description, inputSchema: x.schema }));
     const sent = await this.#post("/tools", { tools }).catch((e: Error) => e);
     if (!(sent instanceof Response) || !sent.ok) {
       // The bridge took the code; tell it the page is gone, so it offers a new one.
@@ -130,6 +137,24 @@ export class Link {
     this.#stop = stop;
     this.changed();
     void this.#listen(runner, stop.signal);
+  }
+
+  /** The bytes of a file the bridge offered under `id`, which it sends once; all `size` of them, or an error. */
+  async file(id: string, size: number): Promise<Blob> {
+    if (!this.#token) throw new Error("no agent is linked");
+    let res: Response;
+    try {
+      res = await this.io.fetch(this.#url(`/file/${encodeURIComponent(id)}`), { ...LOOPBACK, headers: { authorization: `Bearer ${this.#token}` } });
+    } catch {
+      throw new Unreachable(`no answer from the bridge on port ${this.port}`);
+    }
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+      throw new Error(`the bridge did not send the file: ${typeof body?.error === "string" ? body.error : res.status}`);
+    }
+    const blob = await res.blob();
+    if (blob.size !== size) throw new Error(`the bridge sent ${blob.size} of ${size} bytes`);
+    return blob;
   }
 
   /** Ends the link; the bridge forgets the page and makes a new code. */
