@@ -2,10 +2,11 @@
 // The page side: who may talk to the bridge, the pairing, and the calls of the agent that the page runs.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { constants, realpathSync } from "node:fs";
-import { open, realpath, stat } from "node:fs/promises";
+import { lstat, open, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
-import { basename, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { pipeline } from "node:stream/promises";
 
 export const DEFAULT_PORT = 43117;
 export const ORIGINS = ["https://clavisxrd.vercel.app"];
@@ -95,7 +96,8 @@ export function createBridge({ origins = ORIGINS, root = process.cwd(), onCode =
   const offers = new Map();
   // Files come only from the folder the agent CLI started the bridge in, and never from the home folder or `/`.
   const realRoot = realpathSync(root);
-  const rootRefused = realRoot === sep || realRoot === realpathSync(homedir());
+  // A filesystem root, `/` or a drive such as `C:\`, is its own parent.
+  const rootRefused = dirname(realRoot) === realRoot || realRoot === realpathSync(homedir());
 
   /** Checks a path the agent names and keeps it under a new id; throws with the reason it is refused. */
   async function offer(path) {
@@ -115,7 +117,7 @@ export function createBridge({ origins = ORIGINS, root = process.cwd(), onCode =
       throw new Error(`${path}: no such file in ${realRoot}`);
     }
     inside(real);
-    const s = await stat(real);
+    const s = await lstat(real);
     if (!s.isFile()) throw new Error(`${path} is not a file`);
     if (!FILE_TYPES.includes(extname(real).slice(1).toLowerCase())) throw new Error(`${path}: the page does not open this type of file; it opens .${FILE_TYPES.join(", .")}`);
     if (s.size > MAX_FILE) throw new Error(`${path} is larger than 256 MB`);
@@ -143,8 +145,8 @@ export function createBridge({ origins = ORIGINS, root = process.cwd(), onCode =
     res.writeHead(200, { "content-type": "application/octet-stream", "content-length": String(s.size), "cache-control": "no-store", "x-content-type-options": "nosniff" });
     const stream = fh.createReadStream({ start: 0, end: Math.max(0, s.size - 1), autoClose: true });
     if (!s.size) return (stream.destroy(), res.end());
-    stream.on("error", () => res.destroy());
-    stream.pipe(res);
+    // The file is closed as soon as the page goes away.
+    await pipeline(stream, res).catch(() => res.destroy());
   }
 
   function newCode() {
