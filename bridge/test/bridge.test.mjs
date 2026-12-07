@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { request, createServer } from "node:http";
 import { connect } from "node:net";
-import { networkInterfaces } from "node:os";
+import { homedir, networkInterfaces, tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { ORIGINS, allowedOrigin, createBridge } from "../src/server.mjs";
-import { linkStatus } from "../src/mcp.mjs";
+import { ADD_FILE, linkStatus } from "../src/mcp.mjs";
 
 const BIN = fileURLToPath(new URL("../bin/clavisxrd-bridge.mjs", import.meta.url));
 const PAGE = "http://127.0.0.1:4318";
@@ -59,7 +60,7 @@ function page(token, answer = () => ({ text: "{}" }), at = port) {
       for (const l of lines) {
         const m = JSON.parse(l);
         seen.push(m);
-        if (m.call) assert.equal((await call("/tool", { at, token, body: { id: m.call.id, ...answer(m.call) } })).status, 200);
+        if (m.call) assert.equal((await call("/tool", { at, token, body: { id: m.call.id, ...(await answer(m.call)) } })).status, 200);
       }
     }
   })().catch((e) => (e.name === "AbortError" ? null : e));
@@ -265,7 +266,8 @@ const freePort = () =>
 
 /** The MCP server as an agent CLI starts it: JSON-RPC on stdin and stdout. */
 function mcpServer(...args) {
-  const child = spawn(process.execPath, [BIN, "mcp", ...args], { stdio: ["pipe", "pipe", "pipe"] });
+  const cwd = typeof args[0] === "object" ? args.shift().cwd : undefined;
+  const child = spawn(process.execPath, [BIN, "mcp", ...args], { cwd, stdio: ["pipe", "pipe", "pipe"] });
   const out = [];
   const waiters = [];
   let stderr = "";
@@ -321,7 +323,7 @@ test("mcp: an agent CLI lists link_status, links a page by its code, and runs th
     const p = page(token, (c) => ({ text: JSON.stringify({ name: "sII", args: c.args }) }), at);
     const r = (await m.send("tools/call", { name: "get_project", arguments: { part: "phases" } })).result;
     assert.deepEqual(r, { content: [{ type: "text", text: '{"name":"sII","args":{"part":"phases"}}' }], isError: false });
-    assert.match((await m.send("tools/call", { name: "link_status", arguments: {} })).result.content[0].text, /^Linked with http:\/\/127\.0\.0\.1:4318\.$/);
+    assert.match((await m.send("tools/call", { name: "link_status", arguments: {} })).result.content[0].text, /^Linked with http:\/\/127\.0\.0\.1:4318\. Files can be added from /);
     assert.equal((await m.send("nope")).error.code, -32601);
     await p.stop();
     assert.ok(!m.stderr().includes(token), "the token is never printed");
@@ -348,4 +350,183 @@ test("the command line: help, bad options, the old chat mode is gone", () => {
   assert.match(run("--help").stdout, /claude mcp add clavisxrd -- npx -y clavisxrd-bridge mcp/);
   assert.match(run().stderr, /clavisxrd-bridge mcp/);
   for (const a of [[], ["chat"], ["mcp", "--port", "0"], ["mcp", "--port", "x"], ["mcp", "--allow-origin", "http://example.com"], ["mcp", "--nope"], ["mcp", "--agent", "claude"]]) assert.equal(run(...a).status, 2, a.join(" "));
+});
+
+// ---- add_file: a file of the folder the bridge was started in, sent to the page once the user allows it ----
+
+/** The page's own add_file command; the agent never sees this schema. */
+const PAGE_ADD_FILE = { name: "add_file", description: "Filled in by the bridge", inputSchema: { type: "object", properties: { id: { type: "string" } } } };
+
+/** A project folder in the temp folder, with a pattern, a hidden folder and a file outside it. */
+function project() {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "clavisxrd-p3n-")));
+  const root = join(base, "proj");
+  mkdirSync(join(root, ".secret"), { recursive: true });
+  mkdirSync(join(root, "sub"));
+  writeFileSync(join(root, "pure.dat"), "10.0 5\n10.1 7\n");
+  writeFileSync(join(root, "sub", "phase.cif"), "data_x\n");
+  writeFileSync(join(root, ".secret", "key.dat"), "secret\n");
+  writeFileSync(join(base, "outside.dat"), "outside\n");
+  return { base, root, done: () => rmSync(base, { recursive: true, force: true }) };
+}
+
+async function withProject(run) {
+  const dir = project();
+  await bridge.close();
+  bridge = createBridge({ origins: [PAGE], root: dir.root, onCode: (c) => codes.push(c) });
+  port = await bridge.listen(0);
+  bridge.newCode();
+  try {
+    await run(dir);
+  } finally {
+    dir.done();
+  }
+}
+
+test("add_file: hidden, outside, linked-out, oversized, unknown and non-file paths are refused with a reason", () =>
+  withProject(async ({ base, root }) => {
+    symlinkSync(join(base, "outside.dat"), join(root, "link.dat"));
+    symlinkSync(join(root, ".secret", "key.dat"), join(root, "inner.dat"));
+    mkdirSync(join(root, "dir.dat"));
+    writeFileSync(join(root, "x.env"), "A=1\n");
+    writeFileSync(join(root, "x.exe"), "MZ");
+    writeFileSync(join(root, "big.dat"), "");
+    truncateSync(join(root, "big.dat"), (256 << 20) + 1);
+    const refused = {
+      "../outside.dat": /outside/,
+      "../none.dat": /outside/,
+      [join(base, "outside.dat")]: /outside/,
+      "link.dat": /outside/,
+      ".secret/key.dat": /hidden/,
+      "inner.dat": /hidden/,
+      "sub/../.secret/key.dat": /hidden/,
+      "x.env": /type/,
+      "x.exe": /type/,
+      "dir.dat": /not a file/,
+      "big.dat": /256 MB/,
+      "none.dat": /no such file/,
+      "": /path/,
+    };
+    for (const [path, why] of Object.entries(refused)) await assert.rejects(bridge.offer(path), why, path);
+    await assert.rejects(bridge.offer(42), /path/);
+    const ok = await bridge.offer("sub/phase.cif");
+    assert.deepEqual({ ...ok, id: typeof ok.id }, { id: "string", name: "phase.cif", size: 7, path: join(root, "sub", "phase.cif") });
+    assert.equal((await bridge.offer(join(root, "pure.dat"))).name, "pure.dat", "an absolute path inside the folder");
+  }));
+
+test("add_file: a bridge started in the home folder or at / reads no file", async () => {
+  for (const root of [homedir(), "/"]) {
+    const b = createBridge({ origins: [PAGE], root });
+    await assert.rejects(b.offer("x.dat"), /home folder or \//, root);
+    assert.equal(b.files().refused, true);
+  }
+});
+
+test("add_file: the page gets the bytes once, with its token and from its origin only", () =>
+  withProject(async ({ root }) => {
+    const token = (await call("/pair", { body: { code: codes.at(-1) } })).json();
+    assert.equal(token.files, true, "/pair says the bridge serves files");
+    await call("/tools", { token: token.token, body: { tools: [...TOOLS, PAGE_ADD_FILE] } });
+    const got = {};
+    const p = page(token.token, async (c) => {
+      const at = `/file/${c.args.id}`;
+      got.args = c.args;
+      got.foreign = (await call(at, { method: "GET", origin: "https://evil.example", token: token.token })).status;
+      got.anon = (await call(at, { method: "GET" })).status;
+      got.post = (await call(at, { token: token.token, body: {} })).status;
+      const first = await call(at, { method: "GET", token: token.token });
+      got.first = { status: first.status, text: first.text, type: first.headers["content-type"], length: first.headers["content-length"] };
+      got.second = (await call(at, { method: "GET", token: token.token })).status;
+      return { text: JSON.stringify({ file: c.args.name, bytes: c.args.size }) };
+    });
+    assert.deepEqual(await bridge.addFile("pure.dat"), { text: '{"file":"pure.dat","bytes":14}', isError: false });
+    assert.deepEqual({ ...got.args, id: typeof got.args.id }, { id: "string", name: "pure.dat", size: 14, path: join(root, "pure.dat") });
+    assert.deepEqual(got, { ...got, foreign: 403, anon: 401, post: 405, second: 404 });
+    assert.deepEqual(got.first, { status: 200, text: "10.0 5\n10.1 7\n", type: "application/octet-stream", length: "14" });
+    // Once the call is over, the file cannot be fetched again, and a refused path never reaches the page.
+    assert.equal((await call(`/file/${got.args.id}`, { method: "GET", token: token.token })).status, 404);
+    const before = p.seen.length;
+    assert.match((await bridge.addFile(".secret/key.dat")).text, /hidden/);
+    assert.equal(p.seen.length, before);
+    await p.stop();
+  }));
+
+test("add_file: a file changed between the offer and the fetch is not served", () =>
+  withProject(async ({ root }) => {
+    const token = await pair();
+    await call("/tools", { token, body: { tools: [PAGE_ADD_FILE] } });
+    const file = join(root, "pure.dat");
+    const changes = [
+      () => writeFileSync(file, "longer than before\n"),
+      () => (writeFileSync(join(root, "swap.tmp"), "10.0 9\n10.1 9\n"), renameSync(join(root, "swap.tmp"), file)),
+    ];
+    for (const change of changes) {
+      const p = page(token, async (c) => {
+        change();
+        const r = await call(`/file/${c.args.id}`, { method: "GET", token });
+        return { text: `${r.status} ${r.json().error}`, isError: true };
+      });
+      assert.match((await bridge.addFile("pure.dat")).text, /^409 the file changed/);
+      await p.stop();
+    }
+  }));
+
+test("add_file: a page without the command, or no page, gets no file", () =>
+  withProject(async () => {
+    assert.match((await bridge.addFile("pure.dat")).text, /no page is linked/);
+    const token = await pair();
+    await call("/tools", { token, body: { tools: TOOLS } });
+    assert.match((await bridge.addFile("pure.dat")).text, /cannot take files/);
+    // Unlinking forgets an offer the page has not fetched yet.
+    await call("/tools", { token, body: { tools: [PAGE_ADD_FILE] } });
+    const waiting = bridge.addFile("pure.dat");
+    await sleep(30);
+    await call("/unpair", { token, body: {} });
+    assert.deepEqual(await waiting, { text: "the page unlinked", isError: true });
+  }));
+
+test("link_status names the folder files can come from", () => {
+  const status = { linked: true, listening: true, origin: PAGE };
+  assert.match(linkStatus(status, { port, files: { root: "/work/proj", refused: false } }).text, /Files can be added from \/work\/proj with add_file; the user is asked in the page first\./);
+  assert.match(linkStatus(status, { port, files: { root: "/Users/me", refused: true } }).text, /\/Users\/me.*no files can be added/);
+});
+
+test("mcp: add_file takes a path, and the page gets the id, name, size and path", async () => {
+  const dir = project();
+  const at = await freePort();
+  const m = mcpServer({ cwd: dir.root }, "--port", String(at), "--allow-origin", PAGE);
+  try {
+    const init = await m.send("initialize", {});
+    assert.match(init.result.instructions, /add_file/);
+    const code = /code ([A-Z2-9]{8})/.exec((await m.send("tools/call", { name: "link_status", arguments: {} })).result.content[0].text)[1];
+    const token = await pair(at, code);
+    await call("/tools", { at, token, body: { tools: TOOLS } });
+    await m.next((x) => x.method === "notifications/tools/list_changed");
+    assert.deepEqual((await m.send("tools/list")).result.tools.map((t) => t.name), ["link_status", "get_project"], "no add_file for a page that does not offer it");
+    await call("/tools", { at, token, body: { tools: [...TOOLS, PAGE_ADD_FILE] } });
+    await m.next((x) => x.method === "notifications/tools/list_changed");
+    const tools = (await m.send("tools/list")).result.tools;
+    assert.deepEqual(tools.map((t) => t.name), ["link_status", "get_project", "add_file"]);
+    assert.deepEqual(tools[2], ADD_FILE);
+    assert.deepEqual(Object.keys(ADD_FILE.inputSchema.properties), ["path"]);
+    const p = page(
+      token,
+      async (c) => {
+        const r = await call(`/file/${c.args.id}`, { at, method: "GET", token });
+        return { text: JSON.stringify({ args: { ...c.args, id: typeof c.args.id }, body: r.text }) };
+      },
+      at,
+    );
+    const r = (await m.send("tools/call", { name: "add_file", arguments: { path: "pure.dat" } })).result;
+    assert.equal(r.isError, false);
+    assert.deepEqual(JSON.parse(r.content[0].text), { args: { id: "string", name: "pure.dat", size: 14, path: join(dir.root, "pure.dat") }, body: "10.0 5\n10.1 7\n" });
+    const hidden = (await m.send("tools/call", { name: "add_file", arguments: { path: ".secret/key.dat" } })).result;
+    assert.equal(hidden.isError, true);
+    assert.match(hidden.content[0].text, /hidden/);
+    assert.match((await m.send("tools/call", { name: "link_status", arguments: {} })).result.content[0].text, new RegExp(`Files can be added from ${dir.root}`));
+    await p.stop();
+  } finally {
+    await m.stop();
+    dir.done();
+  }
 });

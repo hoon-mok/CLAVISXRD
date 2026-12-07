@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // The page side: who may talk to the bridge, the pairing, and the calls of the agent that the page runs.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { constants, realpathSync } from "node:fs";
+import { open, realpath, stat } from "node:fs/promises";
 import { createServer } from "node:http";
+import { homedir } from "node:os";
+import { basename, extname, isAbsolute, relative, resolve, sep } from "node:path";
 
 export const DEFAULT_PORT = 43117;
 export const ORIGINS = ["https://clavisxrd.vercel.app"];
@@ -13,6 +17,10 @@ const MAX_MISSES = 5;
 const MAX_BODY = 4 << 20;
 const MAX_TOOLS = 200;
 const KEEP_ALIVE_MS = 20_000;
+/** The largest file the page is sent. */
+export const MAX_FILE = 256 << 20;
+/** The file types the page opens (`ACCEPT` in web/src/commands/core.ts). */
+export const FILE_TYPES = ["xy", "xye", "dat", "txt", "csv", "instprm", "prm", "cif", "tif", "tiff", "imctrl", "bmp", "gpx", "json", "gro", "trr", "xtc", "tpr", "pdb", "mol", "sdf", "xyz"];
 
 const hash = (s) => createHash("sha256").update(String(s)).digest();
 const same = (a, b) => typeof a === "string" && typeof b === "string" && timingSafeEqual(hash(a), hash(b));
@@ -71,7 +79,7 @@ function toolList(list) {
  * The bridge between one page and one agent. The agent's calls are queued for the page, which reads them from
  * `GET /listen` and answers each on `POST /tool`.
  */
-export function createBridge({ origins = ORIGINS, onCode = () => {}, onPaired = () => {}, onTools = () => {}, callMs = CALL_MS, keepAliveMs = KEEP_ALIVE_MS } = {}) {
+export function createBridge({ origins = ORIGINS, root = process.cwd(), onCode = () => {}, onPaired = () => {}, onTools = () => {}, callMs = CALL_MS, keepAliveMs = KEEP_ALIVE_MS } = {}) {
   let code = null;
   let misses = 0;
   let token = null;
@@ -83,6 +91,61 @@ export function createBridge({ origins = ORIGINS, onCode = () => {}, onPaired = 
   const queue = [];
   const pending = new Map();
   let calls = 0;
+  /** Files offered to the page and not fetched yet, by id. */
+  const offers = new Map();
+  // Files come only from the folder the agent CLI started the bridge in, and never from the home folder or `/`.
+  const realRoot = realpathSync(root);
+  const rootRefused = realRoot === sep || realRoot === realpathSync(homedir());
+
+  /** Checks a path the agent names and keeps it under a new id; throws with the reason it is refused. */
+  async function offer(path) {
+    if (typeof path !== "string" || !path) throw new Error("path must be the file's path, relative to the project folder or absolute");
+    if (rootRefused) throw new Error(`The agent CLI was started in ${realRoot}, the home folder or /, so no file can be added. Start the agent CLI in the project folder that holds the file.`);
+    // Checked on the path as written, before anything outside the folder is touched, and again on the real path.
+    const inside = (p) => {
+      const rel = relative(realRoot, p);
+      if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error(`${path} is outside ${realRoot}, the folder the agent CLI was started in; files can only come from there`);
+      if (rel.split(sep).some((s) => s.startsWith("."))) throw new Error(`${path} is a hidden file or sits in a hidden folder; those are never read`);
+    };
+    inside(resolve(realRoot, path));
+    let real;
+    try {
+      real = await realpath(resolve(realRoot, path));
+    } catch {
+      throw new Error(`${path}: no such file in ${realRoot}`);
+    }
+    inside(real);
+    const s = await stat(real);
+    if (!s.isFile()) throw new Error(`${path} is not a file`);
+    if (!FILE_TYPES.includes(extname(real).slice(1).toLowerCase())) throw new Error(`${path}: the page does not open this type of file; it opens .${FILE_TYPES.join(", .")}`);
+    if (s.size > MAX_FILE) throw new Error(`${path} is larger than 256 MB`);
+    const id = randomBytes(16).toString("base64url");
+    offers.set(id, { real, dev: s.dev, ino: s.ino, size: s.size });
+    return { id, name: basename(real), size: s.size, path: real };
+  }
+
+  /** Sends an offered file once: the same file, of the same size, as when it was offered. */
+  async function serveFile(res, id) {
+    const o = offers.get(id);
+    if (!o) throw new HttpError(404, "no such file, or it was sent already");
+    offers.delete(id);
+    let fh;
+    try {
+      fh = await open(o.real, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    } catch {
+      throw new HttpError(409, "the file changed after it was offered");
+    }
+    const s = await fh.stat();
+    if (!s.isFile() || s.dev !== o.dev || s.ino !== o.ino || s.size !== o.size) {
+      await fh.close();
+      throw new HttpError(409, "the file changed after it was offered");
+    }
+    res.writeHead(200, { "content-type": "application/octet-stream", "content-length": String(s.size), "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    const stream = fh.createReadStream({ start: 0, end: Math.max(0, s.size - 1), autoClose: true });
+    if (!s.size) return (stream.destroy(), res.end());
+    stream.on("error", () => res.destroy());
+    stream.pipe(res);
+  }
 
   function newCode() {
     code = Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
@@ -101,6 +164,7 @@ export function createBridge({ origins = ORIGINS, onCode = () => {}, onPaired = 
     token = pageOrigin = null;
     endListener();
     queue.length = 0;
+    offers.clear();
     for (const p of pending.values()) {
       clearTimeout(p.timer);
       p.ok({ text: why, isError: true });
@@ -134,7 +198,7 @@ export function createBridge({ origins = ORIGINS, onCode = () => {}, onPaired = 
     token = secret();
     pageOrigin = origin;
     onPaired(origin);
-    reply(res, 200, { token });
+    reply(res, 200, { token, files: true });
     newCode();
   }
 
@@ -161,11 +225,12 @@ export function createBridge({ origins = ORIGINS, onCode = () => {}, onPaired = 
       });
       return res.end();
     }
-    const method = path === "/listen" ? "GET" : "POST";
+    const method = path === "/listen" || path.startsWith("/file/") ? "GET" : "POST";
     if (req.method !== method) throw new HttpError(405, `${method} only`);
     if (path === "/pair") return pair(req, res, origin);
     if (!token || !same(bearer(req), token)) throw new HttpError(401, "pair first");
     if (path === "/listen") return listen(res);
+    if (path.startsWith("/file/")) return serveFile(res, path.slice(6));
     if (path === "/tools") {
       tools = toolList((await readJson(req)).tools);
       onTools();
@@ -212,6 +277,9 @@ export function createBridge({ origins = ORIGINS, onCode = () => {}, onPaired = 
     /** What the agent may know: whether a page is linked, from where, and the code that links one. */
     status: () => ({ linked: !!token, listening: !!listener, origin: pageOrigin, code }),
     tools: () => tools,
+    /** The folder files come from, and whether it is refused (the home folder or `/`). */
+    files: () => ({ root: realRoot, refused: rootRefused }),
+    offer,
     /** Runs a command on the page; resolves with its answer. */
     call(name, args) {
       if (!token) return Promise.resolve({ text: "no page is linked", isError: true });
@@ -229,6 +297,22 @@ export function createBridge({ origins = ORIGINS, onCode = () => {}, onPaired = 
         pending.set(id, { ok, timer });
         send(line);
       });
+    },
+    /** Offers a file the agent names to the page, whose add_file asks the user and fetches it once. */
+    async addFile(path) {
+      if (!token) return { text: "no page is linked", isError: true };
+      if (!tools.some((t) => t.name === "add_file")) return { text: "the linked page cannot take files; reload it from https://clavisxrd.vercel.app", isError: true };
+      let o;
+      try {
+        o = await offer(path);
+      } catch (e) {
+        return { text: e.message, isError: true };
+      }
+      try {
+        return await this.call("add_file", o);
+      } finally {
+        offers.delete(o.id);
+      }
     },
     listen: (port) =>
       new Promise((ok, no) => {
