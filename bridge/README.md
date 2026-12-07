@@ -1,18 +1,22 @@
 # clavisxrd-bridge
 
 Links the [CLAVISXRD](https://clavisxrd.vercel.app) page to the agent CLI you already use, over MCP. Your agent
-(the `claude` or `codex` command, or any other MCP client) starts the bridge as an MCP server on stdio; the page,
-open in a browser on the same computer, pairs with it on 127.0.0.1. The agent then sees the page's commands as its
-tools and runs them in the page.
+(Claude Code, Codex CLI, Antigravity CLI, OpenCode or any other MCP client) starts the bridge as an MCP server on stdio;
+the page, open in a browser on the same computer, pairs with it on 127.0.0.1. The agent then sees the page's
+commands as its tools and runs them in the page.
 
 ```bash
-claude mcp add clavisxrd -- node /path/to/CLAVISXRD/bridge/bin/clavisxrd-bridge.mjs mcp
-codex mcp add clavisxrd -- node /path/to/CLAVISXRD/bridge/bin/clavisxrd-bridge.mjs mcp
+claude mcp add clavisxrd -- npx -y clavisxrd-bridge mcp     # Claude Code
+codex mcp add clavisxrd -- npx -y clavisxrd-bridge mcp      # Codex CLI
+agy mcp add clavisxrd -- npx -y clavisxrd-bridge mcp        # Antigravity CLI
 ```
 
-Node 20 or newer; the package has no dependencies. After the 0.2.0 release, `npx -y clavisxrd-bridge mcp` does the
-same without a copy of the repository. Ask the agent for the pairing code (its `link_status` tool), then type it
-under Agent link in the page.
+OpenCode: `opencode.json` in the project,
+`{ "mcp": { "clavisxrd": { "type": "local", "command": ["npx", "-y", "clavisxrd-bridge", "mcp"] } } }`.
+From a copy of the repository, `node /path/to/CLAVISXRD/bridge/bin/clavisxrd-bridge.mjs mcp` does the same.
+
+Node 20 or newer; the package has no dependencies. Ask the agent for the pairing code (its `link_status` tool),
+then type it under Agent link in the page.
 
 | Option | Meaning |
 | --- | --- |

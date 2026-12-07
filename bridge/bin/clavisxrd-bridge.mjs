@@ -10,8 +10,12 @@ const HELP = `clavisxrd-bridge ${version}
 
 Links the CLAVISXRD page to the agent CLI you use, as an MCP server. Add it to the CLI once:
 
-  claude mcp add clavisxrd -- npx -y clavisxrd-bridge mcp
-  codex mcp add clavisxrd -- npx -y clavisxrd-bridge mcp
+  claude mcp add clavisxrd -- npx -y clavisxrd-bridge mcp     (Claude Code)
+  codex mcp add clavisxrd -- npx -y clavisxrd-bridge mcp      (Codex CLI)
+  agy mcp add clavisxrd -- npx -y clavisxrd-bridge mcp        (Antigravity CLI)
+
+OpenCode: in opencode.json, "mcp": { "clavisxrd": { "type": "local",
+  "command": ["npx", "-y", "clavisxrd-bridge", "mcp"] } }
 
 The CLI starts it; ask the agent for the pairing code and type it in the page's Agent link tab.
 It listens on 127.0.0.1 only and stops with the CLI.
