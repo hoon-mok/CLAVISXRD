@@ -26,6 +26,7 @@ import { TOUR_PHASE, tourActions } from "./tour-actions";
 import { moveWithKeys, splitter } from "./ui/keys";
 import { plotKeyCommand } from "./ui/plot-keys";
 import { delegate, h, render, type VNode } from "./ui/vdom";
+import { guideView } from "./views/guide";
 import { linkView } from "./views/link";
 import { btn, icon, segmented, tabs, whyLine, withIcon, type Ctx } from "./views/common";
 import { AGENT_CONFIRM_MS } from "./link";
@@ -272,6 +273,11 @@ function drawAll() {
   if (shown !== lastShown) $("side-panel").scrollTop = 0;
   lastShown = shown;
   render($("bottom-panel"), BOTTOM[app.bottom](ctx));
+  const guide = $<HTMLDialogElement>("connect");
+  if (app.connectStep !== null) {
+    render($("connect-body"), guideView(ctx));
+    if (!guide.open) guide.showModal();
+  } else if (guide.open) guide.close();
   const local = $("local");
   // Said only when it matters: once an agent is linked, what it reads leaves the page.
   local.hidden = !app.link.linked;
@@ -449,7 +455,17 @@ function wireFigure() {
 /* ---------- Start ---------- */
 
 function wire() {
-  for (const id of ["tree", "toolbar", "ribbon-tabs", "ribbon", "view-tabs", "plot-tools", "empty-hint", "other-view", "side-tabs", "side-panel", "bottom-tabs", "bottom-panel"]) delegate($(id), run);
+  for (const id of ["tree", "toolbar", "ribbon-tabs", "ribbon", "view-tabs", "plot-tools", "empty-hint", "other-view", "side-tabs", "side-panel", "bottom-tabs", "bottom-panel", "connect-body"]) delegate($(id), run);
+  // Esc, the close button or a click beside the guide closes it; the page forgets the step.
+  const guide = $<HTMLDialogElement>("connect");
+  guide.addEventListener("close", () => {
+    app.connectStep = null;
+    app.changed();
+  });
+  // Only a press that also began beside the guide closes it, not a text selection dragged out of it.
+  let downOn: EventTarget | null = null;
+  guide.addEventListener("pointerdown", (e) => (downOn = e.target));
+  guide.addEventListener("click", (e) => e.target === guide && downOn === guide && guide.close());
   render($("open-icon"), icon("folder-open"));
   moveWithKeys($("workspace"));
   moveWithKeys($("ribbon-tabs"));

@@ -1,0 +1,29 @@
+{
+  "capturedAt": "2026-12-07T13:43:01.119Z",
+  "bridge": "clavisxrd-bridge@0.2.0",
+  "site": "https://clavisxrd.vercel.app",
+  "code": "JUJ6JKPG",
+  "calls": {
+    "unlinked": "CLAVISXRD is not linked. Ask the user to open the CLAVISXRD page, choose the Agent link tab and type the code JUJ6JKPG.",
+    "linked": "Linked with https://clavisxrd.vercel.app.",
+    "load_sample": {
+      "args": {
+        "name": "pure_THF_0026.dat"
+      },
+      "text": "{\"name\":\"pure_THF_0026.dat\",\"points\":2560,\"first\":1.58420662,\"last\":67.09329326,\"sigma\":false}",
+      "ms": 26
+    },
+    "add_phase": {
+      "args": {
+        "structure": "sII-THF"
+      },
+      "text": "{\"phase\":0,\"name\":\"sII-THF\",\"atoms\":22,\"cages\":[\"LC\"]}",
+      "ms": 23
+    },
+    "run_fit": {
+      "args": {},
+      "text": "{\"rwp\":6.361940462436942,\"gof\":4.00355979979237,\"converged\":true,\"cancelled\":false,\"occupancy\":{\"cages\":[{\"phase\":\"sII-THF\",\"cage\":\"LC\",\"theta\":1.0123170648386255,\"sigma\":0.0034295185663728404,\"population\":8.098536518709004,\"cages_per_cell\":8}],\"hydration\":[{\"phase\":\"sII-THF\",\"number\":16.793157589129436,\"sigma\":0.05689170689731013,\"waters_per_cell\":136,\"guests_per_cell\":8.098536518709004}],\"warnings\":[]},\"warnings\":[]}",
+      "ms": 2606
+    }
+  }
+}

@@ -3,6 +3,9 @@
 import type { Args, CommandResult, Tool } from "./commands/registry";
 
 export const DEFAULT_PORT = 43117;
+/** The agent CLIs the Agent link explains, each with its own way to add CLAVISXRD. */
+export const AGENT_CLIS = ["claude", "codex", "antigravity", "opencode"] as const;
+export type AgentCli = (typeof AGENT_CLIS)[number];
 /** The page the bridge allows without --allow-origin. */
 export const HOME = "https://clavisxrd.vercel.app";
 /** Longer results are cut, and say so. */
@@ -36,15 +39,16 @@ type Call = { id: string; name: string; args: unknown; until?: number };
 type Line = { call?: Call; ping?: true };
 
 /** The lines to add CLAVISXRD to an agent CLI; a page served elsewhere names its origin. */
-export function setupLines(origin: string, port = DEFAULT_PORT): { claude: string; codex: string; json: string; repo: string } {
+export function setupLines(origin: string, port = DEFAULT_PORT): { claude: string; codex: string; antigravity: string; opencode: string; json: string } {
   const extra = [...(origin === HOME ? [] : ["--allow-origin", origin]), ...(port === DEFAULT_PORT ? [] : ["--port", String(port)])];
   const args = ["-y", "clavisxrd-bridge", "mcp", ...extra];
-  const tail = ["mcp", ...extra].join(" ");
   return {
     claude: `claude mcp add clavisxrd -- npx ${args.join(" ")}`,
     codex: `codex mcp add clavisxrd -- npx ${args.join(" ")}`,
+    antigravity: `agy mcp add clavisxrd -- npx ${args.join(" ")}`,
+    // OpenCode asks for a server step by step; its config file says it in one go.
+    opencode: JSON.stringify({ $schema: "https://opencode.ai/config.json", mcp: { clavisxrd: { type: "local", command: ["npx", ...args] } } }, null, 2),
     json: JSON.stringify({ mcpServers: { clavisxrd: { command: "npx", args } } }, null, 2),
-    repo: `node bridge/bin/clavisxrd-bridge.mjs ${tail}`,
   };
 }
 
@@ -56,6 +60,8 @@ export class Link {
   calls: CallLine[] = [];
   /** Why the link ended, when it did. */
   why = "";
+  /** Why the last pairing failed: the bridge did not answer, or it said no. */
+  failed: { unreachable: boolean; message: string } | null = null;
   #token: string | null = null;
   #stop: AbortController | null = null;
   #pairing = false;
@@ -80,7 +86,7 @@ export class Link {
       return await this.io.fetch(this.#url(path), { ...LOOPBACK, method: "POST", headers, body: JSON.stringify(body), signal: signal ?? AbortSignal.timeout(SHORT_MS) });
     } catch (e) {
       if ((e as Error).name === "AbortError") throw e;
-      throw new Error(`no answer from the bridge on port ${this.port}; check that your agent CLI started it and that the browser may reach this computer`);
+      throw new Unreachable(`no answer from the bridge on port ${this.port}; check that your agent CLI started it and that the browser may reach this computer`);
     }
   }
 
@@ -90,6 +96,11 @@ export class Link {
     this.#pairing = true;
     try {
       await this.#pair(code, port, runner);
+      this.failed = null;
+    } catch (e) {
+      this.failed = { unreachable: e instanceof Unreachable, message: (e as Error).message };
+      this.changed();
+      throw e;
     } finally {
       this.#pairing = false;
     }
@@ -109,7 +120,7 @@ export class Link {
       // The bridge took the code; tell it the page is gone, so it offers a new one.
       await this.#post("/unpair", {}).catch(() => {});
       this.#end();
-      throw new Error(sent instanceof Response ? `the bridge refused the commands (${sent.status})` : sent.message);
+      throw sent instanceof Response ? new Error(`the bridge refused the commands (${sent.status})`) : sent;
     }
     this.status = "linked";
     this.why = "";
@@ -127,6 +138,7 @@ export class Link {
     if (had) await this.#post("/unpair", {}).catch(() => {});
     this.#end();
     this.status = "off";
+    this.failed = null;
     this.changed();
   }
 
@@ -190,6 +202,8 @@ export class Link {
     return answer(text, !r.ok);
   }
 }
+
+class Unreachable extends Error {}
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((ok, no) => {

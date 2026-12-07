@@ -307,3 +307,8 @@ The icons in web/src/icons/icons.ts are copied from Lucide (lucide-static
 0.469.0, https://lucide.dev), as their shapes only. Lucide is licensed under
 the ISC licence; portions come from Feather (MIT). The licence text is in
 web/src/icons/LICENSE-lucide.txt.
+
+The logos in web/src/brands/ (Claude Code, OpenAI, Antigravity CLI, OpenCode) are
+trademarks of Anthropic, OpenAI, Google and Anomaly. They are shown only to name
+the tools that connect to CLAVISXRD, imply no affiliation or endorsement, and are
+not licensed under Apache-2.0; web/src/brands/SOURCES.md lists their sources.

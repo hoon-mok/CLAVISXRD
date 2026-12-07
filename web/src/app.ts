@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Everything the page shows that is not in the project: overlays, files, jobs, results and the view.
-import { Link } from "./link";
+import { Link, type AgentCli } from "./link";
 import type { Engine, FitEvent, FitResult, HostAverage, ImageInfo, Integrated, Job, MdInfo, MdPose, Molecule, Progress, SearchEvent, SearchOptions, SearchResult, SearchTarget, SeriesPattern, SeriesResult, SeriesRow, SimResult, SiteReport, StructureInfo, Tick, UisoTable } from "./engine";
 import type { MolEditor } from "./molecule";
 import { ProjectStore } from "./project";
@@ -215,6 +215,10 @@ export class App {
   private queued = false;
 
   link = new Link(() => this.changed());
+  /** The agent CLI the Agent link tab explains. */
+  agentCli: AgentCli = "claude";
+  /** The step the connection guide shows; null while it is closed. */
+  connectStep: number | null = null;
 
   constructor(public settings: Settings) {
     this.store.onChange(() => this.changed());

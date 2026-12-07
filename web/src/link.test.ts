@@ -82,6 +82,24 @@ describe("the Agent link", () => {
     expect(b.posted.map((p) => p.path)).toEqual(["/pair"]);
   });
 
+  it("keeps why a pairing failed: no answer from the bridge, or a code it refused; a good pairing forgets it", async () => {
+    const b = fakeBridge();
+    const down = (async () => {
+      throw new TypeError("Failed to fetch");
+    }) as unknown as typeof globalThis.fetch;
+    const off = new Link(() => {}, { fetch: down, sleep: () => new Promise((r) => setTimeout(r, 2)) });
+    await expect(off.pair("GOOD", 43117, runner(() => ({ ok: true, value: null })))).rejects.toThrow("no answer from the bridge");
+    expect(off.failed?.unreachable).toBe(true);
+    const link = new Link(() => {}, { fetch: b.fetch, sleep: () => new Promise((r) => setTimeout(r, 2)) });
+    await expect(link.pair("BAD", 43117, runner(() => ({ ok: true, value: null })))).rejects.toThrow();
+    expect(link.failed).toEqual({ unreachable: false, message: "wrong pairing code" });
+    await link.unlink();
+    expect(link.failed).toBeNull();
+    await link.pair("GOOD", 43117, runner(() => ({ ok: true, value: null })));
+    expect(link.failed).toBeNull();
+    await link.unlink();
+  });
+
   it("is lost when the bridge no longer knows the page", async () => {
     const b = fakeBridge();
     b.state.listenStatus = 401;
@@ -170,9 +188,13 @@ describe("the Agent link", () => {
     expect(home.claude).toBe("claude mcp add clavisxrd -- npx -y clavisxrd-bridge mcp");
     expect(home.codex).toBe("codex mcp add clavisxrd -- npx -y clavisxrd-bridge mcp");
     expect(JSON.parse(home.json)).toEqual({ mcpServers: { clavisxrd: { command: "npx", args: ["-y", "clavisxrd-bridge", "mcp"] } } });
-    expect(home.repo).toBe("node bridge/bin/clavisxrd-bridge.mjs mcp");
+    // The lines of the registrations proven in .litclaude/evidence/clavisxrd-p3m-connect-guide/task-1.
+    expect(home.antigravity).toBe("agy mcp add clavisxrd -- npx -y clavisxrd-bridge mcp");
+    expect(JSON.parse(home.opencode)).toEqual({ $schema: "https://opencode.ai/config.json", mcp: { clavisxrd: { type: "local", command: ["npx", "-y", "clavisxrd-bridge", "mcp"] } } });
+    expect(Object.keys(home).sort()).toEqual(["antigravity", "claude", "codex", "json", "opencode"]);
     const preview = setupLines("http://127.0.0.1:4318", 5000);
     expect(preview.claude).toBe("claude mcp add clavisxrd -- npx -y clavisxrd-bridge mcp --allow-origin http://127.0.0.1:4318 --port 5000");
-    expect(preview.repo).toBe("node bridge/bin/clavisxrd-bridge.mjs mcp --allow-origin http://127.0.0.1:4318 --port 5000");
+    expect(preview.antigravity).toBe("agy mcp add clavisxrd -- npx -y clavisxrd-bridge mcp --allow-origin http://127.0.0.1:4318 --port 5000");
+    expect(JSON.parse(preview.opencode).mcp.clavisxrd.command).toEqual(["npx", "-y", "clavisxrd-bridge", "mcp", "--allow-origin", "http://127.0.0.1:4318", "--port", "5000"]);
   });
 });

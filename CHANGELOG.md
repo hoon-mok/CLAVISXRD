@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Web: the Agent link tab offers Claude Code, Codex CLI, Antigravity CLI and OpenCode with their logos, the line (or
+  `opencode.json`) that adds CLAVISXRD to the one chosen, each checked with that CLI, and a demo of it linking with
+  the page and running a fit. The demo is re-created from a real session: the commands, arguments and the page's
+  answers are verbatim and the screens are the page's own; the agent's words are written for it, and it says so.
+  "How it works" opens a guide in five steps: how the parts connect, adding, linking (with Chrome's local-network
+  prompt), the session's calls word for word, and every command an agent may or may not run. A failed pairing is
+  explained in the panel. The times of recent calls follow the page's language.
+- Bridge 0.2.1: `--help` and the README give the Antigravity CLI and OpenCode lines.
 - Web: a molecule builder for guests. Start from SMILES, a guest, an empty molecule or a `.pdb`, `.mol`,
   `.sdf` or `.xyz` file; draw and edit atoms and bonds in a turnable picture, measure distances, angles and
   dihedrals, add hydrogens, freeze atoms, and optimize the geometry under UFF (checked against RDKit

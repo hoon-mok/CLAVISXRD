@@ -4,7 +4,7 @@ import { App, BOTTOMS, newSeries, RIBBONS, type Ribbon, PLOT_DIFFS, PLOT_MODES, 
 import { correlationCsv, strongest } from "../correlation";
 import { Cancelled, type BuildRequest, type Engine, type FitResult, type ForceFieldName, type HostAverage, type Job, type MdPose, type MolEdit, type MolFile, type MolFormat, type MolStructure, type Molecule, type OptimizeResult, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
-import { DEFAULT_PORT } from "../link";
+import { AGENT_CLIS, DEFAULT_PORT, type AgentCli } from "../link";
 import { between, carry, catchUp, FORCE_FIELD_LABEL, FORCE_FIELDS, formula, frozenAfter, KJ_PER_KCAL, MOL_GUEST_ATOMS, MOL_GUEST_WATCH_MS, MOL_STEPS, MOL_TWEEN, newEditor, nextMolFrame, optimizeFrameDue, redo, remember, undo, type MolEditor } from "../molecule";
 import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
@@ -2221,6 +2221,17 @@ export function createCommands(app: App, host: Host) {
   define<{ text: string }>("copy_text", "gAgent", "Copy a setup line.", { noAgent: true, entries: () => [], args: obj({ text: str("Text", { maxLength: 4000 }) }, ["text"]) }, async (a) => {
     await navigator.clipboard.writeText(a.text);
     app.say("info", t("lkCopied"));
+    return {};
+  });
+
+  define<{ cli: AgentCli }>("link_cli", "gAgent", "Choose the agent CLI the Agent link tab explains.", { noAgent: true, entries: () => [], args: obj({ cli: str("Agent CLI", { enum: [...AGENT_CLIS] }) }, ["cli"]) }, (a) => {
+    app.agentCli = a.cli;
+    app.changed();
+    return {};
+  });
+  define<{ step?: number }>("connect_guide", "gAgent", "Open the guide to connecting an agent, at a step.", { noAgent: true, keywords: "agent mcp guide connect claude codex antigravity agy opencode 에이전트 연결 안내", args: obj({ step: int("Step", { minimum: 0, maximum: 4 }) }) }, (a) => {
+    app.connectStep = a.step ?? 0;
+    app.changed();
     return {};
   });
 

@@ -118,19 +118,31 @@ What works differently: every stage of a routine is a transaction. A gate (a lim
 
 ## Agent link (MCP)
 
-The agent you already use in a terminal (the `claude` or `codex` command, or any other MCP client) can run this page's commands. It works through the same commands as the buttons, so it can do what you can do on the page and no more: it cannot open files on your computer, and the page asks you before anything is lost. Every call is in the page's log and under Agent link. The page has no chat of its own and contacts no model provider.
+The agent you already use in a terminal (Claude Code, Codex CLI, Antigravity CLI, OpenCode, or any other MCP client) can run this page's commands. It works through the same commands as the buttons, so it can do what you can do on the page and no more: it cannot open files on your computer, and the page asks you before anything is lost. Every call is in the page's log and under Agent link. The page has no chat of its own and contacts no model provider.
+
+![An agent CLI links with the page and runs a fit](docs/readme/agent-link.gif)
 
 The link is a small helper, `clavisxrd-bridge`, that your agent starts as an MCP server. It listens on 127.0.0.1 only, so the page and the agent must run on the same computer, with the page open in a browser.
 
-1. Add CLAVISXRD to your agent once. From a copy of this repository (Node 20 or newer, no packages):
+1. Add CLAVISXRD to your agent once (Node 20 or newer; `npx` fetches the bridge when the agent starts it):
 
    ```bash
-   claude mcp add clavisxrd -- node /path/to/CLAVISXRD/bridge/bin/clavisxrd-bridge.mjs mcp
-   codex mcp add clavisxrd -- node /path/to/CLAVISXRD/bridge/bin/clavisxrd-bridge.mjs mcp
+   claude mcp add clavisxrd -- npx -y clavisxrd-bridge mcp     # Claude Code
+   codex mcp add clavisxrd -- npx -y clavisxrd-bridge mcp      # Codex CLI
+   agy mcp add clavisxrd -- npx -y clavisxrd-bridge mcp        # Antigravity CLI
    ```
 
-   Other MCP clients take the same command in their JSON config (`"command": "node"`, `"args": [".../clavisxrd-bridge.mjs", "mcp"]`). After the 0.2.0 release of the bridge, `npx -y clavisxrd-bridge mcp` does the same without a copy of the repository; the Agent link panel shows these lines ready to copy.
-2. Ask your agent for the CLAVISXRD pairing code (its `link_status` tool gives it), open Agent link in the page, type the code and press Link. The agent now sees the page's commands as its tools, and the list follows the page.
+   OpenCode takes it in `opencode.json` in your project:
+
+   ```json
+   { "$schema": "https://opencode.ai/config.json", "mcp": { "clavisxrd": { "type": "local", "command": ["npx", "-y", "clavisxrd-bridge", "mcp"] } } }
+   ```
+
+   Other MCP clients take `"command": "npx", "args": ["-y", "clavisxrd-bridge", "mcp"]` in their JSON config. Each line was checked with that CLI (Claude Code 2.1.337, Codex CLI 0.174.0, Antigravity CLI 1.5.25, OpenCode 1.19.5).
+2. Start the agent and ask it to link CLAVISXRD. It gives an eight-letter code (its `link_status` tool); open Agent link in the page, type the code and press Link. Chrome asks once whether the site may reach devices on your local network: allow it, as that is how the page reaches 127.0.0.1. The agent now sees the page's commands as its tools, and the list follows the page.
+3. Ask in plain words, for example "Load the THF sample, add the sII THF hydrate as a phase and run a fit".
+
+The Agent link tab shows the line for the CLI you choose and plays a demo of it; "How it works" opens a guide in five steps with the commands an agent may run. The demo is re-created from a real session: its commands, arguments and the page's answers are verbatim, and the agent's words are written for it.
 
 A page served from another address, such as your own preview, needs `--allow-origin <its address>` after `mcp`; the panel adds it to the lines it shows. Unlink in the panel, closing the tab or stopping the agent ends the link. See [`bridge/README.md`](bridge/README.md) for the options and the routes.
 
