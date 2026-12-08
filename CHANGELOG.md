@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.14 (2026-12-08)
 
 - Web: the Agent link tab offers Claude Code, Codex CLI, Antigravity CLI and OpenCode with their logos, the line (or
   `opencode.json`) that adds CLAVISXRD to the one chosen, each checked with that CLI, and a demo of it linking with
