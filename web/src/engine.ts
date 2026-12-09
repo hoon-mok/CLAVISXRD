@@ -318,7 +318,9 @@ export interface SearchOptions {
   /** Moves per restart. */
   steps: number;
   restarts: number;
-  /** Largest offset from the cage centre, Å. */
+  /** Where each restart begins: the cage centre in a random orientation, or the pose the guest has now. */
+  start: "centre" | "current";
+  /** Largest move from where a restart begins, Å. */
   radius: number;
   /** Score these orientations at the cage centre instead of searching. */
   orientations?: [number, number, number, number][] | null;

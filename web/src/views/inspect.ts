@@ -304,6 +304,7 @@ function guests(c: Ctx, i: number): VNode {
                 h("span", { class: "ui-meta" }, t("guStart")),
                 btn(c, "apply_pose", { ...who, from: "centre" }, t("guCentre")),
                 btn(c, "search_pose", who, t("guSearch")),
+                btn(c, "search_pose", { ...who, start: "current" }, t("guSearchHere")),
                 btn(c, "pose_from_md", { phase: i, guests: [g.guest] }, t("guFromMd")),
               ),
             );

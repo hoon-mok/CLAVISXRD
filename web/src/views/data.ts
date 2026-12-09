@@ -184,7 +184,7 @@ export function posesView(c: Ctx): VNode {
       o &&
       block(
         t("poSearch"),
-        h("p", null, h("strong", null, t("poTarget", { guest: s.target.guest, cage: s.target.cage, phase: s.target.phase })), ` · ${t("poSeed")} ${o.seed}`),
+        h("p", null, h("strong", null, t("poTarget", { guest: s.target.guest, cage: s.target.cage, phase: s.target.phase })), ` · ${t(o.start === "current" ? "poStartCurrent" : "poStartCentre")} · ${t("poSeed")} ${o.seed}`),
         s.running &&
           h(
             "div",
@@ -222,9 +222,10 @@ export function posesView(c: Ctx): VNode {
               class: "xrd-form xrd-form--row",
               cmd: {
                 id: "search_pose",
-                args: (f: Record<string, string>) => ({ phase: phase(s.target!.phase), guest: s.target!.guest, cage: s.target!.cage, seed: Number(f.seed), steps: Number(f.steps), restarts: Number(f.restarts), radius: Number(f.radius) }),
+                args: (f: Record<string, string>) => ({ phase: phase(s.target!.phase), guest: s.target!.guest, cage: s.target!.cage, start: f.start, seed: Number(f.seed), steps: Number(f.steps), restarts: Number(f.restarts), radius: Number(f.radius) }),
               },
             },
+            field(t("poStart"), h("select", { class: "ui-select", name: "start" }, (["centre", "current"] as const).map((v) => h("option", { value: v, selected: o.start === v }, t(v === "current" ? "poStartCurrent" : "poStartCentre"))))),
             field(t("poSeed"), h("input", { class: "ui-input xrd-num", name: "seed", type: "number", step: 1, min: 0, value: String(o.seed), required: true })),
             field(t("poSteps"), h("input", { class: "ui-input xrd-num", name: "steps", type: "number", step: 1, min: 10, max: 5000, value: String(o.steps), required: true })),
             field(t("poRestarts"), h("input", { class: "ui-input xrd-num", name: "restarts", type: "number", step: 1, min: 1, max: 32, value: String(o.restarts), required: true })),

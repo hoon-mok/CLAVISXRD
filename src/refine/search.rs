@@ -14,7 +14,7 @@ use crate::pattern::Radiation;
 use crate::refine::cages::host;
 use crate::refine::forward::{d_from_a, instrument, Forward};
 use crate::refine::gates::{contact_limits, CONTACT_H, CONTACT_HEAVY};
-use crate::refine::guests::{centre, Pose};
+use crate::refine::guests::{centre, pose_of, Pose};
 use crate::refine::lsq::Observed;
 use crate::refine::model::{cell_to_a, Project};
 use crate::refine::nnls::nnls;
@@ -51,7 +51,9 @@ pub struct SearchOptions {
     /// Moves per restart.
     pub steps: usize,
     pub restarts: usize,
-    /// Largest offset of a molecule's centre from the cage centre, Å; 0 keeps the centre.
+    /// Where each restart begins.
+    pub start: Start,
+    /// Largest move of a molecule's centre from where it starts, Å; 0 keeps it there.
     pub radius: f64,
     /// Score these orientations of the first target at its cage centre instead of searching.
     pub orientations: Option<Vec<[f64; 4]>>,
@@ -59,8 +61,19 @@ pub struct SearchOptions {
 
 impl Default for SearchOptions {
     fn default() -> Self {
-        SearchOptions { seed: 1, steps: 300, restarts: 4, radius: 0.8, orientations: None }
+        SearchOptions { seed: 1, steps: 300, restarts: 4, start: Start::Centre, radius: 0.8, orientations: None }
     }
+}
+
+/// Where the restarts of a search begin.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Start {
+    /// The cage centre in a random orientation.
+    #[default]
+    Centre,
+    /// The pose the project has now, as MD or a fit left it.
+    Current,
 }
 
 /// The pose of one searched guest.
@@ -171,6 +184,8 @@ struct Mover {
     sym_axis: [f64; 3],
     turns: bool,
     atoms: Vec<MovingAtom>,
+    /// Where its restarts begin; the offset is also the centre of the sphere it moves in.
+    from: State,
 }
 
 /// Offset from the cage centre (Cartesian Å) and the rotation of the body frame.
@@ -283,6 +298,13 @@ impl Search {
                 let names: Vec<&str> = group.atoms.iter().filter_map(|l| structure.sites.iter().find(|s| s.label == *l)).map(|s| s.element.as_str()).collect();
                 atoms.iter_mut().zip(contact_limits(&names, &b.xyz)).for_each(|(a, limit)| a.contact = limit);
             }
+            let from = match options.start {
+                Start::Centre => State { offset: [0.0; 3], rotation: [1.0, 0.0, 0.0, 0.0] },
+                Start::Current => State {
+                    offset: pose_of(project, &t.phase, &t.guest, &t.cage)?.offset,
+                    rotation: body.map_or([1.0, 0.0, 0.0, 0.0], |b| b.orientation()),
+                },
+            };
             movers.push(Mover {
                 guest: t.guest.clone(),
                 cage: t.cage.clone(),
@@ -291,6 +313,7 @@ impl Search {
                 sym_axis: body.map_or([0.0, 0.0, 1.0], |b| b.sym_axis),
                 turns: body.is_some_and(|b| b.xyz.len() > 1),
                 atoms,
+                from,
             });
         }
         if options.orientations.is_none() && !movers.iter().any(|m| m.turns || options.radius > 0.0) {
@@ -334,7 +357,7 @@ impl Search {
         if !(sum_wy2 > 0.0) {
             return Err("the observed pattern has no weight".into());
         }
-        Ok(Search {
+        let search = Search {
             work,
             forward,
             obs: obs.clone(),
@@ -347,7 +370,7 @@ impl Search {
             current: movers.iter().map(|_| State { offset: [0.0; 3], rotation: [1.0, 0.0, 0.0, 0.0] }).collect(),
             movers,
             rng: Rng::new(options.seed),
-            opts: options,
+            opts: options.clone(),
             sum_wy2,
             done: 0,
             restart: 0,
@@ -357,7 +380,13 @@ impl Search {
             leader: None,
             ends: Vec::new(),
             best: None,
-        })
+        };
+        if options.start == Start::Current {
+            if let Some(m) = search.movers.iter().find(|m| search.mover_touches(m, &m.from)) {
+                return Err(format!("phase {}: the current pose of {} in {} touches the host ({CONTACT_HEAVY} Å; {CONTACT_H} Å for a hydrogen on O or N); start it from the cage centre", ph.name, m.guest, m.cage));
+            }
+        }
+        Ok(search)
     }
 
     /// Moves, or listed orientations, of the whole run.
@@ -413,10 +442,12 @@ impl Search {
 
     /// Whether an atom of a target at `states` is nearer to a host oxygen than its kind may come.
     fn touches(&self, states: &[State]) -> bool {
-        self.movers.iter().zip(states).any(|(m, s)| {
-            let at = self.positions(m, s);
-            m.atoms.iter().zip(at).any(|(a, x)| self.host_oxygens.iter().any(|o| self.separation(x, *o) < a.contact))
-        })
+        self.movers.iter().zip(states).any(|(m, s)| self.mover_touches(m, s))
+    }
+
+    fn mover_touches(&self, m: &Mover, s: &State) -> bool {
+        let at = self.positions(m, s);
+        m.atoms.iter().zip(at).any(|(a, x)| self.host_oxygens.iter().any(|o| self.separation(x, *o) < a.contact))
     }
 
     /// Rwp (%) of the pattern with the targets at `states`, or None when a guest atom touches the
@@ -475,11 +506,13 @@ impl Search {
             let n = q.iter().map(|x| x * x).sum::<f64>().sqrt();
             to[i].rotation = q.map(|x| x / n);
         } else {
-            // A step that would leave the sphere is drawn again; after eight the centre stays.
+            // A step that would leave the sphere is drawn again; after eight the molecule stays.
+            let from = self.movers[i].from.offset;
             for _ in 0..8 {
                 let step: [f64; 3] = std::array::from_fn(|_| ORIGIN_STEP.min(radius) * shrink * self.rng.gauss());
                 let moved: [f64; 3] = std::array::from_fn(|k| to[i].offset[k] + step[k]);
-                if moved.iter().map(|x| x * x).sum::<f64>().sqrt() <= radius {
+                let away: [f64; 3] = std::array::from_fn(|k| moved[k] - from[k]);
+                if away.iter().map(|x| x * x).sum::<f64>().sqrt() <= radius {
                     to[i].offset = moved;
                     break;
                 }
@@ -488,11 +521,15 @@ impl Search {
         to
     }
 
-    /// Start a restart: every target at its cage centre in a random orientation, and the start
-    /// temperature from trial moves.
+    /// Start a restart: every target at its cage centre in a random orientation, or at the pose
+    /// it has now, and the start temperature from trial moves.
     fn begin(&mut self) -> Result<(), String> {
         let mut start = None;
-        for _ in 0..START_TRIES {
+        if self.opts.start == Start::Current {
+            let states: Vec<State> = self.movers.iter().map(|m| m.from).collect();
+            start = self.score(&states)?.map(|c| (states, c));
+        }
+        for _ in 0..if start.is_some() { 0 } else { START_TRIES } {
             let states: Vec<State> = self
                 .movers
                 .iter()

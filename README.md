@@ -259,6 +259,15 @@ Where a guest starts is a choice per guest:
 | cage centre | mass centre on the cage centre, orientation as given | small or freely rotating guests; the default |
 | search | Monte Carlo with simulated annealing over offset (0.8 Å) and orientation, scored by Rwp with the scales solved at every pose (`src/refine/search.rs`) | one or two rigid guests whose orientation shows in the pattern |
 | from MD | the most typical pose in a trajectory: the medoid of the molecule's poses in its cage, with their spread (`src/md_thermal/pose.rs`) | a guest that sits in a preferred pose in the simulation |
+| search from here | the same search, but every restart begins at the pose the guest has now (from MD, from a search or after a fit) and moves at most the radius from it; no pose comes back worse than the start | checking or improving a pose that MD or a fit gave |
+
+**Which start, and in what order.** MD and the search answer different questions. MD gives the pose the molecule takes in a simulation, independent of the pattern, and the same run gives the Uiso of the guest atoms (`md_uiso`). The search asks which pose fits the measured pattern best. A usual order is:
+
+1. MD: load the trajectory, take the Uiso and the typical pose (`pose_from_md`, then `apply_pose` with `from: "md"`).
+2. Refine with the structure routine. For most patterns the work ends here.
+3. Search from here (`search_pose` with `start: "current"`) when the position should rest on the pattern as well: the search starts from the refined pose, and the routine is then run once more from the pose it finds.
+
+Without a trajectory, use the search from the cage centre first and refine after it. The search scores Rwp with the profile, background and cells as they are and only the scales solved, so it does not replace the refinement that follows it.
 
 The search is seeded (seed 1, four restarts of 300 moves), so a run repeats exactly, and it can be stopped with the best pose kept. It never accepts a pose with a guest atom within 2.0 Å of a host oxygen; a hydrogen bonded to O or N may come to 1.5 Å, since such a hydrogen can form a hydrogen bond with the host. The search finds a start; it does not prove a position. The result says how many restarts reached each pose, and a pose reached by one restart of four is weak evidence. The structure routine can then refine origin and orientation (`Options.refine_orientation`, off by default); a stage that moves a guest atom more than 1.0 Å or against the cage wall is undone.
 

@@ -15,7 +15,7 @@ use clavisxrd::refine::lsq::{fit, Controls};
 use clavisxrd::refine::recipe::vary_list;
 use clavisxrd::refine::lsq::Observed;
 use clavisxrd::refine::model::Project;
-use clavisxrd::refine::search::{Search, SearchEvent, SearchOptions, Target};
+use clavisxrd::refine::search::{Search, SearchEvent, SearchOptions, Start, Target};
 
 fn text(name: &str) -> String {
     std::fs::read_to_string(common::root().join("fixtures/golden/guests").join(name)).unwrap()
@@ -217,4 +217,63 @@ fn a_hydrogen_may_come_nearer_to_the_wall_than_a_heavy_atom() {
     let (z, clear, message) = heavy.expect("the oxygen reaches its limit");
     println!("refused: z {z:+.2} Å, {clear:.2} Å: {message}");
     assert!(clear < CONTACT_HEAVY && message.contains("OH_SC_O1") && message.contains("nearer than 2 Å"), "{message}");
+}
+
+/// P3-O: MD or a fit gives a pose; the search goes on from it. Every restart starts at the pose
+/// the project has, no pose that comes back is further than the radius from it, and none is worse.
+#[test]
+fn a_search_from_the_current_pose_stays_near_it_and_is_never_worse() {
+    let (p, obs) = truth();
+    let known = pose_of(&p, "sI", "R22", "LC").unwrap();
+    // A start 0.25 Å and about 20° away from the pose the pattern was made from.
+    let (h, c) = (10f64.to_radians().sin(), 10f64.to_radians().cos());
+    let [r, i, j, k] = known.quaternion;
+    let turned = [c * r - h * k, c * i + h * j, c * j - h * i, c * k + h * r];
+    let start = Pose { offset: [known.offset[0] + 0.25, known.offset[1], known.offset[2]], quaternion: turned };
+    let mut q = p.clone();
+    apply_pose(&mut q, "sI", "R22", "LC", &start).unwrap();
+    let opts = SearchOptions { start: Start::Current, radius: 0.4, ..seeded(1) };
+    let mut s = Search::new(&q, &obs, &[target("R22", "LC")], opts).unwrap();
+    let at_start = s.rwp_at(&[start]).unwrap().expect("the start touches nothing");
+    let at_truth = s.rwp_at(&[known]).unwrap().unwrap();
+    let (_, start_rms) = s.distance(&[start], &[known]).unwrap();
+    let ranked = s.run(&mut |_| true).unwrap();
+    let top = &ranked[0];
+    let (_, rms) = s.distance(&[top.poses[0].pose], &[known]).unwrap();
+    println!("start Rwp {at_start:.4} ({start_rms:.3} Å rms from the truth), found {:.4} ({rms:.3} Å), truth {at_truth:.4}", top.rwp);
+    assert!(top.rwp <= at_start, "never worse than the start");
+    assert!(rms <= 0.15, "{rms} Å from the truth");
+    for r in &ranked {
+        let o = r.poses[0].pose.offset;
+        let d = (0..3).map(|n| (o[n] - start.offset[n]).powi(2)).sum::<f64>().sqrt();
+        assert!(d <= 0.4 + 1e-9, "{d} Å from the start");
+    }
+    assert_eq!(ranked.iter().map(|r| r.reached).sum::<usize>(), 4);
+}
+
+#[test]
+fn a_search_from_the_truth_keeps_it() {
+    let (p, obs) = truth();
+    let known = pose_of(&p, "sI", "R22", "LC").unwrap();
+    let mut s = Search::new(&p, &obs, &[target("R22", "LC")], SearchOptions { start: Start::Current, steps: 100, restarts: 2, ..seeded(2) }).unwrap();
+    let at_truth = s.rwp_at(&[known]).unwrap().unwrap();
+    let top = s.run(&mut |_| true).unwrap().remove(0);
+    let (_, rms) = s.distance(&[top.poses[0].pose], &[known]).unwrap();
+    println!("from the truth: Rwp {:.4} (truth {at_truth:.4}), {rms:.3} Å", top.rwp);
+    assert!(top.rwp <= at_truth + 1e-9);
+    assert!(rms <= 0.15);
+}
+
+#[test]
+fn a_current_pose_against_the_wall_is_refused_and_options_read_as_before() {
+    let (p, obs) = truth();
+    let mut q = p.clone();
+    apply_pose(&mut q, "sI", "R22", "LC", &Pose { offset: [2.5, 0.0, 0.0], quaternion: [1.0, 0.0, 0.0, 0.0] }).unwrap();
+    let e = Search::new(&q, &obs, &[target("R22", "LC")], SearchOptions { start: Start::Current, ..seeded(1) }).err().expect("refused");
+    println!("against the wall: {e}");
+    assert!(e.contains("R22") && e.contains("LC") && e.contains("current pose"), "{e}");
+    let old: SearchOptions = serde_json::from_str(r#"{"seed": 3, "steps": 50}"#).unwrap();
+    assert_eq!(old.start, Start::Centre);
+    let new: SearchOptions = serde_json::from_str(r#"{"start": "current"}"#).unwrap();
+    assert_eq!(new.start, Start::Current);
 }

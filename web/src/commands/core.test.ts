@@ -960,6 +960,28 @@ describe("guests", () => {
     expect(await fails("apply_pose", { from: "search", rank: 0 })).toBe(en.whyNoPose);
   }, 120_000);
 
+  it("go on from the pose a guest has now: MD or a fit, then a search from there", async () => {
+    await openGuests();
+    const { textOf, commandsIn } = await import("../ui/vdom");
+    const { posesView } = await import("../views/data");
+    const { inspectView } = await import("../views/inspect");
+    const ctx = { app, reg: cmds.reg };
+    app.selected = "phase:0";
+    const here = commandsIn(inspectView(ctx)).find((c) => c.id === "search_pose" && (c.args as { start?: string })?.start === "current");
+    expect(here?.args).toMatchObject({ guest: "R22", cage: "LC", start: "current" });
+    await ok("apply_pose", { guest: "R22", cage: "LC", pose: { offset: [0.3, 0, 0], quaternion: [1, 0, 0, 0] } });
+    type Listed = { ranked: { rwp: number; shift: number; pose: { offset: number[] } }[] };
+    const base = (await ok("search_pose", { guest: "R22", cage: "LC", steps: 10, restarts: 1, radius: 0 , start: "current" })) as unknown as Listed;
+    const from = (await ok("search_pose", { guest: "R22", cage: "LC", seed: 3, steps: 40, restarts: 2, radius: 0.2, start: "current" })) as unknown as Listed;
+    expect(app.search.options).toMatchObject({ start: "current", radius: 0.2 });
+    expect(from.ranked[0].rwp).toBeLessThanOrEqual(base.ranked[0].rwp + 1e-9);
+    for (const r of from.ranked) expect(Math.hypot(r.pose.offset[0] - 0.3, r.pose.offset[1], r.pose.offset[2])).toBeLessThanOrEqual(0.2 + 1e-9);
+    expect(textOf(posesView(ctx))).toContain("from the current pose");
+    const form = commandsIn(posesView(ctx)).find((c) => c.id === "search_pose");
+    expect((form?.args as (f: Record<string, string>) => Record<string, unknown>)({ start: "centre", seed: "1", steps: "300", restarts: "4", radius: "0.8" })).toMatchObject({ start: "centre", guest: "R22" });
+    expect(await fails("search_pose", { guest: "R22", cage: "LC", start: "middle" })).toContain("start");
+  }, 120_000);
+
   it("stop a search and keep its best pose", async () => {
     await openGuests();
     const real = app.engine!;

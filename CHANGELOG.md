@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Engine and web: the pose search can start from the pose a guest has now (`SearchOptions.start`, `search_pose` with
+  `start: "current"`, "Search from here" in the Inspector, a Start choice in the Poses tab). Every restart begins at
+  that pose, the radius is the largest move from it, and no pose comes back worse than it, so a pose from MD or a
+  fit can be checked against the pattern. The search from the cage centre is unchanged and stays the default. The
+  README says when to use MD, the search, or both, and in what order.
+
 ## 0.1.14 (2026-12-08)
 
 - Web: the Agent link tab offers Claude Code, Codex CLI, Antigravity CLI and OpenCode with their logos, the line (or

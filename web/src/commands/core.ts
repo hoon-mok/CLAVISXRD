@@ -2,7 +2,7 @@
 // Every action of the page as a command on the app state and the engine. No DOM here.
 import { App, BOTTOMS, newSeries, RIBBONS, type Ribbon, PLOT_DIFFS, PLOT_MODES, PLOT_SCALES, RECIPE_NAME, RECIPES, ROUTINES, SIDES, VIEWS, type Bottom, type Calculated, type CifOverlay, type ImageState, type PlotDiff, type PlotMode, type PlotScale, type PoseSearch, type RecipeKind, type Side, type View } from "../app";
 import { correlationCsv, strongest } from "../correlation";
-import { Cancelled, type BuildRequest, type Engine, type FitResult, type ForceFieldName, type HostAverage, type Job, type MdPose, type MolEdit, type MolFile, type MolFormat, type MolStructure, type Molecule, type OptimizeResult, type Pose, type RankedPose, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
+import { Cancelled, type BuildRequest, type Engine, type FitResult, type ForceFieldName, type HostAverage, type Job, type MdPose, type MolEdit, type MolFile, type MolFormat, type MolStructure, type Molecule, type OptimizeResult, type Pose, type RankedPose, type SearchOptions, type SearchResult, type SeriesPattern, type SeriesResult, type SeriesRow, type SimResult, type SiteReport, type StructureInfo, type UisoTable } from "../engine";
 import { getLang, t, type Key } from "../i18n";
 import { AGENT_CLIS, DEFAULT_PORT, type AgentCli } from "../link";
 import { between, carry, catchUp, FORCE_FIELD_LABEL, FORCE_FIELDS, formula, frozenAfter, KJ_PER_KCAL, MOL_GUEST_ATOMS, MOL_GUEST_WATCH_MS, MOL_STEPS, MOL_TWEEN, newEditor, nextMolFrame, optimizeFrameDue, redo, remember, undo, type MolEditor } from "../molecule";
@@ -1182,19 +1182,20 @@ export function createCommands(app: App, host: Host) {
     return { guests: guestRows(project(), phaseAt(project(), a.phase ?? 0)) };
   });
 
-  define<{ phase?: number; guest: string; cage: string; seed?: number; steps?: number; restarts?: number; radius?: number }>(
+  define<{ phase?: number; guest: string; cage: string; start?: "centre" | "current"; seed?: number; steps?: number; restarts?: number; radius?: number }>(
     "search_pose",
     "gFit",
-    "Search the start position of a guest molecule in its cage and wait for it: Monte Carlo with simulated annealing over the offset from the cage centre and the orientation, scored by Rwp with the scales solved at every pose. A run repeats with its seed. Returns the distinct poses, best first, with their Rwp, their shift from the cage centre and how many restarts ended there; no pose brings a guest atom within 2 Å of a host oxygen. The project is not changed: apply_pose uses a pose.",
+    "Search the start position of a guest molecule in its cage and wait for it: Monte Carlo with simulated annealing over the offset from the cage centre and the orientation, scored by Rwp with the scales solved at every pose. start centre (the default): each restart begins at the cage centre in a random orientation. start current: each restart begins at the pose the guest has now, as pose_from_md and apply_pose or a fit left it, and no pose comes back worse than it. A run repeats with its seed. Returns the distinct poses, best first, with their Rwp, their shift from the cage centre and how many restarts ended there; no pose brings a guest atom within 2 Å of a host oxygen. The project is not changed: apply_pose uses a pose.",
     {
       args: obj({
         phase: phaseArg,
         guest: str("Guest"),
         cage: str("Cage"),
+        start: str("Where each restart begins; centre when left out", { enum: ["centre", "current"] }),
         seed: int("Seed; 1 when left out", { minimum: 0, maximum: 2147483647 }),
         steps: int("Moves per restart; 300 when left out", { minimum: 10, maximum: 5000 }),
         restarts: int("Restarts; 4 when left out", { minimum: 1, maximum: 32 }),
-        radius: num("Largest offset from the cage centre (Å); 0.8 when left out", { minimum: 0, maximum: 3 }),
+        radius: num("Largest move from where a restart begins (Å); 0.8 when left out", { minimum: 0, maximum: 3 }),
       }, ["guest", "cage"]),
       available: (a) => wideOnly() ?? fitReady(a) ?? searchFree(a),
       entries: () => [],
@@ -1203,7 +1204,7 @@ export function createCommands(app: App, host: Host) {
     async (a) => {
       const ph = phaseAt(project(), a.phase ?? 0);
       const target = { phase: ph.name, guest: a.guest, cage: a.cage };
-      const options = { seed: a.seed ?? 1, steps: a.steps ?? 300, restarts: a.restarts ?? 4, radius: a.radius ?? 0.8 };
+      const options: SearchOptions = { seed: a.seed ?? 1, steps: a.steps ?? 300, restarts: a.restarts ?? 4, start: a.start ?? "centre", radius: a.radius ?? 0.8 };
       // Starting over puts another state here; what this search still sends is then dropped.
       const state: PoseSearch = (app.search = { running: null, target, options, step: null, result: null, error: null });
       let best: RankedPose | null = null;
