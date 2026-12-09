@@ -283,6 +283,26 @@ fn placeholders_at_the_cage_centre_are_replaced_when_asked() {
 }
 
 #[test]
+fn a_reference_guest_of_the_cage_is_replaced_too_even_off_its_centre() {
+    // The built-in references list their own guest in a cage group without a name (sII THF: the
+    // disordered ring around the large cage centre). Replacing it leaves one guest in the cage.
+    let truth = Project::from_json(&text("a_truth.json")).unwrap();
+    let mut p = framework(&truth, &json("a_truth.json"));
+    let xe = library().into_iter().find(|m| m.name == "Xe").unwrap();
+    place_guest(&mut p, "sI", "LC", &xe, 1.0, &Pose::default(), false).unwrap();
+    place_guest(&mut p, "sI", "SC", &xe, 1.0, &Pose::default(), false).unwrap();
+    let lc = p.phases[0].atoms.iter().position(|a| a.label == "Xe_LC").unwrap();
+    p.phases[0].atoms[lc].xyz[0] += 0.05;
+    p.cages.iter_mut().find(|g| g.cage == "LC").unwrap().guest = None;
+    let n = p.phases[0].atoms.len();
+
+    let labels = place_guest(&mut p, "sI", "LC", &golden_molecule("R22"), 1.0, &Pose::default(), true).unwrap();
+    assert_eq!(p.phases[0].atoms.len(), n - 1 + labels.len(), "the reference guest of LC went, Xe in SC stayed");
+    assert!(p.phases[0].atoms.iter().all(|a| a.label != "Xe_LC") && p.phases[0].atoms.iter().any(|a| a.label == "Xe_SC"));
+    assert_eq!(p.cages.iter().filter(|g| g.cage == "LC").map(|g| g.guest.as_deref()).collect::<Vec<_>>(), [Some("R22")]);
+}
+
+#[test]
 fn custom_molecules_round_trip_and_a_project_without_them_is_unchanged() {
     use clavisxrd::io::export::to_json;
     // Bytes of the project JSON of this golden as v0.1.13 wrote it (`project_to_json` of the WASM build).

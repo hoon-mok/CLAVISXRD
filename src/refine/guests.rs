@@ -193,7 +193,8 @@ fn group_of(project: &Project, phase: &str, guest: &str, cage: &str) -> Result<u
 
 /// Add `molecule` to every `cage` of `phase` at occupancy `theta`: its atoms (labels
 /// `<guest>_<cage>_<element><n>`), one rigid body with its origin at the cage centre plus the
-/// pose's offset, and a cage group. With `replace`, atoms sitting on that cage's centre go first.
+/// pose's offset, and a cage group. With `replace`, atoms sitting on that cage's centre and the
+/// guest a built-in reference put in that cage go first.
 /// Returns the new labels; on an error the project is as it was.
 pub fn place_guest(
     project: &mut Project,
@@ -307,19 +308,22 @@ pub fn remove_guest(project: &mut Project, phase: &str, guest: &str, cage: &str)
 }
 
 /// Take out the atoms of `phase` that sit on the centre of a `cage` and belong to no rigid body:
-/// the one-atom-per-cage stand-ins of an input model of the lab script. Returns their labels.
+/// the one-atom-per-cage stand-ins of an input model of the lab script. Atoms of a cage group of
+/// that cage without a guest name go too, wherever they sit: the guest a built-in reference
+/// brought, such as the disordered THF ring of sII THF. Returns their labels.
 pub fn remove_placeholders(project: &mut Project, phase: &str, cage: &str) -> Result<Vec<String>, String> {
     let s = site(project, phase, cage)?;
     let images = expand_site(&s.ops, s.centre, SITE_TOLERANCE);
     let near = |x: [f64; 3]| {
         images.iter().any(|c| (0..3).all(|k| ((x[k] - c[k]) - (x[k] - c[k]).round()).abs() < 1e-3))
     };
+    let reference: Vec<&String> = project.cages.iter().filter(|g| g.phase == phase && g.cage == cage && g.guest.is_none()).flat_map(|g| &g.atoms).collect();
     let labels: Vec<String> = s
         .phase
         .atoms
         .iter()
         .enumerate()
-        .filter(|(i, a)| near(a.xyz) && s.phase.body_of(*i).is_none())
+        .filter(|(i, a)| (near(a.xyz) || reference.contains(&&a.label)) && s.phase.body_of(*i).is_none())
         .map(|(_, a)| a.label.clone())
         .collect();
     let p = s.p;

@@ -7,6 +7,11 @@
   that pose, the radius is the largest move from it, and no pose comes back worse than it, so a pose from MD or a
   fit can be checked against the pattern. The search from the cage centre is unchanged and stays the default. The
   README says when to use MD, the search, or both, and in what order.
+- Web: the tour has a stop for it after the fit. One button puts THF into the large cages of the sII THF sample, fits
+  and searches from there; the poses show in the Poses tab.
+- Engine: placing a guest with `replace` also takes out the guest a built-in reference brought into that cage, such
+  as the disordered THF ring of sII THF, which sits around the cage centre rather than on it. Before, the new THF
+  went in beside it, and a fit drove its θ far above 1.
 
 ## 0.1.14 (2026-12-08)
 

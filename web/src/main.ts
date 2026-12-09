@@ -398,6 +398,7 @@ function runTour() {
     { title: "t5Title", body: "t5Body", target: () => $("side"), before: select({ side: "fit" }), actions: [{ label: "tourFitRun", primary: true, run: hands.fit }] },
   ];
   const overlayOn = async () => ((await run("set_overlay", { id: TOUR_PHASE, on: true })) ? t("tourRefDone") : t("whyEngine"));
+  const pose: Step = { title: "tPoseTitle", body: "tPoseBody", target: () => $("side"), before: select({ side: "inspect", select: "phase:0" }), reveal: () => document.querySelector<HTMLElement>("#side-panel .xrd-guests"), actions: [{ label: "tourSearchRun", primary: true, run: hands.search }] };
   const agent: Step = { title: "t7Title", body: "t7Body", target: () => $("side"), before: select({ side: "agent" }) };
   const molecule: Step = { title: "tMolTitle", body: "tMolBody", target: () => $("side"), before: select({ side: "inspect", select: "molecule" }), reveal: () => document.querySelector<HTMLElement>("#side-panel .xrd-mol__canvas"), actions: [{ label: "tourMolBuild", primary: true, run: hands.molecule }, { label: "tourMolOpt", run: hands.optimize }] };
   const steps: Step[] = [
@@ -405,7 +406,7 @@ function runTour() {
     { title: "t1Title", body: "t1Body", target: () => $("open-files"), actions: [{ label: "tourSamplePattern", primary: true, run: load(SAMPLES.pattern) }, { label: "tourSampleGro", run: load(SAMPLES.gro) }] },
     { title: "t2Title", body: "t2Body", target: () => $("tree"), actions: phone.matches ? [{ label: "tourRefOn", primary: true, run: overlayOn }] : [{ label: "tourPhaseAdd", primary: true, run: hands.phase }, { label: "tourRefOn", run: overlayOn }] },
     { title: "t3Title", body: "t3Body", target: () => $("view"), before: select({ view: "plot" }) },
-    ...(phone.matches ? [] : wide),
+    ...(phone.matches ? [] : [...wide, pose]),
     { title: "t6Title", body: "t6Body", target: () => $("bottom"), before: select({ bottom: "results" }) },
     ...(phone.matches ? [] : [molecule, agent]),
     { title: "t8Title", body: "t8Body", target: () => $("open-palette"), before: select({ side: "inspect" }) },

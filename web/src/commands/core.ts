@@ -1142,14 +1142,14 @@ export function createCommands(app: App, host: Host) {
   define<{ phase?: number; cage?: string; molecule?: string; theta?: number; replace?: boolean; hypothesis?: (typeof TEMPLATES)[number] }>(
     "place_guest",
     "gProject",
-    "Put a guest molecule into every cage of one kind of a phase with a framework (sI, sII or sH): one rigid body at the cage centre with cage occupancy theta, and its cage group. molecule is one of CH4, CO2, N2, THF, R22, EtOH, Xe, neohexane, or a molecule saved in the project from the molecule builder; replace first takes out atoms that sit on the cage centre. Or build a mixed-guest model of R22 and N2 with hypothesis: SC_only (R22 in LC, N2 in SC), SC_LC (N2 in LC too, the large cage full), pure (R22 in LC).",
+    "Put a guest molecule into every cage of one kind of a phase with a framework (sI, sII or sH): one rigid body at the cage centre with cage occupancy theta, and its cage group. molecule is one of CH4, CO2, N2, THF, R22, EtOH, Xe, neohexane, or a molecule saved in the project from the molecule builder; replace first takes out atoms that sit on the cage centre and the guest a built-in reference has in that cage (the THF of sII THF). Or build a mixed-guest model of R22 and N2 with hypothesis: SC_only (R22 in LC, N2 in SC), SC_LC (N2 in LC too, the large cage full), pure (R22 in LC).",
     {
       args: obj({
         phase: phaseArg,
         cage: str("Cage", { enum: ["SC", "MC", "LC"] }),
         molecule: str("Molecule of the built-in list or of the project"),
         theta: num("Cage occupancy, 0 to 1; 1 when left out"),
-        replace: bool("Take out atoms on the cage centre first"),
+        replace: bool("Take out atoms on the cage centre and the guest of a built-in reference first"),
         hypothesis: str("Mixed-guest model of R22 and N2, in place of molecule and cage", { enum: [...TEMPLATES] }),
       }),
       available: guestReady,

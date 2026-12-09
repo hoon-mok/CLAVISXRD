@@ -27,7 +27,7 @@ import { en, ko } from "../i18n";
 import { engineNames, flaggedRecipe, guestAtoms, guestRows, parameters, setParameter, type Recipe } from "../params";
 import { parseProject, type Project } from "../project";
 import type { Settings } from "../settings";
-import { TOUR_RECIPE, tourActions } from "../tour-actions";
+import { TOUR_GUEST, TOUR_RECIPE, tourActions } from "../tour-actions";
 import { createCommands, paletteEntries, referenceOverlays, type Host } from "./core";
 
 const engine = (): Engine => ({
@@ -765,6 +765,25 @@ describe("the tour", () => {
     expect(line).toBe(en.tourMolOptDone.replace("{steps}", String(steps)).replace("{energy}", kj));
     expect(JSON.stringify(app.store.project)).toBe(before);
   });
+
+  it("puts THF in the large cage, fits, then searches from the pose the fit left, and changes no pose", async () => {
+    const line = await actions().search();
+    const ph = app.store.project.phases[0];
+    // The THF ring sII THF brought is taken out, so one THF sits in the large cage at a θ near 1.
+    expect(ph.atoms.filter((x) => x.label.startsWith("Rb"))).toEqual([]);
+    expect(app.store.project.cages.filter((g) => g.cage === "LC").map((g) => g.guest)).toEqual([TOUR_GUEST]);
+    expect(guestRows(app.store.project, ph)[0].theta).toBeGreaterThan(0.7);
+    expect(guestRows(app.store.project, ph)[0].theta).toBeLessThan(1.4);
+    expect(guestRows(app.store.project, ph).map((g) => `${g.guest} ${g.cage}`)).toContain(`${TOUR_GUEST} LC`);
+    expect(app.fit.result!.rwp).toBeLessThan(15);
+    expect(app.search.options).toMatchObject({ start: "current" });
+    const best = app.search.result!.ranked[0].rwp;
+    expect(line).toBe(en.tourSearchDone.replace("{rwp}", best.toFixed(2)).replace("{n}", String(app.search.result!.ranked.length)));
+    const before = JSON.stringify(app.store.project);
+    await actions().search();
+    expect(guestRows(app.store.project, ph).filter((g) => g.guest === TOUR_GUEST)).toHaveLength(1);
+    expect(JSON.stringify(app.store.project)).toBe(before);
+  }, 240_000);
 
   it("runs the fit from an empty page, loading what is missing, and adds nothing twice", async () => {
     const a = actions();
