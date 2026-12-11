@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.15 (2026-12-11)
 
 - Engine and web: the pose search can start from the pose a guest has now (`SearchOptions.start`, `search_pose` with
   `start: "current"`, "Search from here" in the Inspector, a Start choice in the Poses tab). Every restart begins at

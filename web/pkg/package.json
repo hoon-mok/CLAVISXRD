@@ -7,7 +7,7 @@
     "Yongwon Seo"
   ],
   "description": "Powder X-ray diffraction patterns for clathrate hydrates, checked against GSAS-II",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "license": "Apache-2.0",
   "files": [
     "clavisxrd_bg.wasm",
