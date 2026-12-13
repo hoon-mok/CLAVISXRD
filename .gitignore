@@ -22,3 +22,5 @@ REF_Inbox/
 REF_Notion-2026-11-28/
 # Session handoff: the owner keeps it out of git and off GitHub (2026-12-05)
 HANDOFF.md
+# State folders of the Codex-side LitCodex tool (local only, never committed)
+.litcodex/
