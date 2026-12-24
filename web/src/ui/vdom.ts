@@ -45,7 +45,8 @@ interface Live {
 }
 const live = new WeakMap<Element, Live>();
 const SVG = new Set(["svg", "g", "path", "line", "rect", "text", "circle", "polyline", "polygon", "ellipse", "title"]);
-const PROPERTIES = new Set(["value", "checked", "disabled", "hidden", "selected", "open", "indeterminate", "readOnly"]);
+// `defaultChecked` is where a box starts: a redraw leaves it as the user set it.
+const PROPERTIES = new Set(["value", "checked", "defaultChecked", "disabled", "hidden", "selected", "open", "indeterminate", "readOnly"]);
 const INTERNAL = new Set(["key", "cmd", "draw", "drawKey"]);
 
 function create(node: VNode, inSvg: boolean): Element {

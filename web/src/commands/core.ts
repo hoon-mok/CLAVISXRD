@@ -6,7 +6,7 @@ import { Cancelled, type BuildRequest, type Engine, type FitResult, type ForceFi
 import { getLang, t, type Key } from "../i18n";
 import { AGENT_CLIS, DEFAULT_PORT, type AgentCli } from "../link";
 import { between, carry, catchUp, FORCE_FIELD_LABEL, FORCE_FIELDS, formula, frozenAfter, KJ_PER_KCAL, MOL_GUEST_ATOMS, MOL_GUEST_WATCH_MS, MOL_STEPS, MOL_TWEEN, newEditor, nextMolFrame, optimizeFrameDue, redo, remember, undo, type MolEditor } from "../molecule";
-import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
+import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestAtoms, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
 import { DEFAULT_LIMITS, emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Limit, type Phase, type ProfileSource, type Project } from "../project";
 import { PRESETS, type Preset } from "../prefs";
@@ -371,11 +371,11 @@ export function createCommands(app: App, host: Host) {
       .map((p) => ({ name: p.name, label: p.label, value: p.value, sigma: sigma.get(p.name) ?? null, refine: flags.has(p.name), block: p.block }));
   });
 
-  define("get_results", "gProject", "Results of the last fit (Rwp, stages, cage occupancy, hydration number, weight fractions, warnings) and of the MD analysis.", { entries: () => [] }, () => {
+  define("get_results", "gProject", "Results of the last fit (Rwp, stages, cage occupancy, hydration number, weight fractions, warnings) and of the MD analysis. In occupancy, above_one marks a θ above 1 by more than its σ; phases in not_refined kept the occupancies they started with.", { entries: () => [] }, () => {
     const r = app.fit.result;
     return {
       running: !!app.fit.running,
-      fit: r && { rwp: r.rwp, rp: r.rp, gof: r.gof, nobs: r.nobs, converged: r.converged, cancelled: r.cancelled, warnings: r.warnings, occupancy: r.occupancy, weight_fractions: r.weight_fractions, stages: r.stages.map((s) => ({ stage: s.stage, rwp: s.rwp, gof: s.gof, cycles: s.cycles, converged: s.converged })) },
+      fit: r && { rwp: r.rwp, rp: r.rp, gof: r.gof, nobs: r.nobs, converged: r.converged, cancelled: r.cancelled, warnings: r.warnings, occupancy: r.occupancy, not_refined: r.checked?.minor_structure ?? [], weight_fractions: r.weight_fractions, stages: r.stages.map((s) => ({ stage: s.stage, rwp: s.rwp, gof: s.gof, cycles: s.cycles, converged: s.converged })) },
       last_fit: r ? null : (project().last_fit ?? null),
       error: app.fit.error,
       md_uiso: app.uiso?.table ?? null,
@@ -1149,7 +1149,7 @@ export function createCommands(app: App, host: Host) {
   define<{ phase?: number; cage?: string; molecule?: string; theta?: number; replace?: boolean; hypothesis?: (typeof TEMPLATES)[number] }>(
     "place_guest",
     "gProject",
-    "Put a guest molecule into every cage of one kind of a phase with a framework (sI, sII or sH): one rigid body at the cage centre with cage occupancy theta, and its cage group. molecule is one of CH4, CO2, N2, THF, R22, EtOH, Xe, neohexane, or a molecule saved in the project from the molecule builder; replace first takes out atoms that sit on the cage centre and the guest a built-in reference has in that cage (the THF of sII THF). Or build a mixed-guest model of R22 and N2 with hypothesis: SC_only (R22 in LC, N2 in SC), SC_LC (N2 in LC too, the large cage full), pure (R22 in LC).",
+    "Put a guest molecule into every cage of one kind of a phase with a framework (sI, sII or sH): one rigid body at the cage centre with cage occupancy theta, and its cage group. molecule is one of CH4, CO2, N2, THF, R22, EtOH, Xe, neohexane, or a molecule saved in the project from the molecule builder; replace first takes out atoms that sit on the cage centre and the guest a built-in reference has in that cage (the THF of sII THF), and the answer's removed counts the atoms it took out; 0 on a phase from a CIF means that the old guest is still there: make its atoms a cage with add_cage first. Or build a mixed-guest model of R22 and N2 with hypothesis: SC_only (R22 in LC, N2 in SC), SC_LC (N2 in LC too, the large cage full), pure (R22 in LC).",
     {
       args: obj({
         phase: phaseArg,
@@ -1174,7 +1174,20 @@ export function createCommands(app: App, host: Host) {
       }
       useModel(a.hypothesis ?? `guest ${a.molecule}`, before, next, true);
       app.say("info", a.hypothesis ? t("logHypothesis", { name: a.hypothesis, phase: ph.name }) : t("logGuestPlaced", { guest: a.molecule!, cage: a.cage!, phase: ph.name }));
-      return { guests: guestRows(project(), phaseAt(project(), a.phase ?? 0)) };
+      const at = a.phase ?? 0;
+      const now = phaseAt(project(), at);
+      const guests = guestRows(project(), now);
+      if (!a.replace || a.hypothesis) return { guests };
+      const names = { cage: a.cage!, phase: ph.name };
+      const placed = project().cages.find((g) => g.phase === ph.name && g.cage === a.cage && g.guest === a.molecule)!.atoms.length;
+      const removed = ph.atoms.length + placed - now.atoms.length;
+      if (removed) app.say("info", t("logGuestTaken", { ...names, n: removed }));
+      else {
+        const caged = guestAtoms(project(), at);
+        const loose = now.atoms.filter((x, i) => !caged.has(i) && !["O", "Wa", "H", "D"].includes(x.type)).length;
+        if (loose) app.say("warn", t("logNotReplaced", { ...names, n: loose }));
+      }
+      return { guests, removed };
     },
   );
 

@@ -124,6 +124,7 @@ export interface Checked {
   unexplained: { two_theta: number; weighted_residual: number }[];
   shares: number[];
   minor_profile: string[];
+  /** Phases too small for their atoms to be refined: θ and the hydration number are the start values. */
   minor_structure: string[];
   loops: number;
   /** `stable`, `plateau`, `limit` or empty. */
@@ -161,9 +162,9 @@ export interface FitResult {
   correlation: Correlation;
   stages: StageRow[];
   occupancy: {
-    cages: { phase: string; cage: string; guest?: string; theta: number; sigma: number | null; population: number; cages_per_cell: number }[];
+    cages: { phase: string; cage: string; guest?: string; theta: number; sigma: number | null; population: number; cages_per_cell: number; /** θ is above 1 by more than σ. */ above_one?: boolean }[];
     /** One row per cage with more than one guest. */
-    sums?: { phase: string; cage: string; guests: string[]; theta: number; sigma: number | null }[];
+    sums?: { phase: string; cage: string; guests: string[]; theta: number; sigma: number | null; above_one?: boolean }[];
     hydration: { phase: string; number: number; sigma: number | null; waters_per_cell: number; guests_per_cell: number }[];
     warnings: string[];
   };

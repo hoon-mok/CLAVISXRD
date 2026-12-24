@@ -325,7 +325,7 @@ function guests(c: Ctx, i: number): VNode {
         field(t("inCage"), h("select", { class: "ui-select", name: "cage" }, cages.map((n) => h("option", { value: n }, n)))),
       ),
       field(t("guTheta"), h("input", { class: "ui-input xrd-num", name: "theta", type: "number", step: "any", min: 0, value: "1", required: true })),
-      h("label", { class: "ui-check" }, h("input", { type: "checkbox", name: "replace" }), h("span", null, t("guReplace"))),
+      h("label", { class: "ui-check" }, h("input", { type: "checkbox", name: "replace", defaultChecked: p.cages.some((g) => g.phase === ph.name && !g.guest) }), h("span", null, t("guReplace"))),
       h("button", { class: "ui-btn ui-btn--sm", type: "submit", disabled: !!c.reg.available("place_guest"), title: c.reg.available("place_guest") ? t(c.reg.available("place_guest")!) : null }, t("guAdd")),
     ),
     h(

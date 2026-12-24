@@ -183,7 +183,12 @@ export function resultsView(c: Ctx): VNode {
     return h("div", { key: "results" }, block(t("reFile"), readouts([[t("reRwp"), `${last.rwp.toFixed(3)} %`], ...(last.gof ? [[t("reGof"), last.gof.toFixed(3)] as [string, string]] : []), [t("reState"), last.converged ? t("reConverged") : t("reNotConverged")]])));
   }
   const k = r.checked;
+  const above = [...r.occupancy.cages.map((x) => ({ ...x, cage: x.guest ? `${x.cage} · ${x.guest}` : x.cage })), ...(r.occupancy.sums ?? []).map((x) => ({ ...x, cage: `${x.cage} · ${x.guests.join(" + ")}` }))]
+    .filter((x) => x.above_one)
+    .map((x) => t("reAboveOne", { phase: x.phase, cage: x.cage, theta: pm(x.theta, x.sigma) }));
   const warnings = [...new Set([...r.warnings, ...r.occupancy.warnings, ...(k?.warnings ?? [])])];
+  /** A value of a phase whose atoms the routine left as they were is no result. */
+  const of = (phase: string, value: number, sigma: number | null) => (k?.minor_structure.includes(phase) ? t("reNotRefined", { value: fmt(value, 5) }) : pm(value, sigma));
   return h(
     "div",
     { key: "results", class: "xrd-results" },
@@ -201,10 +206,11 @@ export function resultsView(c: Ctx): VNode {
       ]),
       readouts([
         ...(k ? [[t("reStatus"), t(k.status === "stable_candidate" ? "stStableShort" : "stReviewShort")] as [string, string]] : []),
-        ...r.occupancy.cages.map((x) => [`${t("reTheta")} ${x.guest ? `${x.guest} ` : ""}${x.cage}`, pm(x.theta, x.sigma)] as [string, string]),
-        ...r.occupancy.hydration.map((x) => [t("reHydration"), pm(x.number, x.sigma)] as [string, string]),
+        ...r.occupancy.cages.map((x) => [`${t("reTheta")} ${x.guest ? `${x.guest} ` : ""}${x.cage}`, of(x.phase, x.theta, x.sigma)] as [string, string]),
+        ...r.occupancy.hydration.map((x) => [t("reHydration"), of(x.phase, x.number, x.sigma)] as [string, string]),
         [t("reState"), r.cancelled ? t("reStopped") : r.converged ? t("reConverged") : t("reNotConverged")],
       ]),
+      above.map((text) => h("p", { class: "ui-callout ui-callout--warning", role: "status" }, text)),
       !app.fresh && h("p", { class: "ui-meta" }, t("reStale")),
     ),
     h(
@@ -218,8 +224,8 @@ export function resultsView(c: Ctx): VNode {
       table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reGof"), t("reCycles"), t("reState")], r.stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.gof.toFixed(3)), num(s.cycles), stageState(s)))),
       r.occupancy.cages.length > 0 &&
         table(t("reOccupancy"), [t("rePhase"), t("inCage"), t("reTheta"), t("rePopulation")], [
-          ...r.occupancy.cages.map((x) => row(x.phase, x.guest ? `${x.cage} · ${x.guest}` : x.cage, num(pm(x.theta, x.sigma)), num(`${fmt(x.population, 4)} / ${x.cages_per_cell}`))),
-          ...(r.occupancy.sums ?? []).map((x) => row(x.phase, `${x.cage} · ${x.guests.join(" + ")}`, num(pm(x.theta, x.sigma)), "")),
+          ...r.occupancy.cages.map((x) => row(x.phase, x.guest ? `${x.cage} · ${x.guest}` : x.cage, num(of(x.phase, x.theta, x.sigma)), num(`${fmt(x.population, 4)} / ${x.cages_per_cell}`))),
+          ...(r.occupancy.sums ?? []).map((x) => row(x.phase, `${x.cage} · ${x.guests.join(" + ")}`, num(of(x.phase, x.theta, x.sigma)), "")),
         ]),
       app.baseline &&
         hasPseudo(app.store.project) &&
@@ -231,7 +237,7 @@ export function resultsView(c: Ctx): VNode {
           }),
         ]),
       r.occupancy.hydration.length > 0 &&
-        table(t("reHydration"), [t("rePhase"), t("reHydration"), t("reWater")], r.occupancy.hydration.map((x) => row(x.phase, num(pm(x.number, x.sigma)), num(`${fmt(x.waters_per_cell, 4)} / ${fmt(x.guests_per_cell, 4)}`)))),
+        table(t("reHydration"), [t("rePhase"), t("reHydration"), t("reWater")], r.occupancy.hydration.map((x) => row(x.phase, num(of(x.phase, x.number, x.sigma)), num(`${fmt(x.waters_per_cell, 4)} / ${fmt(x.guests_per_cell, 4)}`)))),
       r.weight_fractions.length > 1 && table(t("reFractions"), [t("rePhase"), t("reFraction")], r.weight_fractions.map((x) => row(x.phase, num(pm(x.fraction, x.sigma))))),
       warnings.length > 0 && block(t("inWarnings"), h("ul", { class: "xrd-list" }, warnings.map((w) => h("li", null, w)))),
     ),

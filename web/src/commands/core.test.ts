@@ -769,6 +769,44 @@ describe("a new phase of a reference", () => {
   }, 120_000);
 });
 
+describe("cage occupancies in the results", () => {
+  it("carry a warning above 1, and a phase that was not refined shows its start values as such", async () => {
+    const { textOf } = await import("../ui/vdom");
+    const { resultsView } = await import("../views/fit");
+    const { setLang } = await import("../i18n");
+    const shown = () => textOf(resultsView({ app, reg: cmds.reg }));
+    await ok("load_sample", { name: "pure_THF_0026.dat" });
+    await ok("add_phase", { structure: "sII-THF" });
+    await ok("run_fit", { recipe: "hydrate_default" });
+    const r = app.fit.result!;
+    const cage = r.occupancy.cages[0];
+    expect(cage.theta - 1).toBeGreaterThan(cage.sigma!);
+    expect(cage.above_one).toBe(true);
+    const says = (dict: typeof en) => dict.reAboveOne.split("{theta}")[1];
+    try {
+      expect(shown()).toContain(says(en));
+      setLang("ko");
+      expect(shown()).toContain(says(ko as typeof en));
+    } finally {
+      setLang("en");
+    }
+    expect(await ok("get_results")).toMatchObject({ fit: { not_refined: [], occupancy: { cages: [{ above_one: true }] } } });
+    app.fit.result = { ...r, occupancy: { ...r.occupancy, cages: [{ ...cage, theta: 0.98, above_one: undefined }] } };
+    expect(shown()).not.toContain(says(en));
+
+    // What a checked routine reports for a phase under the weight limit.
+    const label = en.reNotRefined.replace("{value} ", "");
+    expect(shown()).not.toContain(label);
+    const diagnostics = { over_subtraction: 0, under_subtraction: 0, peak_free_points: 0, absorbed: [], flags: [] };
+    app.fit.result = {
+      ...app.fit.result,
+      checked: { purpose: "structure", status: "needs_review", held: [], warnings: [], notes: [], profile_source: "instrument", fixed: [], background: { initial: [], updates: [], diagnostics }, unexplained: [], shares: [], minor_profile: [], minor_structure: ["sII-THF"], loops: 0, loop_end: "" },
+    };
+    expect(shown().split(label)).toHaveLength(1 + 4);
+    expect(await ok("get_results")).toMatchObject({ fit: { not_refined: ["sII-THF"] } });
+  }, 120_000);
+});
+
 describe("the tour", () => {
   const actions = () => tourActions(app, (id, args) => ok(id, args));
 
@@ -932,6 +970,43 @@ describe("guests", () => {
     expect(await fails("place_guest", { molecule: "R22" })).toContain("hypothesis");
     expect(await fails("remove_guest", { guest: "Xe", cage: "LC" })).toContain("Xe");
     expect(app.store.project).toBe(before);
+  });
+
+  it("say what replace took out, and warn when the old guest of a CIF phase is still there", async () => {
+    const { inspectView } = await import("../views/inspect");
+    /** Where the replace box of the form starts. */
+    const box = (node: unknown): unknown => {
+      if (!node || typeof node !== "object") return undefined;
+      const v = node as { props?: Record<string, unknown>; kids?: unknown[] };
+      if (v.props?.name === "replace") return v.props.defaultChecked;
+      return (Array.isArray(node) ? node : (v.kids ?? [])).map(box).find((x) => x !== undefined);
+    };
+    const ctx = { app, reg: cmds.reg };
+    await ok("add_phase", { structure: "sII-THF" });
+    expect(box(inspectView(ctx))).toBe(true);
+    const ring = app.store.project.cages[0].atoms.length;
+    const args = { molecule: "THF", cage: "LC", theta: 1, replace: true };
+    expect(await ok("place_guest", args, "agent")).toMatchObject({ removed: ring });
+    expect(box(inspectView(ctx))).toBe(false);
+    expect(app.log.some((l) => l.level === "info" && l.text === en.logGuestTaken.replace("{cage}", "LC").replace("{phase}", "sII-THF").replace("{n}", String(ring)))).toBe(true);
+    expect(app.log.some((l) => l.level === "warn")).toBe(false);
+
+    // The same structure from a file: its atoms belong to no cage.
+    app.store.reset();
+    file("mine.cif", thfCif);
+    await ok("load_cif", { file: "mine.cif" });
+    await ok("add_phase", { structure: app.cifs[0].id, framework: "sII" });
+    const carbons = app.store.project.phases[0].atoms.filter((x) => x.type === "C").length;
+    expect(await ok("place_guest", args, "agent")).toMatchObject({ removed: 0 });
+    const warned = app.log.filter((l) => l.level === "warn").map((l) => l.text);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]).toContain(`but ${carbons} of its atoms are neither O nor H`);
+    // The way out that the warning names.
+    await ok("undo");
+    await ok("add_cage", { phase: 0, cage: "LC", atoms: app.store.project.phases[0].atoms.filter((x) => x.label.startsWith("Rb")).map((x) => x.label) });
+    expect(await ok("place_guest", args, "agent")).toMatchObject({ removed: ring });
+    expect(app.store.project.phases[0].atoms.filter((x) => x.label.startsWith("Rb"))).toEqual([]);
+    expect(await ok("place_guest", { molecule: "CH4", cage: "SC" }, "agent")).not.toHaveProperty("removed");
   });
 
   it("take the project's own molecules like the built-in ones, and refuse one named like a built-in", async () => {
