@@ -539,6 +539,10 @@ function wire() {
   onSystemMotion(applySettings);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applySettings);
   phone.addEventListener("change", resized);
+  // The browser asks in its own words; the project lives in this page alone until it is saved.
+  addEventListener("beforeunload", (e) => {
+    if (app.store.unsaved) e.preventDefault();
+  });
   const clock = $("clock");
   const tick = () => (clock.textContent = new Date().toTimeString().slice(0, 8));
   tick();

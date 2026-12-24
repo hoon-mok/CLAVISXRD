@@ -180,11 +180,25 @@ export class ProjectStore {
   private listeners = new Set<() => void>();
   /** Counts every change, undo and redo. */
   revision = 0;
+  /** The project as a file of the user last held it. */
+  private kept: Project;
 
-  constructor(private current: Project = emptyProject()) {}
+  constructor(private current: Project = emptyProject()) {
+    this.kept = current;
+  }
 
   get project(): Project {
     return this.current;
+  }
+
+  /** Whether leaving the page would lose work: a pattern or a phase that no file holds as it is now. */
+  get unsaved(): boolean {
+    return this.current !== this.kept && (!!points(this.current) || this.current.phases.length > 0);
+  }
+
+  /** The project was just written to a file, or read from one. */
+  markSaved() {
+    this.kept = this.current;
   }
 
   onChange(f: () => void): () => void {
@@ -220,6 +234,7 @@ export class ProjectStore {
   reset(project: Project = emptyProject()) {
     this.past = [];
     this.future = [];
+    this.kept = project;
     this.set(project);
   }
 

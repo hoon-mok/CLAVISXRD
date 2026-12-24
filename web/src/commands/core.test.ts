@@ -364,6 +364,22 @@ describe("the project", () => {
     expect(saved).toHaveLength(4);
   });
 
+  it("counts as saved when it was opened or saved as a project, and not when only a part of it was exported", async () => {
+    expect(app.store.unsaved).toBe(false);
+    await openSynthetic();
+    expect(app.store.unsaved).toBe(false);
+    await ok("set_parameter", { name: ":0:Zero", value: 0.02 });
+    expect(app.store.unsaved).toBe(true);
+    await ok("export_cif", { phase: 0 });
+    expect(app.store.unsaved).toBe(true);
+    await ok("export_project");
+    expect(app.store.unsaved).toBe(false);
+    await ok("add_phase", { structure: "Ih" });
+    expect(app.store.unsaved).toBe(true);
+    await ok("clear");
+    expect(app.store.unsaved).toBe(false);
+  });
+
   it("undoes and redoes", async () => {
     await openSynthetic();
     const before = app.store.project;

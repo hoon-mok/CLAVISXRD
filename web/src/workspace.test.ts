@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { BOTTOMS, RIBBONS, SIDES, VIEWS } from "./app";
 import { capped, correlationCsv, strongest } from "./correlation";
 import { cleanLayout, deskTabs, layoutToStore } from "./prefs";
+import { emptyProject, ProjectStore, type Project } from "./project";
 import { plotKeyCommand, type PlotState } from "./ui/plot-keys";
 import { btn, describe as describeWhy, reasonOf, segmented, whyLine, type Ctx } from "./views/common";
 import { curveColor, fromScale, intensityLabels, logSplits, panRange, PRESETS, shareLabels, tickAt, toScale } from "./views/plot";
@@ -191,5 +192,34 @@ describe("the correlation matrix as pairs and as CSV", () => {
     const lines = correlationCsv({ names: ['=HYPERLINK("x")', "-a"], values: [-1, 2], sigma: [0.1, 0.2], matrix: [[1, -0.5], [-0.5, 1]], total: 2 }).trim().split("\n");
     expect(lines[0]).toBe('name,value,sigma,"\'=HYPERLINK(""x"")",\'-a');
     expect(lines[2]).toBe("'-a,2,0.2,-0.500000,1.000000");
+  });
+});
+
+describe("unsaved work", () => {
+  const phase = { name: "Ih" } as Project["phases"][number];
+
+  it("is what no file holds: after an edit, a fit and an undo, and not after a save, an open or a reset", () => {
+    const store = new ProjectStore();
+    expect(store.unsaved).toBe(false);
+    store.edit("rename", (p) => void (p.name = "a"));
+    expect(store.unsaved, "a project without a pattern or a phase is nothing to lose").toBe(false);
+    store.edit("add phase", (p) => void p.phases.push(phase));
+    expect(store.unsaved).toBe(true);
+    store.markSaved();
+    expect(store.unsaved).toBe(false);
+    store.replace("fit", { ...store.project, name: "fitted" });
+    expect(store.unsaved).toBe(true);
+    store.undo();
+    expect(store.unsaved, "back at what the file holds").toBe(false);
+    store.redo();
+    store.markSaved();
+    store.undo();
+    expect(store.unsaved, "the file holds the fit").toBe(true);
+    store.replace("open", { ...emptyProject(), phases: [phase] });
+    store.markSaved();
+    expect(store.unsaved).toBe(false);
+    store.edit("set", (p) => void (p.name = "b"));
+    store.reset();
+    expect(store.unsaved).toBe(false);
   });
 });

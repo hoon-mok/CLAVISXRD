@@ -235,6 +235,7 @@ export function createCommands(app: App, host: Host) {
 
   function adopt(p: Project, what: string) {
     app.store.replace(what, p);
+    app.store.markSaved();
     app.calculated = null;
     app.fit.result = null;
     app.fit.error = null;
@@ -1845,7 +1846,11 @@ export function createCommands(app: App, host: Host) {
     app.say("info", t("logSaved", { name }));
     return { file: name };
   };
-  define("export_project", "gExport", "Save the project as clavisxrd.project/v1 JSON.", { keywords: "save project json 저장 프로젝트" }, () => save(app.store.toJson(), "application/json", `${base()}.clavisxrd.json`));
+  define("export_project", "gExport", "Save the project as clavisxrd.project/v1 JSON.", { keywords: "save project json 저장 프로젝트" }, () => {
+    const file = save(app.store.toJson(), "application/json", `${base()}.clavisxrd.json`);
+    app.store.markSaved();
+    return file;
+  });
   define("export_bundle", "gExport", "Save a bundle (.zip) with CIF, data, instrument file and a script that rebuilds the GSAS-II project.", { available: (a) => hasData(a) ?? hasPhase(a), keywords: "gsas bundle zip 번들" }, () =>
     save(engine().exportBundle(json()) as BlobPart, "application/zip", `${base()}_bundle.zip`),
   );
