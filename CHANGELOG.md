@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Engine: `identify`, `quantify` and `structure` no longer stop when a default fit left the instrument widths below
+  zero. They take the widths from the sample, as the error used to ask for by hand, and say so in the result; the
+  project's profile source then reads "This sample". Loading an instrument file sets it back to the file. A profile
+  calibrated on a standard is still never replaced.
+- Engine: a routine that starts with the histogram scale at its floor gives the result it gives from an ordinary
+  scale. Before, `identify` stopped and `quantify` could end far off: Rwp 19.9 % in place of 7.0 % on a synthetic
+  pattern.
+- Web: a sample chosen while the engine is still loading opens as soon as it is ready, and the empty plot says so.
+  Before, the button did nothing.
+
 ## 0.1.16 (2026-12-24)
 
 - Engine: fits are faster with the same results. As WebAssembly in Node the staged recipe takes 0.5 s on the synthetic
