@@ -7,7 +7,7 @@
 
 use crate::cif::Structure;
 use crate::intensity::{icorr, two_theta};
-use crate::profile::{fcj_voigt, window};
+use crate::profile::{window, FcjPeak};
 use crate::reflections::generate;
 use crate::sf::UnitCell;
 
@@ -95,8 +95,9 @@ pub(crate) fn add_peak(x: &[f64], y: &mut [f64], pos: f64, sig: f64, gam: f64, s
     if i_beg == x.len() {
         return Placed::Beyond;
     }
+    let peak = FcjPeak::new(pos * 100.0, sig, gam, shl / 2.0, shl / 2.0);
     for (xi, yi) in x[i_beg..i_fin].iter().zip(&mut y[i_beg..i_fin]) {
-        *yi += area * fcj_voigt((xi - pos) * 100.0, pos * 100.0, sig, gam, shl / 2.0, shl / 2.0);
+        *yi += area * peak.at((xi - pos) * 100.0);
     }
     Placed::Added
 }
@@ -113,7 +114,8 @@ pub(crate) fn unit_peak(x: &[f64], pos: f64, sig: f64, gam: f64, shl: f64) -> (P
     if i_beg == x.len() {
         return (Placed::Beyond, 0, Vec::new());
     }
-    let values = x[i_beg..i_fin].iter().map(|xi| fcj_voigt((xi - pos) * 100.0, pos * 100.0, sig, gam, shl / 2.0, shl / 2.0)).collect();
+    let peak = FcjPeak::new(pos * 100.0, sig, gam, shl / 2.0, shl / 2.0);
+    let values = x[i_beg..i_fin].iter().map(|xi| peak.at((xi - pos) * 100.0)).collect();
     (Placed::Added, i_beg, values)
 }
 
@@ -139,11 +141,12 @@ pub(crate) fn peak_weights(x: &[f64], end: usize, pos: f64, sig: f64, gam: f64, 
     if i_beg >= i_fin {
         return Window::Beyond;
     }
+    let peak = FcjPeak::new(pos * 100.0, sig, gam, shl / 2.0, shl / 2.0);
     let last = x.len() - 1;
     let mut w: Vec<f64> = (i_beg..i_fin)
         .map(|i| {
             let cw = if i < last { x[i + 1] - x[i] } else { x[last] - x[last - 1] };
-            cw * fcj_voigt((x[i] - pos) * 100.0, pos * 100.0, sig, gam, shl / 2.0, shl / 2.0)
+            cw * peak.at((x[i] - pos) * 100.0)
         })
         .collect();
     let sum: f64 = w.iter().sum();

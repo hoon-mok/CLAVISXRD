@@ -21,24 +21,41 @@ fn lorentz(dt: f64, gam: f64) -> f64 {
     }
 }
 
+/// Thompson–Cox–Hastings pseudo-Voigt with its width and mixing worked out once per peak.
+struct PseudoVoigt {
+    fwhm: f64,
+    eta: f64,
+    sigp: f64,
+}
+
+impl PseudoVoigt {
+    fn new(sig: f64, gam: f64) -> Self {
+        const COFT: [f64; 6] = [1.0, 2.69269, 2.42843, 4.47163, 0.07842, 1.0];
+        const COFN: [f64; 3] = [1.36603, -0.47719, 0.11116];
+        let fwhg = STOFW * sig.sqrt().max(0.001);
+        let mut pgl = fwhg.powi(5);
+        let mut sumhm = pgl;
+        for c in &COFT[1..] {
+            pgl = pgl / fwhg * gam;
+            sumhm += c * pgl;
+        }
+        let fwhm = sumhm.powf(0.2);
+        let frac = gam / fwhm;
+        let eta = COFN[0] * frac + COFN[1] * frac * frac + COFN[2] * frac.powi(3);
+        let sigp = (fwhm / STOFW).powi(2);
+        Self { fwhm, eta, sigp }
+    }
+
+    fn at(&self, dx: f64) -> f64 {
+        let ex = (-0.5 * dx * dx / self.sigp).max(-20.0);
+        let tg = STOFW * ex.exp() / (SQ2PI * self.fwhm);
+        self.eta * lorentz(dx, self.fwhm) + (1.0 - self.eta) * tg
+    }
+}
+
 /// Thompson–Cox–Hastings pseudo-Voigt at offset `dx`.
 pub fn pseudo_voigt(dx: f64, sig: f64, gam: f64) -> f64 {
-    const COFT: [f64; 6] = [1.0, 2.69269, 2.42843, 4.47163, 0.07842, 1.0];
-    const COFN: [f64; 3] = [1.36603, -0.47719, 0.11116];
-    let fwhg = STOFW * sig.sqrt().max(0.001);
-    let mut pgl = fwhg.powi(5);
-    let mut sumhm = pgl;
-    for c in &COFT[1..] {
-        pgl = pgl / fwhg * gam;
-        sumhm += c * pgl;
-    }
-    let fwhm = sumhm.powf(0.2);
-    let frac = gam / fwhm;
-    let eta = COFN[0] * frac + COFN[1] * frac * frac + COFN[2] * frac.powi(3);
-    let sigp = (fwhm / STOFW).powi(2);
-    let ex = (-0.5 * dx * dx / sigp).max(-20.0);
-    let tg = STOFW * ex.exp() / (SQ2PI * fwhm);
-    eta * lorentz(dx, fwhm) + (1.0 - eta) * tg
+    PseudoVoigt::new(sig, gam).at(dx)
 }
 
 /// Gauss–Legendre nodes and weights on [-1, 1] (Numerical Recipes `gauleg`).
@@ -85,53 +102,83 @@ fn acosd(v: f64) -> f64 {
     v.clamp(-1.0, 1.0).acos().to_degrees()
 }
 
+/// An FCJ-asymmetric pseudo-Voigt peak with everything that does not depend on the grid point
+/// worked out once.
+pub(crate) struct FcjPeak {
+    ttheta: f64,
+    voigt: PseudoVoigt,
+    /// Offset (centidegrees) and weight of each quadrature point; empty for a symmetric peak.
+    nodes: Vec<(f64, f64)>,
+    sumwg: f64,
+}
+
+impl FcjPeak {
+    /// A peak at `ttheta` (centidegrees) with S/L = `sl` and H/L = `hl`.
+    pub(crate) fn new(ttheta: f64, sig: f64, gam: f64, sl: f64, hl: f64) -> Self {
+        let voigt = PseudoVoigt::new(sig, gam);
+        let (a, b) = (sl, hl);
+        if a == 0.0 && b == 0.0 {
+            return Self { ttheta, voigt, nodes: Vec::new(), sumwg: 0.0 };
+        }
+        let tthetad = 0.01 * ttheta;
+        let (sin2t, cos2t) = tthetad.to_radians().sin_cos();
+        let (sin2t2, cos2t2) = (sin2t * sin2t, cos2t * cos2t);
+        let apb = a + b;
+        let amb = a - b;
+        let mut einfl = acosd((1.0 + amb * amb).sqrt() * cos2t);
+        let tmp = (1.0 + apb * apb).sqrt() * cos2t;
+        if a == 0.0 || b == 0.0 {
+            einfl = acosd(cos2t);
+        }
+        let emin = if tmp.abs() <= 1.0 {
+            acosd(tmp)
+        } else if tmp > 0.0 {
+            0.0
+        } else {
+            180.0
+        };
+
+        let span = (tthetad - emin).abs();
+        let k = if gam <= 0.0 { (span * 200.0) as usize } else { (300.0 * span / gam) as usize };
+        let table = NTERMS.iter().position(|&n| n >= k).unwrap_or(NTERMS.len() - 1);
+        let ngt = NTERMS[table];
+        let (xp, wp) = &gauleg_tables()[table];
+
+        let mut nodes = Vec::with_capacity(ngt - ngt / 2);
+        let mut sumwg = 0.0;
+        for kk in ngt / 2..ngt {
+            let delta = emin + (tthetad - emin) * xp[kk];
+            let (sind, cosd) = delta.to_radians().sin_cos();
+            let t = if ttheta > 4500.0 { cosd * cosd - cos2t2 } else { sin2t2 - sind * sind };
+            let f = if t > 0.0 { cos2t.abs() / t.sqrt() } else { 1.0 };
+            let g = if (delta - emin).abs() > (einfl - emin).abs() {
+                2.0 * if a >= b { b } else { a } * f / cosd
+            } else {
+                (-1.0 + apb * f) / cosd
+            };
+            sumwg += wp[kk] * g;
+            nodes.push((delta * 100.0, wp[kk] * g));
+        }
+        Self { ttheta, voigt, nodes, sumwg }
+    }
+
+    /// The profile at offset `dtt` (centidegrees) from the peak.
+    pub(crate) fn at(&self, dtt: f64) -> f64 {
+        if self.nodes.is_empty() {
+            return self.voigt.at(dtt);
+        }
+        let mut sumwrg = 0.0;
+        for &(delta, wg) in &self.nodes {
+            sumwrg += wg * self.voigt.at(dtt + self.ttheta - delta);
+        }
+        sumwrg / self.sumwg
+    }
+}
+
 /// FCJ-asymmetric pseudo-Voigt at offset `dtt` from a peak at `ttheta` (both centidegrees),
 /// with S/L = `sl` and H/L = `hl`.
 pub fn fcj_voigt(dtt: f64, ttheta: f64, sig: f64, gam: f64, sl: f64, hl: f64) -> f64 {
-    let (a, b) = (sl, hl);
-    if a == 0.0 && b == 0.0 {
-        return pseudo_voigt(dtt, sig, gam);
-    }
-    let tthetad = 0.01 * ttheta;
-    let (sin2t, cos2t) = tthetad.to_radians().sin_cos();
-    let (sin2t2, cos2t2) = (sin2t * sin2t, cos2t * cos2t);
-    let apb = a + b;
-    let amb = a - b;
-    let mut einfl = acosd((1.0 + amb * amb).sqrt() * cos2t);
-    let tmp = (1.0 + apb * apb).sqrt() * cos2t;
-    if a == 0.0 || b == 0.0 {
-        einfl = acosd(cos2t);
-    }
-    let emin = if tmp.abs() <= 1.0 {
-        acosd(tmp)
-    } else if tmp > 0.0 {
-        0.0
-    } else {
-        180.0
-    };
-
-    let span = (tthetad - emin).abs();
-    let k = if gam <= 0.0 { (span * 200.0) as usize } else { (300.0 * span / gam) as usize };
-    let table = NTERMS.iter().position(|&n| n >= k).unwrap_or(NTERMS.len() - 1);
-    let ngt = NTERMS[table];
-    let (xp, wp) = &gauleg_tables()[table];
-
-    let (mut sumwg, mut sumwrg) = (0.0, 0.0);
-    for kk in ngt / 2..ngt {
-        let delta = emin + (tthetad - emin) * xp[kk];
-        let r = pseudo_voigt(dtt + ttheta - delta * 100.0, sig, gam);
-        let (sind, cosd) = delta.to_radians().sin_cos();
-        let t = if ttheta > 4500.0 { cosd * cosd - cos2t2 } else { sin2t2 - sind * sind };
-        let f = if t > 0.0 { cos2t.abs() / t.sqrt() } else { 1.0 };
-        let g = if (delta - emin).abs() > (einfl - emin).abs() {
-            2.0 * if a >= b { b } else { a } * f / cosd
-        } else {
-            (-1.0 + apb * f) / cosd
-        };
-        sumwg += wp[kk] * g;
-        sumwrg += wp[kk] * g * r;
-    }
-    sumwrg / sumwg
+    FcjPeak::new(ttheta, sig, gam, sl, hl).at(dtt)
 }
 
 /// Peak window (degrees below, degrees above) as GSAS-II `getWidthsCW`: 50 FWHM plus the
@@ -167,5 +214,107 @@ mod tests {
         let area: f64 = (-20000..=20000).map(|i| pseudo_voigt(i as f64 * 0.05, sig, gam) * 0.05).sum();
         // Lorentz tails beyond ±1000 centideg and the π typo account for the residue.
         assert!((area - 1.0).abs() < 2e-3, "{area}");
+    }
+
+    // The formula as it stood when every grid point worked the peak out again. macOS rounds the last
+    // digit of some sines differently when the cosine is computed in the same call, and the compiler
+    // picks the call, so the old formula runs with both.
+    #[inline(never)]
+    fn together(v: f64) -> (f64, f64) {
+        v.sin_cos()
+    }
+
+    #[inline(never)]
+    fn apart(v: f64) -> (f64, f64) {
+        (v.sin(), std::hint::black_box(v).cos())
+    }
+
+    fn old_pseudo_voigt(dx: f64, sig: f64, gam: f64) -> f64 {
+        const COFT: [f64; 6] = [1.0, 2.69269, 2.42843, 4.47163, 0.07842, 1.0];
+        const COFN: [f64; 3] = [1.36603, -0.47719, 0.11116];
+        let fwhg = STOFW * sig.sqrt().max(0.001);
+        let mut pgl = fwhg.powi(5);
+        let mut sumhm = pgl;
+        for c in &COFT[1..] {
+            pgl = pgl / fwhg * gam;
+            sumhm += c * pgl;
+        }
+        let fwhm = sumhm.powf(0.2);
+        let frac = gam / fwhm;
+        let eta = COFN[0] * frac + COFN[1] * frac * frac + COFN[2] * frac.powi(3);
+        let sigp = (fwhm / STOFW).powi(2);
+        let ex = (-0.5 * dx * dx / sigp).max(-20.0);
+        let tg = STOFW * ex.exp() / (SQ2PI * fwhm);
+        eta * lorentz(dx, fwhm) + (1.0 - eta) * tg
+    }
+
+    fn old_fcj_voigt(dtt: f64, ttheta: f64, sig: f64, gam: f64, sl: f64, hl: f64, sin_cos: fn(f64) -> (f64, f64)) -> f64 {
+        let (a, b) = (sl, hl);
+        if a == 0.0 && b == 0.0 {
+            return old_pseudo_voigt(dtt, sig, gam);
+        }
+        let tthetad = 0.01 * ttheta;
+        let (sin2t, cos2t) = tthetad.to_radians().sin_cos();
+        let (sin2t2, cos2t2) = (sin2t * sin2t, cos2t * cos2t);
+        let apb = a + b;
+        let amb = a - b;
+        let mut einfl = acosd((1.0 + amb * amb).sqrt() * cos2t);
+        let tmp = (1.0 + apb * apb).sqrt() * cos2t;
+        if a == 0.0 || b == 0.0 {
+            einfl = acosd(cos2t);
+        }
+        let emin = if tmp.abs() <= 1.0 {
+            acosd(tmp)
+        } else if tmp > 0.0 {
+            0.0
+        } else {
+            180.0
+        };
+
+        let span = (tthetad - emin).abs();
+        let k = if gam <= 0.0 { (span * 200.0) as usize } else { (300.0 * span / gam) as usize };
+        let table = NTERMS.iter().position(|&n| n >= k).unwrap_or(NTERMS.len() - 1);
+        let ngt = NTERMS[table];
+        let (xp, wp) = &gauleg_tables()[table];
+
+        let (mut sumwg, mut sumwrg) = (0.0, 0.0);
+        for kk in ngt / 2..ngt {
+            let delta = emin + (tthetad - emin) * xp[kk];
+            let r = old_pseudo_voigt(dtt + ttheta - delta * 100.0, sig, gam);
+            let (sind, cosd) = sin_cos(delta.to_radians());
+            let t = if ttheta > 4500.0 { cosd * cosd - cos2t2 } else { sin2t2 - sind * sind };
+            let f = if t > 0.0 { cos2t.abs() / t.sqrt() } else { 1.0 };
+            let g = if (delta - emin).abs() > (einfl - emin).abs() {
+                2.0 * if a >= b { b } else { a } * f / cosd
+            } else {
+                (-1.0 + apb * f) / cosd
+            };
+            sumwg += wp[kk] * g;
+            sumwrg += wp[kk] * g * r;
+        }
+        sumwrg / sumwg
+    }
+
+    #[test]
+    fn a_peak_built_once_gives_the_same_bits() {
+        let mut n = 0;
+        for ttheta in [300.0, 1234.5, 4499.0, 4500.0, 4501.0, 8999.0, 9100.0, 15000.0] {
+            for sig in [0.001, 0.7, 25.0] {
+                for gam in [0.0, 0.001, 1.3, 40.0] {
+                    for (sl, hl) in [(0.0, 0.0), (0.001, 0.001), (0.02, 0.02), (0.03, 0.01), (0.01, 0.03), (0.0, 0.02), (0.02, 0.0)] {
+                        let peak = FcjPeak::new(ttheta, sig, gam, sl, hl);
+                        for i in -40..=40 {
+                            let dtt = i as f64 * 3.7;
+                            let old = [together, apart].map(|sin_cos| old_fcj_voigt(dtt, ttheta, sig, gam, sl, hl, sin_cos));
+                            let new = peak.at(dtt);
+                            assert!(old.iter().any(|v| v.to_bits() == new.to_bits()), "{dtt} {ttheta} {sig} {gam} {sl} {hl}: {old:?} {new}");
+                            assert_eq!(old_pseudo_voigt(dtt, sig, gam).to_bits(), pseudo_voigt(dtt, sig, gam).to_bits());
+                            n += new.is_finite() as usize;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(n > 50_000, "{n} finite values");
     }
 }
