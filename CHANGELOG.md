@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.16 (2026-12-24)
 
 - Engine: fits are faster with the same results. As WebAssembly in Node the staged recipe takes 0.5 s on the synthetic
   sI pattern (1.5 s before), and on the simulated sI + ice pattern `identify` takes 0.8 s, `quantify` 1.0 s and
