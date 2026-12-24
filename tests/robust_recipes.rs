@@ -243,3 +243,53 @@ fn routines_refuse_what_they_cannot_do() {
     let o: Options = serde_json::from_str(r#"{"max_loops": 3}"#).unwrap();
     assert_eq!((o.max_loops, o.background_terms), (3, 36));
 }
+
+/// A project that was fitted before starts the microstrain where a new phase does, whatever that fit
+/// left: a second run may end better, from the cell the first one found, and never worse.
+#[test]
+fn a_second_quantify_is_not_worse_and_the_microstrain_left_behind_does_not_matter() {
+    use clavisxrd::refine::model::LastFit;
+    let (start, obs) = load("syn_two_phase");
+    let fitted = |p: &mut Project| p.last_fit = Some(LastFit { rwp: 7.0, gof: None, chisq: None, nobs: None, converged: true, parameters: Vec::new() });
+    let mut p = start.clone();
+    let first = routine(&mut p, &obs, Purpose::Quantify).0.fit.rwp;
+    fitted(&mut p);
+    let second = routine(&mut p, &obs, Purpose::Quantify).0.fit.rwp;
+    assert!(second < first + 0.05, "{first:.4} then {second:.4}");
+    let from = |left: f64, was_fitted: bool| {
+        let mut p = start.clone();
+        p.phases.iter_mut().for_each(|ph| ph.mustrain.value = left);
+        if was_fitted {
+            fitted(&mut p);
+        }
+        routine(&mut p, &obs, Purpose::Quantify).0.fit.rwp
+    };
+    for left in [100.0, 5000.0, 30000.0] {
+        let other = from(left, true);
+        assert!((other - first).abs() < 1e-9, "{first:.4}, and {other:.4} from a microstrain of {left}");
+    }
+    // A value the user gave a project that was not fitted yet is their start, and is used.
+    assert!((from(5000.0, false) - first).abs() > 0.01);
+}
+
+/// A run in which no stage against the structures is accepted is an error that names the check
+/// that refused most of them, not the fit of the Le Bail part.
+#[test]
+fn a_run_without_an_accepted_structure_stage_says_why() {
+    let (mut p, obs) = load("syn_two_phase");
+    let calibrated = p.clone();
+    // Lorentzian width negative over the whole range: every stage fails at the profile.
+    p.histogram.instrument.x = -40.0;
+    let before = p.clone();
+    for purpose in [Purpose::Quantify, Purpose::Structure] {
+        let e = run_routine(&mut p, &obs, purpose, &Options::default(), &mut |_| true).unwrap_err();
+        println!("{}: {e}", purpose.name());
+        assert!(e.contains("profile_widths") && e.contains("sample-derived"), "{e}");
+        assert_eq!(p, before, "an error leaves the project as it was");
+    }
+    // A cage the structures cannot accept, with a sound profile: the Le Bail part is no result.
+    let mut p = calibrated;
+    p.limits.host_o_uiso.max = Some(1e-6);
+    let (run, rec) = routine(&mut p, &obs, Purpose::Structure);
+    assert!(run.stages.iter().any(|s| s.check.as_ref().is_some_and(|c| c.accepted)) && !rec.held.is_empty(), "a held block alone is no error");
+}

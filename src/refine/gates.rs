@@ -10,7 +10,7 @@ use crate::cell::Cell;
 use crate::refine::cages::{guest_name, guests, host, is_h};
 use crate::refine::forward::SCALE_FLOOR;
 use crate::refine::lsq::Fit;
-use crate::refine::model::{Limit, Limits, Project};
+use crate::refine::model::{CageGroup, Limit, Limits, Project};
 use crate::refine::params::{Inst, ParamId};
 use crate::symmetry::{expand_site, space_group};
 
@@ -260,6 +260,9 @@ pub struct Check<'a> {
     pub limits: &'a Limits,
     /// Cells of the input model; the drift gate is never re-based.
     pub start_cells: &'a [[f64; 6]],
+    /// The project at the start of the run. An occupancy, a cage θ or a Uiso it already had outside
+    /// the physical range may stay there and may not go further. `None` allows none outside.
+    pub start: Option<&'a Project>,
     pub host: Option<&'a HostReference>,
     /// Blocks of the stage, as `guest_uiso` or `mustrain@1`.
     pub blocks: &'a [String],
@@ -292,6 +295,24 @@ impl Check<'_> {
             })
         })
     }
+}
+
+/// The most molecules per cage the guests `groups` of one cage may hold together: 1, or what they
+/// held at the start of the run when that was more.
+pub(crate) fn theta_limit(start: Option<&Project>, groups: &[&CageGroup]) -> f64 {
+    let held = |g: &&CageGroup| -> Option<f64> {
+        let ph = start?.phases.iter().find(|ph| ph.name == g.phase)?;
+        let a = ph.atoms.iter().find(|a| g.atoms.first() == Some(&a.label))?;
+        Some(a.mult as f64 * a.occ / g.cages_per_cell)
+    };
+    groups.iter().filter_map(held).sum::<f64>().max(1.0) + THETA_SLACK
+}
+
+/// The lowest Uiso atom `i` of phase `p` may have: 0, or its value at the start of the run when
+/// that was negative.
+pub(crate) fn uiso_floor(start: Option<&Project>, p: usize, i: usize) -> f64 {
+    let given = start.and_then(|s| s.phases.get(p)?.atoms.get(i)).and_then(|a| a.uiso.or(a.uij.map(|u| (u[0] + u[1] + u[2]) / 3.0)));
+    given.filter(|u| *u < 0.0).map_or(0.0, |u| u - 1e-9)
 }
 
 fn over(limit: &Limit, v: f64, code: &str, what: String) -> Result<(), Reject> {
@@ -349,11 +370,12 @@ pub fn validate(project: &Project, fit: &Fit, c: &Check) -> Result<(), Reject> {
         let (host_o, host_h) = host(project, p).map_err(|e| Reject { code: "model".into(), message: e })?;
         for (i, a) in ph.atoms.iter().enumerate() {
             let label = format!("{name}/{}", a.label);
-            if !(-THETA_SLACK..=1.0 + THETA_SLACK).contains(&a.occ) {
+            let given = c.start.and_then(|s| s.phases.get(p)?.atoms.get(i)).map_or(1.0, |a| a.occ.max(1.0));
+            if !(-THETA_SLACK..=given + THETA_SLACK).contains(&a.occ) {
                 return reject("occupancy", format!("occupancy of {label} is {:.4}, outside 0 to 1", a.occ));
             }
             let Some(u) = a.uiso.filter(|_| a.adp == "I") else { continue };
-            if !u.is_finite() || u < 0.0 {
+            if !u.is_finite() || u < uiso_floor(c.start, p, i) {
                 return reject("uiso_negative", format!("Uiso of {label} is {u:.4}"));
             }
             // A value tied to a refined one moved with it, so it is judged as well.
@@ -371,10 +393,10 @@ pub fn validate(project: &Project, fit: &Fit, c: &Check) -> Result<(), Reject> {
                 over(&lim.host_h_uiso, u, "host_h_uiso", format!("host H Uiso (Å²) of {label}"))?;
             }
         }
-        let mut theta: Vec<(&str, Vec<(&str, f64)>)> = Vec::new();
+        let mut theta: Vec<(&str, Vec<(&CageGroup, f64)>)> = Vec::new();
         for g in project.cages.iter().filter(|g| g.phase == *name) {
             let Some(a) = ph.atoms.iter().find(|a| g.atoms.first() == Some(&a.label)) else { continue };
-            let t = (guest_name(g), a.mult as f64 * a.occ / g.cages_per_cell);
+            let t = (g, a.mult as f64 * a.occ / g.cages_per_cell);
             match theta.iter_mut().find(|(c, _)| *c == g.cage) {
                 Some((_, parts)) => parts.push(t),
                 None => theta.push((&g.cage, vec![t])),
@@ -382,11 +404,11 @@ pub fn validate(project: &Project, fit: &Fit, c: &Check) -> Result<(), Reject> {
         }
         for (cage, parts) in &theta {
             let sum: f64 = parts.iter().map(|(_, t)| t).sum();
-            if let Some((_, t)) = parts.iter().find(|(_, t)| *t > 1.0 + THETA_SLACK) {
+            if let Some((_, t)) = parts.iter().find(|(g, t)| *t > theta_limit(c.start, &[g])) {
                 return reject("cage_theta", format!("cage occupancy above 1 in {name}/{cage}: θ = {t:.4}"));
             }
-            if sum > 1.0 + THETA_SLACK {
-                let terms: Vec<String> = parts.iter().map(|(g, t)| format!("{g} {t:.4}")).collect();
+            if sum > theta_limit(c.start, &parts.iter().map(|(g, _)| *g).collect::<Vec<_>>()) {
+                let terms: Vec<String> = parts.iter().map(|(g, t)| format!("{} {t:.4}", guest_name(g))).collect();
                 return reject("cage_sum", format!("more than one molecule per cage in {name}/{cage}: {} = {sum:.4}", terms.join(" + ")));
             }
         }
@@ -451,6 +473,25 @@ pub fn joint_scale_violation(fit: &Fit) -> Option<(String, f64)> {
         let r = fit.covariance[h][i] / (fit.sigma[h] * fit.sigma[i]);
         (r.abs() >= JOINT_SCALE_CORR).then(|| (n.clone(), r))
     })
+}
+
+/// Values no fit to the structures could have, as sentences for the result. The gates let them stay
+/// because the run was given them; a θ above 1 is marked in the occupancy instead.
+pub fn given_outside(project: &Project) -> Vec<String> {
+    let mut out = Vec::new();
+    for (p, ph) in project.phases.iter().enumerate() {
+        let guest = guests(project, p).unwrap_or_default();
+        for (i, a) in ph.atoms.iter().enumerate() {
+            if let Some(u) = a.uiso.filter(|u| a.adp == "I" && *u < 0.0) {
+                out.push(format!("Uiso of {}/{} is {u:.4} Å², below zero as given; no stage replaced it", ph.name, a.label));
+            }
+            // An occupancy of three digits can stand for 1.001.
+            if a.occ > 1.002 && !guest.contains(&i) {
+                out.push(format!("occupancy of {}/{} is {:.4}, above 1 as given; no stage replaced it", ph.name, a.label, a.occ));
+            }
+        }
+    }
+    out
 }
 
 /// Values above the warning level of their limit, as sentences for the result.
@@ -577,7 +618,7 @@ mod tests {
         let p = start();
         let cells: Vec<[f64; 6]> = p.phases.iter().map(|ph| ph.cell).collect();
         let blocks = ["hist_scale".to_string(), "phase_scales".to_string()];
-        let c = Check { limits: &p.limits, start_cells: &cells, host: None, blocks: &blocks, structural: false };
+        let c = Check { limits: &p.limits, start_cells: &cells, start: None, host: None, blocks: &blocks, structural: false };
         assert_eq!(validate(&p, &f, &c).unwrap_err().code, "scale_correlation");
     }
 
@@ -607,7 +648,7 @@ mod tests {
             f.covariance = vec![vec![1.0]];
             f.sigma = vec![1.0];
             edit(&mut p, &mut f);
-            let c = Check { limits: &p.limits, start_cells: &cells, host: Some(&host), blocks, structural };
+            let c = Check { limits: &p.limits, start_cells: &cells, start: None, host: Some(&host), blocks, structural };
             validate(&p, &f, &c)
         };
         let code = |edit: &dyn Fn(&mut Project, &mut Fit)| run(edit, &all, true).map_err(|e| e.code).unwrap_err();
@@ -653,6 +694,63 @@ mod tests {
         let one_cage = [format!("guest_uiso@0/{}", cage(guest))];
         assert_eq!(run(&|p, _| p.phases[0].atoms[guest].uiso = Some(0.25), &one_cage, true).unwrap_err().code, "guest_uiso_max");
         assert!(run(&|p, _| p.phases[0].atoms[other].uiso = Some(0.25), &one_cage, true).is_ok());
+    }
+
+    /// What a run was given is no fault of the run: a value outside the physical range may stay
+    /// where it started, cage by cage and atom by atom, and may not go further.
+    #[test]
+    fn a_run_is_judged_on_what_it_changed() {
+        let base = start();
+        let cells: Vec<[f64; 6]> = base.phases.iter().map(|ph| ph.cell).collect();
+        let blocks = ["guest_occ".to_string()];
+        let mut f = fit();
+        (f.names, f.covariance, f.sigma) = (vec![":0:Zero".into()], vec![vec![1.0]], vec![1.0]);
+        let code = |p: &Project, start: Option<&Project>| {
+            let c = Check { limits: &p.limits, start_cells: &cells, start, host: None, blocks: &blocks, structural: true };
+            validate(p, &f, &c).err().map(|e| e.code)
+        };
+        let theta = |p: &mut Project, k: usize, to: f64| {
+            let g = p.cages[k].clone();
+            for a in p.phases.iter_mut().find(|ph| ph.name == g.phase).unwrap().atoms.iter_mut().filter(|a| g.atoms.contains(&a.label)) {
+                a.occ = to * g.cages_per_cell / a.mult as f64;
+            }
+        };
+        assert!(base.cages.len() > 1 && base.cages[0].cage != base.cages[1].cage);
+        let mut given = base.clone();
+        theta(&mut given, 0, 1.02);
+        theta(&mut given, 1, 0.9);
+        assert_eq!(code(&given, Some(&given)), None);
+        assert!(matches!(code(&given, None).as_deref(), Some("cage_theta" | "occupancy")), "without a start the old rule stands");
+        let mut worse = given.clone();
+        theta(&mut worse, 0, 1.03);
+        assert!(matches!(code(&worse, Some(&given)).as_deref(), Some("cage_theta" | "occupancy")));
+        let mut other = given.clone();
+        theta(&mut other, 1, 1.01);
+        assert!(matches!(code(&other, Some(&given)).as_deref(), Some("cage_theta" | "occupancy")), "the first cage is no excuse for the second");
+        // Two guests of one cage: their sum has its own start.
+        let mut shared = base.clone();
+        shared.cages.push(shared.cages[0].clone());
+        let (mut a, mut b) = (shared.clone(), shared.clone());
+        theta(&mut a, 0, 0.55);
+        theta(&mut b, 0, 0.56);
+        assert_eq!((code(&a, Some(&a)), code(&b, Some(&a)).as_deref()), (None, Some("cage_sum")));
+
+        let (o, _) = super::host(&base, 0).unwrap();
+        let mut given = base.clone();
+        given.phases[0].atoms[o[0]].uiso = Some(-0.02);
+        assert_eq!(code(&given, Some(&given)), None);
+        assert_eq!(code(&given, None).as_deref(), Some("uiso_negative"));
+        let mut worse = given.clone();
+        worse.phases[0].atoms[o[0]].uiso = Some(-0.03);
+        assert_eq!(code(&worse, Some(&given)).as_deref(), Some("uiso_negative"));
+        let mut other = given.clone();
+        other.phases[0].atoms[o[1]].uiso = Some(-0.01);
+        assert_eq!(code(&other, Some(&given)).as_deref(), Some("uiso_negative"));
+        // A value a run was given outside the range is named in its result.
+        assert!(given_outside(&base).is_empty());
+        given.phases[0].atoms[o[0]].occ = 1.05;
+        let said = given_outside(&given);
+        assert!(said.len() == 2 && said[0].contains("below zero") && said[1].contains("above 1"), "{said:?}");
     }
 
     #[test]

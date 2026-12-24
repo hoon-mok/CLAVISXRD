@@ -129,7 +129,7 @@ fn hypotheses_build_the_groups_and_the_sum_equation() {
 }
 
 fn check_of<'a>(p: &'a Project, cells: &'a [[f64; 6]], blocks: &'a [String]) -> Check<'a> {
-    Check { limits: &p.limits, start_cells: cells, host: None, blocks, structural: true }
+    Check { limits: &p.limits, start_cells: cells, start: None, host: None, blocks, structural: true }
 }
 
 /// Σθ of a cage above one is refused with the cage and both guests in the message.
@@ -147,14 +147,23 @@ fn a_cage_filled_past_one_is_rejected_by_name() {
     assert_eq!(e.code, "cage_sum");
     assert!(e.message.contains("sI/LC") && e.message.contains("R22") && e.message.contains("N2") && e.message.contains("1.1000"), "{}", e.message);
 
-    // In the engine: a stage that leaves the cage above one is undone and held under that name.
+    // In the engine: a stage that leaves the cage above one is undone and held under that name,
+    // when the cage was not above one at the start of the run.
     let mut quiet = |_: &Progress| true;
-    let mut engine = Engine::new(&p, &obs, 20, &mut quiet);
+    let mut below = p.clone();
+    set_theta(&mut below, "N2", "LC", 0.2);
+    let mut engine = Engine::new(&below, &obs, 20, &mut quiet);
+    engine.project = p.clone();
     let before = engine.project.clone();
     let out = engine.stage("guest_F_SC", &blocks(&["guest_occ@0/SC"]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
     assert_eq!((out.accepted, out.error.map(|e| e.code).as_deref()), (false, Some("cage_sum")));
     assert_eq!(engine.project, before);
     assert!(engine.held.iter().any(|h| h.code == "cage_sum"), "{:?}", engine.held);
+
+    // A run that was given the cage like this may leave it so, and no worse.
+    let mut engine = Engine::new(&p, &obs, 20, &mut quiet);
+    let out = engine.stage("guest_F_SC", &blocks(&["guest_occ@0/SC"]), StageOpts { structural: true, ..StageOpts::default() }).unwrap();
+    assert!(out.accepted, "{:?}", out.error);
 
     // One guest alone above one keeps the name of the single-guest gate.
     set_theta(&mut p, "N2", "LC", 0.0);

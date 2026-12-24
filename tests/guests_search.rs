@@ -192,7 +192,7 @@ fn a_hydrogen_may_come_nearer_to_the_wall_than_a_heavy_atom() {
             let clear = s.host_clearance(&[pose]).unwrap();
             let mut q = p.clone();
             apply_pose(&mut q, "sI", "OH", "SC", &pose).unwrap();
-            let verdict = validate(&q, &f, &Check { limits: &q.limits, start_cells: &cells, host: None, blocks: &stage, structural: true });
+            let verdict = validate(&q, &f, &Check { limits: &q.limits, start_cells: &cells, start: None, host: None, blocks: &stage, structural: true });
             assert_eq!(s.touches_host(&[pose]).unwrap(), verdict.is_err(), "search and gate at {pose:?}");
             match verdict {
                 Ok(()) if clear < CONTACT_HEAVY && bonded.is_none() => bonded = Some((pose.offset[2], clear)),

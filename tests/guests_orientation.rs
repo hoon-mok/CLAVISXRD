@@ -168,7 +168,7 @@ fn a_molecule_against_the_wall_is_refused() {
     let stage = blocks(&["hist_scale", "guest_rot@0/LC/R22"]);
     let scale = vary_list(&p, &blocks(&["hist_scale"])).unwrap();
     let f = fit(&mut p, &obs, &scale, &Controls::default()).unwrap();
-    let verdict = |p: &Project| validate(p, &f, &Check { limits: &p.limits, start_cells: &cells, host: None, blocks: &stage, structural: true });
+    let verdict = |p: &Project| validate(p, &f, &Check { limits: &p.limits, start_cells: &cells, start: None, host: None, blocks: &stage, structural: true });
     assert!(verdict(&p).is_ok());
     // The large cage of sI is about 4.3 Å to its oxygens: 2.6 Å off the centre touches them.
     let here = pose_of(&p, "sI", "R22", "LC").unwrap();
@@ -179,7 +179,7 @@ fn a_molecule_against_the_wall_is_refused() {
     assert!(e.message.contains("sI/R22_LC_") && e.message.contains("2 Å"), "{}", e.message);
     // A stage that refines neither the place nor the turn does not judge it.
     let other = blocks(&["hist_scale", "guest_occ@0/LC"]);
-    assert!(validate(&p, &f, &Check { limits: &p.limits, start_cells: &cells, host: None, blocks: &other, structural: true }).is_ok());
+    assert!(validate(&p, &f, &Check { limits: &p.limits, start_cells: &cells, start: None, host: None, blocks: &other, structural: true }).is_ok());
 }
 
 fn sites(name: &str) -> String {

@@ -13,7 +13,7 @@ use serde::Serialize;
 use crate::refine::background::{update, Diagnostics, Pattern, UpdateOpts, OVER_SUBTRACTION};
 use crate::refine::cages::guests;
 use crate::refine::constraints::ConstraintMap;
-use crate::refine::gates::{convergence_class, validate, Check, HostReference, Reject, State, Tracker};
+use crate::refine::gates::{convergence_class, theta_limit, uiso_floor, validate, Check, HostReference, Reject, State, Tracker};
 use crate::refine::lebail::LeBail;
 use crate::refine::lsq::{refine, Controls, Cycle, Fit, Observed};
 use crate::refine::model::{BackgroundPeak, Project};
@@ -101,6 +101,12 @@ pub struct Engine<'a, 'b> {
     pub cancelled: bool,
     /// Cells of the input model, for the drift gate.
     pub start_cells: Vec<[f64; 6]>,
+    /// The project as the run was given it, for the atom gates.
+    start: Project,
+    /// Accepted calls that applied the atom gates: fits against the structures.
+    pub structural_accepted: usize,
+    /// Refused calls by gate code: against the structures or not, how many, and the first message.
+    refused: Vec<(bool, Reject, usize)>,
     /// Host O sites at the start of the structure stages.
     pub host: Option<HostReference>,
     /// Scale blocks a structure stage is tried with: the histogram scale and, in a project of
@@ -135,6 +141,9 @@ impl<'a, 'b> Engine<'a, 'b> {
             at_last: None,
             cancelled: false,
             start_cells: project.phases.iter().map(|ph| ph.cell).collect(),
+            start: project.clone(),
+            structural_accepted: 0,
+            refused: Vec::new(),
             host: None,
             scale_blocks: match project.phases.len() {
                 0 | 1 => vec!["hist_scale".into()],
@@ -158,7 +167,7 @@ impl<'a, 'b> Engine<'a, 'b> {
             let a = &self.project.phases[p].atoms[i];
             let per = a.mult as f64 / g.cages_per_cell;
             let theta = per * a.occ;
-            if theta <= 1.0 + 1e-6 {
+            if theta <= theta_limit(Some(&self.start), &[g]) {
                 continue;
             }
             let alone = !self.project.cages.iter().any(|o| !std::ptr::eq(o, g) && o.phase == g.phase && o.cage == g.cage);
@@ -188,7 +197,7 @@ impl<'a, 'b> Engine<'a, 'b> {
         for (p, ph) in self.project.phases.iter().enumerate() {
             let Ok(guest) = guests(&self.project, p) else { return Vec::new() };
             for (i, a) in ph.atoms.iter().enumerate() {
-                let Some(asked) = a.uiso.filter(|u| a.adp == "I" && !(*u >= 0.0)) else { continue };
+                let Some(asked) = a.uiso.filter(|u| a.adp == "I" && !(*u >= uiso_floor(Some(&self.start), p, i))) else { continue };
                 let id = ParamId::Uiso(p, i).name();
                 let (sigma, param, own) = match fit.names.iter().position(|v| *v == id) {
                     Some(k) => (fit.sigma[k], k, true),
@@ -243,6 +252,22 @@ impl<'a, 'b> Engine<'a, 'b> {
         self.cancelled |= !(self.progress)(&Progress::Step { name, index, of, accepted });
     }
 
+    /// Why no call was accepted: the gate that refused most of them and what it said first. Of the
+    /// fits against the structures when there were any, of all calls otherwise.
+    pub fn refusal(&self) -> Option<String> {
+        let structural = self.refused.iter().any(|(s, ..)| *s);
+        let of_kind = || self.refused.iter().filter(|(s, ..)| *s == structural);
+        let all: usize = of_kind().map(|(_, _, n)| n).sum();
+        // The first of the most frequent ones: later refusals often follow from it.
+        let (_, r, n) = of_kind().rev().max_by_key(|(_, _, n)| *n)?;
+        let what = if structural { "no fit against the structures was accepted" } else { "no fit was accepted" };
+        let way_out = match r.code.as_str() {
+            "profile_widths" => ". Load a calibrated instrument profile, or set the profile source to sample-derived, which refines the widths on this pattern",
+            _ => "",
+        };
+        Some(format!("{what}: {n} of {all} refused at {} ({}){way_out}", r.code, r.message))
+    }
+
     /// Rwp of the model as it stands, in the mode the engine is in.
     pub fn rwp(&mut self) -> Result<f64, String> {
         match &mut self.lebail {
@@ -295,6 +320,7 @@ impl<'a, 'b> Engine<'a, 'b> {
                     let check = Check {
                         limits: &self.project.limits,
                         start_cells: &self.start_cells,
+                        start: Some(&self.start),
                         host: self.host.as_ref(),
                         blocks,
                         structural: o.structural,
@@ -315,6 +341,7 @@ impl<'a, 'b> Engine<'a, 'b> {
             match verdict {
                 Ok(fit) => {
                     accepted = true;
+                    self.structural_accepted += usize::from(o.structural);
                     let convergence = convergence_class(fit.converged, fit.max_shift_esd);
                     let settled = tracker.push(State { project: self.project.clone(), rwp: fit.rwp, convergence });
                     self.cancelled |= fit.cancelled || stopped;
@@ -332,6 +359,10 @@ impl<'a, 'b> Engine<'a, 'b> {
                             (self.project, self.lebail) = (project, lebail);
                             self.notes.truncate(notes);
                             self.held_uiso.truncate(held);
+                        }
+                        match self.refused.iter_mut().find(|(s, seen, _)| *s == o.structural && seen.code == r.code) {
+                            Some((_, _, n)) => *n += 1,
+                            None => self.refused.push((o.structural, r.clone(), 1)),
                         }
                         error = Some(r);
                         break;

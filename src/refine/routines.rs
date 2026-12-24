@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::refine::background::{diagnostics, bragg_mask, initial, Diagnostics, UpdateOpts};
 use crate::refine::cages::{check_groups, check_shared, groups, guest_name, host, hydrate_constraints, is_h, occupancy, shared_cages, H_GUEST_U, H_HOST_U};
 use crate::refine::engine::{without_held, BackgroundRecord, Engine, Held, Outcome, StageOpts};
-use crate::refine::gates::{convergence_class, warnings as limit_warnings, Convergence, HostReference, State, Tracker};
+use crate::refine::gates::{convergence_class, given_outside, warnings as limit_warnings, Convergence, HostReference, State, Tracker};
 use crate::refine::lebail::LeBail;
 use crate::refine::lsq::{refine, Controls, Observed};
 use crate::refine::model::{BackgroundPeak, Constraint, ProfileSource, Project};
@@ -266,6 +266,13 @@ fn sample_lebail(e: &mut Engine, o: &Options, declared: &[BackgroundPeak], rec: 
     let names: Vec<String> = e.project.phases.iter().map(|ph| ph.name.clone()).collect();
     let sample = e.project.histogram.profile_source == ProfileSource::SampleDerived;
     let plain = StageOpts::default();
+    // From the microstrain an earlier fit left, the cells and the background below end elsewhere and
+    // the widths with them: a project that was fitted starts again from the value of a new phase.
+    // One that was not keeps the value it was given.
+    let given: Vec<f64> = e.project.phases.iter().map(|ph| ph.mustrain.value).collect();
+    if e.project.last_fit.is_some() {
+        e.project.phases.iter_mut().for_each(|ph| ph.mustrain.value = 1000.0);
+    }
     if e.project.phases.iter().all(|ph| !ph.atoms.is_empty()) {
         e.stage("P00_hist_scale", &one("hist_scale"), StageOpts { repeats: 1, recover: false, require_stability: false, ..plain })?;
     }
@@ -289,6 +296,8 @@ fn sample_lebail(e: &mut Engine, o: &Options, declared: &[BackgroundPeak], rec: 
         rec.shares = e.lebail.as_mut().expect("Le Bail mode").shares(&e.project)?;
         if n > 1 {
             minor = (0..n).filter(|&p| rec.shares[p] < o.minor_phase_share).collect();
+            // A minor phase keeps the profile it was given.
+            minor.iter().for_each(|&p| e.project.phases[p].mustrain.value = given[p]);
         }
         for p in 0..n {
             let label = format!("P_{}_cell", names[p]);
@@ -971,7 +980,17 @@ pub fn run_routine(
     rec.notes.extend(recovery_notes);
     rec.notes.extend(e.notes.iter().cloned());
     let cancelled = e.cancelled;
-    let last = e.last.clone().ok_or(if cancelled { "cancelled before the first stage" } else { "nothing could be refined" })?;
+    // A run against the structures that accepted none of their fits would show the Le Bail fit.
+    if !cancelled && matches!(purpose, Purpose::Quantify | Purpose::Structure) && e.structural_accepted == 0 {
+        if let Some(why) = e.refusal() {
+            return Err(why);
+        }
+    }
+    let last = match e.last.clone() {
+        Some(fit) => fit,
+        None if cancelled => return Err("cancelled before the first stage".into()),
+        None => return Err(e.refusal().unwrap_or_else(|| "nothing could be refined".into())),
+    };
     let settled = convergence_class(last.converged, last.max_shift_esd) == Convergence::Strict;
     // A stopped run returns the project of its last accepted call, so that the fit belongs to it.
     let mut fitted = if cancelled { e.at_last.clone().unwrap_or_else(|| e.project.clone()) } else { e.project.clone() };
@@ -1034,6 +1053,9 @@ pub fn run_routine(
     rec.background.diagnostics = diagnostics(&obs.x, &obs.y, &sigma, &parts.background, &parts.bragg, &mask, &parts.positions);
     rec.warnings.extend(rec.background.diagnostics.flags.clone());
     rec.warnings.extend(limit_warnings(&fitted));
+    if matches!(purpose, Purpose::Quantify | Purpose::Structure) {
+        rec.warnings.extend(given_outside(&fitted));
+    }
     let occ = occupancy(&fitted, Some(&fit))?;
     rec.warnings.extend(occ.warnings.clone());
     let i = &fitted.histogram.instrument;
