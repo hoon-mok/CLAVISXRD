@@ -1496,7 +1496,7 @@ export function createCommands(app: App, host: Host) {
   );
 
   const notTof = (a: App): Key | null => (isTof(a.store.project) ? "whyCwOnly" : null);
-  define<{ source: ProfileSource }>("set_profile_source", "gFit", "Where the profile widths U, V, W, X, Y come from. instrument: an instrument file (a calibration); the checked routines never refine it. sample-derived: no calibration exists; the routines refine the widths on this sample and then fix them, and the result says that the profile is not transferable. standard: the widths were calibrated on a line-profile standard (the irf routine sets this with its note); held like an instrument file. Another source drops the calibration note.", {
+  define<{ source: ProfileSource }>("set_profile_source", "gFit", "Where the profile widths U, V, W, X, Y come from. instrument: an instrument file (a calibration); the checked routines never refine it, but when its widths are not physical in the fitted range they switch to sample-derived and say so in the notes. sample-derived: no calibration exists; the routines refine the widths on this sample and then fix them, and the result says that the profile is not transferable. standard: the widths were calibrated on a line-profile standard (the irf routine sets this with its note); held like an instrument file. Another source drops the calibration note.", {
     available: (a) => wideOnly() ?? notTof(a),
     args: obj({ source: str("Source", { enum: ["instrument", "sample-derived", "standard"] }) }, ["source"]),
     entries: () => [],

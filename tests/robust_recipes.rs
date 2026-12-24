@@ -278,8 +278,10 @@ fn a_second_quantify_is_not_worse_and_the_microstrain_left_behind_does_not_matte
 fn a_run_without_an_accepted_structure_stage_says_why() {
     let (mut p, obs) = load("syn_two_phase");
     let calibrated = p.clone();
-    // Lorentzian width negative over the whole range: every stage fails at the profile.
+    // Lorentzian width negative over the whole range, in a profile said to be calibrated: every
+    // stage fails at the profile.
     p.histogram.instrument.x = -40.0;
+    p.histogram.profile_source = ProfileSource::Standard;
     let before = p.clone();
     for purpose in [Purpose::Quantify, Purpose::Structure] {
         let e = run_routine(&mut p, &obs, purpose, &Options::default(), &mut |_| true).unwrap_err();
@@ -292,6 +294,64 @@ fn a_run_without_an_accepted_structure_stage_says_why() {
     p.limits.host_o_uiso.max = Some(1e-6);
     let (run, rec) = routine(&mut p, &obs, Purpose::Structure);
     assert!(run.stages.iter().any(|s| s.check.as_ref().is_some_and(|c| c.accepted)) && !rec.held.is_empty(), "a held block alone is no error");
+}
+
+/// The staged recipe refines the instrument widths and can leave them negative. The routines then
+/// take the widths from the sample and say so, whether the project still holds its last fit or not.
+#[test]
+fn widths_that_are_not_physical_are_taken_from_the_sample() {
+    use clavisxrd::refine::model::LastFit;
+    let (start, obs) = load("syn_two_phase");
+    for purpose in [Purpose::Identify, Purpose::Quantify, Purpose::Structure] {
+        let mut sound = start.clone();
+        let (_, c) = routine(&mut sound, &obs, purpose);
+        assert_eq!((c.profile_source, sound.histogram.profile_source), (ProfileSource::Instrument, ProfileSource::Instrument));
+        assert!(!c.notes.iter().any(|n| n.contains("not physical") || n.contains("not transferable")), "{:?}", c.notes);
+        for fitted in [false, true] {
+            let mut p = start.clone();
+            p.histogram.instrument.x = -40.0;
+            p.last_fit = fitted.then(|| LastFit { rwp: 7.0, gof: None, chisq: None, nobs: None, converged: true, parameters: Vec::new() });
+            let (r, c) = routine(&mut p, &obs, purpose);
+            assert_eq!((c.profile_source, p.histogram.profile_source), (ProfileSource::SampleDerived, ProfileSource::SampleDerived));
+            assert!(c.notes.iter().any(|n| n.contains("not physical")) && c.notes.iter().any(|n| n.contains("not transferable")), "{:?}", c.notes);
+            assert!(r.fit.rwp < if purpose == Purpose::Structure { 6.5 } else { 7.5 }, "{}: {}", purpose.name(), r.fit.rwp);
+        }
+    }
+}
+
+/// A fit can end with the histogram scale at its floor and the phase scales large, here with a
+/// pattern too strong, so that the scale would have to go below the floor. The routines end where
+/// they do from the plain scales. Phase scales that are already shares summing to 1 stay so.
+#[test]
+fn a_histogram_scale_at_its_floor_does_not_stop_a_routine() {
+    let (start, obs) = load("syn_two_phase");
+    for purpose in [Purpose::Identify, Purpose::Quantify, Purpose::Structure] {
+        let plain = routine(&mut start.clone(), &obs, purpose).0.fit.rwp;
+        let mut p = start.clone();
+        p.phases.iter_mut().for_each(|ph| ph.scale *= 1e4 * start.histogram.scale / 1e-12);
+        p.histogram.scale = 1e-12;
+        let got = routine(&mut p, &obs, purpose).0.fit.rwp;
+        assert!((got - plain).abs() < 0.01, "{}: {got} and {plain}", purpose.name());
+    }
+    // A trace phase does not get in the way, and its share is kept.
+    let mut trace = start.clone();
+    trace.phases[1].scale *= 1e-10;
+    let plain = routine(&mut trace.clone(), &obs, Purpose::Identify).0.fit.rwp;
+    let mut p = trace.clone();
+    p.phases.iter_mut().for_each(|ph| ph.scale *= 10.0 * start.histogram.scale / 1e-12);
+    p.histogram.scale = 1e-12;
+    let got = routine(&mut p, &obs, Purpose::Identify).0.fit.rwp;
+    assert!((got - plain).abs() < 0.01, "with a trace phase: {got} and {plain}");
+    let (kept, given) = (p.phases[1].scale / p.phases[0].scale, trace.phases[1].scale / trace.phases[0].scale);
+    assert!((kept / given - 1.0).abs() < 1e-9, "{kept} and {given}");
+    let plain = routine(&mut start.clone(), &obs, Purpose::Identify).0.fit.rwp;
+    let mut p = start.clone();
+    clavisxrd::refine::nnls::constrain_scale_sum(&mut p).unwrap();
+    let shares: Vec<f64> = p.phases.iter().map(|ph| ph.scale).collect();
+    p.histogram.scale = 1e-12;
+    let got = routine(&mut p, &obs, Purpose::Identify).0.fit.rwp;
+    assert!((got - plain).abs() < 0.01, "with shares: {got} and {plain}");
+    assert_eq!(p.phases.iter().map(|ph| ph.scale).collect::<Vec<_>>(), shares);
 }
 
 /// A phase under the weight limit keeps the occupancies it was given: they carry no σ, and a series

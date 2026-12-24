@@ -217,7 +217,8 @@ pub struct Histogram {
 }
 
 /// `instrument`: the values of an instrument file (a LaB6 calibration), never refined by the
-/// checked routines. `sample-derived`: no calibration exists; the widths are refined on the sample
+/// checked routines; when they are not physical in the fitted range, the routine goes on with
+/// `sample-derived` and says so. `sample-derived`: no calibration exists; the widths are refined on the sample
 /// itself, then fixed. Such a profile holds the sample's own broadening and is not transferable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ProfileSource {

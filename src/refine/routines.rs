@@ -16,7 +16,8 @@ use serde::{Deserialize, Serialize};
 use crate::refine::background::{diagnostics, bragg_mask, initial, Diagnostics, UpdateOpts};
 use crate::refine::cages::{check_groups, check_shared, groups, guest_name, host, hydrate_constraints, is_h, occupancy, shared_cages, H_GUEST_U, H_HOST_U};
 use crate::refine::engine::{without_held, BackgroundRecord, Engine, Held, Outcome, StageOpts};
-use crate::refine::gates::{convergence_class, given_outside, warnings as limit_warnings, Convergence, HostReference, State, Tracker};
+use crate::refine::forward::SCALE_FLOOR;
+use crate::refine::gates::{convergence_class, given_outside, warnings as limit_warnings, widths_positive, Convergence, HostReference, State, Tracker};
 use crate::refine::lebail::LeBail;
 use crate::refine::lsq::{refine, Controls, Observed};
 use crate::refine::model::{BackgroundPeak, Constraint, ProfileSource, Project};
@@ -400,6 +401,26 @@ fn isotropic_atoms(project: &mut Project) -> Result<usize, String> {
         project.constraints.extend(rows);
     }
     Ok(n)
+}
+
+/// A histogram scale at its floor has nowhere to go: every stage that would lower it is refused.
+/// The size of the largest phase scale moves into it, which keeps the pattern and the ratios. Where
+/// that is no way out, because an equation binds the phase scales or the pattern itself is that
+/// weak, the histogram scale starts from 1000 and the phase scales stay as they are.
+fn lift_scale(project: &mut Project) {
+    if project.histogram.scale >= 1e-10 {
+        return;
+    }
+    let largest = project.phases.iter().map(|ph| ph.scale).fold(0.0, f64::max);
+    let scale = project.histogram.scale.max(SCALE_FLOOR) * largest;
+    let names: Vec<String> = (0..project.phases.len()).map(|p| ParamId::PhaseScale(p).name()).collect();
+    let bound = project.constraints.iter().any(|c| c.kind == "equation" && c.vars.iter().any(|v| names.contains(v)));
+    if bound || scale < 1e-10 {
+        project.histogram.scale = 1000.0;
+        return;
+    }
+    project.histogram.scale = scale;
+    project.phases.iter_mut().for_each(|ph| ph.scale = (ph.scale / largest).max(SCALE_FLOOR));
 }
 
 /// What the structure stages need beside the engine.
@@ -849,9 +870,21 @@ pub fn run_routine(
     if project.phases.is_empty() {
         return Err("the routine needs at least one phase".into());
     }
-    let sample = h.profile_source == ProfileSource::SampleDerived && purpose != Purpose::Irf;
-    let mut rec = Checked::empty(purpose, h.profile_source);
+    // The staged recipe refines the instrument widths and can leave them negative. Such widths are
+    // no calibration to hold: they are taken from the sample instead, and the result says so.
+    let unusable = if purpose != Purpose::Irf && h.profile_source == ProfileSource::Instrument { widths_positive(project).err() } else { None };
     let mut start = project.clone();
+    if unusable.is_some() {
+        start.histogram.profile_source = ProfileSource::SampleDerived;
+    }
+    if purpose != Purpose::Irf {
+        lift_scale(&mut start);
+    }
+    let sample = start.histogram.profile_source == ProfileSource::SampleDerived && purpose != Purpose::Irf;
+    let mut rec = Checked::empty(purpose, start.histogram.profile_source);
+    if let Some(why) = unusable {
+        rec.notes.push(format!("the instrument widths were not physical, so they were taken from this sample instead; to use a calibration, load its instrument file ({})", why.message));
+    }
     let step = crate::refine::background::step_of(&obs.x);
     if sample {
         start_sample_profile(&mut start, step);
