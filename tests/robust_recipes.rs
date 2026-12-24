@@ -293,3 +293,33 @@ fn a_run_without_an_accepted_structure_stage_says_why() {
     let (run, rec) = routine(&mut p, &obs, Purpose::Structure);
     assert!(run.stages.iter().any(|s| s.check.as_ref().is_some_and(|c| c.accepted)) && !rec.held.is_empty(), "a held block alone is no error");
 }
+
+/// A phase under the weight limit keeps the occupancies it was given: they carry no σ, and a series
+/// has no θ for it.
+#[test]
+fn a_minor_phase_reports_its_start_occupancy_without_sigma() {
+    use clavisxrd::refine::series::{Frame, Series, SeriesOptions};
+    let (start, obs) = load("syn_two_phase");
+    // The limit is raised, so that the hydrate counts as minor.
+    let options = Options { min_weight_fraction: 0.99, ..Options::default() };
+    let mut p = start.clone();
+    let (run, rec) = run_routine(&mut p, &obs, Purpose::Structure, &options, &mut |_| true).unwrap();
+    let hydrate = &start.phases[0].name;
+    assert!(rec.minor_structure.contains(hydrate));
+    assert!(!run.occupancy.cages.is_empty() && run.occupancy.cages.iter().all(|c| c.sigma.is_none()));
+    assert!(run.occupancy.hydration.iter().all(|h| h.sigma.is_none()));
+    // Refined as usual it has both.
+    let mut p = start.clone();
+    let run = routine(&mut p, &obs, Purpose::Structure).0;
+    assert!(run.occupancy.cages.iter().all(|c| c.sigma.is_some_and(|s| s > 0.0)));
+
+    let d = expdata::parse(&file("syn_two_phase", "data.csv")).unwrap();
+    let frame = Frame { name: "1".into(), time: None, x: d.two_theta, y: d.intensity, sigma: d.sigma.unwrap() };
+    let mut series = Series::new(start, vec![frame], SeriesOptions { routine: Purpose::Structure, options, ..SeriesOptions::default() }).unwrap();
+    let row = series.advance(&mut |_| true).unwrap();
+    assert!(row.status != "failed" && row.theta.is_empty(), "{row:?}");
+    let csv = series.csv();
+    let lines: Vec<Vec<&str>> = csv.lines().map(|l| l.split(',').collect()).collect();
+    let at = lines[0].iter().position(|h| h.starts_with("theta:")).unwrap();
+    assert_eq!(lines[1][at], "");
+}

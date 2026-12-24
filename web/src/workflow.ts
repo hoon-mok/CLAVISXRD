@@ -18,7 +18,8 @@ export function quantities(rows: (SeriesRow | null)[]): Quantity[] {
     { key: "rwp", kind: "rwp", of: "" },
     { key: "gof", kind: "gof", of: "" },
     ...first.fractions.map(([of]): Quantity => ({ key: `wfrac:${of}`, kind: "fraction", of })),
-    ...first.theta.map(([of]): Quantity => ({ key: `theta:${of}`, kind: "theta", of })),
+    // A phase that is minor in the first pattern has no θ there, but may have one later.
+    ...[...new Set(rows.flatMap((r) => (r && r.status !== "failed" ? r.theta.map(([of]) => of) : [])))].map((of): Quantity => ({ key: `theta:${of}`, kind: "theta", of })),
     ...first.cells.flatMap(([of]) => (["a", "b", "c"] as const).map((kind): Quantity => ({ key: `${kind}:${of}`, kind, of }))),
   ];
 }

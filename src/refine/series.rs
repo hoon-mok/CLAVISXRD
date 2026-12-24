@@ -80,7 +80,7 @@ pub struct Row {
     pub message: Option<String>,
     /// Weight fraction per phase, in the template's order.
     pub fractions: Vec<(String, f64)>,
-    /// θ per `phase/cage/guest`.
+    /// θ per `phase/cage/guest`, without the phases whose atoms the routine did not refine.
     pub theta: Vec<(String, f64)>,
     pub cells: Vec<(String, [f64; 6])>,
     /// Set by the caller that owns a clock.
@@ -275,7 +275,7 @@ impl Series {
                 row.status = if checked.status == Status::StableCandidate { "stable_candidate" } else { "needs_review" }.into();
                 (row.rwp, row.gof, row.held) = (Some(run.fit.rwp), Some(run.fit.gof), checked.held.len());
                 row.fractions = run.weight_fractions.iter().map(|w| (w.phase.clone(), w.fraction)).collect();
-                row.theta = run.occupancy.cages.iter().map(|c| (format!("{}/{}/{}", c.phase, c.cage, c.guest.as_deref().unwrap_or("")), c.theta)).collect();
+                row.theta = run.occupancy.cages.iter().filter(|c| !checked.minor_structure.contains(&c.phase)).map(|c| (format!("{}/{}/{}", c.phase, c.cage, c.guest.as_deref().unwrap_or("")), c.theta)).collect();
                 row.cells = project.phases.iter().map(|ph| (ph.name.clone(), ph.cell)).collect();
                 if carries(&checked.held, o.carry_over_aborted) {
                     self.state.carried = Some(project.clone());

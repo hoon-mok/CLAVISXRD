@@ -242,6 +242,15 @@ pub struct CageRow {
     /// Guest molecules per unit cell.
     pub population: f64,
     pub cages_per_cell: f64,
+    /// θ is above 1 by more than its σ. The value stays as refined.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub above_one: bool,
+}
+
+/// Whether θ is above 1 by more than its σ; without a σ by more than 0.002, as the three-digit
+/// occupancies of a published structure can stand for 1.001.
+fn above_one(theta: f64, sigma: Option<f64>) -> bool {
+    theta - 1.0 > sigma.filter(|s| s.is_finite() && *s > 1e-9).unwrap_or(0.002)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -263,6 +272,9 @@ pub struct CageSum {
     /// Guest molecules per cage, all guests together.
     pub theta: f64,
     pub sigma: Option<f64>,
+    /// As in [`CageRow`].
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub above_one: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -273,6 +285,24 @@ pub struct Occupancy {
     pub sums: Vec<CageSum>,
     pub hydration: Vec<HydrationRow>,
     pub warnings: Vec<String>,
+}
+
+impl Occupancy {
+    /// Whether a cage or the sum of a cage is marked as above 1.
+    pub fn any_above_one(&self) -> bool {
+        self.cages.iter().any(|c| c.above_one) || self.sums.iter().any(|c| c.above_one)
+    }
+
+    /// Take the σ of `phases` out: their occupancies kept the values they started with.
+    pub fn not_refined(&mut self, phases: &[String]) {
+        for c in self.cages.iter_mut().filter(|c| phases.contains(&c.phase)) {
+            (c.sigma, c.above_one) = (None, above_one(c.theta, None));
+        }
+        for c in self.sums.iter_mut().filter(|c| phases.contains(&c.phase)) {
+            (c.sigma, c.above_one) = (None, above_one(c.theta, None));
+        }
+        self.hydration.iter_mut().filter(|h| phases.contains(&h.phase)).for_each(|h| h.sigma = None);
+    }
 }
 
 /// Occupancy of every cage group, θ = mult·frac of its reference atom / cages per cell, and the
@@ -310,14 +340,17 @@ pub fn occupancy(project: &Project, fit: Option<&Fit>) -> Result<Occupancy, Stri
                 ));
             }
             let d = gradient(p, idx[0], atoms[idx[0]].mult as f64);
+            let theta = n / g.cages_per_cell;
+            let sigma = d.as_ref().zip(fit).map(|(d, f)| f.propagate(d) / g.cages_per_cell);
             out.cages.push(CageRow {
                 phase: ph.name.clone(),
                 cage: g.cage.clone(),
                 guest: g.guest.clone(),
-                theta: n / g.cages_per_cell,
-                sigma: d.as_ref().zip(fit).map(|(d, f)| f.propagate(d) / g.cages_per_cell),
+                theta,
+                sigma,
                 population: n,
                 cages_per_cell: g.cages_per_cell,
+                above_one: above_one(theta, sigma),
             });
             guests += n;
             d_guests.extend(d.unwrap_or_default());
@@ -328,12 +361,15 @@ pub fn occupancy(project: &Project, fit: Option<&Fit>) -> Result<Occupancy, Stri
         for (cage, members) in shared_cages(project, p)? {
             let cages = project.cages[members[0].0].cages_per_cell;
             let d: Vec<(usize, f64)> = members.iter().filter_map(|&(_, i)| gradient(p, i, atoms[i].mult as f64 / cages)).flatten().collect();
+            let theta = members.iter().map(|&(_, i)| atoms[i].mult as f64 * atoms[i].occ).sum::<f64>() / cages;
+            let sigma = fit.filter(|_| !d.is_empty()).map(|f| f.propagate(&d));
             out.sums.push(CageSum {
                 phase: ph.name.clone(),
                 cage,
                 guests: members.iter().map(|&(k, _)| guest_name(&project.cages[k]).to_string()).collect(),
-                theta: members.iter().map(|&(_, i)| atoms[i].mult as f64 * atoms[i].occ).sum::<f64>() / cages,
-                sigma: fit.filter(|_| !d.is_empty()).map(|f| f.propagate(&d)),
+                theta,
+                sigma,
+                above_one: above_one(theta, sigma),
             });
         }
         if guests <= 0.0 {
@@ -453,6 +489,29 @@ mod tests {
         let var_g = 4.0 * c[0][0] + 36.0 * c[1][1] + 2.0 * 12.0 * c[0][1];
         let want = 46.0 / (7.3 * 7.3) * var_g.sqrt();
         assert!((r.hydration[0].sigma.unwrap() - want).abs() < 1e-12, "{:?} vs {want}", r.hydration[0].sigma);
+    }
+
+    #[test]
+    fn a_cage_above_one_by_more_than_its_sigma_is_marked() {
+        assert!(above_one(1.012, Some(0.003)) && !above_one(1.007, Some(0.008)));
+        assert!(above_one(1.05, None) && !above_one(1.0008, None));
+        assert!(!above_one(1.0 + 1e-12, Some(0.0)), "a sum held at 1 has no σ of its own");
+
+        let r = occupancy(&hand_made(), None).unwrap();
+        assert!(!r.any_above_one() && !serde_json::to_string(&r).unwrap().contains("above_one"), "written only when it is so");
+        let mut p = hand_made();
+        p.phases[0].atoms[4].occ = 1.03;
+        // A second guest in the large cage: each below 1, together above.
+        let mut second = p.phases[0].atoms[4].clone();
+        (second.label, second.occ) = ("GM".into(), 0.02);
+        p.phases[0].atoms.push(second);
+        let mut group = p.cages[1].clone();
+        group.atoms = vec!["GM".into()];
+        p.cages.push(group);
+        let r = occupancy(&p, None).unwrap();
+        assert_eq!(r.cages.iter().map(|c| c.above_one).collect::<Vec<_>>(), [false, true, false]);
+        assert!(r.sums.len() == 1 && r.sums[0].above_one && r.any_above_one());
+        assert!(serde_json::to_string(&r).unwrap().contains("\"above_one\":true"));
     }
 
     /// Failure QA.

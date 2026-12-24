@@ -1056,12 +1056,15 @@ pub fn run_routine(
     if matches!(purpose, Purpose::Quantify | Purpose::Structure) {
         rec.warnings.extend(given_outside(&fitted));
     }
-    let occ = occupancy(&fitted, Some(&fit))?;
+    let mut occ = occupancy(&fitted, Some(&fit))?;
+    // The joint Hessian above counts every guest; the phases left out of the structure stages kept
+    // the occupancies they started with.
+    occ.not_refined(&rec.minor_structure);
     rec.warnings.extend(occ.warnings.clone());
     let i = &fitted.histogram.instrument;
     rec.fixed = [("U", i.u), ("V", i.v), ("W", i.w), ("X", i.x), ("Y", i.y)].map(|(k, v)| (k.to_string(), v)).to_vec();
     rec.held = held;
-    rec.status = if rec.held.is_empty() && rec.warnings.is_empty() && settled && !cancelled { Status::StableCandidate } else { Status::NeedsReview };
+    rec.status = if rec.held.is_empty() && rec.warnings.is_empty() && settled && !cancelled && !occ.any_above_one() { Status::StableCandidate } else { Status::NeedsReview };
     let fractions = if matches!(purpose, Purpose::Identify | Purpose::Irf) { Vec::new() } else { weight_fractions(&fitted, Some(&fit))? };
     let converged = rec.status == Status::StableCandidate;
     *project = fitted;
