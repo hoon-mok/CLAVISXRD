@@ -217,9 +217,10 @@ pub fn build(project: &mut Project, request: &BuildRequest, molecules: &[Molecul
             }
             None => fit_in(&mut next, &name, g, m)?,
         }
-        if shared.iter().any(|o| o.full) {
-            next.cages.last_mut().expect("the guest's group was added").full = true;
-        }
+    }
+    // Marked once every guest is in: until then the guests of a full cage do not add up to 1.
+    for g in next.cages.iter_mut().filter(|g| g.phase == name) {
+        g.full |= request.guests.iter().any(|o| o.cage == g.cage && o.full);
     }
     for row in hydrate_constraints(&next)? {
         if !next.constraints.iter().any(|c| c.kind == row.kind && c.vars == row.vars) {
@@ -388,5 +389,21 @@ mod tests {
         let mut q = p.clone();
         build(&mut q, &request("sI", &[]), &[]).unwrap();
         assert_eq!(build(&mut q, &request("sI", &[]), &[]).unwrap_err(), "the project has a phase \"sI\" already; give the new one another name");
+    }
+
+    /// Three guests that fill a cage together: none of the first two adds up to 1 with what is there.
+    #[test]
+    fn three_guests_fill_a_cage_marked_full() {
+        let mut p = empty("a_truth.json").0;
+        let guests = [("Xe", 0.5), ("CH4", 0.3), ("N2", 0.2)];
+        let request = BuildRequest {
+            framework: "sI".into(),
+            guests: guests.map(|(m, theta)| GuestRequest { molecule: m.into(), cage: "LC".into(), theta, full: true, pose: None }).to_vec(),
+            ..Default::default()
+        };
+        build(&mut p, &request, &[]).unwrap();
+        assert!(p.cages.len() == 3 && p.cages.iter().all(|g| g.full));
+        assert_eq!(p.constraints, hydrate_constraints(&p).unwrap());
+        assert_eq!(p.constraints.iter().filter(|c| c.total == Some(1.0) || c.total == Some(6.0)).count(), 1);
     }
 }

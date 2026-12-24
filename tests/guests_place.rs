@@ -348,3 +348,70 @@ fn malformed_or_clashing_project_molecules_are_refused() {
     let shape = with(serde_json::json!([{"name": "X2"}])).unwrap_err();
     assert!(shape.contains("project JSON"), "{shape}");
 }
+
+/// Labels and equations of the guests alone: what `place_guest` has to add by itself.
+fn rows_naming(p: &Project, first_atom: usize) -> Vec<clavisxrd::refine::model::Constraint> {
+    use clavisxrd::refine::cages::hydrate_constraints;
+    use clavisxrd::refine::params::ParamId;
+    let own: Vec<String> =
+        (first_atom..p.phases[0].atoms.len()).flat_map(|i| [ParamId::Frac(0, i).name(), ParamId::Uiso(0, i).name()]).collect();
+    hydrate_constraints(p).unwrap().into_iter().filter(|r| r.vars.iter().any(|v| own.contains(v))).collect()
+}
+
+#[test]
+fn a_placed_guest_brings_the_equations_that_keep_it_one_molecule() {
+    use clavisxrd::refine::cages::hydrate_constraints;
+    use clavisxrd::refine::guests::hypothesis;
+    let truth = Project::from_json(&text("a_truth.json")).unwrap();
+    let mut host = framework(&truth, &json("a_truth.json"));
+    let own = clavisxrd::refine::model::Constraint { kind: "hold".into(), vars: vec!["0::AUiso:0".into()], mults: vec![1.0], total: None };
+    host.constraints = vec![own.clone()];
+    let thf = library().into_iter().find(|m| m.name == "THF").unwrap();
+
+    let mut p = host.clone();
+    let n = p.phases[0].atoms.len();
+    place_guest(&mut p, "sI", "LC", &thf, 0.9, &Pose::default(), false).unwrap();
+    let want = rows_naming(&p, n);
+    // One occupancy and one Uiso for the 13 atoms of THF.
+    assert_eq!(want.len(), 24);
+    assert_eq!(p.constraints[0], own, "a row of the user stays");
+    assert_eq!(p.constraints[1..], want[..], "the rows of the new guest and no row of the host");
+
+    // A template and the hydrate step on top of it add nothing twice.
+    let mut p = host.clone();
+    p.constraints.clear();
+    hypothesis(&mut p, "sI", "SC_LC", &[golden_molecule("R22"), golden_molecule("N2")]).unwrap();
+    assert_eq!(p.constraints, hydrate_constraints(&p).unwrap());
+}
+
+#[test]
+fn a_cage_holds_at_most_one_molecule() {
+    let truth = Project::from_json(&text("a_truth.json")).unwrap();
+    let mut p = framework(&truth, &json("a_truth.json"));
+    p.constraints.clear();
+    let (r22, n2, xe) = (golden_molecule("R22"), golden_molecule("N2"), golden_molecule("Xe"));
+    let put = |p: &mut Project, m: &Molecule, theta: f64| place_guest(p, "sI", "LC", m, theta, &Pose::default(), false);
+    let sums = |p: &Project| p.constraints.iter().filter(|c| c.total.is_some_and(|t| t > 0.0)).cloned().collect::<Vec<_>>();
+    put(&mut p, &r22, 0.8).unwrap();
+    let before = p.clone();
+    let e = put(&mut p, &n2, 0.6).unwrap_err();
+    println!("0.8 + 0.6: {e}");
+    assert!(e.contains("R22 0.8") && e.contains("N2 0.6") && e.contains("1.4") && e.contains("LC"), "{e}");
+    assert_eq!(p, before, "a refused placement leaves the project as it was");
+    put(&mut p, &n2, 0.2).unwrap();
+    assert!(sums(&p).is_empty(), "the cage is not marked full");
+
+    // A cage marked full stays full with the guest that joins it.
+    let mut p = before.clone();
+    p.cages[0].full = true;
+    let e = put(&mut p, &n2, 0.1).unwrap_err();
+    println!("full, 0.8 + 0.1: {e}");
+    assert!(e.contains("full") && e.contains("0.9"), "{e}");
+    put(&mut p, &n2, 0.2).unwrap();
+    assert!(p.cages.iter().all(|g| g.full));
+    assert_eq!(sums(&p).len(), 1);
+    // A third guest at θ 0 changes the sum to one over three guests.
+    put(&mut p, &xe, 0.0).unwrap();
+    assert_eq!(sums(&p).iter().map(|c| c.vars.len()).collect::<Vec<_>>(), [3], "{:#?}", sums(&p));
+    assert!(put(&mut p, &library().into_iter().find(|m| m.name == "CH4").unwrap(), 0.1).unwrap_err().contains("more than one molecule"));
+}

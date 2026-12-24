@@ -11,8 +11,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::cell::Cell;
-use crate::refine::cages::{cages_per_cell, is_h};
-use crate::refine::model::{Atom, CageGroup, Phase, Project};
+use crate::refine::cages::{cages_per_cell, guest_name, hydrate_constraints, is_h};
+use crate::refine::model::{Atom, CageGroup, Constraint, Phase, Project};
 use crate::refine::params::ParamId;
 use crate::refine::rigid::RigidBody;
 use crate::scatter::Species;
@@ -193,8 +193,10 @@ fn group_of(project: &Project, phase: &str, guest: &str, cage: &str) -> Result<u
 
 /// Add `molecule` to every `cage` of `phase` at occupancy `theta`: its atoms (labels
 /// `<guest>_<cage>_<element><n>`), one rigid body with its origin at the cage centre plus the
-/// pose's offset, and a cage group. With `replace`, atoms sitting on that cage's centre and the
-/// guest a built-in reference put in that cage go first.
+/// pose's offset, a cage group, and the hydrate equations that keep it one molecule. With
+/// `replace`, atoms sitting on that cage's centre and the guest a built-in reference put in that
+/// cage go first. The guests of a cage may not add up to more than one molecule; one that joins a
+/// cage marked full has to fill it.
 /// Returns the new labels; on an error the project is as it was.
 pub fn place_guest(
     project: &mut Project,
@@ -216,6 +218,25 @@ pub fn place_guest(
     }
     if group_of(&next, phase, &molecule.name, cage).is_ok() {
         return Err(format!("phase {phase}: guest {} is already in cage {cage}", molecule.name));
+    }
+    let there: Vec<&CageGroup> = next.cages.iter().filter(|g| g.phase == phase && g.cage == cage).collect();
+    let full = there.iter().any(|g| g.full);
+    let mut held: Vec<(&str, f64)> = Vec::new();
+    for g in &there {
+        let first = s.phase.atoms.iter().find(|a| Some(&a.label) == g.atoms.first());
+        held.extend(first.map(|a| (guest_name(g), a.mult as f64 * a.occ / g.cages_per_cell)));
+    }
+    held.push((&molecule.name, theta));
+    let sum = (held.iter().map(|(_, t)| t).sum::<f64>() * 1e9).round() / 1e9;
+    let listed = held.iter().map(|(n, t)| format!("{n} {}", (t * 1e4).round() / 1e4)).collect::<Vec<_>>().join(" + ");
+    if held.len() > 1 && theta > 0.0 && sum > 1.0 {
+        return Err(format!(
+            "phase {phase}: cage {cage}: {listed} = {} is more than one molecule per cage; replace the guest that is there, remove it first, or give a smaller θ",
+            (sum * 1e4).round() / 1e4
+        ));
+    }
+    if full && (sum - 1.0).abs() > 1e-9 {
+        return Err(format!("phase {phase}: cage {cage} is marked full, but {listed} = {}, not 1", (sum * 1e4).round() / 1e4));
     }
     let single = molecule.elements.len() == 1;
     let labels: Vec<String> = if single {
@@ -247,13 +268,33 @@ pub fn place_guest(
         atoms.push(Atom { label: label.clone(), element: element.clone(), xyz, occ, mult, adp: "I".into(), uiso: Some(uiso), uij: None });
     }
     let (p, cages) = (s.p, s.cages);
+    let before = hydrate_constraints(&next)?;
+    let first = next.phases[p].atoms.len();
     next.phases[p].atoms.extend(atoms);
     if !single {
         next.phases[p].bodies.push(body);
     }
-    next.cages.push(CageGroup { phase: phase.into(), cage: cage.into(), guest: Some(molecule.name.clone()), atoms: labels.clone(), cages_per_cell: cages, full: false });
+    next.cages.push(CageGroup { phase: phase.into(), cage: cage.into(), guest: Some(molecule.name.clone()), atoms: labels.clone(), cages_per_cell: cages, full });
+    add_rows_of(&mut next, p, first, &before)?;
     *project = next;
     Ok(labels)
+}
+
+/// Add the hydrate equations that name an atom of phase `p` from index `first` on and are not there
+/// yet. Rows for the host or for other guests are left out: a project read from a `.gpx` carries
+/// its own. `before` holds the equations without the new atoms: the sum of a full cage is one of
+/// them, and the sum with the new guest takes its place.
+fn add_rows_of(project: &mut Project, p: usize, first: usize, before: &[Constraint]) -> Result<(), String> {
+    let now = hydrate_constraints(project)?;
+    project.constraints.retain(|c| now.contains(c) || !before.contains(c));
+    let own: Vec<String> = (first..project.phases[p].atoms.len()).flat_map(|i| [ParamId::Frac(p, i).name(), ParamId::Uiso(p, i).name()]).collect();
+    for row in now {
+        let there = project.constraints.iter().any(|c| c.kind == row.kind && c.vars == row.vars);
+        if !there && row.vars.iter().any(|v| own.contains(v)) {
+            project.constraints.push(row);
+        }
+    }
+    Ok(())
 }
 
 type Template = &'static [(&'static str, &'static str, f64)];
@@ -283,7 +324,7 @@ pub fn hypothesis(project: &mut Project, phase: &str, name: &str, molecules: &[M
             next.cages[g].full = true;
         }
     }
-    for row in crate::refine::cages::hydrate_constraints(&next)? {
+    for row in hydrate_constraints(&next)? {
         if !next.constraints.iter().any(|c| c.kind == row.kind && c.vars == row.vars) {
             next.constraints.push(row);
         }
@@ -400,7 +441,7 @@ pub fn pose_of(project: &Project, phase: &str, guest: &str, cage: &str) -> Resul
 /// refined earlier is dropped. Each atom keeps its number per cell, so θ stays.
 pub fn apply_pose(project: &mut Project, phase: &str, guest: &str, cage: &str, pose: &Pose) -> Result<(), String> {
     let labels = project.cages[group_of(project, phase, guest, cage)?].atoms.clone();
-    crate::refine::cages::hydrate_constraints(project)?;
+    hydrate_constraints(project)?;
     let s = site(project, phase, cage)?;
     let origin = s.origin(pose).map_err(|e| format!("{phase}/{guest}_{cage}: {e}"))?;
     let p = s.p;
@@ -439,7 +480,7 @@ pub fn recount(project: &mut Project) -> Result<Vec<String>, String> {
 }
 
 fn recount_where(project: &mut Project, pick: &dyn Fn(&str, &str) -> bool) -> Result<Vec<String>, String> {
-    let tied = crate::refine::cages::hydrate_constraints(project)?;
+    let tied = hydrate_constraints(project)?;
     let mut changed = Vec::new();
     for ph in project.phases.iter_mut() {
         let Some(sg) = space_group(&ph.space_group) else { continue };
@@ -455,7 +496,7 @@ fn recount_where(project: &mut Project, pick: &dyn Fn(&str, &str) -> bool) -> Re
         }
     }
     if !changed.is_empty() {
-        let now = crate::refine::cages::hydrate_constraints(project)?;
+        let now = hydrate_constraints(project)?;
         if now.len() == tied.len() {
             for c in project.constraints.iter_mut() {
                 if let Some(i) = tied.iter().position(|t| t == c) {
