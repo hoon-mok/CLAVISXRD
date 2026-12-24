@@ -175,7 +175,7 @@ pub fn build(project: &mut Project, request: &BuildRequest, molecules: &[Molecul
         Some(asked) => rescaled(s.parameters, asked)?,
         None => s.parameters,
     };
-    let broadening = |value: f64| Broadening { model: "isotropic".into(), value, mix: 1.0 };
+    let broadening = |value: f64, mix: f64| Broadening { model: "isotropic".into(), value, mix };
     let mut next = project.clone();
     next.phases.push(Phase {
         name: name.clone(),
@@ -183,8 +183,10 @@ pub fn build(project: &mut Project, request: &BuildRequest, molecules: &[Molecul
         cell,
         framework: Some(framework.into()),
         scale: 1.0,
-        size: broadening(1.0),
-        mustrain: broadening(1000.0),
+        size: broadening(1.0, 1.0),
+        // Gaussian, as the routines start it: a Lorentzian share would drive the instrument's own
+        // width below zero.
+        mustrain: broadening(1000.0, 0.0),
         atoms,
         bodies: Vec::new(),
     });

@@ -497,14 +497,21 @@ export function createCommands(app: App, host: Host) {
       framework: a.framework ?? cage?.framework,
       scale: 1,
       size: { model: "isotropic", value: 1, mix: 1 },
-      mustrain: { model: "isotropic", value: 1000, mix: 1 },
+      // Gaussian, as the routines start it: a Lorentzian share would drive the instrument's own width below zero.
+      mustrain: { model: "isotropic", value: 1000, mix: 0 },
       atoms: info.atoms.map((s) => ({ label: s.label, type: s.species, xyz: s.xyz, occ: s.occ, mult: s.mult, adp: s.uij ? "A" : "I", ...(s.uij ? { uij: s.uij } : { uiso: s.uiso }) })),
     };
     if (!phase.framework) delete phase.framework;
     app.store.edit(`add phase ${unique}`, (p) => {
       p.phases.push(phase);
-      for (const [c, label] of Object.entries(cage?.cages ?? {}))
-        p.cages.push({ phase: unique, cage: c, atoms: phase.atoms.filter((x) => label.test(x.label)).map((x) => x.label), cages_per_cell: cagesPerCell(phase, c) });
+      for (const [c, label] of Object.entries(cage?.cages ?? {})) {
+        const guest = phase.atoms.filter((x) => label.test(x.label));
+        const perCell = cagesPerCell(phase, c);
+        // The rounded occupancies of a structure file can come to 1.0008 guests in a full cage.
+        const theta = (guest[0].occ * guest[0].mult) / perCell;
+        if (theta > 1 && theta <= 1.002) for (const x of guest) x.occ /= theta;
+        p.cages.push({ phase: unique, cage: c, atoms: guest.map((x) => x.label), cages_per_cell: perCell });
+      }
       if (cage) p.constraints.push(...newRows(p));
     });
     app.selected = `phase:${project().phases.length - 1}`;

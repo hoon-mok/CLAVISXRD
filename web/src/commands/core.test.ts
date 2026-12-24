@@ -12,6 +12,8 @@ import guestTruth from "../../../fixtures/golden/guests/a_truth.json?raw";
 import guestData from "../../../fixtures/golden/guests/a_data.csv?raw";
 import cif from "../../../fixtures/structures/sI-CH4.cif?raw";
 import thfCif from "../../../fixtures/structures/sII-THF.cif?raw";
+import shCif from "../../../fixtures/structures/sH-Xe-NH.cif?raw";
+import iceCif from "../../../fixtures/structures/Ih.cif?raw";
 import cu1 from "../../../fixtures/golden/instrument_cu1.instprm?raw";
 import irfStart from "../../../fixtures/golden/irf/start.json?raw";
 import irfData from "../../../fixtures/golden/irf/data.csv?raw";
@@ -33,7 +35,7 @@ import { createCommands, paletteEntries, referenceOverlays, type Host } from "./
 const engine = (): Engine => ({
   version: wasm.version(),
   references: () => wasm.list_references(),
-  referenceCif: async (id) => (id === "sI-CH4" ? cif : id === "sII-THF" ? thfCif : Promise.reject(new Error(`no structure for ${id}`))),
+  referenceCif: async (id) => ({ "sI-CH4": cif, "sII-THF": thfCif, "sH-Xe-NH": shCif, Ih: iceCif })[id] ?? Promise.reject(new Error(`no structure for ${id}`)),
   simulateReference: (id, req) => wasm.simulate(id, req) as SimResult,
   parseStructure: (c, block) => wasm.parse_structure(c, block),
   simulateStructure: (handle, req) => wasm.simulate_structure(handle, req) as SimResult,
@@ -730,6 +732,43 @@ describe("a fit", () => {
   }, 60_000);
 });
 
+describe("a new phase of a reference", () => {
+  const theta = (p: Project) =>
+    p.cages.map((g) => {
+      const ph = p.phases.find((x) => x.name === g.phase)!;
+      const first = ph.atoms.find((x) => x.label === g.atoms[0])!;
+      return (first.occ * first.mult) / g.cages_per_cell;
+    });
+
+  it("starts with no cage above 1 and a Gaussian microstrain", async () => {
+    for (const structure of ["sI-CH4", "sII-THF", "sH-Xe-NH"]) await ok("add_phase", { structure });
+    const p = app.store.project;
+    expect(theta(p)).toHaveLength(6);
+    for (const t of theta(p)) expect(t).toBeLessThan(1 + 1e-9);
+    // The full cages stay full: only the rounding of the file is taken out.
+    expect(theta(p)[2]).toBeCloseTo(1, 9);
+    await ok("build_phase", { framework: "sI" });
+    const all = app.store.project.phases;
+    expect(all).toHaveLength(4);
+    expect(all.map((ph) => ph.mustrain)).toEqual(all.map(() => ({ model: "isotropic", value: 1000, mix: 0 })));
+  });
+
+  it("goes through a default fit and then the checked routines", async () => {
+    await ok("load_sample", { name: "pure_THF_0026.dat" });
+    await ok("add_phase", { structure: "sII-THF" });
+    await ok("run_fit", { recipe: "hydrate_default" });
+    // The value the guide shows.
+    expect(app.fit.result!.rwp).toBeCloseTo(6.36, 1);
+    const fitted = app.fit.result!.rwp;
+    for (const recipe of ["quantify", "structure"]) {
+      await ok("run_fit", { recipe });
+      console.log(`${recipe} after a default fit: Rwp ${app.fit.result!.rwp.toFixed(3)} %, ${fitted.toFixed(3)} % before`);
+      expect(app.fit.result!.checked!.status).toBe("needs_review");
+      expect(app.fit.result!.rwp).toBeLessThan(8);
+    }
+  }, 120_000);
+});
+
 describe("the tour", () => {
   const actions = () => tourActions(app, (id, args) => ok(id, args));
 
@@ -772,8 +811,9 @@ describe("the tour", () => {
     // The THF ring sII THF brought is taken out, so one THF sits in the large cage at a θ near 1.
     expect(ph.atoms.filter((x) => x.label.startsWith("Rb"))).toEqual([]);
     expect(app.store.project.cages.filter((g) => g.cage === "LC").map((g) => g.guest)).toEqual([TOUR_GUEST]);
-    expect(guestRows(app.store.project, ph)[0].theta).toBeGreaterThan(0.7);
-    expect(guestRows(app.store.project, ph)[0].theta).toBeLessThan(1.4);
+    expect(guestRows(app.store.project, ph)[0].theta).toBeGreaterThan(0.95);
+    expect(guestRows(app.store.project, ph)[0].theta).toBeLessThan(1.05);
+    expect(app.fit.result!.converged).toBe(true);
     expect(guestRows(app.store.project, ph).map((g) => `${g.guest} ${g.cage}`)).toContain(`${TOUR_GUEST} LC`);
     expect(app.fit.result!.rwp).toBeLessThan(15);
     expect(app.search.options).toMatchObject({ start: "current" });
