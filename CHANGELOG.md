@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- Engine: fits are faster with the same results. As WebAssembly in Node the staged recipe takes 0.5 s on the synthetic
+  sI pattern (1.5 s before), and on the simulated sI + ice pattern `identify` takes 0.8 s, `quantify` 1.0 s and
+  `structure` 2.2 s (6.7, 8.1 and 11.3 s before).
+- Engine: `identify`, `quantify` and `structure` can follow a fit that ended with a cage slightly above 1 or a negative
+  Uiso. The gates now ask whether the run made such a value worse; before, every stage was refused with "nothing could
+  be refined". When no stage passes, the error names the gate that refused most of them and what to do. A fit that
+  left the instrument widths below zero is still refused: set the profile source to the sample, or load a calibrated
+  instrument file.
+- Engine and web: a new phase starts with a Gaussian microstrain. The Lorentzian one drove the instrument's own width
+  below zero, and a LaB₆ standard added on the page could not be calibrated. The cages of a built-in reference start
+  at 1 at most; rounding had put some at 1.0008. A fit can settle elsewhere from the new start, mostly where a phase is
+  present only in traces: on one lab pattern with 0.4 wt % ice the staged recipe ends at Rwp 5.10 % (4.87 % before).
+- Engine: a placed guest brings its own hydrate constraints, so it refines as one molecule, and a guest that would
+  bring a cage above one molecule is refused with the way out.
+- Engine and web: a cage that ends above 1 by more than its σ is marked, the Results tab says what to check, and a
+  routine ends as `needs_review`. The value is shown as refined.
+- Engine and web: the θ and hydration number of a phase whose atoms were kept fixed are shown as not refined, without
+  a σ, and a series leaves its θ out.
+- Web: placing a guest with replace says how many atoms it took out, and warns when it found none while other guest
+  atoms are left. The box starts ticked when the cages already hold something.
+- Web: the browser asks before you leave the page with changes that are not saved as a project.
+
 ## 0.1.15 (2026-12-11)
 
 - Engine and web: the pose search can start from the pose a guest has now (`SearchOptions.start`, `search_pose` with

@@ -74,7 +74,7 @@ To run the page on your own computer, see [Build and run](#build-and-run).
 | Inspector, Parameters, Fit, Agent link (right) | properties of the selected item, instrument, constraints and cages; every parameter by its GSAS-II name with value, σ and refine flag; recipe, progress and stop; the link to your agent CLI and its recent calls |
 | Results, Covariance, Series, Poses, MD, Log (bottom) | Rwp, Rp, Rexp, χ² and GOF, the Rwp and GOF of every stage, θ ± σ, hydration number; the correlation matrix; patterns refined one after another; pose search; trajectory tools; every command that ran |
 
-Open or drop files anywhere: `.xy`, `.xye`, `.dat`, `.csv` and `.txt` patterns, `.cif`, `.instprm`, `.gpx`, `.tif` with `.imctrl` and `.bmp`, GROMACS `.gro`, `.trr`, `.xtc` and `.tpr`, and saved projects (`.json`). The ribbon above the workspace holds the commands in the order of the work: File, Phases, Fit, Analyze, Export and View; clicking the chosen tab again folds it to its tabs, and the choice is kept in the browser. Open files, Undo, Redo, Run fit and Save stay at the right of the title row whatever the tab. Ctrl+K (⌘K) finds any command. You can undo an edit, and a command that would lose work asks first.
+Open or drop files anywhere: `.xy`, `.xye`, `.dat`, `.csv` and `.txt` patterns, `.cif`, `.instprm`, `.gpx`, `.tif` with `.imctrl` and `.bmp`, GROMACS `.gro`, `.trr`, `.xtc` and `.tpr`, and saved projects (`.json`). The ribbon above the workspace holds the commands in the order of the work: File, Phases, Fit, Analyze, Export and View; clicking the chosen tab again folds it to its tabs, and the choice is kept in the browser. Open files, Undo, Redo, Run fit and Save stay at the right of the title row whatever the tab. Ctrl+K (⌘K) finds any command. You can undo an edit, a command that would lose work asks first, and the browser asks before you leave the page with changes that are not saved as a project.
 
 **A fit:** load a pattern and an instrument file, add a phase (a reference or a CIF), then press Run fit. The fit runs in a worker, so the curves update after every stage and you can stop it. The cases below take up to some seconds each. A full-range synthetic time-of-flight pattern took about 6 minutes, so narrow the range first. Screens under 768 px show and compare patterns; fits and the Agent link need a wider screen.
 
@@ -217,8 +217,8 @@ Three further Rietveld_Automation cases have no usable golden with this recipe. 
 
 | case | points | `hydrate_default` |
 |---|---|---|
-| syn_si_ch4 | 3 251 | 4.6 to 6.0 s |
-| ra01_ch4 | 2 489 | 5.5 to 6.7 s |
+| syn_si_ch4 | 3 251 | 0.5 s |
+| ra01_ch4 | 2 489 | 0.5 s |
 
 The measured patterns of these cases stay outside the repository (the one measured pattern in it is the tour's sample, `web/public/samples/pure_THF_0026.dat`). Tests that need one print `skipped: <path> not present` and pass; the synthetic cases always run.
 
@@ -232,25 +232,27 @@ Besides the staged recipe there are three routines that check every step they ta
 | `quantify` | the same, then the scales with the structures as given; with two or more phases, size and microstrain once more against the structures | weight fractions |
 | `structure` | the same, then guest occupancy, guest Uiso, host positions and Uiso, and a loop over all of them | θ per cage, hydration number, weight fractions |
 
-**A stage is a transaction.** The values are saved, the least squares runs, and the result passes a list of gates or is undone. The gates: a finite Rwp and a unique solution; positive scales; a profile that is positive over the whole 2θ range; a cell within 5 % of the input; occupancies between 0 and 1 and no cage filled past 1; host oxygens within 0.5 Å of where they started; and the limits of the project. A stage is repeated until two calls in a row change nothing. A stage of several blocks that does not settle is split; a block that still fails is **held** at its last accepted value and named in the result with the gate that stopped it. No value is ever clipped to pass a gate.
+**A stage is a transaction.** The values are saved, the least squares runs, and the result passes a list of gates or is undone. The gates: a finite Rwp and a unique solution; positive scales; a profile that is positive over the whole 2θ range; a cell within 5 % of the input; occupancies between 0 and 1, no cage filled past 1 and no Uiso below zero; host oxygens within 0.5 Å of where they started; and the limits of the project. An occupancy or a cage above 1, or a Uiso below zero, that the project had before the run may stay as it is but not get worse, and the result warns of such a Uiso. A stage is repeated until two calls in a row change nothing. A stage of several blocks that does not settle is split; a block that still fails is **held** at its last accepted value and named in the result with the gate that stopped it. No value is ever clipped to pass a gate. When no stage passes, the run ends with an error that names the gate that refused most of them.
 
 **Limits** live in the project (`limits`) and are edited in the inspector or with `set_limit`. The defaults are those of the lab's script: guest Uiso at most 0.2 Å² (warning above 0.15), host oxygen Uiso warning above 0.1 Å², microstrain at most 30 000 (warning above 10 000), crystallite size between 0.0101 and 9.99 µm.
 
 **Status.** A result is a `stable_candidate` when every block settled inside its limits with no warning, and `needs_review` otherwise. A stable candidate is a numerical statement. It does not prove that the structure is right or unique. On noisy patterns the loop usually ends because Rwp stops moving while small values still drift, and that alone gives `needs_review`.
 
+**A cage above 1.** One cage holds at most one molecule, but a fit can end above that. The value is reported as refined, without a cap. When it is above 1 by more than its σ (by more than 0.002 when it has none), the result marks it (`above_one`), the Results tab says what to check, and a routine ends as `needs_review`.
+
 **Background.** The routines start from a baseline of the pattern itself, fit it with up to 36 Chebyshev terms, and then correct it against the Le Bail model: points near a reflection count less, the rest is smoothed, and the new curve is taken only when it improves the fit and does not cut into the pattern. Broad humps become background peaks. The result says how much of the background lies above the pattern and whether it bulges under a reflection, and the plot has a background view for it.
 
-**Profile.** With an instrument file the routines never refine U, V, W, X or Y. Without one, set the profile source to the sample (`set_profile_source`): the widths are then seeded from single peaks, refined on a fixed schedule and fixed. Such a profile contains the sample's own broadening, so the result and the saved `.instprm` file both say that it is not a calibrated instrument profile.
+**Profile.** With an instrument file the routines never refine U, V, W, X or Y. The staged recipe does, and it can leave widths that are not physical somewhere in the range; the routines then refuse every stage and the error says so. In that case, or without an instrument file, set the profile source to the sample (`set_profile_source`): the widths are then seeded from single peaks, refined on a fixed schedule and fixed. Such a profile contains the sample's own broadening, so the result and the saved `.instprm` file both say that it is not a calibrated instrument profile.
 
 **Choices of the routines.** Host hydrogens follow their oxygen by its shift; they are not rebuilt from the hydrogen-bond network. Guest molecules keep the orientation of the input unless the orientation switch is on. After the structure stages the routine refines Zero and the cells once more against the structure.
 
-**Minor phases.** A phase with less than 3 % of the Bragg intensity keeps its size and microstrain fixed and is left out of the joint cell stages, and a phase with a weight fraction below 0.10 keeps its atoms fixed (`Options.minor_phase_share`, `min_weight_fraction`). Such a phase owns too little of the pattern to determine those values. Its cell is tried alone; where that does not settle, the cell stays at its last accepted value and the result carries a note in place of a held entry.
+**Minor phases.** A phase with less than 3 % of the Bragg intensity keeps its size and microstrain fixed and is left out of the joint cell stages, and a phase with a weight fraction below 0.10 keeps its atoms fixed (`Options.minor_phase_share`, `min_weight_fraction`). Such a phase owns too little of the pattern to determine those values. Its cell is tried alone; where that does not settle, the cell stays at its last accepted value and the result carries a note in place of a held entry. The θ and hydration number of a phase whose atoms were kept fixed are the start values: they have no σ, the Results tab marks them as not refined, and a series leaves its θ out.
 
-The structure routine takes 3.9 s natively on the simulated sI + ice pattern of the tests (3 251 points) and 3 to 9 s on each of the lab's in-situ patterns; the TBPB semiclathrate takes about 20 s. As WebAssembly in Node the same simulated pattern takes 6.5 s for `identify`, 7.8 s for `quantify` and 10.9 s for `structure` (`tools/routine_bench.mjs`). The engine keeps the profile of a reflection, the term of an atom and the background for as long as the values they depend on are the same to the last bit, so the results are those of the plain calculation.
+The structure routine takes 0.7 s natively on the simulated sI + ice pattern of the tests (3 251 points) and 1 to 2 s on each of the lab's in-situ patterns; the TBPB semiclathrate takes 11 s. As WebAssembly in Node the same simulated pattern takes 0.8 s for `identify`, 1.0 s for `quantify` and 2.2 s for `structure` (`tools/routine_bench.mjs`). The engine keeps the profile of a reflection, the term of an atom and the background for as long as the values they depend on are the same to the last bit, so the results are those of the plain calculation.
 
 ## Guest models and start positions
 
-A guest is a molecule from the built-in list (CH₄, CO₂, N₂, THF, R22, EtOH, Xe, neohexane) or from a PDB file, placed in a cage of sI, sII or sH as one rigid body (`src/refine/guests.rs`). Two guests may share a cage: each has its own θ, the report adds the sum of the cage, and a sum above one molecule per cage is rejected. The templates `SC_only`, `SC_LC` and `pure` build the usual R22 + N₂ models. sH runs with its three cages.
+A guest is a molecule from the built-in list (CH₄, CO₂, N₂, THF, R22, EtOH, Xe, neohexane) or from a PDB file, placed in a cage of sI, sII or sH as one rigid body (`src/refine/guests.rs`). Two guests may share a cage: each has its own θ, the report adds the sum of the cage, and a sum above one molecule per cage is rejected. A placed guest brings its own hydrate constraints, so its atoms refine as one molecule. The templates `SC_only`, `SC_LC` and `pure` build the usual R22 + N₂ models. sH runs with its three cages.
 
 Where a guest starts is a choice per guest:
 
@@ -343,14 +345,14 @@ On a simulated ramp of five patterns (sI with 1.5 to 10 wt % ice) the sI fractio
 
 | time (min) | Rwp (%) | sI fraction | held | seconds |
 |---|---|---|---|---|
-| 0 | 4.13 | 0.045 | 7 | 9 |
-| 20 | 5.84 | 0.226 | 21 | 5 |
-| 30 | 5.34 | 0.362 | 18 | 4 |
-| 48 | 5.14 | 0.553 | 18 | 3 |
-| 128 | 2.58 | 0.976 | 15 | 4 |
-| 134 | 4.44 | 0.947 | 15 | 3 |
-| 152 | 2.45 | 0.988 | 10 | 3 |
-| 160 | 1.00 | 0.660 | 12 | 5 |
+| 0 | 4.13 | 0.045 | 7 | 2 |
+| 20 | 5.84 | 0.226 | 21 | 2 |
+| 30 | 5.34 | 0.362 | 18 | 1 |
+| 48 | 5.14 | 0.553 | 18 | 1 |
+| 128 | 2.58 | 0.976 | 15 | 2 |
+| 134 | 4.44 | 0.947 | 15 | 1 |
+| 152 | 2.45 | 0.988 | 10 | 1 |
+| 160 | 1.00 | 0.660 | 12 | 2 |
 
 These are the numbers of the eight single runs. `carry: previous` gives the same table here: every one of these patterns ends with at least one value refused by a gate, so none qualifies as a start for the next. All eight need review; the last pattern has little hydrate signal left and its fraction should be read with that in mind.
 
