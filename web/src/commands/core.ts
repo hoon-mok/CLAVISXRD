@@ -170,7 +170,7 @@ export function createCommands(app: App, host: Host) {
     const inst = parseInstprm(await f.text());
     app.store.edit(`instrument ${f.name}`, (p) => {
       p.histogram.instrument = inst;
-      if (p.histogram.profile_source === "standard") p.histogram.profile_source = "instrument";
+      if (p.histogram.profile_source) p.histogram.profile_source = "instrument";
       delete p.histogram.calibration;
       if (inst.tof) {
         p.histogram.geometry = "Debye-Scherrer";
@@ -322,20 +322,31 @@ export function createCommands(app: App, host: Host) {
     return r.value;
   });
 
+  /** Samples asked for before the engine was ready, each loaded once. */
+  const waiting = new Map<string, Promise<unknown>>();
+  const loadSample = async (name: string, source: RunContext["source"]) => {
+    const f = await host.sample(name);
+    app.shelf.set(f.name, f);
+    if (!app.engine) await app.engineUp;
+    if (!app.engine) throw new Error(t("startFail", { err: app.engineError ?? "" }));
+    const r = await reg.inner("open_file", { file: f.name }, source);
+    if (!r.ok) throw new Error(r.error.message);
+    return r.value;
+  };
   define<{ name: string }>("load_sample", "gFiles", "Load a sample file that comes with the page: a measured sII THF pattern or a GenIce sII box.", {
     args: obj({ name: str("Sample file", { enum: SAMPLE_FILES }) }, ["name"]),
-    available: ready,
+    // Before the engine is ready the sample waits for it.
+    available: (a) => (a.engineError ? "whyEngine" : null),
     keywords: "sample example 샘플 예제",
     entries: () => [
       { title: t("sampleThf"), args: { name: SAMPLE_FILES[0] } },
       { title: t("sampleGro"), args: { name: SAMPLE_FILES[1] } },
     ],
-  }, async (a, ctx) => {
-    const f = await host.sample(a.name);
-    app.shelf.set(f.name, f);
-    const r = await reg.inner("open_file", { file: f.name }, ctx.source);
-    if (!r.ok) throw new Error(r.error.message);
-    return r.value;
+  }, (a, ctx) => {
+    if (app.engine) return loadSample(a.name, ctx.source);
+    const call = waiting.get(a.name) ?? loadSample(a.name, ctx.source).finally(() => waiting.delete(a.name));
+    waiting.set(a.name, call);
+    return call;
   });
 
   define<{ id: string; name: string; size: number; path: string }>("add_file", "gFiles", "Add a file of the agent's folder to the files. clavisxrd-bridge fills these in from its own add_file, which takes the file's path.", {

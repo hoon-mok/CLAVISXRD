@@ -340,7 +340,7 @@ function setEmpty(empty: boolean) {
   scene.hidden = !want;
   $("empty-hint").hidden = !empty;
   // An empty plot offers the first step: a pattern of one's own, or the sample.
-  render($("empty-hint"), empty ? [h("p", { class: "ui-meta" }, t("emptyHint")), h("div", { class: "xrd-row" }, btn(ctx, "load_data", {}, t("rbData"), "ui-btn--primary"), btn(ctx, "load_sample", { name: SAMPLES.pattern }, t("tourSamplePattern")))] : null);
+  render($("empty-hint"), empty ? [h("p", { class: "ui-meta" }, t(app.engine || app.engineError ? "emptyHint" : "emptyLoading")), h("div", { class: "xrd-row" }, btn(ctx, "load_data", {}, t("rbData"), "ui-btn--primary"), btn(ctx, "load_sample", { name: SAMPLES.pattern }, t("tourSamplePattern")))] : null);
   if (!want) {
     stopScene?.();
     stopScene = null;
@@ -388,6 +388,7 @@ function runTour() {
     return t("logLoaded", { name });
   };
   const hands = tourActions(app, async (id, args) => {
+    if (!app.engine) await app.engineUp;
     const r = await reg.run(id, args ?? {});
     if (!r.ok) throw new Error(r.error.message);
     return r.value;
@@ -397,7 +398,10 @@ function runTour() {
     { title: "t4Title", body: "t4Body", target: () => $("side"), before: select({ side: "params" }) },
     { title: "t5Title", body: "t5Body", target: () => $("side"), before: select({ side: "fit" }), actions: [{ label: "tourFitRun", primary: true, run: hands.fit }] },
   ];
-  const overlayOn = async () => ((await run("set_overlay", { id: TOUR_PHASE, on: true })) ? t("tourRefDone") : t("whyEngine"));
+  const overlayOn = async () => {
+    if (!app.engine) await app.engineUp;
+    return (await run("set_overlay", { id: TOUR_PHASE, on: true })) ? t("tourRefDone") : t("whyEngine");
+  };
   const pose: Step = { title: "tPoseTitle", body: "tPoseBody", target: () => $("side"), before: select({ side: "inspect", select: "phase:0" }), reveal: () => document.querySelector<HTMLElement>("#side-panel .xrd-guests"), actions: [{ label: "tourSearchRun", primary: true, run: hands.search }] };
   const agent: Step = { title: "t7Title", body: "t7Body", target: () => $("side"), before: select({ side: "agent" }) };
   const molecule: Step = { title: "tMolTitle", body: "tMolBody", target: () => $("side"), before: select({ side: "inspect", select: "molecule" }), reveal: () => document.querySelector<HTMLElement>("#side-panel .xrd-mol__canvas"), actions: [{ label: "tourMolBuild", primary: true, run: hands.molecule }, { label: "tourMolOpt", run: hands.optimize }] };
@@ -562,12 +566,14 @@ async function main() {
   applySettings();
   app.engine = await loadEngine();
   app.refs = referenceOverlays(app.engine);
+  app.engineStarted();
   $("engine-dot").dataset.ok = "true";
   applySettings();
 }
 
 main().catch((e) => {
   app.engineError = errText(e);
+  app.engineStarted();
   applySettings();
   showError(t("startFail", { err: errText(e) }));
 });

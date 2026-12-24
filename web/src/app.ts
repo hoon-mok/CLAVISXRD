@@ -205,6 +205,9 @@ export class App {
   log: LogLine[] = [];
   engine: Engine | null = null;
   engineError: string | null = null;
+  engineStarted!: () => void;
+  /** Settles at `engineStarted()`, once `engine` is set or `engineError` says why it is not. */
+  readonly engineUp = new Promise<void>((resolve) => (this.engineStarted = resolve));
   /** Tree groups that are folded. */
   folded = new Set<string>();
   /** Text filter of the parameter table. */

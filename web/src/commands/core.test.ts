@@ -935,6 +935,42 @@ describe("files", () => {
     await ok("load_sample", { name: "pure_THF_0026.dat" });
     expect(app.store.project.histogram.data.points!.two_theta.length).toBeGreaterThan(1000);
   });
+
+  it("a sample asked for while the engine loads opens once it is ready, one load per sample", async () => {
+    const ready = app.engine;
+    app.engine = null;
+    expect(cmds.reg.available("load_sample")).toBeNull();
+    expect(cmds.reg.available("load_data")).toBe("whyEngine");
+    let runs = 0;
+    app.store.onChange(() => void runs++);
+    const calls = ["pure_THF_0026.dat", "pure_THF_0026.dat", "sII_222.gro"].map((name) => cmds.reg.run("load_sample", { name }));
+    expect(await Promise.race([...calls, new Promise((r) => setTimeout(() => r("waiting"), 50))])).toBe("waiting");
+    app.engine = ready;
+    app.engineStarted();
+    expect((await Promise.all(calls)).map((r) => r.ok)).toEqual([true, true, true]);
+    expect(app.store.project.histogram.data.points!.two_theta.length).toBeGreaterThan(1000);
+    expect(runs).toBe(1);
+    expect(app.shelf.has("sII_222.gro")).toBe(true);
+  });
+
+  it("a waiting sample fails with the reason when the engine does not start", async () => {
+    app.engine = null;
+    const before = app.store.toJson();
+    const call = cmds.reg.run("load_sample", { name: "pure_THF_0026.dat" });
+    app.engineError = "HTTP 404";
+    app.engineStarted();
+    expect(await call).toMatchObject({ ok: false, error: { code: "failed", message: expect.stringContaining("HTTP 404") } });
+    expect(app.store.toJson()).toBe(before);
+    expect(cmds.reg.available("load_sample")).toBe("whyEngine");
+  });
+
+  it("an instrument file is used even when the profile came from the sample", async () => {
+    await openSynthetic();
+    await ok("set_profile_source", { source: "sample-derived" });
+    file("a.instprm", cu1);
+    await ok("open_file", { file: "a.instprm" });
+    expect(app.engine!.normalize(app.store.toJson()).histogram.profile_source ?? "instrument").toBe("instrument");
+  });
 });
 
 describe("guests", () => {
