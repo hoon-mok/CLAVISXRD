@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.18 (2026-12-26)
 
 - Engine and web: a series row says when its peak widths came from its own pattern and not from an instrument file. The
   Series tab marks the row and says what to check, `series_run` returns `profile_source` per row, and the CSV has it as
