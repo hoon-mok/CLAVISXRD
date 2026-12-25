@@ -1900,7 +1900,7 @@ export function createCommands(app: App, host: Host) {
     app.shownPattern = null;
   };
   const seriesRows = (rows: (SeriesRow | null)[]) =>
-    rows.flatMap((r) => (r ? [{ index: r.index, name: r.name, time: r.time ?? null, status: r.status, rwp: r.rwp ?? null, gof: r.gof ?? null, held: r.held, message: r.message ?? null, fractions: r.fractions, theta: r.theta, cells: r.cells }] : []));
+    rows.flatMap((r) => (r ? [{ index: r.index, name: r.name, time: r.time ?? null, status: r.status, rwp: r.rwp ?? null, gof: r.gof ?? null, held: r.held, message: r.message ?? null, fractions: r.fractions, theta: r.theta, cells: r.cells, profile_source: r.profile_source ?? null }] : []));
 
   define<{ files?: string[]; times?: number[]; clear?: boolean }>("series_add", "gSeries", "Add measured patterns (.xy, .xye, .dat, .txt, .csv) to the series, in the order they will be refined, and/or give every pattern of the series its time. Adding a pattern or a time forgets the rows of an earlier run.", {
     args: obj({
@@ -2026,7 +2026,7 @@ export function createCommands(app: App, host: Host) {
     return { stopping: true };
   });
 
-  define("series_csv", "gExport", "Save the summary of the series as CSV: one row per finished pattern with its status, Rwp, GOF, held blocks, seconds, weight fractions, cage occupancies and cell lengths.", {
+  define("series_csv", "gExport", "Save the summary of the series as CSV: one row per finished pattern with its status, Rwp, GOF, held blocks, seconds, weight fractions, cage occupancies, cell lengths and where its peak widths came from.", {
     available: (a) => ready(a) ?? (a.series.state && a.series.template ? null : "whyNoSeriesRows"),
     keywords: "series csv save 시리즈 저장",
   }, () => {

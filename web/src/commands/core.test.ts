@@ -1330,6 +1330,23 @@ describe("a series", () => {
     expect(failed).toEqual(["open_file"]);
   });
 
+  it("marks the rows whose peak widths came from the pattern itself", async () => {
+    const { textOf } = await import("../ui/vdom");
+    const { seriesView } = await import("../views/series");
+    for (const [x, source] of [[null, "instrument"], [-40, "sample-derived"]] as const) {
+      await openRobust();
+      if (x !== null) app.store.project.histogram.instrument.X = x;
+      await ok("series_add", { clear: true });
+      await ok("series_add", { files: ["f1.csv"] }, "agent");
+      expect(textOf(seriesView({ app, reg: cmds.reg }))).not.toContain(en.seWidthsSample);
+      const out = (await ok("series_run")) as unknown as { rows: { profile_source: string }[] };
+      expect(out.rows[0].profile_source).toBe(source);
+      const text = textOf(seriesView({ app, reg: cmds.reg }));
+      expect(text.includes(en.seWidthsSample)).toBe(source === "sample-derived");
+      expect(text.includes(en.seWidthsNote)).toBe(source === "sample-derived");
+    }
+  });
+
   it("lists rows as they finish, stops, resumes, shows a pattern and saves the summary", async () => {
     await openRobust();
     await ok("series_add", { files: ["f1.csv", "f2.csv", "f3.csv"], times: [0, 10, 20] }, "agent");

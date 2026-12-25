@@ -215,6 +215,8 @@ export interface SeriesRow {
   /** θ per `phase/cage/guest`. */
   theta: [string, number][];
   cells: [string, number[]][];
+  /** Where the peak widths came from; none for a failed pattern. */
+  profile_source?: "instrument" | "sample-derived" | "standard" | null;
   seconds?: number | null;
 }
 export type SeriesEvent =

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::refine::engine::Held;
 use crate::refine::lsq::Observed;
-use crate::refine::model::Project;
+use crate::refine::model::{ProfileSource, Project};
 use crate::refine::recipe::{Progress, Run};
 use crate::refine::routines::{run_routine, Checked, Options, Purpose, Status};
 
@@ -83,6 +83,9 @@ pub struct Row {
     /// θ per `phase/cage/guest`, without the phases whose atoms the routine did not refine.
     pub theta: Vec<(String, f64)>,
     pub cells: Vec<(String, [f64; 6])>,
+    /// Where the peak widths came from. `sample-derived`: from this pattern, so they are its own.
+    #[serde(default)]
+    pub profile_source: Option<ProfileSource>,
     /// Set by the caller that owns a clock.
     pub seconds: Option<f64>,
 }
@@ -257,6 +260,7 @@ impl Series {
             fractions: Vec::new(),
             theta: Vec::new(),
             cells: Vec::new(),
+            profile_source: None,
             seconds: None,
         };
         let mut stopped = false;
@@ -277,6 +281,7 @@ impl Series {
                 row.fractions = run.weight_fractions.iter().map(|w| (w.phase.clone(), w.fraction)).collect();
                 row.theta = run.occupancy.cages.iter().filter(|c| !checked.minor_structure.contains(&c.phase)).map(|c| (format!("{}/{}/{}", c.phase, c.cage, c.guest.as_deref().unwrap_or("")), c.theta)).collect();
                 row.cells = project.phases.iter().map(|ph| (ph.name.clone(), ph.cell)).collect();
+                row.profile_source = Some(checked.profile_source);
                 if carries(&checked.held, o.carry_over_aborted) {
                     self.state.carried = Some(project.clone());
                 }
@@ -293,7 +298,7 @@ impl Series {
     }
 
     /// The rows as CSV: fixed columns, then one weight fraction per phase, one θ per cage group
-    /// and a, b, c per phase, all in the template's order.
+    /// and a, b, c per phase, all in the template's order; last where the peak widths came from.
     pub fn csv(&self) -> String {
         let quote = csv_text;
         let number = |v: Option<f64>| v.map_or(String::new(), |v| v.to_string());
@@ -303,6 +308,7 @@ impl Series {
         head.extend(phases.iter().map(|p| quote(&format!("wfrac:{p}"))));
         head.extend(groups.iter().map(|g| quote(&format!("theta:{g}"))));
         head.extend(phases.iter().flat_map(|p| ["a", "b", "c"].map(|k| quote(&format!("{k}:{p}")))));
+        head.push("profile_source".into());
         let mut out = head.join(",") + "\n";
         for r in &self.state.rows {
             let mut cols = vec![(r.index + 1).to_string(), quote(&r.name), number(r.time), r.status.clone(), number(r.rwp), number(r.gof), r.held.to_string(), number(r.seconds), quote(r.message.as_deref().unwrap_or(""))];
@@ -312,6 +318,12 @@ impl Series {
                 let cell = r.cells.iter().find(|c| c.0 == **p).map(|c| c.1);
                 cols.extend((0..3).map(|k| number(cell.map(|c| c[k]))));
             }
+            cols.push(match r.profile_source {
+                Some(ProfileSource::Instrument) => "instrument",
+                Some(ProfileSource::SampleDerived) => "sample-derived",
+                Some(ProfileSource::Standard) => "standard",
+                None => "",
+            }.into());
             out += &(cols.join(",") + "\n");
         }
         out
@@ -519,9 +531,28 @@ mod tests {
         let csv = s.csv();
         let lines: Vec<&str> = csv.lines().collect();
         assert_eq!(lines.len(), 4);
-        assert_eq!(lines[0], "index,name,time,status,Rwp,GOF,held,seconds,message,wfrac:sI-CH4,wfrac:Ih,theta:sI-CH4/SC/,theta:sI-CH4/LC/,a:sI-CH4,b:sI-CH4,c:sI-CH4,a:Ih,b:Ih,c:Ih");
+        assert_eq!(lines[0], "index,name,time,status,Rwp,GOF,held,seconds,message,wfrac:sI-CH4,wfrac:Ih,theta:sI-CH4/SC/,theta:sI-CH4/LC/,a:sI-CH4,b:sI-CH4,c:sI-CH4,a:Ih,b:Ih,c:Ih,profile_source");
         assert!(lines[1].starts_with("1,frame_01,0,") && lines[1].contains(",1.5,"));
         assert!(lines[2].starts_with("2,frame_02,10,failed,,,0,,\"a position or intensity is not a number, or a σ is not positive\","));
+    }
+
+    /// Every pattern then has its own widths, so the rows and the CSV have to say so.
+    #[test]
+    fn a_row_says_where_the_peak_widths_came_from() {
+        let (frames, _) = frames_of(&[0.4]);
+        let mut unusable = template();
+        unusable.histogram.instrument.x = -40.0;
+        for (start, source, name) in [(template(), ProfileSource::Instrument, "instrument"), (unusable, ProfileSource::SampleDerived, "sample-derived")] {
+            let s = all(Series::new(start, frames.clone(), options(Carry::Template)).unwrap());
+            assert_eq!(s.state().rows[0].profile_source, Some(source));
+            let csv = s.csv();
+            let lines: Vec<&str> = csv.lines().collect();
+            assert!(lines[0].ends_with(",profile_source") && lines[1].ends_with(&format!(",{name}")), "{csv}");
+        }
+        // A state saved before the rows had it still opens.
+        let mut old = serde_json::to_value(all(Series::new(template(), frames, options(Carry::Template)).unwrap()).state()).unwrap();
+        old["rows"][0].as_object_mut().unwrap().remove("profile_source");
+        assert_eq!(serde_json::from_value::<SeriesState>(old).unwrap().rows[0].profile_source, None);
     }
 
     #[test]

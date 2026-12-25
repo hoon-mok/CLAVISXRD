@@ -18,7 +18,10 @@ function quantityName(q: Quantity): string {
 function status(s: SeriesRun, i: number, r: SeriesRow | null): Child {
   if (!r) return s.running && s.frame === i ? h("span", { class: "ui-tag ui-tag--info" }, t("seRunning")) : t("seQueued");
   if (r.status === "failed") return [h("span", { class: "ui-tag ui-tag--negative" }, t("seFailed")), ` ${r.message ?? ""}`];
-  return h("span", { class: `ui-tag ${r.status === "stable_candidate" ? "ui-tag--positive" : "ui-tag--warning"}` }, t(r.status === "stable_candidate" ? "stStableShort" : "stReviewShort"));
+  return [
+    h("span", { class: `ui-tag ${r.status === "stable_candidate" ? "ui-tag--positive" : "ui-tag--warning"}` }, t(r.status === "stable_candidate" ? "stStableShort" : "stReviewShort")),
+    r.profile_source === "sample-derived" && [" ", h("span", { class: "ui-tag ui-tag--info" }, t("seWidthsSample"))],
+  ];
 }
 
 export function seriesView(c: Ctx): VNode {
@@ -71,6 +74,7 @@ export function seriesView(c: Ctx): VNode {
         );
       }),
     ),
+    s.rows.some((r) => r?.profile_source === "sample-derived") && h("p", { class: "ui-callout", role: "status" }, t("seWidthsNote")),
     list.length > 0 &&
       block(
         t("seChart"),

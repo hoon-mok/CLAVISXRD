@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Engine and web: a series row says when its peak widths came from its own pattern and not from an instrument file. The
+  Series tab marks the row and says what to check, `series_run` returns `profile_source` per row, and the CSV has it as
+  its last column.
+
 ## 0.1.17 (2026-12-25)
 
 - Engine: `identify`, `quantify` and `structure` no longer stop when a default fit left the instrument widths below
