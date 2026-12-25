@@ -48,12 +48,14 @@ export function span(ms: number): string {
   return s < 90 ? `${Math.max(s, 1)} s` : `${Math.round(s / 60)} min`;
 }
 
+/** An Rwp or GOF of a stage; a stage that was undone has none, and gets a dash. */
+export const stageNumber = (v: number | null): string => (Number.isFinite(v) ? v!.toFixed(3) : "–");
+
 /** A finished stage with the worker's clock: which of how many, its Rwp and GOF, the time so far and the time left. */
 export function stageLine(e: { stage: string; rwp: number; gof: number; index?: number; of?: number; elapsed_s?: number; eta_s?: number }): string {
   const parts = [
     e.index === undefined ? e.stage : e.of === undefined ? t("fiStageAt", { index: e.index, stage: e.stage }) : t("fiStageOf", { index: e.index, of: e.of, stage: e.stage }),
-    `Rwp ${e.rwp.toFixed(3)} %`,
-    `GOF ${e.gof.toFixed(2)}`,
+    ...(Number.isFinite(e.rwp) ? [`Rwp ${e.rwp.toFixed(3)} %`, `GOF ${e.gof.toFixed(2)}`] : [t("reUndone")]),
   ];
   if (e.elapsed_s !== undefined) parts.push(span(e.elapsed_s * 1000));
   if (e.eta_s !== undefined) parts.push(t("fiEta", { time: span(e.eta_s * 1000) }));

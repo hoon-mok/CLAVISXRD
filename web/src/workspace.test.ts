@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
 import { BOTTOMS, RIBBONS, SIDES, VIEWS } from "./app";
+import { en } from "./i18n";
 import { capped, correlationCsv, strongest } from "./correlation";
 import { cleanLayout, deskTabs, layoutToStore } from "./prefs";
 import { emptyProject, ProjectStore, type Project } from "./project";
 import { plotKeyCommand, type PlotState } from "./ui/plot-keys";
-import { btn, describe as describeWhy, reasonOf, segmented, whyLine, type Ctx } from "./views/common";
+import { btn, describe as describeWhy, reasonOf, segmented, stageLine, whyLine, type Ctx } from "./views/common";
 import { curveColor, fromScale, intensityLabels, logSplits, panRange, PRESETS, shareLabels, tickAt, toScale } from "./views/plot";
 
 const tabs = { view: VIEWS, sideTab: SIDES, bottomTab: BOTTOMS, ribbon: RIBBONS };
@@ -160,6 +161,14 @@ describe("a disabled control", () => {
     expect(reasonOf(shut.props["aria-describedby"] as string)).toBe(shut.props.title);
     expect((shut.props.title as string).length).toBeGreaterThan(10);
     expect(btn(reg(null), "run_fit").props["aria-describedby"]).toBeNull();
+  });
+});
+
+describe("the line of a finished stage", () => {
+  it("gives the numbers of a kept stage, and says so when none was kept", () => {
+    expect(stageLine({ stage: "W", rwp: 5.1234, gof: 1.5 })).toBe("W · Rwp 5.123 % · GOF 1.50");
+    // The engine sends NaN for a stage it undid; a JSON copy of the event has null.
+    for (const none of [NaN, null as unknown as number]) expect(stageLine({ stage: "W", rwp: none, gof: none, elapsed_s: 4 })).toBe(`W · ${en.reUndone} · 4 s`);
   });
 });
 

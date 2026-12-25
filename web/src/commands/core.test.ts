@@ -598,6 +598,9 @@ describe("a fit", () => {
     const { plotModel } = await import("../views/plot");
     const ctx = { app, reg: cmds.reg };
     const results = textOf(resultsView(ctx));
+    // A stage the routine undid has no Rwp of its own.
+    expect(app.fit.result!.stages.some((s) => !Number.isFinite(s.rwp))).toBe(true);
+    for (const view of [results, textOf(fitView(ctx))]) expect(view).not.toContain("NaN");
     for (const text of [en.stReview, en.reHeld, "guest_uiso_max", en.reCheck, en.psInstrument, "U 3, V -3, W 5, X 0.5, Y 4", en.reShowBkg]) expect(results).toContain(text);
     for (const text of [en.recipeIdentify, en.fiQuantifyNote, en.fiStructureNote, en.fiRoutineNote]) expect(textOf(fitView(ctx))).toContain(text);
     app.selected = "project";

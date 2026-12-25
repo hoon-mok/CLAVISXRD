@@ -7,7 +7,7 @@ import { t, type Key } from "../i18n";
 import { hasPseudo, parameters, sigmas, type Param } from "../params";
 import { points } from "../project";
 import { h, type Child, type VNode } from "../ui/vdom";
-import { block, bOf, btn, empty, facts, field, fmt, num, number, pm, row, select, span, stageLine, table, type Ctx } from "./common";
+import { block, bOf, btn, empty, facts, field, fmt, num, number, pm, row, select, span, stageLine, stageNumber, table, type Ctx } from "./common";
 
 /** Rows of the parameter table that are drawn at once. */
 const MAX_ROWS = 400;
@@ -131,7 +131,7 @@ export function fitView(c: Ctx): VNode {
         : !app.fit.events.length && h("p", { class: "ui-meta" }, t("fiIdle")),
       app.fit.running && stages.length > 0 && last?.kind !== "stage" && h("p", { class: "ui-meta" }, stageLine(stages[stages.length - 1])),
       spark(cycles),
-      stages.length > 0 && table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reCycles"), t("reState")], stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.cycles), stageState(s)))),
+      stages.length > 0 && table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reCycles"), t("reState")], stages.map((s) => row(s.stage, num(stageNumber(s.rwp)), num(s.cycles), stageState(s)))),
     ),
     app.widths &&
       hist.profile_source === "standard" &&
@@ -221,7 +221,7 @@ export function resultsView(c: Ctx): VNode {
         h("div", { key: "held" }, table(t("reHeld"), [t("fiStage"), t("reBlocks"), t("reGate"), t("reReason")], k.held.map((x) => row(x.stage, x.blocks.join(" "), h("code", null, x.code), x.reason))), h("p", { class: "ui-meta" }, t("reHeldHelp"))),
       k && k.unexplained.length > 0 && table(t("reUnexplained"), ["2θ (°)", t("reResidual")], k.unexplained.map((u) => row(num(u.two_theta.toFixed(3)), num(u.weighted_residual.toFixed(1))))),
       k && checkBlock(c, k),
-      table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reGof"), t("reCycles"), t("reState")], r.stages.map((s) => row(s.stage, num(s.rwp.toFixed(3)), num(s.gof.toFixed(3)), num(s.cycles), stageState(s)))),
+      table(t("fiStage"), [t("fiStage"), `${t("reRwp")} (%)`, t("reGof"), t("reCycles"), t("reState")], r.stages.map((s) => row(s.stage, num(stageNumber(s.rwp)), num(stageNumber(s.gof)), num(s.cycles), stageState(s)))),
       r.occupancy.cages.length > 0 &&
         table(t("reOccupancy"), [t("rePhase"), t("inCage"), t("reTheta"), t("rePopulation")], [
           ...r.occupancy.cages.map((x) => row(x.phase, x.guest ? `${x.cage} · ${x.guest}` : x.cage, num(of(x.phase, x.theta, x.sigma)), num(`${fmt(x.population, 4)} / ${x.cages_per_cell}`))),
