@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.17 (2026-12-25)
 
 - Engine: `identify`, `quantify` and `structure` no longer stop when a default fit left the instrument widths below
   zero. They take the widths from the sample, as the error used to ask for by hand, and say so in the result; the
