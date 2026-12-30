@@ -80,7 +80,8 @@ export interface Calculated {
   revision: number;
 }
 /** The staged recipe, one stage of the flagged parameters, or a checked routine. */
-export const RECIPES = ["hydrate_default", "flagged", "identify", "quantify", "structure", "irf"] as const;
+/** The automatic routine first: it is what a fit runs unless another is chosen. */
+export const RECIPES = ["structure", "quantify", "identify", "hydrate_default", "flagged", "irf"] as const;
 export type RecipeKind = (typeof RECIPES)[number];
 export const ROUTINES: readonly RecipeKind[] = ["identify", "quantify", "structure", "irf"];
 export const RECIPE_NAME = { hydrate_default: "recipeHydrate", flagged: "recipeFlagged", identify: "recipeIdentify", quantify: "recipeQuantify", structure: "recipeStructure", irf: "recipeIrf" } as const;
@@ -195,7 +196,19 @@ export class App {
   uisoApplied: { phase: string; sites: string[] } | null = null;
   average: HostAverage | null = null;
   boxPattern: { name: string; sim: SimResult; frames: number } | null = null;
-  recipe: RecipeKind = "hydrate_default";
+  /** The recipe the user chose; null until then. */
+  recipeChoice: RecipeKind | null = null;
+  /**
+   * The recipe a fit runs: the one chosen, and until one is chosen the automatic routine `structure`, which goes from
+   * background and profile over the phase fractions to occupancies and checks every step. A time-of-flight pattern
+   * starts with the staged recipe, because the checked routines are for constant wavelength.
+   */
+  get recipe(): RecipeKind {
+    return this.recipeChoice ?? (this.store.project.histogram.instrument.tof ? "hydrate_default" : "structure");
+  }
+  set recipe(kind: RecipeKind) {
+    this.recipeChoice = kind;
+  }
   /** The fit curves, or the background against the pattern. */
   plotMode: PlotMode = "fit";
   /** The intensity axis; the difference as obs − calc or divided by σ; the running χ² over the pattern. */

@@ -13,6 +13,8 @@ export const export_bundle: (a: number, b: number) => [number, number, number, n
 export const export_cif: (a: number, b: number, c: number) => [number, number, number, number];
 export const export_csv: (a: number, b: number) => [number, number, number, number];
 export const export_instprm: (a: number, b: number) => [number, number, number, number];
+export const export_powder_cif: (a: number, b: number) => [number, number, number, number];
+export const export_reflections: (a: number, b: number) => [number, number, number, number];
 export const fit_cancel: (a: number) => [number, number];
 export const fit_create: (a: number, b: number) => [number, number, number];
 export const fit_result: (a: number) => [number, number, number];
@@ -66,6 +68,7 @@ export const place_guest: (a: number, b: number, c: number, d: number, e: number
 export const profile_widths: (a: number, b: number, c: number) => [number, number, number];
 export const project_from_json: (a: number, b: number) => [number, number, number];
 export const project_to_json: (a: any) => [number, number, number, number];
+export const reflection_table: (a: number, b: number) => [number, number, number];
 export const release_md_uiso: (a: number, b: number, c: any, d: number) => [number, number, number];
 export const remove_guest: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
 export const series_cancel: (a: number) => [number, number];
