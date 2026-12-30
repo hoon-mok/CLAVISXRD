@@ -56,6 +56,8 @@ export interface ReportInput {
   /** Atoms whose Uiso the MD table set and held in this session. */
   uisoFromMd: { phase: string; sites: string[] } | null;
   series: SeriesSummary | null;
+  /** Bragg R factors of the phases with the model of the result, percent; null when they could not be had. */
+  bragg?: { phase: string; rf: number | null; rf2: number | null; counted: number }[] | null;
   /** When the report is made, ISO 8601. */
   exported: string;
 }
@@ -73,6 +75,10 @@ export interface PhaseReport {
   weight_fraction_sigma: number | null;
   hydration_number: number | null;
   hydration_number_sigma: number | null;
+  /** Bragg R factors in percent, as GSAS-II defines RF and RF², and how many reflections they count; null when not known. */
+  r_f: number | null;
+  r_f2: number | null;
+  reflections: number | null;
 }
 export interface OccupancyReport {
   phase: string;
@@ -209,9 +215,11 @@ export function resultsReport(input: ReportInput): ResultsReport {
       phases: r.project.phases.map((ph, i) => {
         const w = r.weight_fractions.find((x) => x.phase === ph.name);
         const n = r.occupancy.hydration.find((x) => x.phase === ph.name);
+        const b = input.bragg?.find((x) => x.phase === ph.name);
         return {
           name: ph.name, space_group: ph.space_group, framework: ph.framework ?? null, cell: [...ph.cell], cell_sigma: cellSigma(r.project, i),
           weight_fraction: w?.fraction ?? null, weight_fraction_sigma: w?.sigma ?? null, hydration_number: n?.number ?? null, hydration_number_sigma: n?.sigma ?? null,
+          r_f: b?.rf ?? null, r_f2: b?.rf2 ?? null, reflections: b?.counted ?? null,
         };
       }),
       occupancy: r.occupancy.cages.map((c) => ({ phase: c.phase, cage: c.cage, guest: c.guest ?? null, theta: c.theta, sigma: c.sigma, cages_per_cell: c.cages_per_cell, above_one: !!c.above_one, refined: !fixed.has(c.phase) })),
@@ -281,6 +289,8 @@ export function resultsCsv(r: ResultsReport): string {
       ph.cell.forEach((v, i) => add("cell", ph.name, null, CELL[i], v, ph.cell_sigma[i], i < 3 ? "Å" : "°"));
       add("weight_fraction", ph.name, null, "weight fraction", ph.weight_fraction, ph.weight_fraction_sigma);
       add("hydration", ph.name, null, "hydration number", ph.hydration_number, ph.hydration_number_sigma);
+      if (ph.r_f !== null) add("r_factor", ph.name, null, "RF", ph.r_f, null, "%");
+      if (ph.r_f2 !== null) add("r_factor", ph.name, null, "RF2", ph.r_f2, null, "%");
     }
     for (const c of f.occupancy) add("occupancy", c.phase, [c.cage, c.guest].filter(Boolean).join("/"), "theta", c.theta, c.sigma, null, c.refined ? null : "not refined", c.above_one ? "above 1 by more than its sigma" : null);
     for (const u of f.uiso) add("uiso", u.phase, u.atom, "Uiso", u.uiso, u.sigma, "Å²", u.source, u.site);
@@ -326,8 +336,8 @@ export function resultsMd(r: ResultsReport): string {
     out.push(`Status: ${f.verdict ? f.verdict.text : "no verdict (the recipe has no gates)"}${f.cancelled ? "; the fit was stopped" : f.converged ? "" : "; the last stage did not converge"}.`, "");
     out.push(...mdTable(["Rwp (%)", "Rp (%)", "Rexp (%)", "χ²", "GOF", "points"], [[q.rwp.toFixed(3), q.rp.toFixed(3), q.r_exp.toFixed(3), q.chi2.toFixed(3), q.gof.toFixed(3), q.nobs]]));
     out.push("## Phases", "", ...mdTable(
-      ["Phase", "Space group", "a (Å)", "b (Å)", "c (Å)", "α (°)", "β (°)", "γ (°)", "Weight fraction", "Hydration number"],
-      f.phases.map((ph) => [ph.name, ph.space_group, ...ph.cell.map((x, i) => withSu(x, ph.cell_sigma[i])), withSu(ph.weight_fraction, ph.weight_fraction_sigma), withSu(ph.hydration_number, ph.hydration_number_sigma)]),
+      ["Phase", "Space group", "a (Å)", "b (Å)", "c (Å)", "α (°)", "β (°)", "γ (°)", "Weight fraction", "Hydration number", "RF (%)", "RF² (%)"],
+      f.phases.map((ph) => [ph.name, ph.space_group, ...ph.cell.map((x, i) => withSu(x, ph.cell_sigma[i])), withSu(ph.weight_fraction, ph.weight_fraction_sigma), withSu(ph.hydration_number, ph.hydration_number_sigma), ph.r_f === null ? "" : ph.r_f.toFixed(2), ph.r_f2 === null ? "" : ph.r_f2.toFixed(2)]),
     ));
     if (f.occupancy.length) out.push("## Cage occupancy", "", ...mdTable(["Phase", "Cage", "Guest", "θ", "Note"], f.occupancy.map((c) => [c.phase, c.cage, c.guest ?? "", withSu(c.theta, c.sigma), [c.refined ? "" : "not refined", c.above_one ? "above 1" : ""].filter(Boolean).join("; ")])));
     if (f.uiso.length) out.push("## Uiso", "", ...mdTable(["Phase", "Atom", "Element", "Site", "Uiso (Å²)", "Source"], f.uiso.map((u) => [u.phase, u.atom, u.element, u.site, withSu(u.uiso, u.sigma), u.source])));

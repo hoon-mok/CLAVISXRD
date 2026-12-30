@@ -10,6 +10,16 @@ the build host could not download the wasm32 target; `cd web && npm run wasm` on
   common guest by hand; it does not say where a guest belongs, and any molecule goes into any cage. The first eight
   are unchanged. The page lists them with a field to find one by name, title or formula, and `list_guests` returns
   them. A project's own molecule under the name of a built-in one now opens, stands for it and is named in the log.
+- Web: a fit runs the checked routine `structure` unless another recipe is chosen ("Automatic: structure, checked",
+  first in the list): background and profile, phase fractions, then occupancies, Uiso and host positions, each step
+  kept only inside its limits, with a verdict. Before, the staged recipe was the default, which has no verdict. The
+  other recipes are there for setting the steps by hand. A time-of-flight pattern still starts with the staged recipe.
+- Engine and web: `export_powder_cif` saves the refinement as one powder CIF: the measured, calculated and background
+  pattern with Rp, Rwp, Rexp and GOF, and per phase the structure with uncertainties, weight fraction, Bragg R factors
+  and reflections (data names as in GSAS-II's CIF export). `export_reflections` saves the reflections with observed
+  and calculated |F|² as CSV. The results file has RF and RF² per phase, as GSAS-II defines them.
+- Tools and docs: `tools/lab_data.py` puts the lab's measured patterns where the tests read them and checks their
+  hashes; `docs/validation.md` has the comparison with the lab's script and manual refinements on them.
 - Engine: host water is found by element, not by the literal type strings `O`, `H` and `D`. A CIF that types its
   atoms `O2-`, `O-2`, `OW`, `H1+` or `2H` now gives the same host, hydration number, weight fractions and search wall.
   Before, such a file gave 0 host oxygens and a hydration number of -0.0 with no warning. A hydrate phase with no

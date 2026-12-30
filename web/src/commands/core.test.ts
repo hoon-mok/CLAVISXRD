@@ -21,7 +21,7 @@ import robustTruth from "../../../fixtures/golden/robust/truth.json?raw";
 import robustData from "../../../fixtures/golden/robust/data.csv?raw";
 import pnt from "../../../fixtures/golden/tof/instrument_pnt.instprm?raw";
 import { App } from "../app";
-import type { Engine, FitEvent, FitResult, MolFile, MolStructure, Molecule, OptimizeResult, Pose, SearchResult, SeriesEvent, SeriesResult, SimResult, SiteReport } from "../engine";
+import type { BraggTable, Engine, FitEvent, FitResult, MolFile, MolStructure, Molecule, OptimizeResult, Pose, SearchResult, SeriesEvent, SeriesResult, SimResult, SiteReport } from "../engine";
 import { serve, type FitReply } from "../fit-worker";
 import { serve as serveSearch, type SearchReply } from "../search-worker";
 import { serve as serveMol, type MolReply } from "../mol-worker";
@@ -50,6 +50,9 @@ const engine = (): Engine => ({
   toPseudo: (json, which) => JSON.parse(wasm.to_pseudo(json, which)) as Project,
   exportCif: wasm.export_cif,
   exportCsv: wasm.export_csv,
+  reflectionTable: (json) => ((wasm as { reflection_table?: (json: string) => unknown }).reflection_table?.(json) as BraggTable[] | undefined) ?? null,
+  exportReflections: (json) => wasm.export_reflections(json),
+  exportPowderCif: (json) => wasm.export_powder_cif(json),
   exportInstprm: wasm.export_instprm,
   exportBundle: wasm.export_bundle,
   loadMd: async () => ({ frames: 1, atoms: 1, elements: {}, cell: [], dropped_virtual: 0 }),
@@ -539,7 +542,7 @@ describe("a fit", () => {
   it("recovers the occupancies of the synthetic pattern and keeps the pattern", async () => {
     await openSynthetic();
     const pts = app.store.project.histogram.data.points;
-    const r = (await ok("run_fit", {}, "agent")) as unknown as { rwp: number; converged: boolean };
+    const r = (await ok("run_fit", { recipe: "hydrate_default" }, "agent")) as unknown as { rwp: number; converged: boolean };
     expect(r.converged).toBe(true);
     expect(r.rwp).toBeLessThan(5);
     const theta = app.fit.result!.occupancy.cages.map((c) => [c.cage, c.theta]);
@@ -554,6 +557,55 @@ describe("a fit", () => {
     expect(sigmas!.sigma).toBeGreaterThan(0);
     await ok("set_parameter", { name: ":0:Scale", value: 2 });
     expect(app.fresh).toBe(false);
+  }, 60_000);
+
+  it("runs the checked structure routine unless another recipe is chosen, and the staged recipe on time of flight", async () => {
+    await openSynthetic();
+    expect([app.recipeChoice, app.recipe]).toEqual([null, "structure"]);
+    expect((await ok("set_recipe", {})) as unknown).toMatchObject({ recipe: "structure" });
+    await ok("run_fit", {});
+    // The default gives a verdict and the occupancies of the synthetic pattern.
+    expect(app.fit.run!.recipe).toBe("structure");
+    expect(app.fit.result!.checked?.status).toMatch(/^(stable_candidate|needs_review)$/);
+    const theta = app.fit.result!.occupancy.cages.map((c) => c.theta);
+    expect(theta[0]).toBeCloseTo(0.8, 1);
+    expect(theta[1]).toBeCloseTo(0.95, 1);
+    // A choice stays, and comes first in the list the page shows.
+    await ok("set_recipe", { recipe: "hydrate_default" });
+    expect([app.recipeChoice, app.recipe]).toEqual(["hydrate_default", "hydrate_default"]);
+    const { RECIPES } = await import("../app");
+    expect(RECIPES[0]).toBe("structure");
+    // The checked routines are for constant wavelength: a time-of-flight pattern starts with the staged recipe.
+    app.recipeChoice = null;
+    const p = structuredClone(app.store.project);
+    p.histogram.instrument.tof = (JSON.parse(tofStart) as Project).histogram.instrument.tof;
+    app.store.replace("tof", p);
+    expect(app.recipe).toBe("hydrate_default");
+  }, 60_000);
+
+  it("saves the reflections, a powder CIF and the Bragg R factors of a fit", async () => {
+    await openSynthetic();
+    await ok("run_fit", {});
+    await ok("export_reflections");
+    const csv = (await blobs.get("syn_si_ch4_reflections.csv")!.text()).trim().split("\n");
+    expect(csv[0]).toBe("phase,h,k,l,multiplicity,d,two_theta,f2_obs,f2_calc");
+    expect(csv.length).toBeGreaterThan(50);
+    await ok("export_powder_cif");
+    const cif = await blobs.get("syn_si_ch4_powder.cif")!.text();
+    for (const key of ["_pd_proc_ls_prof_wR_factor", "_pd_meas_2theta_scan", "_refine_ls_R_F_factor", "_refln_F_squared_meas", "_atom_site_label", "_pd_phase_mass_%"]) expect(cif, key).toContain(key);
+    expect(cif.match(/^data_/gm)).toHaveLength(1 + app.store.project.phases.length);
+    // Rwp of the file is that of the fit, as a fraction.
+    const wr = Number(/_pd_proc_ls_prof_wR_factor (\S+)/.exec(cif)![1]);
+    expect(100 * wr).toBeCloseTo(app.fit.result!.rwp, 1);
+    await ok("export_results", { format: "json" });
+    const r = JSON.parse(await blobs.get("syn_si_ch4_results.json")!.text()) as ResultsReport;
+    const ph = r.fit!.phases[0];
+    expect(ph.reflections).toBe(csv.length - 1);
+    expect(ph.r_f).toBeGreaterThan(0);
+    expect(ph.r_f).toBeLessThan(25);
+    expect(ph.r_f2).toBeGreaterThan(0);
+    await ok("export_results", { format: "md" });
+    expect(await blobs.get("syn_si_ch4_results.md")!.text()).toContain("RF (%)");
   }, 60_000);
 
   it("keeps the limits and the profile source in the project", async () => {

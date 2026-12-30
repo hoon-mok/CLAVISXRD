@@ -300,6 +300,16 @@ export interface HostAverage {
   warnings: string[];
 }
 
+/** The reflections of one phase and its Bragg agreement factors. */
+export interface BraggTable {
+  phase: string;
+  /** Σ|Fobs − Fcalc| / ΣFobs, percent; null when no reflection counts. */
+  rf: number | null;
+  /** Σ|F²obs − F²calc| / ΣF²obs, percent. */
+  rf2: number | null;
+  counted: number;
+  reflections: { hkl: [number, number, number]; multiplicity: number; d: number; position: number; f2_obs: number; f2_calc: number }[];
+}
 /** A rigid molecule: elements and Cartesian coordinates (Å) about its centre of mass. A built-in one also has its formula and where its geometry comes from. */
 export interface Molecule {
   name: string;
@@ -459,6 +469,12 @@ export interface Engine {
   toPseudo(json: string, which: "guests" | "water" | "both"): Project;
   exportCif(json: string, phase: number): string;
   exportCsv(json: string): string;
+  /** Every phase's reflections with observed and calculated |F|² and its Bragg R factors (percent). Null from an engine built before this. */
+  reflectionTable(json: string): BraggTable[] | null;
+  /** The reflections of every phase as CSV. */
+  exportReflections(json: string): string;
+  /** The refinement as a powder CIF: pattern, agreement factors, and per phase structure, weight fraction, Bragg R and reflections. */
+  exportPowderCif(json: string): string;
   /** The instrument as a GSAS-II `.instprm` file. */
   exportInstprm(json: string): string;
   exportBundle(json: string): Uint8Array;

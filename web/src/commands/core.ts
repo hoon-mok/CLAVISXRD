@@ -403,7 +403,18 @@ export function createCommands(app: App, host: Host) {
     const s = app.series;
     const rows = seriesRows(s.rows);
     const series: SeriesSummary | null = rows.length ? { routine: s.routine, carry: s.carry, options: { ...(s.orientation && { refine_orientation: true }), ...(s.background && { refine_background: true }), ...(s.atOne && { full_cage_at_one: true }), ...(s.holdUiso && { hold_guest_uiso: true }) }, carry_over_aborted: s.carryAborted, rows } : null;
-    return resultsReport({ result: app.fit.result, run: app.fit.run ?? null, version: app.engine?.version ?? null, uisoFromMd: app.uisoApplied, series, exported: new Date().toISOString() });
+    // Bragg R factors of the model of the result against the pattern of the project; none for a pattern the engine cannot extract from.
+    let bragg: { phase: string; rf: number | null; rf2: number | null; counted: number }[] | null = null;
+    const r = app.fit.result;
+    if (r && app.engine) {
+      try {
+        const model = { ...r.project, histogram: { ...r.project.histogram, data: project().histogram.data } };
+        bragg = app.engine.reflectionTable(JSON.stringify(model))?.map((x) => ({ phase: x.phase, rf: x.rf, rf2: x.rf2, counted: x.counted })) ?? null;
+      } catch {
+        bragg = null;
+      }
+    }
+    return resultsReport({ result: r, run: app.fit.run ?? null, version: app.engine?.version ?? null, uisoFromMd: app.uisoApplied, series, bragg, exported: new Date().toISOString() });
   }
 
   define("get_results", "gProject", "Results of the last fit (Rwp, Rp, Rexp, χ², GOF, stages, cage occupancy, hydration number, weight fractions, warnings; after a checked routine also its status with the verdict, the held blocks with their gate codes, notes, unexplained peaks and where the profile came from), the rows of the series, the provenance export_results writes (version, recipe, switches, limits, pose-search seed, wavelength, fit range, data file, times) and the MD analysis. In occupancy, above_one marks a θ above 1 by more than its σ; phases in not_refined kept the occupancies they started with. A value that is not known is null.", { entries: () => [] }, () => {
@@ -1991,6 +2002,8 @@ export function createCommands(app: App, host: Host) {
     save(engine().exportInstprm(app.store.toJson()), "text/plain", `${base()}${project().histogram.profile_source === "sample-derived" ? "_sample-derived" : ""}.instprm`),
   );
   define("export_csv", "gExport", "Save observed, calculated, background and difference as CSV.", { available: (a) => hasData(a) ?? hasPhase(a), keywords: "csv save 저장" }, () => save(engine().exportCsv(json()), "text/csv", `${base()}_fit.csv`));
+  define("export_reflections", "gExport", "Save the reflections of every phase as CSV: h, k, l, multiplicity, d, position, and observed and calculated |F|² of the model as it is now. The observed |F|² share overlapping intensity as the model does (Rietveld's partition), so they lean towards the model.", { available: (a) => hasData(a) ?? hasPhase(a), keywords: "reflections hkl structure factors bragg csv 반사 구조인자 저장" }, () => save(engine().exportReflections(json()), "text/csv", `${base()}_reflections.csv`));
+  define("export_powder_cif", "gExport", "Save the refinement as one powder CIF (pdCIF) for deposition or a paper's supporting information: the measured, calculated and background pattern with Rp, Rwp, Rexp and GOF, and per phase the structure with its uncertainties, the weight fraction, the Bragg R factors and the reflections. Constant-wavelength patterns.", { available: (a) => hasData(a) ?? hasPhase(a), keywords: "powder cif pdcif deposit supporting information 분말 CIF 논문 저장" }, () => save(engine().exportPowderCif(json()), "chemical/x-cif", `${base()}_powder.cif`));
   define<{ format?: ResultFormat }>("export_results", "gExport", "Save the results of the last fit with their provenance as one file: csv (one row per value, in full precision), json (the report get_results takes its values from, with the rows of a series when one has run) or md (a table for reading, σ in brackets on the last digits). It holds Rwp, Rp, Rexp, χ² and GOF; per phase the cell with σ, the weight fraction and the hydration number; θ with σ per cage and guest; Uiso with σ per atom and its source (refined, tied, held, MD or unknown); the status of a checked routine and every held block with its gate code and message; and the provenance: program version, recipe, switches, limits, the seed of a pose search that was applied, wavelength, fit range, data file and times. A value the fit did not give is left empty.", {
     args: obj({ format: str("Format; csv when left out", { enum: [...RESULT_FORMATS] }) }),
     available: (a) => (a.fit.result ? null : "whyNoResult"),

@@ -143,6 +143,17 @@ export function export_csv(project_json: string): string;
  */
 export function export_instprm(project_json: string): string;
 
+/**
+ * The refinement of a project JSON with points as a powder CIF: pattern, agreement factors, and
+ * per phase the structure, weight fraction, Bragg R factors and reflections.
+ */
+export function export_powder_cif(project_json: string): string;
+
+/**
+ * The reflections of every phase of a project JSON with points, as CSV.
+ */
+export function export_reflections(project_json: string): string;
+
 export function fit_cancel(handle: number): void;
 
 /**
@@ -344,6 +355,12 @@ export function project_notes(project_json: string): any;
 export function project_to_json(project: any): string;
 
 /**
+ * The reflections of every phase of a project JSON with points: `[{phase, rf, rf2, counted,
+ * reflections: [{hkl, multiplicity, d, position, f2_obs, f2_calc}]}]`, the R factors in percent.
+ */
+export function reflection_table(project_json: string): any;
+
+/**
  * Take back the hold or the windows of an `applied` that `apply_md_uiso` returned:
  * `{project, released}`. The MD values stay as the start of a refinement; with `restore` true the
  * Uiso from before come back.
@@ -451,6 +468,8 @@ export interface InitOutput {
     readonly export_cif: (a: number, b: number, c: number) => [number, number, number, number];
     readonly export_csv: (a: number, b: number) => [number, number, number, number];
     readonly export_instprm: (a: number, b: number) => [number, number, number, number];
+    readonly export_powder_cif: (a: number, b: number) => [number, number, number, number];
+    readonly export_reflections: (a: number, b: number) => [number, number, number, number];
     readonly fit_cancel: (a: number) => [number, number];
     readonly fit_create: (a: number, b: number) => [number, number, number];
     readonly fit_result: (a: number) => [number, number, number];
@@ -505,6 +524,7 @@ export interface InitOutput {
     readonly project_from_json: (a: number, b: number) => [number, number, number];
     readonly project_notes: (a: number, b: number) => [number, number, number];
     readonly project_to_json: (a: any) => [number, number, number, number];
+    readonly reflection_table: (a: number, b: number) => [number, number, number];
     readonly release_md_uiso: (a: number, b: number, c: any, d: number) => [number, number, number];
     readonly remove_guest: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly series_cancel: (a: number) => [number, number];
