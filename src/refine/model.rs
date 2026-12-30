@@ -341,29 +341,9 @@ pub struct CageGroup {
     /// Atom labels, the reference (heavy) atom first.
     pub atoms: Vec<String>,
     pub cages_per_cell: f64,
-    /// The guests of this cage fill it: with another group in the cage, Σθ = 1 is an equation
-    /// (Σθ = the cage's `max_molecules` when that is above 1).
+    /// The guests of this cage fill it: with another group in the cage, Σθ = 1 is an equation.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub full: bool,
-    /// The most molecules of this guest one cage may hold: θ of the group may range from 0 to
-    /// this number. 1 unless set, and absent from the JSON while it is 1. Above 1 it stands for
-    /// multiple occupancy, as hydrogen in the cages of sII. Limit of the model: the molecules of
-    /// one cage are still the one rigid-body site of this group with an occupancy above one
-    /// molecule per cage, so they all lie on top of each other at one pose; their arrangement in
-    /// the cage and the distances between them are not modelled. The guests that share a cage
-    /// may together hold the largest `max_molecules` among them.
-    #[serde(default = "CageGroup::one_molecule", skip_serializing_if = "CageGroup::is_one_molecule")]
-    pub max_molecules: u32,
-}
-
-impl CageGroup {
-    fn one_molecule() -> u32 {
-        1
-    }
-
-    fn is_one_molecule(n: &u32) -> bool {
-        *n == 1
-    }
 }
 
 /// A value of the last refinement, by its GSAS-II name.

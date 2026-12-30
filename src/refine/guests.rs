@@ -7,16 +7,11 @@
 //! Every atom of a molecule gets the occupancy θ·cages/m, with θ the cage occupancy, `cages` the
 //! number of that cage per cell and m the multiplicity of the atom's site, so that the space-group
 //! copies describe the orientational disorder of one molecule per cage.
-//!
-//! Several molecules per cage (hydrogen in sII, CO or N2 in its large cage) are one such site with
-//! θ above 1, up to the `max_molecules` of its cage group ([`place_guest_max`]). That counts the
-//! molecules and their scattering about the one pose; where they sit relative to each other in
-//! the cage is not modelled, and neither is the distance between them.
 
 use serde::{Deserialize, Serialize};
 
 use crate::cell::Cell;
-use crate::refine::cages::{cage_max, cages_per_cell, guest_name, hydrate_constraints, is_h};
+use crate::refine::cages::{cages_per_cell, guest_name, hydrate_constraints, is_h};
 use crate::refine::model::{Atom, CageGroup, Constraint, Phase, Project};
 use crate::refine::params::ParamId;
 use crate::refine::rigid::RigidBody;
@@ -244,7 +239,7 @@ fn group_of(project: &Project, phase: &str, guest: &str, cage: &str) -> Result<u
 /// pose's offset, a cage group, and the hydrate equations that keep it one molecule. With
 /// `replace`, atoms sitting on that cage's centre and the guest a built-in reference put in that
 /// cage go first. The guests of a cage may not add up to more than one molecule; one that joins a
-/// cage marked full has to fill it. For more than one molecule per cage see [`place_guest_max`].
+/// cage marked full has to fill it.
 /// Returns the new labels; on an error the project is as it was.
 pub fn place_guest(
     project: &mut Project,
@@ -255,43 +250,14 @@ pub fn place_guest(
     pose: &Pose,
     replace: bool,
 ) -> Result<Vec<String>, String> {
-    place_guest_max(project, phase, cage, molecule, theta, pose, replace, 1)
-}
-
-/// [`place_guest`] for a guest of which one cage may hold up to `max_molecules`: θ may then be
-/// anything from 0 to `max_molecules`, and the cage group keeps that number for the gates of the
-/// routines. With 1 this is `place_guest`. The guests of the cage may together hold the largest
-/// `max_molecules` among them.
-///
-/// Limit of the model: the molecules of a cage are not placed one by one. They are the one
-/// rigid-body site of the group with an occupancy of θ molecules per cage, all at the same pose,
-/// so an atom site can carry an occupancy above 1. The pattern gets the right number of electrons
-/// near the cage centre; the arrangement of the molecules in the cage is not described, and a
-/// refined Uiso of such a guest also takes up their spread.
-#[allow(clippy::too_many_arguments)]
-pub fn place_guest_max(
-    project: &mut Project,
-    phase: &str,
-    cage: &str,
-    molecule: &Molecule,
-    theta: f64,
-    pose: &Pose,
-    replace: bool,
-    max_molecules: u32,
-) -> Result<Vec<String>, String> {
-    if max_molecules == 0 {
-        return Err(format!("phase {phase}: cage {cage}: a cage holds at least one molecule of {}, not 0", molecule.name));
-    }
     let name = format!("{}_{cage}", molecule.name);
     let mut next = project.clone();
     if replace {
         remove_placeholders(&mut next, phase, cage)?;
     }
     let s = site(&next, phase, cage)?;
-    // The most the guests of this cage hold together.
-    let most = cage_max(&next, phase, cage).max(max_molecules as f64);
-    if !(0.0..=max_molecules as f64).contains(&theta) {
-        return Err(format!("{phase}/{name}: cage occupancy θ = {theta} must be between 0 and {max_molecules}"));
+    if !(0.0..=1.0).contains(&theta) {
+        return Err(format!("{phase}/{name}: cage occupancy θ = {theta} must be between 0 and 1"));
     }
     if group_of(&next, phase, &molecule.name, cage).is_ok() {
         return Err(format!("phase {phase}: guest {} is already in cage {cage}", molecule.name));
@@ -306,15 +272,14 @@ pub fn place_guest_max(
     held.push((&molecule.name, theta));
     let sum = (held.iter().map(|(_, t)| t).sum::<f64>() * 1e9).round() / 1e9;
     let listed = held.iter().map(|(n, t)| format!("{n} {}", (t * 1e4).round() / 1e4)).collect::<Vec<_>>().join(" + ");
-    if held.len() > 1 && theta > 0.0 && sum > most {
-        let allowed = if most > 1.0 { format!("{most} molecules") } else { "one molecule".into() };
+    if held.len() > 1 && theta > 0.0 && sum > 1.0 {
         return Err(format!(
-            "phase {phase}: cage {cage}: {listed} = {} is more than {allowed} per cage; replace the guest that is there, remove it first, or give a smaller θ",
+            "phase {phase}: cage {cage}: {listed} = {} is more than one molecule per cage; replace the guest that is there, remove it first, or give a smaller θ",
             (sum * 1e4).round() / 1e4
         ));
     }
-    if full && (sum - most).abs() > 1e-9 {
-        return Err(format!("phase {phase}: cage {cage} is marked full, but {listed} = {}, not {most}", (sum * 1e4).round() / 1e4));
+    if full && (sum - 1.0).abs() > 1e-9 {
+        return Err(format!("phase {phase}: cage {cage} is marked full, but {listed} = {}, not 1", (sum * 1e4).round() / 1e4));
     }
     let single = molecule.elements.len() == 1;
     let labels: Vec<String> = if single {
@@ -339,7 +304,7 @@ pub fn place_guest_max(
     for ((label, element), xyz) in labels.iter().zip(&molecule.elements).zip(body.positions(&s.cell)) {
         let mult = s.multiplicity(xyz);
         let occ = theta * s.cages / mult as f64;
-        if !(0.0..=max_molecules as f64).contains(&occ) {
+        if !(0.0..=1.0).contains(&occ) {
             return Err(format!("{phase}/{label}: occupancy {occ:.4} cannot stand for θ = {theta} on a site of multiplicity {mult}"));
         }
         let uiso = if is_h(element) { GUEST_H_UISO } else { GUEST_UISO };
@@ -352,7 +317,7 @@ pub fn place_guest_max(
     if !single {
         next.phases[p].bodies.push(body);
     }
-    next.cages.push(CageGroup { phase: phase.into(), cage: cage.into(), guest: Some(molecule.name.clone()), atoms: labels.clone(), cages_per_cell: cages, full, max_molecules });
+    next.cages.push(CageGroup { phase: phase.into(), cage: cage.into(), guest: Some(molecule.name.clone()), atoms: labels.clone(), cages_per_cell: cages, full });
     add_rows_of(&mut next, p, first, &before)?;
     *project = next;
     Ok(labels)

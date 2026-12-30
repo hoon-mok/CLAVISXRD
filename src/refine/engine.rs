@@ -158,9 +158,7 @@ impl<'a, 'b> Engine<'a, 'b> {
     }
 
     /// The cages of one guest that `fit` put above 1 with 1 inside 3 σ: index of the group, θ, σ.
-    /// Empty when any cage lies further above 1, so that such a fit stays refused as a whole, and
-    /// when the cage above its limit may hold several molecules (`max_molecules` above 1): such a
-    /// cage is not fixed at its maximum.
+    /// Empty when any cage lies further above 1, so that such a fit stays refused as a whole.
     fn cages_near_full(&self, fit: &Fit) -> Vec<(usize, f64, f64)> {
         let mut near = Vec::new();
         for (n, g) in self.project.cages.iter().enumerate() {
@@ -177,7 +175,7 @@ impl<'a, 'b> Engine<'a, 'b> {
             let sigma = fit.names.iter().position(|v| *v == id).map(|k| fit.sigma[k]).or_else(|| fit.dependent.iter().find(|d| d.name == id).map(|d| d.sigma)).map(|s| per * s);
             match sigma {
                 // `per` below 1 would need an atom occupancy above 1 to reach θ = 1.
-                Some(s) if alone && g.max_molecules <= 1 && per >= 1.0 && s.is_finite() && s > 0.0 && theta - 1.0 <= 3.0 * s => near.push((n, theta, s)),
+                Some(s) if alone && per >= 1.0 && s.is_finite() && s > 0.0 && theta - 1.0 <= 3.0 * s => near.push((n, theta, s)),
                 _ => return Vec::new(),
             }
         }

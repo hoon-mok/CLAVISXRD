@@ -68,9 +68,6 @@ fn members(project: &Project, g: &CageGroup) -> Result<(usize, Vec<usize>), Stri
 pub fn check_groups(project: &Project) -> Result<(), String> {
     for g in &project.cages {
         let (p, _) = members(project, g)?;
-        if g.max_molecules == 0 {
-            return Err(format!("cage {}/{}: max_molecules must be at least 1", g.phase, g.cage));
-        }
         let ph = &project.phases[p];
         let semi = SEMICLATHRATES.iter().any(|(f, _)| ph.framework.as_deref() == Some(f));
         if semi {
@@ -102,12 +99,6 @@ pub fn check_shared(project: &Project) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-/// The most molecules one `cage` of `phase` may hold, all its guests together: the largest
-/// `max_molecules` of its groups, 1 for a cage without a group.
-pub fn cage_max(project: &Project, phase: &str, cage: &str) -> f64 {
-    project.cages.iter().filter(|g| g.phase == phase && g.cage == cage).map(|g| g.max_molecules).max().unwrap_or(1).max(1) as f64
 }
 
 pub(crate) fn is_h(element: &str) -> bool {
@@ -187,7 +178,7 @@ pub fn guest_name(g: &CageGroup) -> &str {
 /// The equations of a hydrate model. Atoms of one guest molecule keep one population mult·frac;
 /// isotropic heavy guest atoms share one Uiso per cage and their H ride at 1.5×; host O share one
 /// Uiso per phase and host H ride at 1.2×. Guests that share a cage marked full add up to one
-/// molecule per cage, or to the cage's `max_molecules` when that is above 1.
+/// molecule per cage.
 pub fn hydrate_constraints(project: &Project) -> Result<Vec<Constraint>, String> {
     check_groups(project)?;
     let (mut rows, mut sums) = (Vec::new(), Vec::new());
@@ -212,13 +203,13 @@ pub fn hydrate_constraints(project: &Project) -> Result<Vec<Constraint>, String>
                 }
             }
         }
-        for (cage, members) in shared_cages(project, p)? {
+        for (_, members) in shared_cages(project, p)? {
             if members.iter().any(|&(k, _)| project.cages[k].full) {
                 sums.push(Constraint {
                     kind: "equation".into(),
                     vars: members.iter().map(|&(_, i)| ParamId::Frac(p, i).name()).collect(),
                     mults: members.iter().map(|&(_, i)| atoms[i].mult as f64).collect(),
-                    total: Some(project.cages[members[0].0].cages_per_cell * cage_max(project, &ph.name, &cage)),
+                    total: Some(project.cages[members[0].0].cages_per_cell),
                 });
             }
         }
@@ -244,36 +235,22 @@ pub struct CageRow {
     pub cage: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guest: Option<String>,
-    /// Guest molecules per cage: 0 to 1, or 0 to `max_molecules` for a group that allows several.
+    /// Guest molecules per cage.
     pub theta: f64,
     /// None when the occupancy was not refined.
     pub sigma: Option<f64>,
     /// Guest molecules per unit cell.
     pub population: f64,
     pub cages_per_cell: f64,
-    /// The most molecules per cage the group allows; written only when it is above 1.
-    #[serde(skip_serializing_if = "is_one")]
-    pub max_molecules: u32,
-    /// θ is above 1 (above `max_molecules`, when that is written) by more than its σ. The value
-    /// stays as refined.
+    /// θ is above 1 by more than its σ. The value stays as refined.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub above_one: bool,
 }
 
-fn is_one(n: &u32) -> bool {
-    *n == 1
-}
-
 /// Whether θ is above 1 by more than its σ; without a σ by more than 0.002, as the three-digit
 /// occupancies of a published structure can stand for 1.001.
-#[cfg(test)]
 fn above_one(theta: f64, sigma: Option<f64>) -> bool {
-    above(theta, sigma, 1)
-}
-
-/// [`above_one`] against the most molecules a cage allows.
-fn above(theta: f64, sigma: Option<f64>, max: u32) -> bool {
-    theta - max.max(1) as f64 > sigma.filter(|s| s.is_finite() && *s > 1e-9).unwrap_or(0.002)
+    theta - 1.0 > sigma.filter(|s| s.is_finite() && *s > 1e-9).unwrap_or(0.002)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -295,9 +272,6 @@ pub struct CageSum {
     /// Guest molecules per cage, all guests together.
     pub theta: f64,
     pub sigma: Option<f64>,
-    /// The most molecules per cage, the largest among the guests; written only when above 1.
-    #[serde(skip_serializing_if = "is_one")]
-    pub max_molecules: u32,
     /// As in [`CageRow`].
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub above_one: bool,
@@ -322,19 +296,18 @@ impl Occupancy {
     /// Take the σ of `phases` out: their occupancies kept the values they started with.
     pub fn not_refined(&mut self, phases: &[String]) {
         for c in self.cages.iter_mut().filter(|c| phases.contains(&c.phase)) {
-            (c.sigma, c.above_one) = (None, above(c.theta, None, c.max_molecules));
+            (c.sigma, c.above_one) = (None, above_one(c.theta, None));
         }
         for c in self.sums.iter_mut().filter(|c| phases.contains(&c.phase)) {
-            (c.sigma, c.above_one) = (None, above(c.theta, None, c.max_molecules));
+            (c.sigma, c.above_one) = (None, above_one(c.theta, None));
         }
         self.hydration.iter_mut().filter(|h| phases.contains(&h.phase)).for_each(|h| h.sigma = None);
     }
 }
 
-/// Occupancy of every cage group, θ = mult·frac of its reference atom / cages per cell in
-/// molecules per cage, and the hydration number waters / Σ guests of every phase with guests. A
-/// group that holds several molecules per cage (`max_molecules` above 1) counts with all of them:
-/// θ·cages molecules per cell. σ come from the covariance of `fit`, correlations included.
+/// Occupancy of every cage group, θ = mult·frac of its reference atom / cages per cell, and the
+/// hydration number waters / Σ guests of every phase with guests. σ come from the covariance of
+/// `fit`, correlations included.
 pub fn occupancy(project: &Project, fit: Option<&Fit>) -> Result<Occupancy, String> {
     check_groups(project)?;
     let mut out = Occupancy::default();
@@ -377,8 +350,7 @@ pub fn occupancy(project: &Project, fit: Option<&Fit>) -> Result<Occupancy, Stri
                 sigma,
                 population: n,
                 cages_per_cell: g.cages_per_cell,
-                max_molecules: g.max_molecules.max(1),
-                above_one: above(theta, sigma, g.max_molecules),
+                above_one: above_one(theta, sigma),
             });
             guests += n;
             d_guests.extend(d.unwrap_or_default());
@@ -397,8 +369,7 @@ pub fn occupancy(project: &Project, fit: Option<&Fit>) -> Result<Occupancy, Stri
                 guests: members.iter().map(|&(k, _)| guest_name(&project.cages[k]).to_string()).collect(),
                 theta,
                 sigma,
-                max_molecules: cage_max(project, &ph.name, &project.cages[members[0].0].cage) as u32,
-                above_one: above(theta, sigma, cage_max(project, &ph.name, &project.cages[members[0].0].cage) as u32),
+                above_one: above_one(theta, sigma),
             });
         }
         if guests <= 0.0 {
@@ -471,7 +442,6 @@ mod tests {
             atoms: vec![label.into()],
             cages_per_cell: n,
             full: false,
-            max_molecules: 1,
         };
         p.cages = vec![group("SC", "GS", 2.0), group("LC", "GL", 6.0)];
         p

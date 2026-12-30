@@ -66,16 +66,12 @@ pub fn guest_from_pdb(name: &str, text: &str) -> Result<JsValue, JsError> {
 }
 
 /// Project JSON with `molecule` in every `cage` of `phase` at occupancy `theta`, as one rigid body at
-/// the cage centre or at `pose`. With `replace`, atoms on the cage centre go first. `max_molecules`
-/// (1 when left out) is the most molecules of this guest one cage may hold: θ may reach it, and the
-/// cage group keeps it. Several molecules of a cage are one site with θ above 1; their arrangement
-/// in the cage is not modelled.
+/// the cage centre or at `pose`. With `replace`, atoms on the cage centre go first.
 #[wasm_bindgen]
-#[allow(clippy::too_many_arguments)]
-pub fn place_guest(project_json: &str, phase: &str, cage: &str, molecule_js: JsValue, theta: f64, pose_js: JsValue, replace: bool, max_molecules: Option<u32>) -> Result<String, JsError> {
+pub fn place_guest(project_json: &str, phase: &str, cage: &str, molecule_js: JsValue, theta: f64, pose_js: JsValue, replace: bool) -> Result<String, JsError> {
     let m = molecule(read("molecule", molecule_js)?).map_err(fail)?;
     let p = pose(pose_js)?;
-    edited(project_json, |project| guests::place_guest_max(project, phase, cage, &m, theta, &p, replace, max_molecules.unwrap_or(1)).map(drop))
+    edited(project_json, |project| guests::place_guest(project, phase, cage, &m, theta, &p, replace).map(drop))
 }
 
 /// Project JSON without the guest `guest` of `cage`.

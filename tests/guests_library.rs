@@ -94,7 +94,7 @@ fn a_project_molecule_under_a_built_in_name_opens_and_comes_first() {
     // built-in one is handed over beside the request.
     let request = BuildRequest {
         framework: "sH".into(),
-        guests: vec![GuestRequest { molecule: name.into(), cage: "LC".into(), theta: 0.9, pose: None, full: false, max_molecules: 1 }],
+        guests: vec![GuestRequest { molecule: name.into(), cage: "LC".into(), theta: 0.9, pose: None, full: false }],
         ..BuildRequest::default()
     };
     for given in [vec![], vec![builtin.molecule()]] {

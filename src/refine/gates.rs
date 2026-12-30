@@ -297,25 +297,15 @@ impl Check<'_> {
     }
 }
 
-/// The most molecules per cage the guests `groups` of one cage may hold together: 1 or the largest
-/// `max_molecules` among them, or what they held at the start of the run when that was more.
+/// The most molecules per cage the guests `groups` of one cage may hold together: 1, or what they
+/// held at the start of the run when that was more.
 pub(crate) fn theta_limit(start: Option<&Project>, groups: &[&CageGroup]) -> f64 {
     let held = |g: &&CageGroup| -> Option<f64> {
         let ph = start?.phases.iter().find(|ph| ph.name == g.phase)?;
         let a = ph.atoms.iter().find(|a| g.atoms.first() == Some(&a.label))?;
         Some(a.mult as f64 * a.occ / g.cages_per_cell)
     };
-    groups.iter().filter_map(held).sum::<f64>().max(molecules_allowed(groups)) + THETA_SLACK
-}
-
-/// The largest `max_molecules` of `groups`, at least 1.
-fn molecules_allowed(groups: &[&CageGroup]) -> f64 {
-    groups.iter().map(|g| g.max_molecules).max().unwrap_or(1).max(1) as f64
-}
-
-/// "1", or "2 molecules" for a cage that may hold several.
-fn molecules(n: f64) -> String {
-    if n > 1.0 { format!("{n} molecules") } else { "1".into() }
+    groups.iter().filter_map(held).sum::<f64>().max(1.0) + THETA_SLACK
 }
 
 /// The lowest Uiso atom `i` of phase `p` may have: 0, or its value at the start of the run when
@@ -380,12 +370,9 @@ pub fn validate(project: &Project, fit: &Fit, c: &Check) -> Result<(), Reject> {
         let (host_o, host_h) = host(project, p).map_err(|e| Reject { code: "model".into(), message: e })?;
         for (i, a) in ph.atoms.iter().enumerate() {
             let label = format!("{name}/{}", a.label);
-            // An atom of a guest that may be there several times per cage stands for all of them:
-            // its occupancy may reach that number.
-            let most = project.cages.iter().filter(|g| g.phase == *name && g.atoms.contains(&a.label)).map(|g| g.max_molecules).max().unwrap_or(1).max(1) as f64;
-            let given = c.start.and_then(|s| s.phases.get(p)?.atoms.get(i)).map_or(most, |a| a.occ.max(most));
+            let given = c.start.and_then(|s| s.phases.get(p)?.atoms.get(i)).map_or(1.0, |a| a.occ.max(1.0));
             if !(-THETA_SLACK..=given + THETA_SLACK).contains(&a.occ) {
-                return reject("occupancy", format!("occupancy of {label} is {:.4}, outside 0 to {most}", a.occ));
+                return reject("occupancy", format!("occupancy of {label} is {:.4}, outside 0 to 1", a.occ));
             }
             let Some(u) = a.uiso.filter(|_| a.adp == "I") else { continue };
             if !u.is_finite() || u < uiso_floor(c.start, p, i) {
@@ -417,15 +404,12 @@ pub fn validate(project: &Project, fit: &Fit, c: &Check) -> Result<(), Reject> {
         }
         for (cage, parts) in &theta {
             let sum: f64 = parts.iter().map(|(_, t)| t).sum();
-            if let Some((g, t)) = parts.iter().find(|(g, t)| *t > theta_limit(c.start, &[g])) {
-                return reject("cage_theta", format!("cage occupancy above {} in {name}/{cage}: θ = {t:.4}", molecules(molecules_allowed(&[g]))));
+            if let Some((_, t)) = parts.iter().find(|(g, t)| *t > theta_limit(c.start, &[g])) {
+                return reject("cage_theta", format!("cage occupancy above 1 in {name}/{cage}: θ = {t:.4}"));
             }
-            let together: Vec<&CageGroup> = parts.iter().map(|(g, _)| *g).collect();
-            if sum > theta_limit(c.start, &together) {
+            if sum > theta_limit(c.start, &parts.iter().map(|(g, _)| *g).collect::<Vec<_>>()) {
                 let terms: Vec<String> = parts.iter().map(|(g, t)| format!("{} {t:.4}", guest_name(g))).collect();
-                let most = molecules_allowed(&together);
-                let allowed = if most > 1.0 { format!("{most} molecules") } else { "one molecule".into() };
-                return reject("cage_sum", format!("more than {allowed} per cage in {name}/{cage}: {} = {sum:.4}", terms.join(" + ")));
+                return reject("cage_sum", format!("more than one molecule per cage in {name}/{cage}: {} = {sum:.4}", terms.join(" + ")));
             }
         }
         if c.refined("guest_origin", p) || c.refined("guest_rot", p) {
@@ -767,57 +751,6 @@ mod tests {
         given.phases[0].atoms[o[0]].occ = 1.05;
         let said = given_outside(&given);
         assert!(said.len() == 2 && said[0].contains("below zero") && said[1].contains("above 1"), "{said:?}");
-    }
-
-    /// A cage group that may hold several molecules is judged against that number, alone and with
-    /// the guests it shares the cage with; a group of one molecule is judged as before.
-    #[test]
-    fn a_cage_is_judged_against_the_molecules_it_may_hold() {
-        let base = start();
-        let cells: Vec<[f64; 6]> = base.phases.iter().map(|ph| ph.cell).collect();
-        let blocks = ["guest_occ".to_string()];
-        let mut f = fit();
-        (f.names, f.covariance, f.sigma) = (vec![":0:Zero".into()], vec![vec![1.0]], vec![1.0]);
-        let verdict = |p: &Project| {
-            let c = Check { limits: &p.limits, start_cells: &cells, start: None, host: None, blocks: &blocks, structural: true };
-            validate(p, &f, &c).err()
-        };
-        let theta = |p: &mut Project, k: usize, to: f64| {
-            let g = p.cages[k].clone();
-            for a in p.phases.iter_mut().find(|ph| ph.name == g.phase).unwrap().atoms.iter_mut().filter(|a| g.atoms.contains(&a.label)) {
-                a.occ = to * g.cages_per_cell / a.mult as f64;
-            }
-        };
-        let mut p = base.clone();
-        theta(&mut p, 0, 1.8);
-        assert!(matches!(verdict(&p).map(|e| e.code).as_deref(), Some("cage_theta" | "occupancy")), "one molecule per cage unless the group says more");
-        p.cages[0].max_molecules = 2;
-        assert_eq!(verdict(&p), None);
-        theta(&mut p, 0, 2.0);
-        assert_eq!(verdict(&p), None, "the maximum itself is allowed");
-        theta(&mut p, 0, 2.01);
-        let e = verdict(&p).unwrap();
-        println!("{}", e.message);
-        assert!(matches!(e.code.as_str(), "cage_theta" | "occupancy") && e.message.contains('2'), "{e:?}");
-        // The other cage of the phase keeps its own limit.
-        let mut other = base.clone();
-        other.cages[0].max_molecules = 2;
-        theta(&mut other, 1, 1.01);
-        assert!(matches!(verdict(&other).map(|e| e.code).as_deref(), Some("cage_theta" | "occupancy")));
-        // Two guests of one cage: 0.7 + 0.7 passes when one of them allows two molecules. At
-        // 1.2 + 1.2 the guest of one molecule is above its own limit, and when both allow two,
-        // their sum is above the limit of the cage.
-        let mut shared = base.clone();
-        shared.cages.push(shared.cages[0].clone());
-        assert_eq!(verdict(&shared).map(|e| e.code).as_deref(), Some("cage_sum"));
-        shared.cages[0].max_molecules = 2;
-        assert_eq!(verdict(&shared), None);
-        theta(&mut shared, 0, 1.2);
-        assert_eq!(verdict(&shared).map(|e| e.code).as_deref(), Some("cage_theta"));
-        shared.cages.last_mut().unwrap().max_molecules = 2;
-        let e = verdict(&shared).unwrap();
-        println!("{}", e.message);
-        assert!(e.code == "cage_sum" && e.message.contains("more than 2 molecules per cage"), "{e:?}");
     }
 
     #[test]

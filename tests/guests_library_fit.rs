@@ -72,7 +72,7 @@ struct Outcome {
 }
 
 fn request(e: &LibraryEntry, framework: &str, help: bool, cell: Option<[f64; 6]>) -> BuildRequest {
-    let guest = |m: &str, cage: &str, theta: f64| GuestRequest { molecule: m.into(), cage: cage.into(), theta, pose: None, full: false, max_molecules: 1 };
+    let guest = |m: &str, cage: &str, theta: f64| GuestRequest { molecule: m.into(), cage: cage.into(), theta, pose: None, full: false };
     let mut guests = vec![guest(&e.name, "LC", THETA)];
     if help {
         let others: &[&str] = if framework == "sH" { &["SC", "MC"] } else { &["SC"] };
