@@ -193,7 +193,7 @@ fn pdb_text_is_read_and_mass_centred() {
         assert!(!n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric()), "{n}");
         assert!(!names[..k].contains(n), "{n} is in the list twice");
     }
-    for n in ["C2H6", "C3H8", "iC4H10", "H2S", "SF6", "CP", "Acetone", "Dioxane14", "MCH", "MCP", "TBME", "Adamantane", "Pinacolone"] {
+    for n in ["C2H6", "C3H8", "H2S", "CP", "CH", "Acetone", "Dioxane14", "THP", "MCH", "MCP", "TBME", "Adamantane", "Pinacolone"] {
         assert!(names.iter().any(|m| m == n), "{n} is missing from the built-in guests");
     }
 }
