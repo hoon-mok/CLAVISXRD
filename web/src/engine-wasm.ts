@@ -114,6 +114,8 @@ export async function loadEngine(): Promise<Engine> {
     guestHypothesis: (json, phase, name, molecules) => JSON.parse(wasm.guest_hypothesis(json, phase, name, molecules)) as Project,
     guestPose: (json, phase, guest, cage) => wasm.guest_pose(json, phase, guest, cage) as Pose,
     applyPose: (json, phase, guest, cage, pose) => JSON.parse(wasm.apply_pose(json, phase, guest, cage, pose)) as Project,
+    projectNotes: (json) => ((wasm as { project_notes?: (json: string) => unknown }).project_notes?.(json) as string[] | undefined) ?? [],
+    guestContact: (json, phase, guest, cage) => ((wasm as { guest_contact?: (...a: string[]) => unknown }).guest_contact?.(json, phase, guest, cage) as string | null | undefined) ?? null,
     searchPose: (project, targets, options, on) =>
       searches.call<SearchResult>({ kind: "search", project, targets, options } satisfies Omit<Extract<SearchMessage, { kind: "search" }>, "id">, (r) => "event" in r && "type" in r.event && on(r.event)),
     fit: (project, recipe, on: (e: FitEvent) => void) =>

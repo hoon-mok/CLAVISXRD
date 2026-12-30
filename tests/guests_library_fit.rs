@@ -11,8 +11,8 @@
 //! place it, at θ = 0.9; in sII and sH methane fills the other cages at θ = 0.8. The builder puts
 //! the molecule on the cage centre as it is and, when an atom then lies nearer to a host oxygen
 //! than the contact limit, in the first of its 200 seeded orientations that keeps the limit. The
-//! reference cell of the framework is used; a molecule that goes into none of the three is tried
-//! once more in sH with a cell 2 % longer and the table says so.
+//! reference cell of the framework is used; a molecule that keeps clear in none of the three is put
+//! into sH in the orientation nearest to fitting, and the table says that it touches the host.
 //! Pattern: Cu Kα1, the profile of `fixtures/golden/guests/a_truth.json`, 5 to 70° in steps of
 //! 0.02° (3251 points), counting noise from a seed that is 20261230 mixed with the molecule's
 //! name, so that every molecule has its own noise whatever the order of the list. Start: θ = 0.6
@@ -28,7 +28,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use clavisxrd::refine::builder::{build, BuildRequest, GuestRequest};
-use clavisxrd::refine::guests::{library_info, pose_of, LibraryEntry, Pose};
+use clavisxrd::refine::guests::{guest_contact, library_info, pose_of, LibraryEntry, Pose};
 use clavisxrd::refine::model::Project;
 use clavisxrd::refine::routines::{run_routine, Options, Purpose};
 
@@ -81,10 +81,13 @@ fn request(e: &LibraryEntry, framework: &str, help: bool, cell: Option<[f64; 6]>
     BuildRequest { framework: framework.into(), cell, guests, ..BuildRequest::default() }
 }
 
-/// The first of sI, sII and sH in whose large cage the builder places the molecule, in the
-/// reference cell; `None` when it goes into none of them.
+/// The first of sI, sII and sH in whose large cage the builder places the molecule clear of the
+/// host, in the reference cell; `None` when it touches the host in all of them.
 fn framework_of(e: &LibraryEntry) -> Option<&'static str> {
-    ["sI", "sII", "sH"].into_iter().find(|f| build(&mut common::guest_shell(), &request(e, f, *f != "sI", None), &[]).is_ok())
+    ["sI", "sII", "sH"].into_iter().find(|f| {
+        let mut p = common::guest_shell();
+        build(&mut p, &request(e, f, *f != "sI", None), &[]).is_ok() && guest_contact(&p, f, &e.name, "LC") == Ok(None)
+    })
 }
 
 fn fit_one(e: &LibraryEntry) -> Outcome {
@@ -107,22 +110,16 @@ fn fit_one(e: &LibraryEntry) -> Outcome {
         failure: String::new(),
     };
     let mut truth = common::guest_shell();
-    let mut wide = false;
-    if let Err(first) = build(&mut truth, &request(e, framework, help, None), &[]) {
-        // Too large for the reference cell: the cell 2 % longer.
-        let mut longer = common::guest_shell();
-        build(&mut longer, &BuildRequest { framework: framework.into(), ..BuildRequest::default() }, &[]).unwrap();
-        let mut cell = longer.phases[0].cell;
-        cell[..3].iter_mut().for_each(|a| *a *= 1.02);
-        if let Err(second) = build(&mut truth, &request(e, framework, help, Some(cell)), &[]) {
-            out.failure = format!("not placed: {first}; in the cell 2 % longer: {second}");
-            out.seconds = begun.elapsed().as_secs_f64();
-            return out;
-        }
-        wide = true;
+    // A molecule that keeps clear in no large cage goes into that of sH all the same, as the builder
+    // places it: in the orientation nearest to fitting. The table says that it touches the host.
+    if let Err(error) = build(&mut truth, &request(e, framework, help, None), &[]) {
+        out.failure = format!("not built: {error}");
+        out.seconds = begun.elapsed().as_secs_f64();
+        return out;
     }
+    let touches = guest_contact(&truth, framework, &e.name, "LC").ok().flatten().is_some();
     let turned = pose_of(&truth, framework, &e.name, "LC").map(|p| p.quaternion != Pose::default().quaternion).unwrap_or(false);
-    out.placed = format!("{}{}", if turned { "turned" } else { "as given" }, if wide { ", cell +2 %" } else { "" });
+    out.placed = format!("{}{}", if turned { "turned" } else { "as given" }, if touches { ", touches the host" } else { "" });
 
     let (obs, expected) = common::noisy_pattern(&truth, STEP, seed_of(&e.name));
     out.expected = expected;
