@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::cell::Cell;
 use crate::refine::cages::{host, hydrate_constraints};
 use crate::refine::gates::{contact_limits, CONTACT_H, CONTACT_HEAVY};
-use crate::refine::guests::{hypothesis, library, place_guest, Molecule, Pose};
+use crate::refine::guests::{hypothesis, library, place_guest_max, Molecule, Pose};
 use crate::refine::model::{Atom, Broadening, Phase, Project};
 use crate::refine::search::Rng;
 use crate::symmetry::{expand_site, space_group};
@@ -25,7 +25,7 @@ const SEED: u64 = 1;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GuestRequest {
-    /// A built-in molecule or one of those given to `build`, by name.
+    /// A molecule of the project, one of those given to `build` or a built-in one, by name.
     pub molecule: String,
     pub cage: String,
     pub theta: f64,
@@ -35,6 +35,19 @@ pub struct GuestRequest {
     /// The guests of this cage fill it: their θ add up to one and stay so.
     #[serde(default)]
     pub full: bool,
+    /// The most molecules of this guest per cage (`guests::place_guest_max`): θ may reach it. 1
+    /// when absent. Several molecules of a cage are one site with θ above 1; their arrangement is
+    /// not modelled.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub max_molecules: u32,
+}
+
+fn one() -> u32 {
+    1
+}
+
+fn is_one(n: &u32) -> bool {
+    *n == 1
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -115,7 +128,7 @@ fn fit_in(project: &mut Project, phase: &str, g: &GuestRequest, m: &Molecule) ->
     for n in 0..=ORIENTATIONS {
         let quaternion = if n == 0 { Pose::default().quaternion } else { rng.rotation() };
         let mut trial = project.clone();
-        place_guest(&mut trial, phase, &g.cage, m, g.theta, &Pose { offset: [0.0; 3], quaternion }, false)?;
+        place_guest_max(&mut trial, phase, &g.cage, m, g.theta, &Pose { offset: [0.0; 3], quaternion }, false, g.max_molecules)?;
         match touching(&trial, phase, &body)? {
             None => {
                 *project = trial;
@@ -132,7 +145,8 @@ fn fit_in(project: &mut Project, phase: &str, g: &GuestRequest, m: &Molecule) ->
 }
 
 /// Add the phase `request` asks for to `project`: host, guests, cage groups and the hydrate
-/// equations that are not there yet. `molecules` come before the built-in ones of the same name.
+/// equations that are not there yet. By name the project's own molecules come first, then
+/// `molecules`, then the built-in ones.
 /// Returns the phase name; on an error the project is as it was.
 pub fn build(project: &mut Project, request: &BuildRequest, molecules: &[Molecule]) -> Result<String, String> {
     let names = || FRAMEWORKS.iter().map(|f| f.0).collect::<Vec<_>>().join(", ");
@@ -191,7 +205,8 @@ pub fn build(project: &mut Project, request: &BuildRequest, molecules: &[Molecul
         bodies: Vec::new(),
     });
 
-    let all: Vec<Molecule> = molecules.iter().cloned().chain(library()).collect();
+    // By name the project's own molecule comes first, then a given one, then the built-in one.
+    let all: Vec<Molecule> = project.molecules.iter().chain(molecules).cloned().chain(library()).collect();
     if let Some(h) = &request.hypothesis {
         hypothesis(&mut next, &name, h, &all)?;
     }
@@ -199,12 +214,14 @@ pub fn build(project: &mut Project, request: &BuildRequest, molecules: &[Molecul
         let shared: Vec<&GuestRequest> = request.guests.iter().filter(|o| o.cage == g.cage).collect();
         let sum = (shared.iter().map(|o| o.theta).sum::<f64>() * 1e9).round() / 1e9;
         let listed = || shared.iter().map(|o| format!("{} {}", o.molecule, o.theta)).collect::<Vec<_>>().join(" + ");
+        let most = shared.iter().map(|o| o.max_molecules).max().unwrap_or(1) as f64;
         if request.guests[..k].iter().all(|o| o.cage != g.cage) {
-            if sum > 1.0 + 1e-9 {
-                return Err(format!("cage {}: {} = {sum} is more than one molecule per cage", g.cage, listed()));
+            if sum > most + 1e-9 {
+                let allowed = if most > 1.0 { format!("{most} molecules") } else { "one molecule".into() };
+                return Err(format!("cage {}: {} = {sum} is more than {allowed} per cage", g.cage, listed()));
             }
-            if shared.iter().any(|o| o.full) && (sum - 1.0).abs() > 1e-9 {
-                return Err(format!("cage {} is marked full, but {} = {sum}, not 1", g.cage, listed()));
+            if shared.iter().any(|o| o.full) && (sum - most).abs() > 1e-9 {
+                return Err(format!("cage {} is marked full, but {} = {sum}, not {most}", g.cage, listed()));
             }
         }
         let m = all.iter().find(|m| m.name == g.molecule).ok_or_else(|| {
@@ -212,7 +229,7 @@ pub fn build(project: &mut Project, request: &BuildRequest, molecules: &[Molecul
         })?;
         match &g.pose {
             Some(pose) => {
-                place_guest(&mut next, &name, &g.cage, m, g.theta, pose, false)?;
+                place_guest_max(&mut next, &name, &g.cage, m, g.theta, pose, false, g.max_molecules)?;
                 if let Some((label, least, limit)) = touching(&next, &name, &format!("{}_{}", m.name, g.cage))? {
                     return Err(format!("{} in cage {}: at the given pose atom {label} is {least:.2} Å from a host oxygen, nearer than {limit} Å", m.name, g.cage));
                 }
@@ -269,14 +286,14 @@ mod tests {
                     molecules.push(Molecule::new(&guest, elements, b.xyz.clone()).unwrap());
                     pose_of(truth, &ph.name, &guest, &g.cage).unwrap()
                 });
-                GuestRequest { molecule: guest, cage: g.cage.clone(), theta: first.occ * first.mult as f64 / g.cages_per_cell, pose, full: g.full }
+                GuestRequest { molecule: guest, cage: g.cage.clone(), theta: first.occ * first.mult as f64 / g.cages_per_cell, pose, full: g.full, max_molecules: 1 }
             })
             .collect();
         (guests, molecules)
     }
 
     fn request(framework: &str, guests: &[(&str, &str, f64)]) -> BuildRequest {
-        let guests = guests.iter().map(|&(m, c, theta)| GuestRequest { molecule: m.into(), cage: c.into(), theta, pose: None, full: false }).collect();
+        let guests = guests.iter().map(|&(m, c, theta)| GuestRequest { molecule: m.into(), cage: c.into(), theta, pose: None, full: false, max_molecules: 1 }).collect();
         BuildRequest { framework: framework.into(), guests, ..BuildRequest::default() }
     }
 
@@ -400,7 +417,7 @@ mod tests {
         let guests = [("Xe", 0.5), ("CH4", 0.3), ("N2", 0.2)];
         let request = BuildRequest {
             framework: "sI".into(),
-            guests: guests.map(|(m, theta)| GuestRequest { molecule: m.into(), cage: "LC".into(), theta, full: true, pose: None }).to_vec(),
+            guests: guests.map(|(m, theta)| GuestRequest { molecule: m.into(), cage: "LC".into(), theta, full: true, pose: None, max_molecules: 1 }).to_vec(),
             ..Default::default()
         };
         build(&mut p, &request, &[]).unwrap();

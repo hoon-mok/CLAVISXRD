@@ -341,9 +341,29 @@ pub struct CageGroup {
     /// Atom labels, the reference (heavy) atom first.
     pub atoms: Vec<String>,
     pub cages_per_cell: f64,
-    /// The guests of this cage fill it: with another group in the cage, Σθ = 1 is an equation.
+    /// The guests of this cage fill it: with another group in the cage, Σθ = 1 is an equation
+    /// (Σθ = the cage's `max_molecules` when that is above 1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub full: bool,
+    /// The most molecules of this guest one cage may hold: θ of the group may range from 0 to
+    /// this number. 1 unless set, and absent from the JSON while it is 1. Above 1 it stands for
+    /// multiple occupancy, as hydrogen in the cages of sII. Limit of the model: the molecules of
+    /// one cage are still the one rigid-body site of this group with an occupancy above one
+    /// molecule per cage, so they all lie on top of each other at one pose; their arrangement in
+    /// the cage and the distances between them are not modelled. The guests that share a cage
+    /// may together hold the largest `max_molecules` among them.
+    #[serde(default = "CageGroup::one_molecule", skip_serializing_if = "CageGroup::is_one_molecule")]
+    pub max_molecules: u32,
+}
+
+impl CageGroup {
+    fn one_molecule() -> u32 {
+        1
+    }
+
+    fn is_one_molecule(n: &u32) -> bool {
+        *n == 1
+    }
 }
 
 /// A value of the last refinement, by its GSAS-II name.
@@ -482,7 +502,8 @@ pub struct Project {
     /// Guest molecules made for this project, beside the built-in ones; absent from the JSON while empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub molecules: Vec<Molecule>,
-    /// What `from_json` changed on reading.
+    /// What `from_json` changed on reading, and what it found that the user should know: a
+    /// molecule of the project that stands for a built-in one of the same name.
     #[serde(skip)]
     pub warnings: Vec<String>,
 }
@@ -510,23 +531,31 @@ impl Project {
             ph.structure()?;
         }
         check_molecules(&p.molecules)?;
+        p.warnings.extend(shadowed_builtins(&p.molecules).into_iter().map(|name| {
+            format!("molecule {name} of this project has the name of a built-in guest; the project's own is used wherever {name} is asked for, the built-in one is not")
+        }));
         Ok(p)
     }
 }
 
-/// The project's own molecules: each one valid as a guest, under a name no built-in or other one has.
+/// The project's own molecules: each one valid as a guest, under a name no other one of the project
+/// has. One under the name of a built-in guest is allowed and stands for it ([`shadowed_builtins`]):
+/// the built-in list grows, and a project written before must still open.
 pub fn check_molecules(molecules: &[Molecule]) -> Result<(), String> {
-    let builtin = library();
     for (k, m) in molecules.iter().enumerate() {
         Molecule::new(&m.name, m.elements.clone(), m.xyz.clone()).map_err(|e| format!("project JSON: molecules[{k}]: {e}"))?;
-        if builtin.iter().any(|b| b.name == m.name) {
-            return Err(format!("project JSON: molecules[{k}]: {} is the name of a built-in guest", m.name));
-        }
         if molecules[..k].iter().any(|o| o.name == m.name) {
             return Err(format!("project JSON: molecules[{k}]: a molecule {} is already in the project", m.name));
         }
     }
     Ok(())
+}
+
+/// Names of the project's own `molecules` that a built-in guest has too. The project's molecule
+/// takes the place of the built-in one wherever a molecule is looked up by name.
+pub fn shadowed_builtins(molecules: &[Molecule]) -> Vec<String> {
+    let builtin = library();
+    molecules.iter().filter(|m| builtin.iter().any(|b| b.name == m.name)).map(|m| m.name.clone()).collect()
 }
 
 /// GSAS-II reciprocal metric A0..A5: A = (a*², b*², c*², 2a*b*cosγ*, 2a*c*cosβ*, 2b*c*cosα*), so

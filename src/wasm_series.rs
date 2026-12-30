@@ -79,7 +79,8 @@ pub fn series_free(handle: u32) -> Result<(), JsError> {
 }
 
 /// Project JSON with a new hydrate phase. `request`: `{framework, name?, cell?, guests: [{molecule,
-/// cage, theta, pose?, full?}], hypothesis?}`; `molecules` come before the built-in ones of the same name.
+/// cage, theta, pose?, full?, max_molecules?}], hypothesis?}`; by name the project's own molecules
+/// come first, then `molecules`, then the built-in ones.
 #[wasm_bindgen]
 pub fn build_structure(project_json: &str, request: JsValue, molecules: JsValue) -> Result<String, JsError> {
     let request: BuildRequest = read("request", request)?;

@@ -7,11 +7,16 @@
 //! Every atom of a molecule gets the occupancy θ·cages/m, with θ the cage occupancy, `cages` the
 //! number of that cage per cell and m the multiplicity of the atom's site, so that the space-group
 //! copies describe the orientational disorder of one molecule per cage.
+//!
+//! Several molecules per cage (hydrogen in sII, CO or N2 in its large cage) are one such site with
+//! θ above 1, up to the `max_molecules` of its cage group ([`place_guest_max`]). That counts the
+//! molecules and their scattering about the one pose; where they sit relative to each other in
+//! the cage is not modelled, and neither is the distance between them.
 
 use serde::{Deserialize, Serialize};
 
 use crate::cell::Cell;
-use crate::refine::cages::{cages_per_cell, guest_name, hydrate_constraints, is_h};
+use crate::refine::cages::{cage_max, cages_per_cell, guest_name, hydrate_constraints, is_h};
 use crate::refine::model::{Atom, CageGroup, Constraint, Phase, Project};
 use crate::refine::params::ParamId;
 use crate::refine::rigid::RigidBody;
@@ -125,13 +130,90 @@ impl Molecule {
     }
 }
 
-/// The built-in molecules (`tools/golden/make_guest_library.py`).
+/// A built-in molecule with what the literature record says about its hydrate
+/// (`docs/guest-library.md`). Every field beside the molecule itself is optional: an entry without
+/// a key has `None`, and serialising writes no key for it. The first eight molecules carry only
+/// `source`. The engine does not act on these fields: any molecule can go into any cage.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LibraryEntry {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    pub elements: Vec<String>,
+    pub xyz: Vec<[f64; 3]>,
+    /// Sum formula.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formula: Option<String>,
+    /// `gas`, `liquid` or `solid` at room conditions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    /// The hydrate structure the sources report, as `sII` or `sI and sII`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure: Option<String>,
+    /// The cage the sources report, as `LC`, or `not stated`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cage: Option<String>,
+    /// The hydrate is reported with a second, small guest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub help_gas: Option<bool>,
+    /// How far the paper that determines the structure was read: `full text` or `abstract`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tier: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doi: Option<Vec<String>>,
+    /// Lattice constants as the sources give them, as text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lattice: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// Where the geometry comes from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+}
+
+impl LibraryEntry {
+    /// The molecule alone, as a project or `place_guest` takes it.
+    pub fn molecule(&self) -> Molecule {
+        Molecule { name: self.name.clone(), title: self.title.clone(), elements: self.elements.clone(), xyz: self.xyz.clone() }
+    }
+
+    /// The first of sI, sII and sH that `structure` names: `sI and sII` gives sI.
+    pub fn framework(&self) -> Option<&'static str> {
+        let text = self.structure.as_deref()?;
+        // Longest name first at each place, so that "sII" is not read as "sI".
+        ["sII", "sI", "sH"].into_iter().filter_map(|f| text.find(f).map(|at| (at, f))).min_by_key(|&(at, f)| (at, std::cmp::Reverse(f.len()))).map(|(_, f)| f)
+    }
+}
+
+/// The built-in molecules with their literature record (`tools/golden/make_guest_library.py`).
+/// Keys of `guests.json` that are not fields of [`LibraryEntry`] are ignored.
+pub fn library_info() -> Vec<LibraryEntry> {
+    #[derive(Deserialize)]
+    struct File {
+        molecules: Vec<LibraryEntry>,
+    }
+    serde_json::from_str::<File>(LIBRARY).expect("guests.json is checked by the tests").molecules
+}
+
+/// The built-in molecules (`tools/golden/make_guest_library.py`), without the record that
+/// [`library_info`] carries: a [`Molecule`] has no field for it, so a project never stores it.
 pub fn library() -> Vec<Molecule> {
     #[derive(Deserialize)]
     struct File {
         molecules: Vec<Molecule>,
     }
     serde_json::from_str::<File>(LIBRARY).expect("guests.json is checked by the tests").molecules
+}
+
+/// The molecule called `name`: the project's own first, then one of `given`, then the built-in
+/// one. A project molecule under the name of a built-in one stands for it wherever the name is
+/// looked up, so that a project keeps its own geometry when the built-in list grows.
+pub fn find_molecule(project: &Project, given: &[Molecule], name: &str) -> Option<Molecule> {
+    project.molecules.iter().chain(given).find(|m| m.name == name).cloned().or_else(|| library().into_iter().find(|m| m.name == name))
 }
 
 /// Where a molecule sits in its cage: the Cartesian offset (Å) of its centre of mass from the cage
@@ -196,7 +278,7 @@ fn group_of(project: &Project, phase: &str, guest: &str, cage: &str) -> Result<u
 /// pose's offset, a cage group, and the hydrate equations that keep it one molecule. With
 /// `replace`, atoms sitting on that cage's centre and the guest a built-in reference put in that
 /// cage go first. The guests of a cage may not add up to more than one molecule; one that joins a
-/// cage marked full has to fill it.
+/// cage marked full has to fill it. For more than one molecule per cage see [`place_guest_max`].
 /// Returns the new labels; on an error the project is as it was.
 pub fn place_guest(
     project: &mut Project,
@@ -207,14 +289,43 @@ pub fn place_guest(
     pose: &Pose,
     replace: bool,
 ) -> Result<Vec<String>, String> {
+    place_guest_max(project, phase, cage, molecule, theta, pose, replace, 1)
+}
+
+/// [`place_guest`] for a guest of which one cage may hold up to `max_molecules`: θ may then be
+/// anything from 0 to `max_molecules`, and the cage group keeps that number for the gates of the
+/// routines. With 1 this is `place_guest`. The guests of the cage may together hold the largest
+/// `max_molecules` among them.
+///
+/// Limit of the model: the molecules of a cage are not placed one by one. They are the one
+/// rigid-body site of the group with an occupancy of θ molecules per cage, all at the same pose,
+/// so an atom site can carry an occupancy above 1. The pattern gets the right number of electrons
+/// near the cage centre; the arrangement of the molecules in the cage is not described, and a
+/// refined Uiso of such a guest also takes up their spread.
+#[allow(clippy::too_many_arguments)]
+pub fn place_guest_max(
+    project: &mut Project,
+    phase: &str,
+    cage: &str,
+    molecule: &Molecule,
+    theta: f64,
+    pose: &Pose,
+    replace: bool,
+    max_molecules: u32,
+) -> Result<Vec<String>, String> {
+    if max_molecules == 0 {
+        return Err(format!("phase {phase}: cage {cage}: a cage holds at least one molecule of {}, not 0", molecule.name));
+    }
     let name = format!("{}_{cage}", molecule.name);
     let mut next = project.clone();
     if replace {
         remove_placeholders(&mut next, phase, cage)?;
     }
     let s = site(&next, phase, cage)?;
-    if !(0.0..=1.0).contains(&theta) {
-        return Err(format!("{phase}/{name}: cage occupancy θ = {theta} must be between 0 and 1"));
+    // The most the guests of this cage hold together.
+    let most = cage_max(&next, phase, cage).max(max_molecules as f64);
+    if !(0.0..=max_molecules as f64).contains(&theta) {
+        return Err(format!("{phase}/{name}: cage occupancy θ = {theta} must be between 0 and {max_molecules}"));
     }
     if group_of(&next, phase, &molecule.name, cage).is_ok() {
         return Err(format!("phase {phase}: guest {} is already in cage {cage}", molecule.name));
@@ -229,14 +340,15 @@ pub fn place_guest(
     held.push((&molecule.name, theta));
     let sum = (held.iter().map(|(_, t)| t).sum::<f64>() * 1e9).round() / 1e9;
     let listed = held.iter().map(|(n, t)| format!("{n} {}", (t * 1e4).round() / 1e4)).collect::<Vec<_>>().join(" + ");
-    if held.len() > 1 && theta > 0.0 && sum > 1.0 {
+    if held.len() > 1 && theta > 0.0 && sum > most {
+        let allowed = if most > 1.0 { format!("{most} molecules") } else { "one molecule".into() };
         return Err(format!(
-            "phase {phase}: cage {cage}: {listed} = {} is more than one molecule per cage; replace the guest that is there, remove it first, or give a smaller θ",
+            "phase {phase}: cage {cage}: {listed} = {} is more than {allowed} per cage; replace the guest that is there, remove it first, or give a smaller θ",
             (sum * 1e4).round() / 1e4
         ));
     }
-    if full && (sum - 1.0).abs() > 1e-9 {
-        return Err(format!("phase {phase}: cage {cage} is marked full, but {listed} = {}, not 1", (sum * 1e4).round() / 1e4));
+    if full && (sum - most).abs() > 1e-9 {
+        return Err(format!("phase {phase}: cage {cage} is marked full, but {listed} = {}, not {most}", (sum * 1e4).round() / 1e4));
     }
     let single = molecule.elements.len() == 1;
     let labels: Vec<String> = if single {
@@ -261,7 +373,7 @@ pub fn place_guest(
     for ((label, element), xyz) in labels.iter().zip(&molecule.elements).zip(body.positions(&s.cell)) {
         let mult = s.multiplicity(xyz);
         let occ = theta * s.cages / mult as f64;
-        if !(0.0..=1.0).contains(&occ) {
+        if !(0.0..=max_molecules as f64).contains(&occ) {
             return Err(format!("{phase}/{label}: occupancy {occ:.4} cannot stand for θ = {theta} on a site of multiplicity {mult}"));
         }
         let uiso = if is_h(element) { GUEST_H_UISO } else { GUEST_UISO };
@@ -274,7 +386,7 @@ pub fn place_guest(
     if !single {
         next.phases[p].bodies.push(body);
     }
-    next.cages.push(CageGroup { phase: phase.into(), cage: cage.into(), guest: Some(molecule.name.clone()), atoms: labels.clone(), cages_per_cell: cages, full });
+    next.cages.push(CageGroup { phase: phase.into(), cage: cage.into(), guest: Some(molecule.name.clone()), atoms: labels.clone(), cages_per_cell: cages, full, max_molecules });
     add_rows_of(&mut next, p, first, &before)?;
     *project = next;
     Ok(labels)
@@ -309,13 +421,14 @@ const HYPOTHESES: [(&str, Template); 3] = [
 /// Build the guests of `phase` after a named template: each molecule at its cage centre in place
 /// of whatever sits there, the cage groups, and the hydrate equations that are not there yet. A
 /// cage two guests share is marked full, which adds Σθ = 1 for it. `molecules` must hold the
-/// template's guests by name. On an error the project is as it was.
+/// template's guests by name; a molecule of the project's own under that name comes first. On an
+/// error the project is as it was.
 pub fn hypothesis(project: &mut Project, phase: &str, name: &str, molecules: &[Molecule]) -> Result<(), String> {
     let names = || HYPOTHESES.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ");
     let (_, template) = HYPOTHESES.iter().find(|(n, _)| *n == name).ok_or_else(|| format!("no hypothesis {name:?}; there are {}", names()))?;
     let mut next = project.clone();
     for &(guest, cage, theta) in template.iter() {
-        let molecule = molecules.iter().find(|m| m.name == guest).ok_or_else(|| format!("hypothesis {name}: no molecule {guest} given"))?;
+        let molecule = project.molecules.iter().chain(molecules).find(|m| m.name == guest).ok_or_else(|| format!("hypothesis {name}: no molecule {guest} given"))?;
         place_guest(&mut next, phase, cage, molecule, theta, &Pose::default(), true)?;
     }
     for &(guest, cage, _) in template.iter() {

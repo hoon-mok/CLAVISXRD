@@ -67,6 +67,7 @@ impl Lab {
                     .collect(),
                 cages_per_cell: if cage == "SC" { 2.0 } else { 6.0 },
                 full: false,
+                max_molecules: 1,
             })
             .collect()
     }

@@ -44,10 +44,21 @@ fn edited(project_json: &str, edit: impl FnOnce(&mut Project) -> Result<(), Stri
     export::to_json(&project).map_err(fail)
 }
 
-/// The built-in guest molecules: `{name, title, elements, xyz}` with Cartesian Å about the centre of mass.
+/// The built-in guest molecules: `{name, title, elements, xyz}` with Cartesian Å about the centre of
+/// mass, and beside these the keys of the literature record that the entry has: `formula`, `state`,
+/// `structure`, `cage`, `help_gas`, `tier`, `evidence`, `reference`, `doi` (a list), `lattice`,
+/// `note`, `source`. A key the entry lacks is absent. An entry is still a molecule for the calls
+/// that take one: they read the first four keys and drop the others.
 #[wasm_bindgen]
 pub fn guest_molecules() -> Result<JsValue, JsError> {
-    to_js(&guests::library())
+    to_js(&guests::library_info())
+}
+
+/// What reading `project_json` found worth telling: a list of sentences, as that a molecule of the
+/// project stands for a built-in guest of the same name. Empty for most projects.
+#[wasm_bindgen]
+pub fn project_notes(project_json: &str) -> Result<JsValue, JsError> {
+    to_js(&Project::from_json(project_json).map_err(fail)?.warnings)
 }
 
 /// A molecule from the ATOM and HETATM records of PDB text.
@@ -57,12 +68,16 @@ pub fn guest_from_pdb(name: &str, text: &str) -> Result<JsValue, JsError> {
 }
 
 /// Project JSON with `molecule` in every `cage` of `phase` at occupancy `theta`, as one rigid body at
-/// the cage centre or at `pose`. With `replace`, atoms on the cage centre go first.
+/// the cage centre or at `pose`. With `replace`, atoms on the cage centre go first. `max_molecules`
+/// (1 when left out) is the most molecules of this guest one cage may hold: θ may reach it, and the
+/// cage group keeps it. Several molecules of a cage are one site with θ above 1; their arrangement
+/// in the cage is not modelled.
 #[wasm_bindgen]
-pub fn place_guest(project_json: &str, phase: &str, cage: &str, molecule_js: JsValue, theta: f64, pose_js: JsValue, replace: bool) -> Result<String, JsError> {
+#[allow(clippy::too_many_arguments)]
+pub fn place_guest(project_json: &str, phase: &str, cage: &str, molecule_js: JsValue, theta: f64, pose_js: JsValue, replace: bool, max_molecules: Option<u32>) -> Result<String, JsError> {
     let m = molecule(read("molecule", molecule_js)?).map_err(fail)?;
     let p = pose(pose_js)?;
-    edited(project_json, |project| guests::place_guest(project, phase, cage, &m, theta, &p, replace).map(drop))
+    edited(project_json, |project| guests::place_guest_max(project, phase, cage, &m, theta, &p, replace, max_molecules.unwrap_or(1)).map(drop))
 }
 
 /// Project JSON without the guest `guest` of `cage`.

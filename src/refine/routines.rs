@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::refine::background::{diagnostics, bragg_mask, initial, Diagnostics, UpdateOpts};
-use crate::refine::cages::{check_groups, check_shared, groups, guest_name, host, hydrate_constraints, is_h, occupancy, shared_cages, H_GUEST_U, H_HOST_U};
+use crate::refine::cages::{cage_max, check_groups, check_shared, groups, guest_name, host, hydrate_constraints, is_h, occupancy, shared_cages, H_GUEST_U, H_HOST_U};
 use crate::refine::engine::{without_held, BackgroundRecord, Engine, Held, Outcome, StageOpts};
 use crate::refine::forward::SCALE_FLOOR;
 use crate::refine::gates::{convergence_class, given_outside, warnings as limit_warnings, widths_positive, Convergence, HostReference, State, Tracker};
@@ -117,7 +117,9 @@ pub struct Options {
     pub refine_background: bool,
     /// A cage of one guest whose occupancy a stage asks above 1, with 1 within 3 σ of the asked
     /// value, is fixed at 1 and the stage is run again; the result says so in a note. Off, such
-    /// a stage is refused (`cage_theta`), as is every value further above 1 in both cases.
+    /// a stage is refused (`cage_theta`), as is every value further above 1 in both cases. A cage
+    /// group that may hold several molecules (`max_molecules` above 1) is never fixed: a θ above
+    /// its maximum is refused.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub full_cage_at_one: bool,
     /// A guest atom whose Uiso a stage puts below zero, with zero within 3 σ of the fitted value,
@@ -451,11 +453,13 @@ fn preflight(e: &mut Engine, rec: &mut Checked) -> Result<Riding, String> {
         for (cage, members) in shared_cages(&e.project, p)? {
             let names: Vec<&str> = members.iter().map(|&(k, _)| guest_name(&e.project.cages[k])).collect();
             let full = members.iter().any(|&(k, _)| e.project.cages[k].full);
+            let most = cage_max(&e.project, &ph.name, &cage);
+            let one = if most > 1.0 { format!("{most} molecules per cage") } else { "one".into() };
             rec.notes.push(format!(
                 "{} share the cage {cage} of {}; {}",
                 names.join(" and "),
                 ph.name,
-                if full { "their occupancies add up to one" } else { "their sum is free and may not pass one" }
+                if full { format!("their occupancies add up to {one}") } else { format!("their sum is free and may not pass {one}") }
             ));
         }
         let (o, h) = host(&e.project, p)?;

@@ -605,7 +605,7 @@ mod tests {
         for (file, want) in [("sI-CH4", 2), ("sII-THF", 2), ("sH-Xe-NH", 3)] {
             let ph = phase(file);
             let thf: Vec<String> = ph.atoms.iter().filter(|a| a.element != "H" && a.element != "O" || a.occ < 0.2).map(|a| a.label.clone()).collect();
-            let group = CageGroup { phase: file.into(), cage: "g".into(), guest: None, atoms: thf, cages_per_cell: 1.0, full: false };
+            let group = CageGroup { phase: file.into(), cage: "g".into(), guest: None, atoms: thf, cages_per_cell: 1.0, full: false, max_molecules: 1 };
             let r = Reference::new(&ph, &[group], None).unwrap();
             assert_eq!(r.kinds.len(), want, "{file}");
             for k in &r.kinds {
