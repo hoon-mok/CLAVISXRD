@@ -199,6 +199,8 @@ export interface SeriesOptions {
   /** Settings of the routine. */
   options?: Record<string, unknown>;
   keep_projects?: boolean;
+  /** `carry: previous` also starts from a pattern in which a stage stopped without an accepted step. */
+  carry_over_aborted?: boolean;
 }
 export interface SeriesRow {
   index: number;

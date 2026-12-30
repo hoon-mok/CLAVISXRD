@@ -159,7 +159,9 @@ export function serve(post: (reply: TrajReply) => void): (m: TrajMessage) => Pro
         }
       }
       case "apply":
-        return apply_md_uiso(m.project, m.table);
+        // The engine takes an optional third value (the mode; none holds, as before). A package built
+        // before that types two values and one built after types three, so the call is typed loosely.
+        return (apply_md_uiso as unknown as (project: string, table: unknown, options?: unknown) => unknown)(m.project, m.table, undefined);
     }
   }
 

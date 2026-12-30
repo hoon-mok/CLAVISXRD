@@ -30,7 +30,8 @@ import { engineNames, flaggedRecipe, guestAtoms, guestRows, parameters, setParam
 import { parseProject, type Project } from "../project";
 import type { Settings } from "../settings";
 import { TOUR_GUEST, TOUR_RECIPE, tourActions } from "../tour-actions";
-import { createCommands, paletteEntries, referenceOverlays, type Host } from "./core";
+import { CSV_HEAD, type ResultsReport } from "../results";
+import { createCommands, paletteEntries, referenceOverlays, routineOptions, type Host } from "./core";
 
 const engine = (): Engine => ({
   version: wasm.version(),
@@ -215,6 +216,13 @@ describe("every command", () => {
     expect(await cmds.reg.run("set_histogram", { limits: [1] })).toMatchObject({ ok: false, error: { code: "invalid_args", details: [{ path: "limits" }] } });
     expect(await cmds.reg.run("set_axis", { axis: "x" })).toMatchObject({ ok: false, error: { code: "invalid_args" } });
     expect(await cmds.reg.run("nothing")).toMatchObject({ ok: false, error: { code: "unknown_command" } });
+  });
+
+  it("refuses a number on a bound its schema leaves out", async () => {
+    expect(await cmds.reg.run("set_limit", { name: "guest_uiso", max: 0 })).toMatchObject({ ok: false, error: { code: "invalid_args", details: [{ path: "max", message: "must be above 0" }] } });
+    expect(await cmds.reg.run("set_limit", { name: "guest_uiso", warn: 0 })).toMatchObject({ ok: false, error: { code: "invalid_args", details: [{ path: "warn", message: "must be above 0" }] } });
+    // A bound that includes its value still takes it.
+    expect(await cmds.reg.run("set_limit", { name: "guest_uiso", min: 0 })).toMatchObject({ ok: true });
   });
 
   it("asks before it runs when it is destructive, for agents too, and only then", async () => {
@@ -662,6 +670,116 @@ describe("a fit", () => {
     expect(plotModel(app, () => null).series.map((s) => s.id)).toEqual(["obs", "bkg0", "bkg", "obs_bkg"]);
     small = true;
     expect(textOf(inspectView(ctx))).not.toContain(en.inLimits);
+  }, 240_000);
+
+  it("saves the results with their provenance as CSV, JSON and Markdown, and reads the same back", async () => {
+    await openSynthetic();
+    expect(await cmds.reg.run("export_results")).toMatchObject({ ok: false, error: { code: "unavailable", message: en.whyNoResult } });
+    expect(await ok("get_results")).toMatchObject({ fit: null, series: null, provenance: { program: "CLAVISXRD", version: wasm.version(), recipe: null, limits: null } });
+    app.store.edit("profile", (p) => void Object.assign(p.histogram.instrument, { U: 3, V: -3, W: 5, X: 0.5, Y: 4 }));
+    await ok("set_limit", { name: "guest_uiso", max: 0.035 });
+    await ok("set_refine_background", { on: true });
+    const before = Date.now();
+    const fit = (await ok("run_fit", { recipe: "structure" }, "agent")) as unknown as { rwp: number; status: string; held: { code: string }[] };
+    // Switches changed after the fit are not the ones it ran with.
+    await ok("set_refine_background", { on: false });
+    await ok("set_hold_guest_uiso", { on: true });
+
+    expect(await ok("export_results")).toEqual({ file: "syn_si_ch4_results.csv" });
+    expect(await ok("export_results", { format: "json" }, "agent")).toEqual({ file: "syn_si_ch4_results.json" });
+    expect(await ok("export_results", { format: "md" })).toEqual({ file: "syn_si_ch4_results.md" });
+    expect((await cmds.reg.run("export_results", { format: "pdf" })).ok).toBe(false);
+    const r = JSON.parse(await blobs.get("syn_si_ch4_results.json")!.text()) as ResultsReport;
+    const result = app.fit.result!;
+    expect(r.fit!.r_factors).toEqual({ rwp: result.rwp, rp: result.rp, r_exp: result.r_exp, chi2: result.chi2, gof: result.gof, chisq: result.chisq, nobs: result.nobs });
+    expect(r.fit!.r_factors.rwp).toBe(fit.rwp);
+    expect(r.fit!.verdict).toEqual({ status: "needs_review", text: "needs review" });
+    expect(r.fit!.held).toEqual(result.checked!.held);
+    expect(r.fit!.held.map((x) => x.code)).toContain("guest_uiso_max");
+    expect(r.fit!.held.every((x) => x.stage && x.code && x.reason)).toBe(true);
+    // The cell of the cubic phase with one σ; θ and the hydration number as the fit gave them.
+    const ph = r.fit!.phases[0];
+    expect(ph.cell).toEqual(result.project.phases[0].cell);
+    expect(ph.cell_sigma[0]).toBeGreaterThan(0);
+    expect(ph.cell_sigma).toEqual([ph.cell_sigma[0], ph.cell_sigma[0], ph.cell_sigma[0], null, null, null]);
+    expect(ph.hydration_number).toBe(result.occupancy.hydration[0].number);
+    expect(r.fit!.occupancy.map((c) => [c.cage, c.theta, c.sigma])).toEqual(result.occupancy.cages.map((c) => [c.cage, c.theta, c.sigma]));
+    // Every isotropic atom has a row; the host oxygens and hydrogens follow O1 by the routine's own equations.
+    expect(r.fit!.uiso.map((u) => u.atom)).toEqual(result.project.phases[0].atoms.map((a) => a.label));
+    const source = Object.fromEntries(r.fit!.uiso.map((u) => [u.atom, u.source]));
+    expect([source.O1, source.O4, source.H11]).toEqual(["refined", "tied", "tied"]);
+    expect(r.fit!.uiso.find((u) => u.atom === "O1")!.sigma).toBeGreaterThan(0);
+    expect(r.fit!.uiso.find((u) => u.atom === "SMC")!.site).toBe("SC");
+    expect(r.provenance).toMatchObject({
+      program: "CLAVISXRD", version: wasm.version(), project: "syn_si_ch4", recipe: "structure", switches: { refine_background: true }, options: { refine_background: true }, max_cycles: null, standard: null, pose_search: null,
+      limits: { guest_uiso: { min: 0, max: 0.035, warn: 0.15 }, host_shift_max: 0.5 }, instrument_type: "PXC", radiation: "X-ray", wavelength: result.project.histogram.instrument.lam, two_theta_limits: result.project.histogram.limits, tof_limits: null, profile_source: "instrument",
+    });
+    expect(r.provenance.switches).toEqual({ refine_background: true });
+    expect(r.provenance.data_file).toBe(app.store.project.histogram.data.path ?? null);
+    for (const at of [r.provenance.fit_started!, r.provenance.fit_finished!, r.provenance.exported]) expect(Date.parse(at)).toBeGreaterThanOrEqual(before - 1000);
+    expect(Date.parse(r.provenance.fit_finished!)).toBeGreaterThanOrEqual(Date.parse(r.provenance.fit_started!));
+
+    // The agent reads the same report: one builder for the file and for get_results.
+    const got = (await ok("get_results", {}, "agent")) as unknown as { fit: Record<string, unknown>; series: unknown; provenance: Record<string, unknown> };
+    expect(got.fit).toMatchObject({ ...r.fit!.r_factors, status: "needs_review", verdict: "needs review", held: r.fit!.held, notes: r.fit!.notes, unexplained: r.fit!.unexplained, profile_source: "instrument", phases: r.fit!.phases, uiso: r.fit!.uiso, not_refined: [] });
+    expect({ ...got.provenance, exported: "" }).toEqual({ ...r.provenance, exported: "" });
+    expect(got.series).toBeNull();
+
+    const csv = (await blobs.get("syn_si_ch4_results.csv")!.text()).trimEnd().split("\n");
+    expect(csv[0]).toBe(CSV_HEAD.join(","));
+    expect(csv).toContain(`r_factors,,,Rwp,${result.rwp},,%,,`);
+    expect(csv).toContain(`r_factors,,,Rexp,${result.r_exp},,%,,`);
+    expect(csv).toContain("status,,,verdict,needs_review,,,,needs review");
+    expect(csv).toContain(`cell,sI-CH4,,a,${ph.cell[0]},${ph.cell_sigma[0]},Å,,`);
+    expect(csv.filter((l) => l.startsWith("held,")).length).toBe(r.fit!.held.length);
+    expect(csv).toContain(`provenance,,,version,${wasm.version()},,,,`);
+    expect(csv).toContain("provenance,,switches,refine_background,true,,,,");
+    expect(csv).toContain("provenance,,,pose_search,,,,,");
+    const md = await blobs.get("syn_si_ch4_results.md")!.text();
+    expect(md).toContain("Status: needs review");
+    expect(md).toContain("guest_uiso_max");
+    expect(md).toMatch(/\| sI-CH4 \| P m -3 n \| \d+\.\d+\(\d+\) \|/);
+
+    // The Export tab and the palette offer the three formats; a part of the results is not the project saved.
+    const { RIBBON } = await import("../ribbon");
+    expect(RIBBON.export.flatMap((g) => g.items).some((it) => "menu" in it && it.menu === "export_results")).toBe(true);
+    expect(cmds.reg.get("export_results")!.entries!(app).map((e) => e.args)).toEqual([{ format: "csv" }, { format: "json" }, { format: "md" }]);
+    expect(cmds.reg.tools().map((x) => x.name)).toContain("export_results");
+
+    // Another pattern or project takes the result away, and the file with it.
+    file("again.json", JSON.stringify(app.store.project));
+    await ok("open_project", { file: "again.json" });
+    expect(await cmds.reg.run("export_results")).toMatchObject({ ok: false, error: { code: "unavailable" } });
+    expect(await ok("get_results")).toMatchObject({ fit: null, provenance: { recipe: null, switches: null, fit_started: null } });
+  }, 240_000);
+
+  it("marks a Uiso the MD table holds as from MD, until another project is opened", async () => {
+    await openSynthetic();
+    app.store.edit("profile", (p) => void Object.assign(p.histogram.instrument, { U: 3, V: -3, W: 5, X: 0.5, Y: 4 }));
+    const real = app.engine!;
+    const at = app.store.project.phases[0].atoms.findIndex((a) => a.label === "LMC");
+    // The engine's answer to the MD table: the value set and one hold row.
+    app.engine = {
+      ...real,
+      trajectory: (job) => {
+        const p = JSON.parse((job as unknown as { project: string }).project) as Project;
+        p.phases[0].atoms[at].uiso = 0.05;
+        p.constraints.push({ kind: "hold", vars: [`0::AUiso:${at}`], mults: [1] });
+        return { cancel() {}, done: Promise.resolve({ project: p, applied: { phase: "sI-CH4", sites: ["LMC"], followers: [], warnings: [] } }) };
+      },
+    };
+    app.uiso = { table: { rows: [] } as never, cuts: [], runs: [] };
+    await ok("apply_md_uiso");
+    expect(app.uisoApplied).toEqual({ phase: "sI-CH4", sites: ["LMC"] });
+    app.engine = real;
+    await ok("run_fit", { recipe: "structure" });
+    await ok("export_results", { format: "json" });
+    const r = JSON.parse(await blobs.get("syn_si_ch4_results.json")!.text()) as ResultsReport;
+    expect(r.fit!.uiso.find((u) => u.atom === "LMC")).toMatchObject({ uiso: 0.05, sigma: null, source: "MD", site: "LC" });
+    expect(r.fit!.uiso.find((u) => u.atom === "SMC")!.source).toBe("refined");
+    file("again.json", JSON.stringify(app.store.project));
+    await ok("open_project", { file: "again.json" });
+    expect(app.uisoApplied).toBeNull();
   }, 240_000);
 
   it("marks the peaks a missing phase leaves", async () => {
@@ -1135,11 +1253,18 @@ describe("guests", () => {
     const applied = (await ok("apply_pose", { from: "search", rank: 0 })) as unknown as { applied: { guest: string; shift: number }[] };
     expect(applied.applied[0].guest).toBe("R22");
     expect(shift("R22", "LC")).toBeCloseTo(first.ranked[0].shift, 9);
+    // What repeats the search is kept for the results file; a pose given by hand is not a search, and undo forgets it.
+    expect(app.poseApplied).toEqual({ phase: "sI", guest: "R22", cage: "LC", seed: 7, steps: 40, restarts: 1, radius: 0.8, start: "centre", rank: 0, rwp: first.ranked[0].rwp, reached: 1 });
+    await ok("undo");
+    expect(app.poseApplied).toBeNull();
+    await ok("apply_pose", { from: "search", rank: 0 });
+    expect(app.poseApplied).toMatchObject({ seed: 7 });
     expect(await fails("apply_pose", { from: "search", rank: 99 })).toBe(en.whyNoPose);
     expect(await fails("apply_pose", { guest: "R22", cage: "LC", from: "md" })).toContain("R22");
     expect(await fails("apply_pose", { guest: "R22", cage: "LC" })).toContain("pose");
     await ok("apply_pose", { guest: "R22", cage: "LC", pose: { offset: [0.1, 0, 0], quaternion: [1, 0, 0, 0] } });
     expect(shift("R22", "LC")).toBeCloseTo(0.1, 9);
+    expect(app.poseApplied).toBeNull();
     await ok("undo");
     await ok("undo");
     expect(app.store.project).toBe(model);
@@ -1274,6 +1399,70 @@ describe("a series", () => {
     await ok("open_project", { file: "robust.json" });
     [1, 0.8, 1.25].forEach((f, k) => file(`f${k + 1}.csv`, frame(f)));
   }
+
+  it("runs the routine of the single fit: both get the same switches", async () => {
+    await openRobust();
+    await ok("series_add", { files: ["f1.csv", "f2.csv"] });
+    const real = app.engine!;
+    const base = real.recipes().find((r) => r.name === "structure")!.options ?? {};
+    let single: Record<string, unknown> | undefined;
+    let series: { options?: Record<string, unknown>; carry_over_aborted?: boolean } = {};
+    app.engine = {
+      ...real,
+      fit: (_p, recipe) => ((single = recipe.options), { cancel() {}, done: Promise.reject(new Error("not run here")) }),
+      series: (_t, _p, options) => {
+        series = options;
+        throw new Error("recorded");
+      },
+    };
+    const SWITCHES = ["set_refine_orientation", "set_refine_background", "set_full_cage_at_one", "set_hold_guest_uiso"];
+    const NAMES = ["refine_orientation", "refine_background", "full_cage_at_one", "hold_guest_uiso"];
+    for (let mask = 0; mask < 16; mask++) {
+      for (const [i, id] of SWITCHES.entries()) await ok(id, { on: !!(mask & (1 << i)) });
+      const on = Object.fromEntries(NAMES.flatMap((n, i) => (mask & (1 << i) ? [[n, true]] : [])));
+      expect(routineOptions(app, "structure"), `switches ${mask}`).toEqual(on);
+      await cmds.reg.run("run_fit", { recipe: "structure" });
+      await cmds.reg.run("series_run", { routine: "structure" });
+      // The single fit sends the routine's settings with the switches over them; the series sends the switches, over the same settings in the engine.
+      expect(series.options ?? {}, `series ${mask}`).toEqual(on);
+      expect(single, `single fit ${mask}`).toEqual({ ...base, ...(series.options ?? {}) });
+      expect(Object.fromEntries(NAMES.flatMap((n) => (single?.[n] ? [[n, single[n]]] : []))), `single fit ${mask}`).toEqual(series.options ?? {});
+      expect([app.series.orientation, app.series.background, app.series.atOne, app.series.holdUiso]).toEqual(NAMES.map((n) => !!on[n]));
+      // Another routine takes none of them, in either path.
+      await cmds.reg.run("run_fit", { recipe: "quantify" });
+      await cmds.reg.run("series_run", { routine: "quantify" });
+      expect([NAMES.some((n) => single?.[n]), series.options]).toEqual([false, undefined]);
+    }
+    for (const id of SWITCHES) await ok(id, { on: false });
+    expect(routineOptions(app, "quantify")).toEqual({});
+
+    // A stopped series starts anew when "orientation" or "background" is another one, as it does for the other two.
+    const row = { index: 0, name: "f1.csv", status: "needs_review", held: 0, fractions: [], theta: [], cells: [] } as never;
+    const stopped = () => Object.assign(app.series, { routine: "structure", carry: "template", atOne: false, holdUiso: false, orientation: false, background: false, carryAborted: false, state: "{}", template: "{}", rows: [row, null] });
+    stopped();
+    await cmds.reg.run("series_run", { routine: "structure" });
+    expect(app.series.rows[0]).toBeTruthy();
+    for (const id of ["set_refine_orientation", "set_refine_background"]) {
+      stopped();
+      await ok(id, { on: true });
+      await cmds.reg.run("series_run", { routine: "structure" });
+      expect(app.series.rows.filter(Boolean), id).toHaveLength(0);
+      await ok(id, { on: false });
+    }
+    // Carrying over stopped stages is asked for by the run, kept for the next one, and also starts the series anew.
+    stopped();
+    await cmds.reg.run("series_run", { routine: "structure", carry: "previous" });
+    expect(series.carry_over_aborted).toBeUndefined();
+    stopped();
+    await cmds.reg.run("series_run", { routine: "structure", carry_over_aborted: true });
+    expect([series.carry_over_aborted, app.series.carryAborted, app.series.rows.filter(Boolean).length]).toEqual([true, true, 0]);
+    await cmds.reg.run("series_run", { routine: "structure" });
+    expect(series.carry_over_aborted).toBe(true);
+    await cmds.reg.run("series_run", { routine: "structure", carry_over_aborted: false });
+    expect([series.carry_over_aborted, app.series.carryAborted]).toEqual([undefined, false]);
+    expect((await cmds.reg.run("series_run", { carry_over_aborted: "yes" })).ok).toBe(false);
+    app.engine = real;
+  });
 
   it("needs patterns, one time per pattern and no pattern twice", async () => {
     await openRobust();
