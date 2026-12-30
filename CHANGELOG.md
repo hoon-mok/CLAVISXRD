@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+`web/pkg` is not rebuilt in this change; the engine items below reach the page after `wasm-pack build`.
+
+- Engine: host water is found by element, not by the literal type strings `O`, `H` and `D`. A CIF that types its
+  atoms `O2-`, `O-2`, `OW`, `H1+` or `2H` now gives the same host, hydration number, weight fractions and search wall.
+  Before, such a file gave 0 host oxygens and a hydration number of -0.0 with no warning. A hydrate phase with no
+  host water now warns and has no hydration row. The web side reads type symbols the same way.
+- Engine: `place_guest` and `apply_pose` stop when the tabulated cage centre is within 3.0 Å of a host oxygen (a host
+  in another origin setting), and by default refuse a pose with a heavy atom within 2.0 Å of one; `allow_contact`
+  takes the pose anyway. Before, Xe went onto a host oxygen of such a host with no error. `guest_clearance` returns
+  the shortest contact, and `quantify` and `structure` warn of one.
+- Engine: when a fit moved a guest Uiso above its limit and the block ended held or tied, the result names the cage
+  and the limit and says that θ of that cage is not reliable. The default limit and the tie between cages are as
+  before.
+- Engine: `apply_md_uiso` takes a mode: `hold` (as before, the default), `start` (set and leave free) and `limit`
+  (set, with a window in `limits.params`). It returns what it set, and `release_md_uiso` takes it back.
+- Engine: a result warns that σ may be too small when the joint Hessian failed or left values out.
+- Web: `export_results` saves the results as CSV, JSON or Markdown: R factors, cells, weight fractions, θ ± σ, Uiso
+  with its source, hydration numbers, the verdict, every held gate, and what the fit was run with (version, routine,
+  switches, limits, pose-search seed, wavelength, range, file). `get_results` returns the same report.
+- Web: a series runs with the same switches as a single fit. Before, it dropped "orientation" and "refine
+  background". `series_run` takes `carry_over_aborted`.
+- Web: command arguments honour `exclusiveMinimum` and `exclusiveMaximum`.
+
 ## 0.1.18 (2026-12-26)
 
 - Engine and web: a series row says when its peak widths came from its own pattern and not from an instrument file. The
