@@ -428,6 +428,5016 @@
     ]
    ],
    "source": "fixtures/structures/sH-Xe-NH.cif"
+  },
+  {
+   "name": "H2",
+   "title": "hydrogen",
+   "elements": [
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.3707
+    ],
+    [
+     0.0,
+     0.0,
+     0.3707
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "H2",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "SC, LC (multiple)",
+   "help_gas": false,
+   "reference": "Mao et al., Science (2002); Florusse et al., Science (2004)",
+   "doi": [
+    "10.1126/science.1075394",
+    "10.1126/science.1102076"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "Ar",
+   "title": "argon",
+   "elements": [
+    "Ar"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "Ar",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "reference": "Davidson et al., Nature (1984)",
+   "doi": [
+    "10.1038/311142a0"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "Kr",
+   "title": "krypton",
+   "elements": [
+    "Kr"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "Kr",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "reference": "Davidson et al., Nature (1984)",
+   "doi": [
+    "10.1038/311142a0"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "O2",
+   "title": "oxygen",
+   "elements": [
+    "O",
+    "O"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.60375
+    ],
+    [
+     0.0,
+     0.0,
+     0.60375
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "O2",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "reference": "Tse et al., J. Incl. Phenom. (1986)",
+   "doi": [
+    "10.1007/bf00657996"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "CO",
+   "title": "carbon monoxide",
+   "elements": [
+    "C",
+    "O"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.644301
+    ],
+    [
+     0.0,
+     0.0,
+     0.483699
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "CO",
+   "state": "gas",
+   "structure": "sI (sII reported)",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "reference": "Davidson et al., Nature (1987); Zhu et al., Nat. Commun. (2014)",
+   "doi": [
+    "10.1038/328418a0",
+    "10.1038/ncomms5128"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "N2O",
+   "title": "nitrous oxide",
+   "elements": [
+    "N",
+    "N",
+    "O"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -1.199418
+    ],
+    [
+     0.0,
+     0.0,
+     -0.071418
+    ],
+    [
+     0.0,
+     0.0,
+     1.112582
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "N2O",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "H2S",
+   "title": "hydrogen sulfide",
+   "elements": [
+    "S",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.054845
+    ],
+    [
+     0.961847,
+     0.0,
+     0.872379
+    ],
+    [
+     -0.961847,
+     0.0,
+     0.872379
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "H2S",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "reference": "Carroll, Natural Gas Hydrates, ch. 2 'Hydrate types and formers', Elsevier (2009); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1016/b978-0-7506-8490-3.00002-1",
+    "10.1201/9781420008494"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "SO2",
+   "title": "sulfur dioxide",
+   "elements": [
+    "S",
+    "O",
+    "O"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.36115
+    ],
+    [
+     1.234889,
+     0.0,
+     0.361907
+    ],
+    [
+     -1.234889,
+     0.0,
+     0.361907
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "SO2",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "reference": "von Stackelberg & Mueller, Z. Elektrochem. (1954); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1002/bbpc.19540580105",
+    "10.1201/9781420008494"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "Cl2",
+   "title": "chlorine",
+   "elements": [
+    "Cl",
+    "Cl"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.994
+    ],
+    [
+     0.0,
+     0.0,
+     0.994
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "Cl2",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "LC (SC partly)",
+   "help_gas": false,
+   "reference": "Pauling & Marsh, PNAS (1952)",
+   "doi": [
+    "10.1073/pnas.38.2.112"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "SF6",
+   "title": "sulfur hexafluoride",
+   "elements": [
+    "S",
+    "F",
+    "F",
+    "F",
+    "F",
+    "F",
+    "F"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     1.561,
+     0.0,
+     0.0
+    ],
+    [
+     -1.561,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.561,
+     0.0
+    ],
+    [
+     0.0,
+     -1.561,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.561
+    ],
+    [
+     0.0,
+     0.0,
+     -1.561
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "SF6",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Sortland & Robinson, Can. J. Chem. Eng. (1964); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1002/cjce.5450420107",
+    "10.1201/9781420008494"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "CF4",
+   "title": "tetrafluoromethane",
+   "elements": [
+    "C",
+    "F",
+    "F",
+    "F",
+    "F"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.761525,
+     0.761525,
+     0.761525
+    ],
+    [
+     0.761525,
+     -0.761525,
+     -0.761525
+    ],
+    [
+     -0.761525,
+     0.761525,
+     -0.761525
+    ],
+    [
+     -0.761525,
+     -0.761525,
+     0.761525
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "CF4",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "reference": "Tse, Klein & McDonald, J. Chem. Phys. (1984)",
+   "doi": [
+    "10.1063/1.447569"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "C2H6",
+   "title": "ethane",
+   "elements": [
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.753838,
+     0.057357,
+     0.004282
+    ],
+    [
+     0.753838,
+     -0.057357,
+     -0.004282
+    ],
+    [
+     -1.062053,
+     1.04677,
+     0.355119
+    ],
+    [
+     -1.192814,
+     -0.695049,
+     0.666253
+    ],
+    [
+     -1.15642,
+     -0.092167,
+     -1.001993
+    ],
+    [
+     1.062053,
+     -1.04677,
+     -0.355119
+    ],
+    [
+     1.192814,
+     0.695049,
+     -0.666253
+    ],
+    [
+     1.15642,
+     0.092167,
+     1.001993
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC",
+   "formula": "C2H6",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Udachin, Ratcliffe & Ripmeester, J. Supramol. Chem. (2002); Carroll, Natural Gas Hydrates, ch. 2 'Hydrate types and formers', Elsevier (2009)",
+   "doi": [
+    "10.1016/s1472-7862(03)00049-2",
+    "10.1016/b978-0-7506-8490-3.00002-1"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "C2H4",
+   "title": "ethylene",
+   "elements": [
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.667796,
+     0.002254,
+     0.01119
+    ],
+    [
+     -0.667796,
+     -0.002254,
+     -0.01119
+    ],
+    [
+     1.223203,
+     0.931006,
+     0.096254
+    ],
+    [
+     1.231997,
+     -0.922719,
+     -0.055111
+    ],
+    [
+     -1.231997,
+     0.922719,
+     0.055111
+    ],
+    [
+     -1.223203,
+     -0.931006,
+     -0.096254
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C=C",
+   "formula": "C2H4",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "LC (SC partly)",
+   "help_gas": false,
+   "reference": "Sugahara, Morita & Ohgaki, Chem. Eng. Sci. (2000)",
+   "doi": [
+    "10.1016/s0009-2509(00)00226-8"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "C3H8",
+   "title": "propane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.237053,
+     0.286382,
+     0.204155
+    ],
+    [
+     -0.036038,
+     -0.510584,
+     -0.276238
+    ],
+    [
+     1.270723,
+     0.190652,
+     0.053932
+    ],
+    [
+     -1.206534,
+     0.426125,
+     1.289489
+    ],
+    [
+     -2.164693,
+     -0.238365,
+     -0.044884
+    ],
+    [
+     -1.267521,
+     1.273338,
+     -0.268495
+    ],
+    [
+     -0.106604,
+     -0.659374,
+     -1.359424
+    ],
+    [
+     -0.045949,
+     -1.501975,
+     0.190082
+    ],
+    [
+     1.380503,
+     0.327371,
+     1.134518
+    ],
+    [
+     2.119502,
+     -0.401908,
+     -0.301518
+    ],
+    [
+     1.319516,
+     1.174582,
+     -0.423467
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CCC",
+   "formula": "C3H8",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Udachin, Ratcliffe & Ripmeester, J. Supramol. Chem. (2002); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1016/s1472-7862(03)00049-2",
+    "10.1201/9781420008494"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "C3H6",
+   "title": "propylene",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.248558,
+     0.1155,
+     -0.161367
+    ],
+    [
+     0.09804,
+     -0.139984,
+     0.431723
+    ],
+    [
+     1.251446,
+     0.007074,
+     -0.23147
+    ],
+    [
+     -1.852477,
+     -0.796127,
+     -0.121463
+    ],
+    [
+     -1.185806,
+     0.438385,
+     -1.205384
+    ],
+    [
+     -1.764293,
+     0.895469,
+     0.407001
+    ],
+    [
+     0.121224,
+     -0.465382,
+     1.469441
+    ],
+    [
+     2.201083,
+     -0.194342,
+     0.254789
+    ],
+    [
+     1.277567,
+     0.329456,
+     -1.267762
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC=C",
+   "formula": "C3H6",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "cC3H6",
+   "title": "cyclopropane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.637623,
+     -0.587804,
+     -0.012424
+    ],
+    [
+     -0.179523,
+     0.830974,
+     0.171709
+    ],
+    [
+     0.817146,
+     -0.24317,
+     -0.159285
+    ],
+    [
+     -1.196265,
+     -0.829817,
+     -0.90919
+    ],
+    [
+     -0.942898,
+     -1.14221,
+     0.867509
+    ],
+    [
+     -0.427823,
+     1.550116,
+     -0.600317
+    ],
+    [
+     -0.174459,
+     1.237724,
+     1.176383
+    ],
+    [
+     1.497407,
+     -0.564102,
+     0.621157
+    ],
+    [
+     1.244041,
+     -0.25171,
+     -1.155542
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CC1",
+   "formula": "C3H6",
+   "state": "gas",
+   "structure": "sI and sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Hafemann & Miller, J. Phys. Chem. (1969); Tse, Klein & McDonald, J. Chem. Phys. (1984)",
+   "doi": [
+    "10.1021/j100725a037",
+    "10.1063/1.447569"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "iC4H10",
+   "title": "isobutane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.450635,
+     -0.083711,
+     -0.03964
+    ],
+    [
+     -0.018307,
+     -0.013335,
+     0.371728
+    ],
+    [
+     -0.790954,
+     -1.204624,
+     -0.190245
+    ],
+    [
+     -0.643772,
+     1.299923,
+     -0.09315
+    ],
+    [
+     2.013835,
+     0.75362,
+     0.385799
+    ],
+    [
+     1.561735,
+     -0.048016,
+     -1.128786
+    ],
+    [
+     1.910108,
+     -1.011473,
+     0.317371
+    ],
+    [
+     -0.072226,
+     -0.052611,
+     1.466579
+    ],
+    [
+     -1.838658,
+     -1.172831,
+     0.126962
+    ],
+    [
+     -0.768766,
+     -1.21339,
+     -1.285365
+    ],
+    [
+     -0.362613,
+     -2.147955,
+     0.164674
+    ],
+    [
+     -0.109661,
+     2.156471,
+     0.331546
+    ],
+    [
+     -0.615746,
+     1.3905,
+     -1.184419
+    ],
+    [
+     -1.689433,
+     1.366501,
+     0.225405
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)C",
+   "formula": "C4H10",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "nC4H10",
+   "title": "n-butane (gauche)",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.573624,
+     0.373085,
+     0.388256
+    ],
+    [
+     0.649956,
+     -0.109543,
+     -0.719487
+    ],
+    [
+     -0.673906,
+     -0.675311,
+     -0.204719
+    ],
+    [
+     -1.551174,
+     0.362642,
+     0.478099
+    ],
+    [
+     2.535737,
+     0.681907,
+     -0.033057
+    ],
+    [
+     1.762506,
+     -0.421748,
+     1.116701
+    ],
+    [
+     1.151742,
+     1.233574,
+     0.915738
+    ],
+    [
+     0.457783,
+     0.713288,
+     -1.417874
+    ],
+    [
+     1.165913,
+     -0.893107,
+     -1.287123
+    ],
+    [
+     -0.481871,
+     -1.502682,
+     0.488323
+    ],
+    [
+     -1.226575,
+     -1.094852,
+     -1.053799
+    ],
+    [
+     -2.517324,
+     -0.07848,
+     0.743623
+    ],
+    [
+     -1.738299,
+     1.215032,
+     -0.182568
+    ],
+    [
+     -1.091748,
+     0.732493,
+     1.399404
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy, gauche; SMILES CCCC",
+   "formula": "C4H10",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Davidson et al., Can. J. Chem. (1977); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1139/v77-512",
+    "10.1201/9781420008494"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "neoC5H12",
+   "title": "neopentane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.343858,
+     -1.098226,
+     -1.016327
+    ],
+    [
+     -0.0,
+     -0.0,
+     0.0
+    ],
+    [
+     -0.329963,
+     -0.492023,
+     1.416439
+    ],
+    [
+     1.496411,
+     0.331238,
+     -0.091086
+    ],
+    [
+     -0.82259,
+     1.259011,
+     -0.309026
+    ],
+    [
+     -0.118721,
+     -0.775749,
+     -2.039128
+    ],
+    [
+     -1.407906,
+     -1.356865,
+     -0.975009
+    ],
+    [
+     0.229011,
+     -2.011755,
+     -0.821171
+    ],
+    [
+     -1.393697,
+     -0.736957,
+     1.512757
+    ],
+    [
+     -0.094702,
+     0.27206,
+     2.165858
+    ],
+    [
+     0.24322,
+     -1.391847,
+     1.666593
+    ],
+    [
+     1.772961,
+     1.113934,
+     0.624252
+    ],
+    [
+     1.763152,
+     0.686032,
+     -1.092969
+    ],
+    [
+     2.110885,
+     -0.549973,
+     0.124987
+    ],
+    [
+     -0.598466,
+     2.062682,
+     0.401383
+    ],
+    [
+     -1.897461,
+     1.053664,
+     -0.251715
+    ],
+    [
+     -0.608277,
+     1.634777,
+     -1.315837
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)(C)C",
+   "formula": "C5H12",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Energies (2022), Raman table; Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.3390/en15020485",
+    "10.1201/9781420008494"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "EO",
+   "title": "ethylene oxide",
+   "elements": [
+    "C",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.745893,
+     0.41005,
+     0.12443
+    ],
+    [
+     -0.750117,
+     0.420672,
+     -0.018407
+    ],
+    [
+     0.004045,
+     -0.795419,
+     -0.101517
+    ],
+    [
+     1.34507,
+     0.788146,
+     -0.693962
+    ],
+    [
+     1.171299,
+     0.557171,
+     1.108868
+    ],
+    [
+     -1.178231,
+     0.806062,
+     -0.934882
+    ],
+    [
+     -1.352002,
+     0.575088,
+     0.867948
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CO1",
+   "formula": "C2H4O",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "LC (SC partly)",
+   "help_gas": false,
+   "reference": "McMullan & Jeffrey, J. Chem. Phys. (1965); Seol, ACS Omega (2023)",
+   "doi": [
+    "10.1063/1.1703228",
+    "10.1021/acsomega.3c05901"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "TMO",
+   "title": "trimethylene oxide (oxetane)",
+   "elements": [
+    "C",
+    "C",
+    "O",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.295776,
+     1.054966,
+     0.195528
+    ],
+    [
+     -0.973124,
+     0.294673,
+     -0.172897
+    ],
+    [
+     -0.264222,
+     -0.96463,
+     -0.210955
+    ],
+    [
+     0.960599,
+     -0.316843,
+     0.201381
+    ],
+    [
+     0.661007,
+     1.738016,
+     -0.575451
+    ],
+    [
+     0.267844,
+     1.55953,
+     1.164226
+    ],
+    [
+     -1.755359,
+     0.289867,
+     0.59147
+    ],
+    [
+     -1.402605,
+     0.544774,
+     -1.146891
+    ],
+    [
+     1.756807,
+     -0.454353,
+     -0.535378
+    ],
+    [
+     1.290957,
+     -0.673495,
+     1.181093
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1COC1",
+   "formula": "C3H6O",
+   "state": "liquid",
+   "structure": "sI and sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Rondinone et al., J. Phys. Chem. B (2003)",
+   "doi": [
+    "10.1021/jp027127q"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "R32",
+   "title": "difluoromethane (R32)",
+   "elements": [
+    "F",
+    "C",
+    "F",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.102228,
+     0.165145,
+     -0.041978
+    ],
+    [
+     -0.038161,
+     -0.562269,
+     0.020908
+    ],
+    [
+     -1.06964,
+     0.315006,
+     0.024123
+    ],
+    [
+     -0.050138,
+     -1.143505,
+     0.945115
+    ],
+    [
+     -0.109356,
+     -1.206524,
+     -0.857729
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES FCF",
+   "formula": "CH2F2",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "reference": "Akiya et al., Int. J. Thermophys. (1999)",
+   "doi": [
+    "10.1023/a:1022614114505"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "R134a",
+   "title": "1,1,1,2-tetrafluoroethane (R134a)",
+   "elements": [
+    "F",
+    "C",
+    "C",
+    "F",
+    "F",
+    "F",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.706931,
+     -0.966674,
+     -0.334328
+    ],
+    [
+     1.19044,
+     0.258478,
+     -0.037655
+    ],
+    [
+     -0.317898,
+     0.202091,
+     0.066889
+    ],
+    [
+     -0.815521,
+     1.427456,
+     0.362152
+    ],
+    [
+     -0.886895,
+     -0.19295,
+     -1.092818
+    ],
+    [
+     -0.722181,
+     -0.640519,
+     1.042235
+    ],
+    [
+     1.631681,
+     0.586385,
+     0.90753
+    ],
+    [
+     1.497874,
+     0.949973,
+     -0.826902
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES FCC(F)(F)F",
+   "formula": "C2H2F4",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Akiya et al., Int. J. Thermophys. (1999)",
+   "doi": [
+    "10.1023/a:1022614114505"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "R152a",
+   "title": "1,1-difluoroethane (R152a)",
+   "elements": [
+    "C",
+    "C",
+    "F",
+    "F",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.419696,
+     -0.303506,
+     0.16831
+    ],
+    [
+     0.079023,
+     -0.214497,
+     0.305015
+    ],
+    [
+     0.665413,
+     -0.661954,
+     -0.832163
+    ],
+    [
+     0.444706,
+     1.082422,
+     0.451721
+    ],
+    [
+     -1.756915,
+     0.285742,
+     -0.690254
+    ],
+    [
+     -1.914789,
+     0.091293,
+     1.060012
+    ],
+    [
+     -1.733862,
+     -1.338671,
+     0.007539
+    ],
+    [
+     0.457189,
+     -0.790942,
+     1.153223
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(F)F",
+   "formula": "C2H4F2",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Kubota et al., J. Chem. Eng. Jpn. (1984)",
+   "doi": [
+    "10.1252/jcej.17.423"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "R141b",
+   "title": "1,1-dichloro-1-fluoroethane (R141b)",
+   "elements": [
+    "C",
+    "C",
+    "F",
+    "Cl",
+    "Cl",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.760683,
+     -0.258832,
+     -0.028303
+    ],
+    [
+     -0.274132,
+     -0.094629,
+     0.228747
+    ],
+    [
+     -0.030969,
+     -0.363536,
+     1.540075
+    ],
+    [
+     0.233105,
+     1.573767,
+     -0.116144
+    ],
+    [
+     0.656256,
+     -1.233156,
+     -0.770211
+    ],
+    [
+     -2.340468,
+     0.414939,
+     0.612459
+    ],
+    [
+     -2.085585,
+     -1.275803,
+     0.218483
+    ],
+    [
+     -2.024743,
+     -0.055528,
+     -1.071618
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(F)(Cl)Cl",
+   "formula": "C2H3Cl2F",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Brouwer et al., Supramol. Chem. (1997)",
+   "doi": [
+    "10.1080/10610279708034955"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "CP",
+   "title": "cyclopentane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.849297,
+     -0.954419,
+     -0.008563
+    ],
+    [
+     -0.609338,
+     -1.044628,
+     0.43685
+    ],
+    [
+     -1.199974,
+     0.353231,
+     0.259972
+    ],
+    [
+     -0.181582,
+     1.118523,
+     -0.571037
+    ],
+    [
+     1.145135,
+     0.533359,
+     -0.119759
+    ],
+    [
+     0.964474,
+     -1.432301,
+     -0.988829
+    ],
+    [
+     1.526405,
+     -1.458721,
+     0.687401
+    ],
+    [
+     -0.685169,
+     -1.361764,
+     1.482606
+    ],
+    [
+     -1.148481,
+     -1.781781,
+     -0.168015
+    ],
+    [
+     -1.31574,
+     0.830105,
+     1.240659
+    ],
+    [
+     -2.185368,
+     0.329018,
+     -0.214975
+    ],
+    [
+     -0.33999,
+     0.922292,
+     -1.638071
+    ],
+    [
+     -0.239422,
+     2.198495,
+     -0.408598
+    ],
+    [
+     1.424883,
+     0.93761,
+     0.860284
+    ],
+    [
+     1.956247,
+     0.744769,
+     -0.822237
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCCC1",
+   "formula": "C5H10",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Sun et al., J. Chem. Eng. Data (2002); Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011)",
+   "doi": [
+    "10.1021/je0102199",
+    "10.1021/ie200442h"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "CH",
+   "title": "cyclohexane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.849631,
+     -1.117369,
+     -0.454295
+    ],
+    [
+     -0.509103,
+     -1.371242,
+     0.19308
+    ],
+    [
+     -1.461913,
+     -0.197969,
+     -0.019731
+    ],
+    [
+     -0.849631,
+     1.117369,
+     0.454295
+    ],
+    [
+     0.509103,
+     1.371242,
+     -0.19308
+    ],
+    [
+     1.461913,
+     0.197969,
+     0.019731
+    ],
+    [
+     1.529125,
+     -1.945262,
+     -0.222657
+    ],
+    [
+     0.734726,
+     -1.09353,
+     -1.544998
+    ],
+    [
+     -0.950323,
+     -2.284675,
+     -0.221335
+    ],
+    [
+     -0.374286,
+     -1.540599,
+     1.268509
+    ],
+    [
+     -1.711983,
+     -0.12037,
+     -1.085024
+    ],
+    [
+     -2.399848,
+     -0.382542,
+     0.515979
+    ],
+    [
+     -0.734726,
+     1.09353,
+     1.544998
+    ],
+    [
+     -1.529125,
+     1.945262,
+     0.222657
+    ],
+    [
+     0.374286,
+     1.540599,
+     -1.268509
+    ],
+    [
+     0.950323,
+     2.284676,
+     0.221335
+    ],
+    [
+     1.711982,
+     0.12037,
+     1.085024
+    ],
+    [
+     2.399849,
+     0.382542,
+     -0.515978
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCCCC1",
+   "formula": "C6H12",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Sun et al., J. Chem. Eng. Data (2002); Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011); Ripmeester & Ratcliffe, J. Phys. Chem. (1990)",
+   "doi": [
+    "10.1021/je0102199",
+    "10.1021/ie200442h",
+    "10.1021/j100388a006"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "Bz",
+   "title": "benzene",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.631073,
+     1.241027,
+     0.084485
+    ],
+    [
+     -0.761204,
+     1.16804,
+     0.042323
+    ],
+    [
+     -1.392277,
+     -0.072987,
+     -0.042162
+    ],
+    [
+     -0.631073,
+     -1.241027,
+     -0.084485
+    ],
+    [
+     0.761204,
+     -1.16804,
+     -0.042323
+    ],
+    [
+     1.392277,
+     0.072987,
+     0.042162
+    ],
+    [
+     1.122752,
+     2.20793,
+     0.150308
+    ],
+    [
+     -1.354269,
+     2.078077,
+     0.075298
+    ],
+    [
+     -2.477021,
+     -0.129853,
+     -0.075011
+    ],
+    [
+     -1.122752,
+     -2.20793,
+     -0.150309
+    ],
+    [
+     1.354269,
+     -2.078077,
+     -0.075298
+    ],
+    [
+     2.477021,
+     0.129853,
+     0.075011
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES c1ccccc1",
+   "formula": "C6H6",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990)",
+   "doi": [
+    "10.1021/j100388a006"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "Acetone",
+   "title": "acetone",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.190749,
+     0.694105,
+     0.48121
+    ],
+    [
+     -0.010425,
+     -0.072766,
+     -0.05083
+    ],
+    [
+     1.354046,
+     0.445643,
+     0.314944
+    ],
+    [
+     -0.153917,
+     -1.074281,
+     -0.750423
+    ],
+    [
+     -1.16173,
+     1.719238,
+     0.10388
+    ],
+    [
+     -1.165886,
+     0.693122,
+     1.573684
+    ],
+    [
+     -2.118584,
+     0.22082,
+     0.148171
+    ],
+    [
+     1.474636,
+     1.461835,
+     -0.068369
+    ],
+    [
+     1.470481,
+     0.435721,
+     1.401435
+    ],
+    [
+     2.122532,
+     -0.193264,
+     -0.128923
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)=O",
+   "formula": "C3H6O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Quist & Frank, J. Phys. Chem. (1961); Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011)",
+   "doi": [
+    "10.1021/j100821a501",
+    "10.1021/ie200442h"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "Dioxane14",
+   "title": "1,4-dioxane",
+   "elements": [
+    "C",
+    "C",
+    "O",
+    "C",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.081616,
+     -0.891717,
+     0.026161
+    ],
+    [
+     -1.246026,
+     0.6106,
+     -0.200802
+    ],
+    [
+     -0.19558,
+     1.337288,
+     0.454102
+    ],
+    [
+     1.081616,
+     0.891717,
+     -0.02616
+    ],
+    [
+     1.246027,
+     -0.6106,
+     0.200801
+    ],
+    [
+     0.195579,
+     -1.337289,
+     -0.454102
+    ],
+    [
+     -1.157133,
+     -1.137075,
+     1.091824
+    ],
+    [
+     -1.857386,
+     -1.446076,
+     -0.51018
+    ],
+    [
+     -2.20119,
+     0.955907,
+     0.205669
+    ],
+    [
+     -1.219899,
+     0.849995,
+     -1.27017
+    ],
+    [
+     1.857385,
+     1.446076,
+     0.51018
+    ],
+    [
+     1.157133,
+     1.137077,
+     -1.091823
+    ],
+    [
+     2.20119,
+     -0.955907,
+     -0.20567
+    ],
+    [
+     1.219899,
+     -0.849995,
+     1.270169
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1COCCO1",
+   "formula": "C4H8O2",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011)",
+   "doi": [
+    "10.1021/ie200442h"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "Dioxane13",
+   "title": "1,3-dioxane",
+   "elements": [
+    "C",
+    "C",
+    "O",
+    "C",
+    "O",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.260199,
+     -0.178625,
+     -0.696675
+    ],
+    [
+     -0.47128,
+     -1.34191,
+     -0.120736
+    ],
+    [
+     0.302183,
+     -0.90663,
+     0.992409
+    ],
+    [
+     1.171719,
+     0.156667,
+     0.623105
+    ],
+    [
+     0.454705,
+     1.291521,
+     0.152918
+    ],
+    [
+     -0.31106,
+     0.967185,
+     -1.002597
+    ],
+    [
+     -1.981652,
+     0.159363,
+     0.057247
+    ],
+    [
+     -1.813857,
+     -0.481546,
+     -1.590446
+    ],
+    [
+     0.192123,
+     -1.785238,
+     -0.872818
+    ],
+    [
+     -1.151466,
+     -2.126726,
+     0.224753
+    ],
+    [
+     1.72803,
+     0.458725,
+     1.515097
+    ],
+    [
+     1.899156,
+     -0.179927,
+     -0.12608
+    ],
+    [
+     -0.874992,
+     1.857842,
+     -1.296982
+    ],
+    [
+     0.365617,
+     0.715174,
+     -1.827744
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1COCOC1",
+   "formula": "C4H8O2",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Seol, Shin & Park, Front. Chem. (2020)",
+   "doi": [
+    "10.3389/fchem.2020.00614"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "Dioxolane",
+   "title": "1,3-dioxolane",
+   "elements": [
+    "C",
+    "C",
+    "O",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.951666,
+     0.742154,
+     -0.185806
+    ],
+    [
+     -0.954814,
+     -0.757763,
+     -0.071468
+    ],
+    [
+     0.280505,
+     -1.038736,
+     0.583978
+    ],
+    [
+     1.155082,
+     0.009457,
+     0.155875
+    ],
+    [
+     0.408514,
+     1.044377,
+     -0.490997
+    ],
+    [
+     -1.617912,
+     1.120308,
+     -0.965002
+    ],
+    [
+     -1.199973,
+     1.219474,
+     0.768422
+    ],
+    [
+     -1.797587,
+     -1.148273,
+     0.50409
+    ],
+    [
+     -0.933614,
+     -1.236943,
+     -1.056344
+    ],
+    [
+     1.892521,
+     -0.392476,
+     -0.545353
+    ],
+    [
+     1.673726,
+     0.421675,
+     1.026605
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1COCO1",
+   "formula": "C3H6O2",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Venkateswaran, Easterfield & Davidson, Can. J. Chem. (1967)",
+   "doi": [
+    "10.1139/v67-147"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "PO",
+   "title": "propylene oxide",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.504942,
+     -0.282696,
+     0.242279
+    ],
+    [
+     -0.27813,
+     0.257233,
+     -0.40066
+    ],
+    [
+     1.006361,
+     -0.526179,
+     -0.415688
+    ],
+    [
+     0.787907,
+     0.551705,
+     0.508145
+    ],
+    [
+     -1.271663,
+     -0.959929,
+     1.070474
+    ],
+    [
+     -2.116834,
+     0.535754,
+     0.633802
+    ],
+    [
+     -2.101446,
+     -0.834134,
+     -0.490836
+    ],
+    [
+     -0.47919,
+     0.960747,
+     -1.19676
+    ],
+    [
+     1.013811,
+     -1.532488,
+     -0.016615
+    ],
+    [
+     1.704478,
+     -0.353578,
+     -1.225011
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1CO1",
+   "formula": "C3H6O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Seol, ACS Omega (2023)",
+   "doi": [
+    "10.1021/acsomega.3c05901"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "THP",
+   "title": "tetrahydropyran",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "O",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.161295,
+     1.155615,
+     0.939108
+    ],
+    [
+     -1.339174,
+     0.568933,
+     0.168382
+    ],
+    [
+     -1.077972,
+     -0.888727,
+     -0.188214
+    ],
+    [
+     0.143718,
+     -1.020933,
+     -0.914897
+    ],
+    [
+     1.271815,
+     -0.588125,
+     -0.154535
+    ],
+    [
+     1.147575,
+     0.887056,
+     0.204023
+    ],
+    [
+     -0.117679,
+     0.702846,
+     1.937281
+    ],
+    [
+     -0.301137,
+     2.233022,
+     1.079475
+    ],
+    [
+     -2.260369,
+     0.659562,
+     0.753306
+    ],
+    [
+     -1.47418,
+     1.145361,
+     -0.755139
+    ],
+    [
+     -1.03832,
+     -1.517718,
+     0.708912
+    ],
+    [
+     -1.885925,
+     -1.267542,
+     -0.822145
+    ],
+    [
+     1.366466,
+     -1.21008,
+     0.743379
+    ],
+    [
+     2.166644,
+     -0.749106,
+     -0.764061
+    ],
+    [
+     1.999434,
+     1.204509,
+     0.81436
+    ],
+    [
+     1.159143,
+     1.482235,
+     -0.717397
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCOCC1",
+   "formula": "C5H10O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Takeya et al., J. Phys. Chem. Lett. (2023)",
+   "doi": [
+    "10.1021/acs.jpclett.2c03392"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "Furan",
+   "title": "furan",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "O",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.114451,
+     0.498108,
+     0.051938
+    ],
+    [
+     0.106946,
+     1.210442,
+     0.127294
+    ],
+    [
+     1.105314,
+     0.269404,
+     0.028746
+    ],
+    [
+     0.574232,
+     -0.973795,
+     -0.102154
+    ],
+    [
+     -0.776026,
+     -0.827817,
+     -0.087325
+    ],
+    [
+     -2.117215,
+     0.899076,
+     0.093707
+    ],
+    [
+     0.244613,
+     2.276523,
+     0.239423
+    ],
+    [
+     2.185297,
+     0.317583,
+     0.034226
+    ],
+    [
+     -1.345548,
+     -1.741649,
+     -0.183615
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES c1ccoc1",
+   "formula": "C4H4O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "DHF",
+   "title": "2,5-dihydrofuran",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.039509,
+     -0.597962,
+     0.206786
+    ],
+    [
+     -0.918092,
+     0.794939,
+     -0.281521
+    ],
+    [
+     0.366554,
+     1.124665,
+     -0.393499
+    ],
+    [
+     1.216733,
+     -0.018859,
+     0.010116
+    ],
+    [
+     0.307832,
+     -1.071398,
+     0.376752
+    ],
+    [
+     -1.550535,
+     -1.239951,
+     -0.516195
+    ],
+    [
+     -1.555385,
+     -0.648485,
+     1.16976
+    ],
+    [
+     -1.756001,
+     1.436075,
+     -0.508854
+    ],
+    [
+     0.74625,
+     2.078319,
+     -0.726967
+    ],
+    [
+     1.847388,
+     -0.367817,
+     -0.812382
+    ],
+    [
+     1.842537,
+     0.223648,
+     0.873574
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1C=CCO1",
+   "formula": "C4H6O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "CB",
+   "title": "cyclobutanone",
+   "elements": [
+    "O",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.248743,
+     1.785111,
+     0.028949
+    ],
+    [
+     0.084552,
+     0.584883,
+     0.063328
+    ],
+    [
+     -1.154543,
+     -0.327893,
+     0.148596
+    ],
+    [
+     -0.221496,
+     -1.492864,
+     -0.261927
+    ],
+    [
+     1.031697,
+     -0.630521,
+     0.024667
+    ],
+    [
+     -1.56375,
+     -0.399633,
+     1.159933
+    ],
+    [
+     -1.945201,
+     -0.090255,
+     -0.565609
+    ],
+    [
+     -0.321061,
+     -1.780937,
+     -1.314904
+    ],
+    [
+     -0.311134,
+     -2.392652,
+     0.353994
+    ],
+    [
+     1.515715,
+     -0.825905,
+     0.98537
+    ],
+    [
+     1.7729,
+     -0.604929,
+     -0.776373
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES O=C1CCC1",
+   "formula": "C4H6O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "CCl4",
+   "title": "carbon tetrachloride",
+   "elements": [
+    "Cl",
+    "C",
+    "Cl",
+    "Cl",
+    "Cl"
+   ],
+   "xyz": [
+    [
+     1.270303,
+     -1.242153,
+     -0.133957
+    ],
+    [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    [
+     0.737722,
+     1.618135,
+     -0.109383
+    ],
+    [
+     -1.175413,
+     -0.207495,
+     -1.322841
+    ],
+    [
+     -0.832613,
+     -0.168487,
+     1.566182
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES ClC(Cl)(Cl)Cl",
+   "formula": "CCl4",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "von Stackelberg & Mueller, Z. Elektrochem. (1954); Ripmeester & Ratcliffe, J. Phys. Chem. (1990)",
+   "doi": [
+    "10.1002/bbpc.19540580105",
+    "10.1021/j100388a006"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "CHCl3",
+   "title": "chloroform",
+   "elements": [
+    "Cl",
+    "C",
+    "Cl",
+    "Cl",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.66284,
+     1.54713,
+     0.008428
+    ],
+    [
+     0.00416,
+     -0.022924,
+     0.486797
+    ],
+    [
+     -1.008142,
+     -1.342067,
+     -0.12468
+    ],
+    [
+     1.669189,
+     -0.195183,
+     -0.093548
+    ],
+    [
+     0.013489,
+     -0.074339,
+     1.578582
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES ClC(Cl)Cl",
+   "formula": "CHCl3",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "reference": "von Stackelberg & Mueller, Z. Elektrochem. (1954)",
+   "doi": [
+    "10.1002/bbpc.19540580105"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "MCH",
+   "title": "methylcyclohexane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     2.379619,
+     0.584991,
+     -0.422687
+    ],
+    [
+     1.023253,
+     0.254391,
+     0.19722
+    ],
+    [
+     -0.028711,
+     1.293029,
+     -0.215012
+    ],
+    [
+     -1.406578,
+     0.95456,
+     0.349444
+    ],
+    [
+     -1.842152,
+     -0.455589,
+     -0.036603
+    ],
+    [
+     -0.801167,
+     -1.494863,
+     0.367798
+    ],
+    [
+     0.577698,
+     -1.160424,
+     -0.196625
+    ],
+    [
+     2.71411,
+     1.581509,
+     -0.115653
+    ],
+    [
+     2.333468,
+     0.565387,
+     -1.516832
+    ],
+    [
+     3.138747,
+     -0.136526,
+     -0.102782
+    ],
+    [
+     1.13415,
+     0.289985,
+     1.28928
+    ],
+    [
+     0.270754,
+     2.287998,
+     0.135329
+    ],
+    [
+     -0.091079,
+     1.347173,
+     -1.309504
+    ],
+    [
+     -2.142339,
+     1.68023,
+     -0.015131
+    ],
+    [
+     -1.384615,
+     1.043537,
+     1.442589
+    ],
+    [
+     -2.003503,
+     -0.503592,
+     -1.120591
+    ],
+    [
+     -2.800981,
+     -0.689009,
+     0.439766
+    ],
+    [
+     -0.744101,
+     -1.547918,
+     1.462007
+    ],
+    [
+     -1.112889,
+     -2.484801,
+     0.016075
+    ],
+    [
+     1.30496,
+     -1.896272,
+     0.166691
+    ],
+    [
+     0.551558,
+     -1.252842,
+     -1.290018
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1CCCCC1",
+   "formula": "C7H14",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Udachin, Ratcliffe & Ripmeester, J. Supramol. Chem. (2002); Susilo et al., J. Phys. Chem. C (2008)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1016/s1472-7862(03)00049-2",
+    "10.1021/jp8006848"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "MCP",
+   "title": "methylcyclopentane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     2.170936,
+     -0.370074,
+     -0.16782
+    ],
+    [
+     0.785692,
+     0.02385,
+     0.313996
+    ],
+    [
+     -0.202806,
+     -1.137881,
+     0.317347
+    ],
+    [
+     -1.568419,
+     -0.461117,
+     0.37786
+    ],
+    [
+     -1.375538,
+     0.937401,
+     -0.211
+    ],
+    [
+     0.096816,
+     1.034583,
+     -0.597392
+    ],
+    [
+     2.834893,
+     0.500299,
+     -0.185401
+    ],
+    [
+     2.140873,
+     -0.791405,
+     -1.178308
+    ],
+    [
+     2.611389,
+     -1.120258,
+     0.496953
+    ],
+    [
+     0.861442,
+     0.440033,
+     1.327223
+    ],
+    [
+     -0.12115,
+     -1.72335,
+     -0.606816
+    ],
+    [
+     -0.044648,
+     -1.817923,
+     1.160088
+    ],
+    [
+     -2.321734,
+     -1.034492,
+     -0.171763
+    ],
+    [
+     -1.909518,
+     -0.382041,
+     1.416579
+    ],
+    [
+     -2.026053,
+     1.109394,
+     -1.074468
+    ],
+    [
+     -1.623177,
+     1.694111,
+     0.542395
+    ],
+    [
+     0.221146,
+     0.758528,
+     -1.651838
+    ],
+    [
+     0.488561,
+     2.048201,
+     -0.467785
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1CCCC1",
+   "formula": "C6H12",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Mehta & Sloan, SPE J. (1999); Jin, Kida & Nagao, J. Phys. Chem. C (2013)",
+   "doi": [
+    "10.2118/53450-pa",
+    "10.1021/jp403430z"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "TBME",
+   "title": "tert-butyl methyl ether",
+   "elements": [
+    "C",
+    "O",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.946789,
+     0.233219,
+     0.534929
+    ],
+    [
+     0.997283,
+     -0.266895,
+     -0.393842
+    ],
+    [
+     -0.388257,
+     -0.039492,
+     -0.094548
+    ],
+    [
+     -1.159224,
+     -0.681687,
+     -1.25684
+    ],
+    [
+     -0.717121,
+     1.457567,
+     -0.051496
+    ],
+    [
+     -0.80266,
+     -0.726651,
+     1.212078
+    ],
+    [
+     1.889643,
+     1.321261,
+     0.616986
+    ],
+    [
+     2.943842,
+     -0.020795,
+     0.16334
+    ],
+    [
+     1.828777,
+     -0.232893,
+     1.516074
+    ],
+    [
+     -0.867996,
+     -0.231612,
+     -2.213148
+    ],
+    [
+     -2.242257,
+     -0.570841,
+     -1.138548
+    ],
+    [
+     -0.927475,
+     -1.750408,
+     -1.334522
+    ],
+    [
+     -0.3321,
+     1.967176,
+     -0.941822
+    ],
+    [
+     -1.797473,
+     1.628268,
+     0.008401
+    ],
+    [
+     -0.259994,
+     1.945105,
+     0.816059
+    ],
+    [
+     -0.34574,
+     -0.244441,
+     2.082714
+    ],
+    [
+     -0.478588,
+     -1.773313,
+     1.222056
+    ],
+    [
+     -1.888507,
+     -0.69626,
+     1.353146
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES COC(C)(C)C",
+   "formula": "C5H12O",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Susilo et al., J. Phys. Chem. C (2008); Jin, Kida & Nagao, J. Phys. Chem. C (2013)",
+   "doi": [
+    "10.1021/jp8006848",
+    "10.1021/jp403430z"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "iC5H12",
+   "title": "isopentane (2-methylbutane)",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     2.037832,
+     -0.17547,
+     0.380287
+    ],
+    [
+     0.856415,
+     0.576875,
+     -0.215554
+    ],
+    [
+     -0.509554,
+     0.062053,
+     0.270434
+    ],
+    [
+     -1.624714,
+     0.964092,
+     -0.263705
+    ],
+    [
+     -0.769753,
+     -1.385214,
+     -0.149892
+    ],
+    [
+     2.07046,
+     -1.212395,
+     0.033733
+    ],
+    [
+     1.993282,
+     -0.175012,
+     1.473879
+    ],
+    [
+     2.976103,
+     0.301963,
+     0.0796
+    ],
+    [
+     0.912204,
+     0.523084,
+     -1.309738
+    ],
+    [
+     0.956487,
+     1.635958,
+     0.05306
+    ],
+    [
+     -0.534301,
+     0.110548,
+     1.366503
+    ],
+    [
+     -2.602145,
+     0.634576,
+     0.104434
+    ],
+    [
+     -1.653901,
+     0.954485,
+     -1.358665
+    ],
+    [
+     -1.478381,
+     1.999147,
+     0.062845
+    ],
+    [
+     -0.055803,
+     -2.070201,
+     0.317298
+    ],
+    [
+     -0.695458,
+     -1.502669,
+     -1.236284
+    ],
+    [
+     -1.772071,
+     -1.703975,
+     0.156298
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CCC(C)C",
+   "formula": "C5H12",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Mehta & Sloan, AIChE J. (1994); Ripmeester & Ratcliffe, J. Phys. Chem. (1990)",
+   "doi": [
+    "10.1002/aic.690400210",
+    "10.1021/j100388a006"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "DMB23",
+   "title": "2,3-dimethylbutane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.223779,
+     1.248121,
+     0.297451
+    ],
+    [
+     0.771267,
+     -0.214445,
+     0.322148
+    ],
+    [
+     1.598045,
+     -1.024186,
+     -0.682566
+    ],
+    [
+     -0.752714,
+     -0.410029,
+     0.09958
+    ],
+    [
+     -1.573139,
+     0.185861,
+     1.248716
+    ],
+    [
+     -1.265005,
+     0.139543,
+     -1.234588
+    ],
+    [
+     1.060957,
+     1.707435,
+     -0.682526
+    ],
+    [
+     2.294436,
+     1.31986,
+     0.519584
+    ],
+    [
+     0.697844,
+     1.844208,
+     1.048658
+    ],
+    [
+     1.009454,
+     -0.611647,
+     1.318401
+    ],
+    [
+     2.660688,
+     -0.992781,
+     -0.417733
+    ],
+    [
+     1.500763,
+     -0.633345,
+     -1.700216
+    ],
+    [
+     1.289317,
+     -2.074702,
+     -0.686689
+    ],
+    [
+     -0.946975,
+     -1.491361,
+     0.101832
+    ],
+    [
+     -2.628481,
+     -0.091285,
+     1.149839
+    ],
+    [
+     -1.222055,
+     -0.189276,
+     2.215632
+    ],
+    [
+     -1.519943,
+     1.278912,
+     1.264242
+    ],
+    [
+     -2.331172,
+     -0.083311,
+     -1.354669
+    ],
+    [
+     -0.743327,
+     -0.313236,
+     -2.082575
+    ],
+    [
+     -1.148104,
+     1.225864,
+     -1.29843
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)C(C)C",
+   "formula": "C6H14",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Mehta & Sloan, J. Chem. Eng. Data (1994); Takeya et al., J. Phys. Chem. B (2006)",
+   "doi": [
+    "10.1021/je00016a056",
+    "10.1021/jp060198v"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "TMB223",
+   "title": "2,2,3-trimethylbutane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.44007,
+     1.007842,
+     1.084173
+    ],
+    [
+     0.932086,
+     -0.165681,
+     0.232975
+    ],
+    [
+     1.758762,
+     -0.215461,
+     -1.060807
+    ],
+    [
+     -0.621118,
+     -0.15634,
+     -0.003121
+    ],
+    [
+     -1.093778,
+     1.085796,
+     -0.781745
+    ],
+    [
+     -1.367384,
+     -0.190295,
+     1.348608
+    ],
+    [
+     -1.04908,
+     -1.412109,
+     -0.793773
+    ],
+    [
+     2.519998,
+     0.920367,
+     1.250125
+    ],
+    [
+     1.261593,
+     1.971208,
+     0.597162
+    ],
+    [
+     0.971524,
+     1.025884,
+     2.071877
+    ],
+    [
+     1.171608,
+     -1.081998,
+     0.791146
+    ],
+    [
+     1.525676,
+     -1.101234,
+     -1.657882
+    ],
+    [
+     1.599898,
+     0.672625,
+     -1.679817
+    ],
+    [
+     2.8289,
+     -0.26536,
+     -0.828965
+    ],
+    [
+     -0.862266,
+     2.012679,
+     -0.247723
+    ],
+    [
+     -0.63549,
+     1.142202,
+     -1.774055
+    ],
+    [
+     -2.18003,
+     1.063069,
+     -0.930173
+    ],
+    [
+     -2.447392,
+     -0.309194,
+     1.201668
+    ],
+    [
+     -1.02437,
+     -1.026489,
+     1.967937
+    ],
+    [
+     -1.22636,
+     0.734842,
+     1.916535
+    ],
+    [
+     -2.14106,
+     -1.485049,
+     -0.860131
+    ],
+    [
+     -0.671055,
+     -1.396692,
+     -1.820986
+    ],
+    [
+     -0.685892,
+     -2.325746,
+     -0.310236
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)C(C)(C)C",
+   "formula": "C7H16",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Mehta & Sloan, J. Chem. Eng. Data (1994)",
+   "doi": [
+    "10.1021/je00016a056"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "DMP22",
+   "title": "2,2-dimethylpentane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     3.008317,
+     -0.223422,
+     -0.149124
+    ],
+    [
+     1.649235,
+     0.32079,
+     0.268776
+    ],
+    [
+     0.510918,
+     -0.479135,
+     -0.37421
+    ],
+    [
+     -0.926001,
+     -0.012572,
+     -0.018422
+    ],
+    [
+     -1.169728,
+     1.435749,
+     -0.473549
+    ],
+    [
+     -1.187737,
+     -0.119318,
+     1.49296
+    ],
+    [
+     -1.923872,
+     -0.929697,
+     -0.752801
+    ],
+    [
+     3.136812,
+     -0.166883,
+     -1.234773
+    ],
+    [
+     3.124059,
+     -1.267885,
+     0.157537
+    ],
+    [
+     3.809058,
+     0.35831,
+     0.318229
+    ],
+    [
+     1.591581,
+     1.37374,
+     -0.025066
+    ],
+    [
+     1.578892,
+     0.278164,
+     1.360383
+    ],
+    [
+     0.635684,
+     -0.445257,
+     -1.465125
+    ],
+    [
+     0.623076,
+     -1.533915,
+     -0.088428
+    ],
+    [
+     -2.215342,
+     1.726239,
+     -0.318954
+    ],
+    [
+     -0.945385,
+     1.558006,
+     -1.538992
+    ],
+    [
+     -0.552313,
+     2.146623,
+     0.08509
+    ],
+    [
+     -0.976514,
+     -1.129824,
+     1.859987
+    ],
+    [
+     -2.234091,
+     0.107399,
+     1.7282
+    ],
+    [
+     -0.570425,
+     0.582646,
+     2.062867
+    ],
+    [
+     -1.784714,
+     -0.87697,
+     -1.838532
+    ],
+    [
+     -2.959798,
+     -0.644554,
+     -0.536803
+    ],
+    [
+     -1.797433,
+     -1.975215,
+     -0.449712
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CCCC(C)(C)C",
+   "formula": "C7H16",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011); Mehta & Sloan, J. Chem. Eng. Data (1994)",
+   "doi": [
+    "10.1021/ie200442h",
+    "10.1021/je00016a056"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "DMCH11",
+   "title": "1,1-dimethylcyclohexane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.613544,
+     0.414071,
+     -0.99489
+    ],
+    [
+     -0.867719,
+     -0.110104,
+     0.247609
+    ],
+    [
+     -1.921595,
+     -0.554653,
+     1.279335
+    ],
+    [
+     0.016475,
+     -1.323071,
+     -0.121481
+    ],
+    [
+     1.232053,
+     -0.952837,
+     -0.971203
+    ],
+    [
+     2.062194,
+     0.146723,
+     -0.318127
+    ],
+    [
+     1.219141,
+     1.372036,
+     0.017347
+    ],
+    [
+     0.003542,
+     1.005488,
+     0.868635
+    ],
+    [
+     -2.259293,
+     1.260925,
+     -0.735721
+    ],
+    [
+     -0.932552,
+     0.752158,
+     -1.781103
+    ],
+    [
+     -2.250254,
+     -0.366134,
+     -1.427558
+    ],
+    [
+     -2.559892,
+     -1.348808,
+     0.875829
+    ],
+    [
+     -2.568943,
+     0.280863,
+     1.568776
+    ],
+    [
+     -1.449096,
+     -0.939322,
+     2.19017
+    ],
+    [
+     -0.576873,
+     -2.078739,
+     -0.651374
+    ],
+    [
+     0.376162,
+     -1.80383,
+     0.79834
+    ],
+    [
+     1.856652,
+     -1.841609,
+     -1.11836
+    ],
+    [
+     0.910616,
+     -0.630388,
+     -1.968098
+    ],
+    [
+     2.882966,
+     0.434696,
+     -0.984663
+    ],
+    [
+     2.519959,
+     -0.241264,
+     0.600321
+    ],
+    [
+     1.834759,
+     2.100452,
+     0.557829
+    ],
+    [
+     0.896768,
+     1.863268,
+     -0.907781
+    ],
+    [
+     -0.599003,
+     1.905749,
+     1.042852
+    ],
+    [
+     0.362366,
+     0.679949,
+     1.854457
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1(C)CCCCC1",
+   "formula": "C8H16",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011)",
+   "doi": [
+    "10.1021/ie200442h"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "cDMCH12",
+   "title": "cis-1,2-dimethylcyclohexane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.958458,
+     2.259933,
+     -0.081226
+    ],
+    [
+     -0.058438,
+     1.052629,
+     -0.348249
+    ],
+    [
+     0.906563,
+     0.830934,
+     0.826965
+    ],
+    [
+     1.839526,
+     -0.351289,
+     0.577752
+    ],
+    [
+     1.07251,
+     -1.623488,
+     0.234559
+    ],
+    [
+     0.111402,
+     -1.403334,
+     -0.931503
+    ],
+    [
+     -0.854858,
+     -0.22842,
+     -0.698138
+    ],
+    [
+     -1.922485,
+     -0.598803,
+     0.338623
+    ],
+    [
+     -0.35813,
+     3.172067,
+     0.006615
+    ],
+    [
+     -1.668028,
+     2.406285,
+     -0.902122
+    ],
+    [
+     -1.524639,
+     2.149134,
+     0.849043
+    ],
+    [
+     0.550989,
+     1.301471,
+     -1.228995
+    ],
+    [
+     0.345932,
+     0.663735,
+     1.754571
+    ],
+    [
+     1.510147,
+     1.732802,
+     0.986506
+    ],
+    [
+     2.521808,
+     -0.106271,
+     -0.245746
+    ],
+    [
+     2.461239,
+     -0.523164,
+     1.463692
+    ],
+    [
+     1.781554,
+     -2.418975,
+     -0.022087
+    ],
+    [
+     0.519447,
+     -1.96899,
+     1.11567
+    ],
+    [
+     -0.45001,
+     -2.325341,
+     -1.123848
+    ],
+    [
+     0.6975,
+     -1.203737,
+     -1.838104
+    ],
+    [
+     -1.384036,
+     -0.048911,
+     -1.643968
+    ],
+    [
+     -2.414889,
+     -1.538316,
+     0.064571
+    ],
+    [
+     -1.50392,
+     -0.72189,
+     1.341487
+    ],
+    [
+     -2.702752,
+     0.166993,
+     0.390524
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C[C@H]1CCCC[C@H]1C",
+   "formula": "C8H16",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011)",
+   "doi": [
+    "10.1021/ie200442h"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "cC7H14",
+   "title": "cycloheptane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.202287,
+     -1.707325,
+     0.319147
+    ],
+    [
+     1.059659,
+     -1.168164,
+     -0.348042
+    ],
+    [
+     1.564403,
+     0.163768,
+     0.197668
+    ],
+    [
+     0.903148,
+     1.3663,
+     -0.473521
+    ],
+    [
+     -0.550335,
+     1.611489,
+     -0.083112
+    ],
+    [
+     -1.493884,
+     0.431421,
+     -0.308926
+    ],
+    [
+     -1.280487,
+     -0.695657,
+     0.696443
+    ],
+    [
+     0.081462,
+     -2.251365,
+     1.229338
+    ],
+    [
+     -0.639773,
+     -2.460852,
+     -0.348493
+    ],
+    [
+     1.847747,
+     -1.921662,
+     -0.222033
+    ],
+    [
+     0.89667,
+     -1.090155,
+     -1.430241
+    ],
+    [
+     1.458023,
+     0.212917,
+     1.287311
+    ],
+    [
+     2.639799,
+     0.22481,
+     -0.012994
+    ],
+    [
+     0.974427,
+     1.265332,
+     -1.563733
+    ],
+    [
+     1.477535,
+     2.264629,
+     -0.214216
+    ],
+    [
+     -0.917368,
+     2.463263,
+     -0.669561
+    ],
+    [
+     -0.596479,
+     1.924604,
+     0.967444
+    ],
+    [
+     -1.42526,
+     0.0636,
+     -1.339
+    ],
+    [
+     -2.517813,
+     0.804774,
+     -0.179465
+    ],
+    [
+     -1.058539,
+     -0.276055,
+     1.685625
+    ],
+    [
+     -2.223017,
+     -1.24567,
+     0.814098
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCCCCC1",
+   "formula": "C7H14",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Mehta & Sloan, J. Chem. Eng. Data (1994)",
+   "doi": [
+    "10.1021/je00016a056"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "cC8H16",
+   "title": "cyclooctane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.309186,
+     -1.008857,
+     0.477541
+    ],
+    [
+     0.453533,
+     -1.7523,
+     -0.543273
+    ],
+    [
+     -0.869417,
+     -1.110405,
+     -0.9611
+    ],
+    [
+     -1.698345,
+     -0.521787,
+     0.180689
+    ],
+    [
+     -1.619789,
+     1.001604,
+     0.304475
+    ],
+    [
+     -0.283214,
+     1.589939,
+     0.762343
+    ],
+    [
+     0.851235,
+     1.457239,
+     -0.253869
+    ],
+    [
+     1.858015,
+     0.343538,
+     0.034003
+    ],
+    [
+     0.775736,
+     -0.913344,
+     1.428632
+    ],
+    [
+     2.1724,
+     -1.649598,
+     0.703642
+    ],
+    [
+     1.048274,
+     -1.946129,
+     -1.444656
+    ],
+    [
+     0.226361,
+     -2.739494,
+     -0.118978
+    ],
+    [
+     -1.464055,
+     -1.901156,
+     -1.43873
+    ],
+    [
+     -0.705787,
+     -0.371376,
+     -1.751543
+    ],
+    [
+     -1.467393,
+     -1.001459,
+     1.137981
+    ],
+    [
+     -2.750655,
+     -0.762773,
+     -0.022172
+    ],
+    [
+     -2.381456,
+     1.311652,
+     1.03192
+    ],
+    [
+     -1.912835,
+     1.460439,
+     -0.648388
+    ],
+    [
+     0.00155,
+     1.190565,
+     1.741753
+    ],
+    [
+     -0.454833,
+     2.663162,
+     0.921472
+    ],
+    [
+     1.417431,
+     2.398744,
+     -0.254369
+    ],
+    [
+     0.460316,
+     1.368741,
+     -1.272245
+    ],
+    [
+     2.491034,
+     0.206829,
+     -0.851648
+    ],
+    [
+     2.529564,
+     0.697462,
+     0.827695
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCCCCCC1",
+   "formula": "C8H16",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Mehta & Sloan, J. Chem. Eng. Data (1994)",
+   "doi": [
+    "10.1021/je00016a056"
+   ],
+   "checked": "textbook"
+  },
+  {
+   "name": "Adamantane",
+   "title": "adamantane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.278108,
+     1.748512,
+     0.103638
+    ],
+    [
+     -0.923527,
+     1.008917,
+     0.717758
+    ],
+    [
+     -0.412344,
+     -0.036631,
+     1.724531
+    ],
+    [
+     0.508833,
+     -1.045756,
+     1.016599
+    ],
+    [
+     1.702354,
+     -0.294521,
+     0.400787
+    ],
+    [
+     1.203219,
+     0.749557,
+     -0.61353
+    ],
+    [
+     0.412344,
+     0.036631,
+     -1.724532
+    ],
+    [
+     -0.788526,
+     -0.712718,
+     -1.120827
+    ],
+    [
+     -1.702354,
+     0.294522,
+     -0.400787
+    ],
+    [
+     -0.278108,
+     -1.748513,
+     -0.103637
+    ],
+    [
+     -0.072613,
+     2.509019,
+     -0.604804
+    ],
+    [
+     0.833746,
+     2.276351,
+     0.888444
+    ],
+    [
+     -1.578585,
+     1.724539,
+     1.226864
+    ],
+    [
+     -1.259993,
+     -0.560912,
+     2.182667
+    ],
+    [
+     0.131481,
+     0.460659,
+     2.537073
+    ],
+    [
+     0.869749,
+     -1.787508,
+     1.737674
+    ],
+    [
+     2.282367,
+     0.198355,
+     1.190677
+    ],
+    [
+     2.376677,
+     -1.00441,
+     -0.093796
+    ],
+    [
+     2.056661,
+     1.281215,
+     -1.048709
+    ],
+    [
+     0.063919,
+     0.767845,
+     -2.464257
+    ],
+    [
+     1.064594,
+     -0.667589,
+     -2.255485
+    ],
+    [
+     -1.347826,
+     -1.218248,
+     -1.91583
+    ],
+    [
+     -2.086966,
+     1.030149,
+     -1.117861
+    ],
+    [
+     -2.572078,
+     -0.224093,
+     0.020979
+    ],
+    [
+     0.362327,
+     -2.483284,
+     -0.60685
+    ],
+    [
+     -1.123459,
+     -2.302089,
+     0.323213
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1C2CC3CC1CC(C2)C3",
+   "formula": "C10H16",
+   "state": "solid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Mehta & Sloan, AIChE J. (1994); Mehta & Sloan, SPE J. (1999); Ripmeester et al., Nature (1987)",
+   "doi": [
+    "10.1002/aic.690400210",
+    "10.2118/53450-pa",
+    "10.1038/325135a0"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "Pinacolone",
+   "title": "pinacolone (3,3-dimethyl-2-butanone)",
+   "elements": [
+    "C",
+    "C",
+    "O",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.847655,
+     -0.043759,
+     0.948139
+    ],
+    [
+     0.880621,
+     0.058143,
+     -0.207803
+    ],
+    [
+     1.311196,
+     0.237932,
+     -1.349403
+    ],
+    [
+     -0.628752,
+     -0.042752,
+     0.08609
+    ],
+    [
+     -1.392638,
+     -0.26746,
+     -1.230383
+    ],
+    [
+     -1.099647,
+     1.272385,
+     0.71907
+    ],
+    [
+     -0.922731,
+     -1.218023,
+     1.027264
+    ],
+    [
+     1.562294,
+     0.642895,
+     1.747452
+    ],
+    [
+     1.877054,
+     -1.070472,
+     1.319724
+    ],
+    [
+     2.850348,
+     0.230985,
+     0.606979
+    ],
+    [
+     -1.239471,
+     0.563502,
+     -1.928767
+    ],
+    [
+     -2.47061,
+     -0.357849,
+     -1.055184
+    ],
+    [
+     -1.055758,
+     -1.18254,
+     -1.73121
+    ],
+    [
+     -0.852153,
+     2.128348,
+     0.080679
+    ],
+    [
+     -2.184113,
+     1.270962,
+     0.876101
+    ],
+    [
+     -0.626168,
+     1.445764,
+     1.691365
+    ],
+    [
+     -0.481757,
+     -1.064268,
+     2.018304
+    ],
+    [
+     -0.515313,
+     -2.153933,
+     0.628148
+    ],
+    [
+     -2.001028,
+     -1.352677,
+     1.169154
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(=O)C(C)(C)C",
+   "formula": "C6H12O",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Ohmura et al., J. Chem. Eng. Data (2003)",
+   "doi": [
+    "10.1021/je034086y"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "HMI",
+   "title": "hexamethyleneimine (azepane)",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "N",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.616231,
+     1.449365,
+     -0.352385
+    ],
+    [
+     0.894829,
+     1.464179,
+     -0.128268
+    ],
+    [
+     1.613188,
+     0.153385,
+     -0.437858
+    ],
+    [
+     1.059386,
+     -1.082635,
+     0.269825
+    ],
+    [
+     -0.200292,
+     -1.506213,
+     -0.325788
+    ],
+    [
+     -1.39377,
+     -0.920279,
+     0.274498
+    ],
+    [
+     -1.342401,
+     0.560674,
+     0.653735
+    ],
+    [
+     -0.979001,
+     2.476718,
+     -0.222301
+    ],
+    [
+     -0.856495,
+     1.159864,
+     -1.381887
+    ],
+    [
+     1.105637,
+     1.752139,
+     0.909461
+    ],
+    [
+     1.332465,
+     2.250162,
+     -0.756303
+    ],
+    [
+     2.667482,
+     0.270175,
+     -0.156465
+    ],
+    [
+     1.609075,
+     -0.011816,
+     -1.523423
+    ],
+    [
+     1.78268,
+     -1.893428,
+     0.118204
+    ],
+    [
+     0.985984,
+     -0.940398,
+     1.35424
+    ],
+    [
+     -0.279387,
+     -2.521886,
+     -0.277127
+    ],
+    [
+     -1.663783,
+     -1.493199,
+     1.170443
+    ],
+    [
+     -2.215794,
+     -1.067483,
+     -0.436247
+    ],
+    [
+     -0.890696,
+     0.675357,
+     1.647025
+    ],
+    [
+     -2.376863,
+     0.914258,
+     0.750439
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCCNCC1",
+   "formula": "C6H13N",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "named as a water-soluble sH former in a thesis introduction found by search; primary source not identified",
+   "doi": [],
+   "checked": "textbook"
+  },
+  {
+   "name": "BrCH",
+   "title": "bromocyclohexane",
+   "elements": [
+    "Br",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.924239,
+     -0.94183,
+     0.605008
+    ],
+    [
+     0.435105,
+     0.236672,
+     -0.885138
+    ],
+    [
+     -0.863913,
+     -0.245168,
+     -1.526471
+    ],
+    [
+     -2.10886,
+     0.090035,
+     -0.704855
+    ],
+    [
+     -2.155876,
+     1.566302,
+     -0.326356
+    ],
+    [
+     -0.889837,
+     1.999127,
+     0.404839
+    ],
+    [
+     0.368161,
+     1.684364,
+     -0.404897
+    ],
+    [
+     1.263495,
+     0.118627,
+     -1.592062
+    ],
+    [
+     -0.832062,
+     -1.324605,
+     -1.717099
+    ],
+    [
+     -0.962655,
+     0.238705,
+     -2.507087
+    ],
+    [
+     -2.134376,
+     -0.521961,
+     0.204405
+    ],
+    [
+     -3.005092,
+     -0.168452,
+     -1.280613
+    ],
+    [
+     -2.280008,
+     2.172197,
+     -1.232359
+    ],
+    [
+     -3.030012,
+     1.756592,
+     0.306533
+    ],
+    [
+     -0.933446,
+     3.07592,
+     0.605237
+    ],
+    [
+     -0.842365,
+     1.501435,
+     1.380541
+    ],
+    [
+     0.378556,
+     2.339156,
+     -1.286163
+    ],
+    [
+     1.255909,
+     1.945333,
+     0.183609
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES BrC1CCCCC1",
+   "formula": "C6H11Br",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Jin, Kida & Nagao, J. Phys. Chem. C (2013)",
+   "doi": [
+    "10.1021/jp403430z"
+   ],
+   "checked": "search"
+  },
+  {
+   "name": "BrCP",
+   "title": "bromocyclopentane",
+   "elements": [
+    "Br",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.277148,
+     -0.797358,
+     0.918886
+    ],
+    [
+     0.15023,
+     -0.285262,
+     -0.959847
+    ],
+    [
+     -1.273792,
+     0.10535,
+     -1.313617
+    ],
+    [
+     -1.402883,
+     1.567228,
+     -0.890863
+    ],
+    [
+     0.018746,
+     2.126302,
+     -0.834513
+    ],
+    [
+     0.947972,
+     0.979087,
+     -1.225549
+    ],
+    [
+     0.510844,
+     -1.144666,
+     -1.53108
+    ],
+    [
+     -1.408592,
+     0.038191,
+     -2.400473
+    ],
+    [
+     -2.039247,
+     -0.523625,
+     -0.848234
+    ],
+    [
+     -1.872205,
+     1.641834,
+     0.096903
+    ],
+    [
+     -2.030908,
+     2.127697,
+     -1.591056
+    ],
+    [
+     0.242765,
+     2.473574,
+     0.180735
+    ],
+    [
+     0.143805,
+     2.98293,
+     -1.504856
+    ],
+    [
+     1.166551,
+     1.050897,
+     -2.298398
+    ],
+    [
+     1.902526,
+     1.026527,
+     -0.691987
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES BrC1CCCC1",
+   "formula": "C5H9Br",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "reference": "Jin, Kida & Nagao, J. Phys. Chem. C (2013)",
+   "doi": [
+    "10.1021/jp403430z"
+   ],
+   "checked": "search"
   }
  ]
 }

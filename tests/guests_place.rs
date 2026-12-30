@@ -187,7 +187,15 @@ fn pdb_text_is_read_and_mass_centred() {
     assert_eq!(m.elements, ["N", "N"]);
     assert!((m.xyz[0][2] + 0.55).abs() < 1e-12 && (m.xyz[1][2] - 0.55).abs() < 1e-12 && m.xyz[0][0].abs() < 1e-12);
     let names: Vec<String> = library().into_iter().map(|m| m.name).collect();
-    assert_eq!(names, ["CH4", "CO2", "N2", "THF", "R22", "EtOH", "Xe", "NH"]);
+    // The first eight keep their names and their order; the catalogue of hydrate formers follows them.
+    assert_eq!(names[..8], ["CH4", "CO2", "N2", "THF", "R22", "EtOH", "Xe", "NH"]);
+    for (k, n) in names.iter().enumerate() {
+        assert!(!n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric()), "{n}");
+        assert!(!names[..k].contains(n), "{n} is in the list twice");
+    }
+    for n in ["C2H6", "C3H8", "iC4H10", "H2S", "SF6", "CP", "Acetone", "Dioxane14", "MCH", "MCP", "TBME", "Adamantane", "Pinacolone"] {
+        assert!(names.iter().any(|m| m == n), "{n} is missing from the built-in guests");
+    }
 }
 
 /// The tie rows carry site multiplicities, and a pose changes them: CO2 at the centre of the small
@@ -414,4 +422,30 @@ fn a_cage_holds_at_most_one_molecule() {
     put(&mut p, &xe, 0.0).unwrap();
     assert_eq!(sums(&p).iter().map(|c| c.vars.len()).collect::<Vec<_>>(), [3], "{:#?}", sums(&p));
     assert!(put(&mut p, &library().into_iter().find(|m| m.name == "CH4").unwrap(), 0.1).unwrap_err().contains("more than one molecule"));
+}
+
+/// Every built-in molecule is a sound rigid body: centred on its mass centre, no two atoms on top
+/// of each other, every atom bonded to another, and small enough for the largest cage (sH LC).
+#[test]
+fn every_built_in_molecule_is_a_sound_rigid_body() {
+    use clavisxrd::scatter::Species;
+    for m in library() {
+        let again = Molecule::new(&m.name, m.elements.clone(), m.xyz.clone()).unwrap_or_else(|e| panic!("{}: {e}", m.name));
+        assert_eq!(again.elements.len(), m.xyz.len(), "{}", m.name);
+        let mass: Vec<f64> = m.elements.iter().map(|e| Species::resolve(e).and_then(|(s, _)| s.mass()).unwrap()).collect();
+        let total: f64 = mass.iter().sum();
+        for k in 0..3 {
+            let c: f64 = m.xyz.iter().zip(&mass).map(|(x, w)| x[k] * w).sum::<f64>() / total;
+            assert!(c.abs() < 1e-4, "{}: mass centre {c} along {k}", m.name);
+        }
+        let d = |i: usize, j: usize| (0..3).map(|k| (m.xyz[i][k] - m.xyz[j][k]).powi(2)).sum::<f64>().sqrt();
+        for i in 0..m.xyz.len() {
+            let nearest = (0..m.xyz.len()).filter(|&j| j != i).map(|j| d(i, j)).fold(f64::INFINITY, f64::min);
+            if m.xyz.len() > 1 {
+                assert!(nearest > 0.7 && nearest < 2.1, "{}: atom {i} has its nearest atom at {nearest:.3} Å", m.name);
+            }
+            let from_centre = m.xyz[i].iter().map(|v| v * v).sum::<f64>().sqrt();
+            assert!(from_centre < 4.5, "{}: atom {i} is {from_centre:.2} Å from the mass centre", m.name);
+        }
+    }
 }
