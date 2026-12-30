@@ -1020,11 +1020,70 @@ describe("guests", () => {
     await ok("remove_guest", { guest: "R22", cage: "LC" });
     const before = app.store.project;
     expect(await fails("place_guest", { molecule: "R22", cage: "LC", theta: 1.2 })).toMatch(/R22_LC.*1\.2/);
-    expect(await fails("place_guest", { molecule: "C60", cage: "LC" })).toContain("CH4, CO2, N2");
+    // The refusal counts the library and says where its names stand; it does not print them.
+    const unknown = await fails("place_guest", { molecule: "C60", cage: "LC" });
+    expect(unknown).toBe(`no molecule C60; there are ${app.engine!.guestMolecules().length} built-in guests; list_guests names them`);
+    expect(unknown).not.toContain("CO2");
     expect(await fails("place_guest", { molecule: "R22", cage: "MC" })).toContain("MC");
     expect(await fails("place_guest", { molecule: "R22" })).toContain("hypothesis");
     expect(await fails("remove_guest", { guest: "Xe", cage: "LC" })).toContain("Xe");
     expect(app.store.project).toBe(before);
+  });
+
+  it("list what the loaded engine can place, and refuse an unknown molecule of a new phase without naming the library", async () => {
+    await openGuests();
+    const engineNames = app.engine!.guestMolecules().map((m) => m.name);
+    const listed = (await ok("list_guests", {}, "agent")) as unknown as { count: number; built_in: number; project: number; guests: { name: string; source: string; formula: string }[] };
+    expect(listed.guests.map((g) => g.name)).toEqual(engineNames);
+    expect(listed).toMatchObject({ count: engineNames.length, built_in: engineNames.length, project: 0 });
+    expect(listed.guests.find((g) => g.name === "R22")).toMatchObject({ source: "built-in", formula: "CHClF2" });
+    // Every name of the list is one the engine places.
+    for (const name of engineNames.slice(0, 8)) expect(wasm.mol_from_guest(app.molecules.find((m) => m.name === name)!), name).toBeTruthy();
+
+    const refused = await cmds.reg.run("build_phase", { framework: "sII", name: "new", guests: [{ molecule: "THF", cage: "LC", theta: 1 }, { molecule: "C60", cage: "SC", theta: 1 }] });
+    expect(refused).toMatchObject({ ok: false, error: { message: `no molecule C60; there are ${engineNames.length} built-in guests; list_guests names them` } });
+    expect(app.builderError).toMatchObject({ field: "guest", row: 1 });
+    expect(app.store.project.phases).toHaveLength(1);
+  });
+
+  it("show the lattice constant a guest is reported with and change no number for it", async () => {
+    // An engine whose library carries the literature record, as one built from guests.json with its record does.
+    const real = engine();
+    const record = { formula: "C4H8O", structure: "sII", cage: "LC", help_gas: false, lattice: "a = 17.2 A (a test value)", reference: "A test reference", doi: ["10.1000/test"] };
+    app.engine = { ...real, guestMolecules: () => real.guestMolecules().map((m) => (m.name === "THF" ? { ...m, ...record } : m)) };
+    await openGuests();
+    await ok("remove_guest", { guest: "R22", cage: "LC" });
+    const cell = [...app.store.project.phases[0].cell];
+    await ok("guest_pick", { slot: "place", name: "THF" });
+    await ok("guest_pick", { slot: "molecule", name: "Xe" });
+    const placed = (await ok("place_guest", { molecule: "THF", cage: "LC", theta: 0.9 }, "agent")) as unknown as { guests: { guest: string }[]; reported?: unknown };
+    // The record is no rule: THF, reported in sII, goes into the large cage of this sI phase.
+    expect(placed.guests.map((g) => g.guest)).toContain("THF");
+    // The form starts again after it is sent: its list is back at its first line, another list keeps its choice.
+    expect(app.guestPick).toEqual({ molecule: "Xe" });
+    expect(placed.reported).toEqual([{ molecule: "THF", structure: "sII", lattice: "a = 17.2 A (a test value)" }]);
+    expect(app.store.project.phases[0].cell).toEqual(cell);
+    expect(app.log.map((l) => l.text)).toContain(en.logGuestLattice.replace("{guest}", "THF").replace("{lattice}", record.lattice));
+    expect((await ok("list_guests", { name: "THF" })).guests).toEqual([{ name: "THF", title: "tetrahydrofuran", atoms: 13, source: "built-in", ...record }]);
+    // A molecule without a record reports nothing.
+    await ok("undo");
+    expect(await ok("place_guest", { molecule: "CH4", cage: "LC", theta: 0.9 })).not.toHaveProperty("reported");
+
+    const built = (await ok("build_phase", { framework: "sII", name: "thf", guests: [{ molecule: "THF", cage: "LC", theta: 1 }] })) as unknown as { cell: number[]; reported?: unknown };
+    expect(built.reported).toEqual([{ molecule: "THF", structure: "sII", lattice: "a = 17.2 A (a test value)" }]);
+    const own = (await ok("build_phase", { framework: "sII", name: "plain" })) as unknown as { cell: number[] };
+    expect(built.cell).toEqual(own.cell);
+
+    // The Guests block of the phase lists THF under what is reported elsewhere and says so, in both languages.
+    await ok("show_view", { select: "phase:0" });
+    const { inspectView } = await import("../views/inspect");
+    const { textOf } = await import("../ui/vdom");
+    await ok("guest_pick", { slot: "place", name: "THF" });
+    expect(textOf(inspectView({ app, reg: cmds.reg }))).toContain("THF is reported in sII, not in sI. It can be placed all the same.");
+    const { setLang } = await import("../i18n");
+    setLang("ko");
+    expect(textOf(inspectView({ app, reg: cmds.reg }))).toContain(ko.glLattice);
+    setLang("en");
   });
 
   it("say what replace took out, and warn when the old guest of a CIF phase is still there", async () => {

@@ -298,8 +298,34 @@ export interface HostAverage {
   warnings: string[];
 }
 
-/** A rigid molecule: elements and Cartesian coordinates (Å) about its centre of mass. */
-export interface Molecule {
+/**
+ * What the literature record says about the hydrate of a built-in guest (docs/guest-library.md). Every key is optional:
+ * a molecule may have none, and an engine built before the record was added gives none at all. The engine
+ * does not act on these: any molecule can go into any cage.
+ */
+export interface GuestMeta {
+  formula?: string;
+  /** gas, liquid or solid at room conditions. */
+  state?: string;
+  /** Boiling point at 1 atm, °C. */
+  boiling_point_C?: number;
+  /** The structure the sources report, as "sII" or "sI and sII". */
+  structure?: string;
+  /** The cage the sources report, as "LC", or "not stated". */
+  cage?: string;
+  /** The hydrate is reported with a second, small guest. */
+  help_gas?: boolean;
+  /** How far the paper that determines the structure was read: "full text" or "abstract". */
+  tier?: string;
+  evidence?: string;
+  reference?: string;
+  doi?: string[];
+  /** Lattice constants as the sources give them, as text. */
+  lattice?: string;
+  note?: string;
+}
+/** A rigid molecule: elements and Cartesian coordinates (Å) about its centre of mass. A built-in one may carry its record. */
+export interface Molecule extends GuestMeta {
   name: string;
   title?: string;
   elements: string[];

@@ -12,6 +12,7 @@ import { initTerminalcore } from "./brand/js/kinetic.js";
 import { createCommands, paletteEntries, referenceOverlays, type Host } from "./commands/core";
 import type { Args, Source } from "./commands/registry";
 import { loadEngine } from "./engine-wasm";
+import { loadBundled } from "./guests";
 import { download, figureCsv, figureSvg, svgToPng, type FigOpts } from "./figure";
 import { applyStatic, setLang, t, type Key } from "./i18n";
 import { initPalette } from "./palette";
@@ -155,7 +156,8 @@ reg.confirm = (command, args, source) => {
 reg.onCall = ({ id, args, source, result }) => {
   if (source === "agent") app.say(result.ok ? "info" : "warn", `agent: ${id} ${JSON.stringify(args).slice(0, 200)} → ${result.ok ? "ok" : result.error.message}`);
   if (source === "agent" || result.ok || result.error.code === "declined") {
-    if (result.ok && source !== "agent" && id !== "show_view") showError(null);
+    // Looking around, as finding or choosing a guest in a list, leaves a refusal on the page standing.
+    if (result.ok && source !== "agent" && !["show_view", "guest_filter", "guest_pick"].includes(id)) showError(null);
     return;
   }
   app.say("error", result.error.message);
@@ -567,6 +569,11 @@ async function main() {
   app.engine = await loadEngine();
   app.refs = referenceOverlays(app.engine);
   app.engineStarted();
+  // Literature records for built-in guests whose engine entry has none. They only annotate what the engine lists, so the page works without them.
+  void loadBundled().then((records) => {
+    app.guestMeta = records;
+    app.changed();
+  }, () => {});
   $("engine-dot").dataset.ok = "true";
   applySettings();
 }

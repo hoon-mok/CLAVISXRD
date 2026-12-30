@@ -506,6 +506,28 @@
 .xrd-guest-row .ui-check {
   grid-column: 1 / -1;
 }
+/* What the literature record says about the guest chosen in a list. */
+.xrd-evidence {
+  display: grid;
+  gap: var(--sp-4);
+  padding: var(--sp-8) var(--sp-12);
+  border-left: 2px solid var(--c-line);
+  font-size: var(--fs-sm);
+}
+.xrd-evidence p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.xrd-evidence .xrd-facts {
+  font-size: inherit;
+}
+.xrd-evidence__more > summary {
+  cursor: pointer;
+  color: var(--c-ink-2);
+}
+.xrd-set-row > .xrd-evidence {
+  margin-bottom: var(--sp-12);
+}
 .xrd-chart--side {
   max-width: 420px;
 }
