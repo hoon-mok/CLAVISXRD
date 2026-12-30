@@ -1046,43 +1046,33 @@ describe("guests", () => {
     expect(app.store.project.phases).toHaveLength(1);
   });
 
-  it("show the lattice constant a guest is reported with and change no number for it", async () => {
-    // An engine whose library carries the literature record, as one built from guests.json with its record does.
+  it("take any molecule in any cage, start the form again, and say where a built-in geometry comes from", async () => {
+    // An engine whose library carries formula and geometry source, as one built from guests.json does.
     const real = engine();
-    const record = { formula: "C4H8O", structure: "sII", cage: "LC", help_gas: false, lattice: "a = 17.2 A (a test value)", reference: "A test reference", doi: ["10.1000/test"] };
-    app.engine = { ...real, guestMolecules: () => real.guestMolecules().map((m) => (m.name === "THF" ? { ...m, ...record } : m)) };
+    app.engine = { ...real, guestMolecules: () => real.guestMolecules().map((m) => (m.name === "THF" ? { ...m, formula: "C4H8O", source: "a test source" } : m)) };
     await openGuests();
     await ok("remove_guest", { guest: "R22", cage: "LC" });
     const cell = [...app.store.project.phases[0].cell];
     await ok("guest_pick", { slot: "place", name: "THF" });
     await ok("guest_pick", { slot: "molecule", name: "Xe" });
-    const placed = (await ok("place_guest", { molecule: "THF", cage: "LC", theta: 0.9 }, "agent")) as unknown as { guests: { guest: string }[]; reported?: unknown };
-    // The record is no rule: THF, reported in sII, goes into the large cage of this sI phase.
+    const placed = (await ok("place_guest", { molecule: "THF", cage: "LC", theta: 0.9 }, "agent")) as unknown as { guests: { guest: string }[] };
+    // The list is no rule: THF goes into the large cage of this sI phase.
     expect(placed.guests.map((g) => g.guest)).toContain("THF");
+    expect(Object.keys(placed)).toEqual(["guests"]);
     // The form starts again after it is sent: its list is back at its first line, another list keeps its choice.
     expect(app.guestPick).toEqual({ molecule: "Xe" });
-    expect(placed.reported).toEqual([{ molecule: "THF", structure: "sII", lattice: "a = 17.2 A (a test value)" }]);
     expect(app.store.project.phases[0].cell).toEqual(cell);
-    expect(app.log.map((l) => l.text)).toContain(en.logGuestLattice.replace("{guest}", "THF").replace("{lattice}", record.lattice));
-    expect((await ok("list_guests", { name: "THF" })).guests).toEqual([{ name: "THF", title: "tetrahydrofuran", atoms: 13, source: "built-in", ...record }]);
-    // A molecule without a record reports nothing.
-    await ok("undo");
-    expect(await ok("place_guest", { molecule: "CH4", cage: "LC", theta: 0.9 })).not.toHaveProperty("reported");
+    expect((await ok("list_guests", { name: "THF" })).guests).toEqual([{ name: "THF", title: "tetrahydrofuran", formula: "C4H8O", atoms: 13, source: "built-in", geometry: "a test source" }]);
 
-    const built = (await ok("build_phase", { framework: "sII", name: "thf", guests: [{ molecule: "THF", cage: "LC", theta: 1 }] })) as unknown as { cell: number[]; reported?: unknown };
-    expect(built.reported).toEqual([{ molecule: "THF", structure: "sII", lattice: "a = 17.2 A (a test value)" }]);
-    const own = (await ok("build_phase", { framework: "sII", name: "plain" })) as unknown as { cell: number[] };
-    expect(built.cell).toEqual(own.cell);
-
-    // The Guests block of the phase lists THF under what is reported elsewhere and says so, in both languages.
+    // The Guests block of the phase shows the molecule chosen, in both languages.
     await ok("show_view", { select: "phase:0" });
     const { inspectView } = await import("../views/inspect");
     const { textOf } = await import("../ui/vdom");
     await ok("guest_pick", { slot: "place", name: "THF" });
-    expect(textOf(inspectView({ app, reg: cmds.reg }))).toContain("THF is reported in sII, not in sI. It can be placed all the same.");
+    expect(textOf(inspectView({ app, reg: cmds.reg }))).toContain("Geometry: a test source");
     const { setLang } = await import("../i18n");
     setLang("ko");
-    expect(textOf(inspectView({ app, reg: cmds.reg }))).toContain(ko.glLattice);
+    expect(textOf(inspectView({ app, reg: cmds.reg }))).toContain(ko.glGeometry.replace("{source}", "a test source"));
     setLang("en");
   });
 

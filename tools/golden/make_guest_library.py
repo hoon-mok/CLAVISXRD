@@ -13,14 +13,17 @@ from:
 - R22, N2: the molecules the lab's GSAS-II driver script 0.2.0 places in its examples 03 and 04, as recorded in
   ``fixtures/golden/lab/validation.json``; N2 is laid along z;
 - EtOH: the anti conformer built here from standard bond lengths and angles;
-- every other molecule: ``tools/golden/guest_catalogue.json``, the literature draft of hydrate guests
-  (gases and the liquid sII and sH formers; ``docs/guest-library.md`` is its record). A molecule
-  there is built from experimental gas-phase bond lengths and angles (``"geometry": "analytic"``) or
-  from its SMILES with RDKit (``"geometry": "rdkit"``: ETKDGv3 with seed 7, 30 conformers, MMFF94 or,
-  where MMFF94 has no parameters, UFF, the conformer of lowest energy; ``"conformer": "gauche"`` takes
-  the lowest one whose first heavy-atom dihedral is below 90 degrees; ``"experimental"`` pins bond
-  lengths and angles to measured values). ``"originals"`` holds the records of the first eight
-  molecules, whose coordinates stay as they were.
+- every other molecule: ``tools/golden/guest_catalogue.json``, the common hydrate guests (gases and
+  the liquid sII and sH formers). A molecule there is built from experimental gas-phase bond
+  lengths and angles (``"geometry": "analytic"``) or from its SMILES with RDKit
+  (``"geometry": "rdkit"``: ETKDGv3 with seed 7, 30 conformers, MMFF94 or, where MMFF94 has no
+  parameters, UFF, the conformer of lowest energy; ``"conformer": "gauche"`` takes the lowest one
+  whose first heavy-atom dihedral is below 90 degrees; ``"experimental"`` pins bond lengths and
+  angles to measured values).
+
+The list only saves building a common guest by hand. An entry is a rigid molecule: name, title,
+formula, coordinates and where the coordinates come from. Which structure and cage a guest goes
+into is the user's choice and is not written here.
 
 Run with ``python make_guest_library.py`` (needs numpy, and RDKit for the catalogue; without RDKit
 the catalogue molecules already in guests.json are kept as they are).
@@ -164,23 +167,7 @@ def from_smiles(entry: dict) -> tuple[list[str], np.ndarray, str]:
     return [a.GetSymbol() for a in mol.GetAtoms()], np.array(conf.GetPositions(), float), how + f"; SMILES {entry['smiles']}"
 
 
-META = ("formula", "state", "boiling_point_C", "structure", "cage", "help_gas", "tier", "evidence", "reference", "doi", "lattice", "note")
-
-
-def record(e: dict) -> dict:
-    """The record of a catalogue entry under the keys the engine and the page read.
-
-    ``tier`` is how far the paper was read (``full text`` or ``abstract``); the conditions of the
-    structure and the help gases go in front of the note."""
-    parts = []
-    if e.get("structure_detail"):
-        parts.append("Structure: " + e["structure_detail"] + ".")
-    if e.get("help_gas_detail") or e.get("help_gas_used"):
-        parts.append("Help gas: " + "; ".join(x for x in (e.get("help_gas_detail"), e.get("help_gas_used")) if x) + ".")
-    if e.get("note"):
-        parts.append(e["note"])
-    out = dict(e, tier=e.get("read"), note=" ".join(parts) or None)
-    return {k: out[k] for k in META if out.get(k) is not None}
+FORMULA = {"CH4": "CH4", "CO2": "CO2", "N2": "N2", "THF": "C4H8O", "R22": "CHClF2", "EtOH": "C2H6O", "Xe": "Xe", "NH": "C6H14"}
 
 
 def mass_centred(elements: list[str], xyz) -> list[list[float]]:
@@ -192,8 +179,8 @@ def mass_centred(elements: list[str], xyz) -> list[list[float]]:
     return [[round(float(v), 6) for v in row] for row in xyz]
 
 
-def catalogue(kept: dict) -> tuple[list[dict], dict]:
-    """The catalogue molecules as rows of guests.json, and the records of the first eight.
+def catalogue(kept: dict) -> list[dict]:
+    """The catalogue molecules as rows of guests.json.
 
     Without RDKit the rows already written are kept."""
     try:
@@ -216,10 +203,8 @@ def catalogue(kept: dict) -> tuple[list[dict], dict]:
             el, xyz, source = from_smiles(e)
             if e.get("experimental", {}).get("source"):
                 source += "; experiment: " + e["experimental"]["source"]
-        row = {"name": e["name"], "title": e["title"], "elements": list(el), "xyz": mass_centred(el, xyz), "source": source}
-        row |= record(e)
-        rows.append(row)
-    return rows, data.get("originals", {})
+        rows.append({"name": e["name"], "title": e["title"], "elements": list(el), "xyz": mass_centred(el, xyz), "source": source, "formula": e["formula"]})
+    return rows
 
 
 def main() -> int:
@@ -240,10 +225,9 @@ def main() -> int:
     out = {"mass": MASS, "molecules": [{"name": name, "title": title, "elements": list(el), "xyz": centred(el, xyz), "source": source}
                                        for name, title, el, xyz, source in rows]}
     kept = {m["name"]: m for m in json.loads(OUT.read_text(encoding="utf-8"))["molecules"]} if OUT.exists() else {}
-    more, records = catalogue(kept)
     for m in out["molecules"]:
-        m |= record(records.get(m["name"], {}))
-    out["molecules"] += more
+        m["formula"] = FORMULA[m["name"]]
+    out["molecules"] += catalogue(kept)
     OUT.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     for m in out["molecules"]:
         xyz = np.array(m["xyz"])

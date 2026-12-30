@@ -130,10 +130,9 @@ impl Molecule {
     }
 }
 
-/// A built-in molecule with what the literature record says about its hydrate
-/// (`docs/guest-library.md`). Every field beside the molecule itself is optional: an entry without
-/// a key has `None`, and serialising writes no key for it. The first eight molecules carry only
-/// `source`. The engine does not act on these fields: any molecule can go into any cage.
+/// A built-in molecule with its sum formula and where its geometry comes from. The list saves
+/// building a common guest by hand and says nothing about where a guest belongs: any molecule can
+/// go into any cage, and that choice is the user's.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LibraryEntry {
     pub name: String,
@@ -144,32 +143,6 @@ pub struct LibraryEntry {
     /// Sum formula.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub formula: Option<String>,
-    /// `gas`, `liquid` or `solid` at room conditions.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub state: Option<String>,
-    /// The hydrate structure the sources report, as `sII` or `sI and sII`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub structure: Option<String>,
-    /// The cage the sources report, as `LC`, or `not stated`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cage: Option<String>,
-    /// The hydrate is reported with a second, small guest.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub help_gas: Option<bool>,
-    /// How far the paper that determines the structure was read: `full text` or `abstract`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tier: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub evidence: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reference: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub doi: Option<Vec<String>>,
-    /// Lattice constants as the sources give them, as text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lattice: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
     /// Where the geometry comes from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
@@ -180,16 +153,9 @@ impl LibraryEntry {
     pub fn molecule(&self) -> Molecule {
         Molecule { name: self.name.clone(), title: self.title.clone(), elements: self.elements.clone(), xyz: self.xyz.clone() }
     }
-
-    /// The first of sI, sII and sH that `structure` names: `sI and sII` gives sI.
-    pub fn framework(&self) -> Option<&'static str> {
-        let text = self.structure.as_deref()?;
-        // Longest name first at each place, so that "sII" is not read as "sI".
-        ["sII", "sI", "sH"].into_iter().filter_map(|f| text.find(f).map(|at| (at, f))).min_by_key(|&(at, f)| (at, std::cmp::Reverse(f.len()))).map(|(_, f)| f)
-    }
 }
 
-/// The built-in molecules with their literature record (`tools/golden/make_guest_library.py`).
+/// The built-in molecules with formula and the source of their geometry (`tools/golden/make_guest_library.py`).
 /// Keys of `guests.json` that are not fields of [`LibraryEntry`] are ignored.
 pub fn library_info() -> Vec<LibraryEntry> {
     #[derive(Deserialize)]
@@ -199,8 +165,8 @@ pub fn library_info() -> Vec<LibraryEntry> {
     serde_json::from_str::<File>(LIBRARY).expect("guests.json is checked by the tests").molecules
 }
 
-/// The built-in molecules (`tools/golden/make_guest_library.py`), without the record that
-/// [`library_info`] carries: a [`Molecule`] has no field for it, so a project never stores it.
+/// The built-in molecules (`tools/golden/make_guest_library.py`), without the formula and
+/// source that [`library_info`] carries: a [`Molecule`] has no field for them.
 pub fn library() -> Vec<Molecule> {
     #[derive(Deserialize)]
     struct File {

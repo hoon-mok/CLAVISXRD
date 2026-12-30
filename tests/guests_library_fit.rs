@@ -1,36 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 
-//! A fit with every built-in molecule that has a hydrate structure on record: the hydrate from the
-//! builder, its pattern from the forward model with counting noise, and the checked `structure`
-//! routine from a displaced occupancy. This tests that the engine handles each molecule as a
-//! rigid guest; the pattern is the engine's own, so it says nothing about the real hydrate.
+//! A fit with every built-in molecule: the hydrate from the builder, its pattern from the forward
+//! model with counting noise, and the checked `structure` routine from a displaced occupancy.
+//! This tests that the engine handles each molecule as a rigid guest; the pattern is the engine's
+//! own, so it says nothing about the real hydrate, and the framework a molecule is tested in is a
+//! choice of this test, not a statement about where the molecule belongs.
 //!
-//! Per molecule: the framework is the first of sI, sII, sH its record names; the molecule sits in
-//! the large cage at θ = 0.9; where the record asks for a help gas, and in sH, methane fills the
-//! other cages at θ = 0.8. The builder puts the molecule on the cage centre as it is and, when an
-//! atom then lies nearer to a host oxygen than the contact limit, in the first of its 200 seeded
-//! orientations that keeps the limit. The reference cell of the framework is used; a molecule the
-//! builder finds too large for it is tried once more in a cell 2 % longer (17.5 Å for sII, what
-//! the sources give for the large guests) and the table says so; no molecule of the present list
-//! needed that.
+//! Per molecule: the framework is the first of sI, sII, sH in whose large cage the builder can
+//! place it, at θ = 0.9; in sII and sH methane fills the other cages at θ = 0.8. The builder puts
+//! the molecule on the cage centre as it is and, when an atom then lies nearer to a host oxygen
+//! than the contact limit, in the first of its 200 seeded orientations that keeps the limit. The
+//! reference cell of the framework is used; a molecule that goes into none of the three is tried
+//! once more in sH with a cell 2 % longer and the table says so.
 //! Pattern: Cu Kα1, the profile of `fixtures/golden/guests/a_truth.json`, 5 to 70° in steps of
 //! 0.02° (3251 points), counting noise from a seed that is 20261230 mixed with the molecule's
 //! name, so that every molecule has its own noise whatever the order of the list. Start: θ = 0.6
 //! in the large cage, 0.5 for methane, the pose of the truth.
 //!
 //! What passes: the routine ends without an error, θ of the large-cage guest is within 0.05 and
-//! within 5 σ of 0.9, and Rwp is at most 1.10 times the R expected from the noise. The limits come
-//! from the exhaustive run of the 78 molecules of the list of 2026-12-30, all of which pass:
-//! |θ − 0.9| has the median 0.003 and is at most 0.029; in units of σ the median is 0.9, seven
-//! molecules are beyond 2 and two beyond 3 (3.3 at most), so σ is somewhat small for a few; Rwp
-//! is 0.97 to 1.04 times the expected R. σ(θ) is 0.003 to 0.007 in sI, 0.001 to 0.017 in sII
-//! (0.017 for H2, two electrons) and 0.006 to 0.015 in sH, whose one large cage per cell weighs
-//! little against the methane around it; 0.05 is three σ of the least determined case. No
-//! molecule was refused for contact: 71 stay as given, 7 of sH are turned by the builder. Every
-//! status is `NeedsReview`, because the Lorentzian share of the microstrain is held on these
-//! patterns (`profile`); that is the routine's treatment of the profile, not of the guest. Six
-//! sH fits also hold a guest Uiso that went below zero (`uiso_negative`).
+//! within 5 σ of 0.9, and Rwp is at most 1.10 times the R expected from the noise.
 
 mod common;
 
@@ -57,11 +46,7 @@ const RWP_FACTOR: f64 = 1.10;
 
 /// Molecules whose fit does not pass, with the reason the exhaustive run gave. They are run and
 /// printed like the others and not asserted. A name that is not in the list any more is ignored.
-/// Empty: every molecule of the list of 2026-12-30 passes, none was refused for contact.
-const NOT_PASSING: [(&str, &str); 1] = [(
-    "nC3H7Br",
-    "not placed: the anti conformer in the library is too long for the large cage of sII (no orientation of 200 keeps 2 Å to the host oxygens; the best has an atom at 1.78 Å). The source reports the sII double hydrate with H2S but not the conformer in the cage.",
-)];
+const NOT_PASSING: [(&str, &str); 0] = [];
 
 /// The seed of a molecule's noise: FNV-1a of its name over the common seed.
 fn seed_of(name: &str) -> u64 {
@@ -96,9 +81,15 @@ fn request(e: &LibraryEntry, framework: &str, help: bool, cell: Option<[f64; 6]>
     BuildRequest { framework: framework.into(), cell, guests, ..BuildRequest::default() }
 }
 
+/// The first of sI, sII and sH in whose large cage the builder places the molecule, in the
+/// reference cell; `None` when it goes into none of them.
+fn framework_of(e: &LibraryEntry) -> Option<&'static str> {
+    ["sI", "sII", "sH"].into_iter().find(|f| build(&mut common::guest_shell(), &request(e, f, *f != "sI", None), &[]).is_ok())
+}
+
 fn fit_one(e: &LibraryEntry) -> Outcome {
-    let framework = e.framework().expect("picked by its framework");
-    let help = e.help_gas == Some(true) || framework == "sH";
+    let framework = framework_of(e).unwrap_or("sH");
+    let help = framework != "sI";
     let begun = Instant::now();
     let mut out = Outcome {
         name: e.name.clone(),
@@ -223,33 +214,28 @@ fn fit_all(entries: Vec<LibraryEntry>) {
     assert!(failed.is_empty(), "{} molecules do not fit and are not listed:\n{}", failed.len(), failed.join("\n"));
 }
 
-/// The molecules with a framework on record, in the order of the list.
-fn recorded() -> Vec<LibraryEntry> {
-    library_info().into_iter().filter(|e| e.framework().is_some()).collect()
-}
-
 /// Of every framework the molecule with the fewest atoms and the one with the most, among those
 /// that are not listed as not passing: six fits.
 #[test]
 fn the_smallest_and_the_largest_guest_of_each_framework_fit() {
-    let all = recorded();
+    let all: Vec<(LibraryEntry, &str)> = library_info().into_iter().filter_map(|e| framework_of(&e).map(|f| (e, f))).collect();
     let mut picked: Vec<LibraryEntry> = Vec::new();
     for framework in ["sI", "sII", "sH"] {
-        let of: Vec<&LibraryEntry> = all.iter().filter(|e| e.framework() == Some(framework) && !NOT_PASSING.iter().any(|(n, _)| *n == e.name)).collect();
+        let of: Vec<&LibraryEntry> = all.iter().filter(|(e, f)| *f == framework && !NOT_PASSING.iter().any(|(n, _)| *n == e.name)).map(|(e, _)| e).collect();
         let (Some(small), Some(large)) = (of.iter().min_by_key(|e| e.elements.len()), of.iter().max_by_key(|e| e.elements.len())) else { continue };
         picked.push((*small).clone());
         if large.name != small.name {
             picked.push((*large).clone());
         }
     }
-    assert!(!picked.is_empty(), "the list has molecules with a structure on record");
+    assert_eq!(picked.len(), 6, "a smallest and a largest molecule for each of the three frameworks");
     fit_all(picked);
 }
 
-/// Every molecule with a framework on record. Minutes, so on request:
+/// Every molecule of the list. Minutes, so on request:
 /// `cargo test --release --test guests_library_fit -- --ignored --nocapture`.
 #[test]
 #[ignore]
-fn every_recorded_guest_fits() {
-    fit_all(recorded());
+fn every_guest_fits() {
+    fit_all(library_info());
 }

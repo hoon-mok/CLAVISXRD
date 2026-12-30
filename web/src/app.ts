@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Everything the page shows that is not in the project: overlays, files, jobs, results and the view.
 import { Link, type AgentCli } from "./link";
-import type { Engine, FitEvent, FitResult, GuestMeta, HostAverage, ImageInfo, Integrated, Job, MdInfo, MdPose, Molecule, Progress, SearchEvent, SearchOptions, SearchResult, SearchTarget, SeriesPattern, SeriesResult, SeriesRow, SimResult, SiteReport, StructureInfo, Tick, UisoTable } from "./engine";
+import type { Engine, FitEvent, FitResult, HostAverage, ImageInfo, Integrated, Job, MdInfo, MdPose, Molecule, Progress, SearchEvent, SearchOptions, SearchResult, SearchTarget, SeriesPattern, SeriesResult, SeriesRow, SimResult, SiteReport, StructureInfo, Tick, UisoTable } from "./engine";
 import { guestEntries, type GuestEntry } from "./guests";
 import type { MolEditor } from "./molecule";
 import { ProjectStore } from "./project";
@@ -214,7 +214,6 @@ export class App {
   /** Text filter of the parameter table. */
   filter = "";
   /** Literature records built into the page, for built-in guests whose engine entry has none; null until loaded. */
-  guestMeta: ReadonlyMap<string, GuestMeta> | null = null;
   /** What is typed to find a guest, per list of the page (place, build, molecule). */
   guestFilter: Record<string, string> = {};
   /** The guest chosen in a list before its form is sent, per list or row (place, build0…, molecule). */
@@ -265,10 +264,10 @@ export class App {
     return [...(this.library ?? []), ...(this.store.project.molecules ?? [])];
   }
 
-  /** The same molecules as the page lists them: each with its formula and, where there is one, its literature record. */
+  /** The same molecules as the page lists them: each with its formula. */
   get guests(): GuestEntry[] {
     void this.molecules;
-    return guestEntries(this.library ?? [], this.store.project.molecules ?? [], this.guestMeta);
+    return guestEntries(this.library ?? [], this.store.project.molecules ?? []);
   }
 
   /** Whether the calculated pattern belongs to the project as it is now. */

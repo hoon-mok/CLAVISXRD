@@ -5,7 +5,7 @@ import { FRAMEWORKS, guestRows, SEMI } from "../params";
 import { DEFAULT_LIMITS, isTof, points, type Limit, type Project } from "../project";
 import { h, type Child, type VNode } from "../ui/vdom";
 import { builderArgs, formRows, GUEST_ROWS } from "../workflow";
-import { guestChoice, guestEvidence, guestFilter, guestSelect, type GuestList } from "./guests";
+import { guestChoice, guestInfo, guestFilter, guestSelect, type GuestList } from "./guests";
 import { moleculePanel } from "./molecule";
 import { block, btn, check, empty, facts, field, fmt, num, number, row, segmented, select, table, type Ctx } from "./common";
 
@@ -264,7 +264,7 @@ function builder(c: Ctx): Child[] {
               h("input", { class: "ui-input xrd-num", name: `theta${k}`, type: "number", min: 0, max: 1, step: "any", value: "1", "aria-label": t("buThetaOf", { n: k + 1 }) }),
               h("label", { class: "ui-check" }, h("input", { type: "checkbox", name: `full${k}` }), h("span", null, t("buFull"))),
             ),
-            guestEvidence(guestChoice(c, list(k)).chosen),
+            guestInfo(guestChoice(c, list(k)).chosen),
             on("guest", k),
           ]),
           h("span", { class: "ui-meta" }, t("buGuestsHint")),
@@ -284,7 +284,7 @@ function guests(c: Ctx, i: number): VNode {
   const cages = Object.keys(FRAMEWORKS[ph.framework ?? ""] ?? {});
   if (!cages.length) return wide(t("guTitle"), h("p", { class: "ui-meta" }, t("guNoFramework")));
   const rows = guestRows(p, ph);
-  const list: GuestList = { slot: "place", scope: "place", name: "molecule", framework: ph.framework ?? undefined };
+  const list: GuestList = { slot: "place", scope: "place", name: "molecule" };
   return wide(
     t("guTitle"),
     rows.length
@@ -330,7 +330,7 @@ function guests(c: Ctx, i: number): VNode {
         field(t("guMolecule"), guestSelect(c, list)),
         field(t("inCage"), h("select", { class: "ui-select", name: "cage" }, cages.map((n) => h("option", { value: n }, n)))),
       ),
-      guestEvidence(guestChoice(c, list).chosen, ph.framework ?? undefined),
+      guestInfo(guestChoice(c, list).chosen),
       field(t("guTheta"), h("input", { class: "ui-input xrd-num", name: "theta", type: "number", step: "any", min: 0, value: "1", required: true })),
       h("label", { class: "ui-check" }, h("input", { type: "checkbox", name: "replace", defaultChecked: p.cages.some((g) => g.phase === ph.name && !g.guest) }), h("span", null, t("guReplace"))),
       h("button", { class: "ui-btn ui-btn--sm", type: "submit", disabled: !!c.reg.available("place_guest"), title: c.reg.available("place_guest") ? t(c.reg.available("place_guest")!) : null }, t("guAdd")),

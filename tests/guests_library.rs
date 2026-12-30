@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Woojin Go, Junghoon Mok and Yongwon Seo
 
-//! The built-in guest list with its literature record (`docs/guest-library.md`), and a project
+//! The built-in guest list (`docs/guest-library.md`), and a project
 //! molecule under the name of a built-in one.
 
 mod common;
@@ -12,12 +12,12 @@ use clavisxrd::refine::guests::{find_molecule, hypothesis, library, library_info
 use clavisxrd::refine::model::{check_molecules, shadowed_builtins, Project};
 use serde_json::Value;
 
-const RECORD: [&str; 12] = ["formula", "state", "structure", "cage", "help_gas", "tier", "evidence", "reference", "doi", "lattice", "note", "source"];
+const EXTRA: [&str; 2] = ["formula", "source"];
 
-/// A built-in molecule that has a literature record and more than one atom, by what `library_info`
+/// A built-in molecule of more than two atoms, beyond the first eight, by what `library_info`
 /// says and not by a name written here.
 fn recorded() -> LibraryEntry {
-    library_info().into_iter().find(|e| e.structure.is_some() && e.elements.len() > 2).expect("the list has molecules with a record")
+    library_info().into_iter().skip(8).find(|e| e.elements.len() > 2).expect("the list has more than the first eight")
 }
 
 /// Two atoms under `name`: unlike any built-in molecule of more than two atoms.
@@ -35,40 +35,30 @@ fn the_record_comes_with_the_library_and_only_with_it() {
     // What the file has is what the entry has, key by key; a key the file lacks is absent again
     // when the entry is written.
     let file: Value = serde_json::from_str(&std::fs::read_to_string(common::root().join("fixtures/structures/guests.json")).unwrap()).unwrap();
-    let (mut with_record, mut without) = (0, 0);
     for (e, raw) in entries.iter().zip(file["molecules"].as_array().unwrap()) {
         let written = serde_json::to_value(e).unwrap();
-        for key in RECORD {
+        for key in EXTRA {
             assert_eq!(written.get(key), raw.get(key), "{}: {key}", e.name);
         }
-        match &e.structure {
-            Some(_) => with_record += 1,
-            None => without += 1,
-        }
-        if let Some(text) = &e.structure {
-            assert!(e.framework().is_some(), "{}: no framework in {text:?}", e.name);
-        }
+        assert!(e.formula.as_deref().is_some_and(|f| !f.is_empty()) && e.source.as_deref().is_some_and(|f| !f.is_empty()), "{}: formula and source", e.name);
+        // The list is a list of molecules: nothing in it says where a guest belongs.
+        let keys: Vec<&String> = raw.as_object().unwrap().keys().collect();
+        assert!(keys.iter().all(|k| ["name", "title", "elements", "xyz", "formula", "source"].contains(&k.as_str())), "{}: {keys:?}", e.name);
     }
-    println!("{} molecules, {with_record} with a record, {without} without", entries.len());
-    // Since the literature survey the first eight carry a record as well, so none need be without one.
-    assert!(with_record > 0 && with_record + without == entries.len(), "no molecule carries a record");
-    assert!(entries.iter().any(|e| e.doi.as_ref().is_some_and(|d| !d.is_empty())) && entries.iter().any(|e| e.help_gas == Some(true)));
+    println!("{} molecules", entries.len());
 
     // A key the engine does not know is ignored, an absent one stays absent.
     let e: LibraryEntry = serde_json::from_str(r#"{"name": "X1", "elements": ["Xe"], "xyz": [[0, 0, 0]], "later": {"k": 1}, "structure": "sI and sII"}"#).unwrap();
-    assert_eq!(serde_json::to_string(&e).unwrap(), r#"{"name":"X1","elements":["Xe"],"xyz":[[0.0,0.0,0.0]],"structure":"sI and sII"}"#);
-    assert_eq!(e.framework(), Some("sI"));
-    let named = |text: &str| LibraryEntry { structure: Some(text.into()), ..e.clone() }.framework();
-    assert_eq!((named("sII"), named("sI (sII after weeks)"), named("sH"), named("trigonal")), (Some("sII"), Some("sI"), Some("sH"), None));
+    assert_eq!(serde_json::to_string(&e).unwrap(), r#"{"name":"X1","elements":["Xe"],"xyz":[[0.0,0.0,0.0]]}"#);
 
-    // A molecule has no place for the record: one made here or taken from the library is written
+    // A molecule has no place for formula or source: one made here or taken from the library is written
     // with its four keys, so a project's own molecules never gain one.
     let m = recorded().molecule();
     let mut keys: Vec<String> = serde_json::to_value(&m).unwrap().as_object().unwrap().keys().cloned().collect();
     keys.sort();
     assert_eq!(keys, ["elements", "name", "title", "xyz"]);
     assert_eq!(serde_json::to_string(&own("COb")).unwrap(), r#"{"name":"COb","elements":["C","O"],"xyz":[[0.0,0.0,-0.6],[0.0,0.0,0.6]]}"#);
-    // An entry read as a molecule, as the page hands one to `place_guest`: the record is dropped.
+    // An entry read as a molecule, as the page hands one to `place_guest`: the two keys are dropped.
     let as_molecule: Molecule = serde_json::from_value(serde_json::to_value(recorded()).unwrap()).unwrap();
     assert_eq!(as_molecule, m);
 }
@@ -89,7 +79,7 @@ fn a_project_molecule_under_a_built_in_name_opens_and_comes_first() {
     assert_eq!(shadowed_builtins(&back.molecules), [name]);
     assert_eq!(back.molecules, p.molecules);
     assert_eq!(to_json(&back).unwrap(), saved, "the project is written back as it was read");
-    assert!(!saved.contains("\"structure\"") && !saved.contains("\"doi\""), "no key of the record in a project");
+    assert!(!saved.contains("\"formula\"") && !saved.contains("\"source\""), "no key of the list in a project");
 
     // By name: the project's own, then a given one, then the built-in one.
     assert_eq!(find_molecule(&back, &[], name).unwrap(), own(name));

@@ -12,7 +12,6 @@ import { initTerminalcore } from "./brand/js/kinetic.js";
 import { createCommands, paletteEntries, referenceOverlays, type Host } from "./commands/core";
 import type { Args, Source } from "./commands/registry";
 import { loadEngine } from "./engine-wasm";
-import { loadBundled } from "./guests";
 import { download, figureCsv, figureSvg, svgToPng, type FigOpts } from "./figure";
 import { applyStatic, setLang, t, type Key } from "./i18n";
 import { initPalette } from "./palette";
@@ -569,11 +568,6 @@ async function main() {
   app.engine = await loadEngine();
   app.refs = referenceOverlays(app.engine);
   app.engineStarted();
-  // Literature records for built-in guests whose engine entry has none. They only annotate what the engine lists, so the page works without them.
-  void loadBundled().then((records) => {
-    app.guestMeta = records;
-    app.changed();
-  }, () => {});
   $("engine-dot").dataset.ok = "true";
   applySettings();
 }

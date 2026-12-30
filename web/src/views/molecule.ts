@@ -7,7 +7,7 @@ import { arcball, centre, drawMolecule, ELEMENT_TOKEN, fitZoom, measure, mul, pi
 import { FORCE_FIELD_LABEL, FORCE_FIELDS, formula, KJ_PER_KCAL, type MolEditor } from "../molecule";
 import { h, type Child, type VNode } from "../ui/vdom";
 import { block, btn, facts, field, fmt, segmented, type Ctx } from "./common";
-import { guestChoice, guestEvidence, guestFilter, guestSelect, type GuestList } from "./guests";
+import { guestChoice, guestInfo, guestFilter, guestSelect, type GuestList } from "./guests";
 
 const ELEMENTS = ["H", "C", "N", "O", "F", "S", "Cl", "Br"];
 
@@ -242,7 +242,7 @@ export function moleculePanel(c: Ctx): VNode {
       field(t("moGuest"), guestSelect(c, fromGuest)),
       h("button", { class: "ui-btn ui-btn--sm", type: "submit", disabled: !!c.reg.available("molecule_new") }, t("moOpen")),
     ),
-    guestEvidence(guestChoice(c, fromGuest).chosen),
+    guestInfo(guestChoice(c, fromGuest).chosen),
     h("div", { class: "xrd-row" }, btn(c, "molecule_new", {}, t("moEmpty")), h("span", { class: "ui-meta" }, t("moFileHint"))),
   );
   if (!e) return h("div", { class: "xrd-wide", key: "molecule" }, block(t("moTitle"), start, h("p", { class: "ui-meta" }, t("moStart"))));

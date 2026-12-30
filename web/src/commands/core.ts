@@ -6,7 +6,7 @@ import { Cancelled, type BuildRequest, type Engine, type FitResult, type ForceFi
 import { getLang, t, type Key } from "../i18n";
 import { AGENT_CLIS, DEFAULT_PORT, type AgentCli } from "../link";
 import { between, carry, catchUp, FORCE_FIELD_LABEL, FORCE_FIELDS, formula, frozenAfter, KJ_PER_KCAL, MOL_GUEST_ATOMS, MOL_GUEST_WATCH_MS, MOL_STEPS, MOL_TWEEN, newEditor, nextMolFrame, optimizeFrameDue, redo, remember, undo, type MolEditor } from "../molecule";
-import { filterGuests, groupOf, guestCount, guestRecord, structuresOf, STRUCTURES, type Structure } from "../guests";
+import { filterGuests, guestCount, guestRecord } from "../guests";
 import { cagesPerCell, engineNames, flaggedRecipe, FRAMEWORKS, guestAtoms, guestRows, hasPseudo, hydrateConstraints, parameters, parseInstprm, REFERENCE_CAGES, SEMI, setParameter, sigmas, stagedRecipe, tofInstprm } from "../params";
 import { buildMdRequest, clampUiso, CU_KA1, CU_KA2, KA2_RATIO, rangeFor, type SimRequest } from "../physics";
 import { DEFAULT_LIMITS, emptyProject, isTof, parseProject, points, withoutPoints, type Constraint, type Limit, type Phase, type ProfileSource, type Project } from "../project";
@@ -1164,40 +1164,29 @@ export function createCommands(app: App, host: Host) {
   }
   /** How many guests there are, for a description; before the engine is up, only where they are listed. */
   const guestsThere = () => (app.engine ? guestCount(app.guests) : "list_guests names them");
-  /** What the record reports for molecules just placed: shown and returned, never applied. */
-  function reported(names: string[]) {
-    const rows = [...new Set(names)].flatMap((name) => {
-      const m = app.guests.find((g) => g.name === name)?.meta;
-      return m?.structure || m?.lattice ? [{ molecule: name, ...(m.structure && { structure: m.structure }), ...(m.lattice && { lattice: m.lattice }) }] : [];
-    });
-    for (const r of rows) if (r.lattice) app.say("info", t("logGuestLattice", { guest: r.molecule, lattice: r.lattice }));
-    return rows.length ? { reported: rows } : {};
-  }
-
-  define<{ structure?: Structure; query?: string; name?: string }>(
+  define<{ query?: string; name?: string }>(
     "list_guests",
     "gProject",
-    "The guest molecules place_guest, build_phase and molecule_new take: the built-in library of the loaded engine, then those saved in the project. Each has name, title, formula, atoms and source (built-in or project), and where the library has a literature record also structure and cage (where the sources report the molecule, as text such as \"sI and sII\" or \"not stated\"), help_gas (reported with a second, small guest), lattice (the lattice constant the sources give, as text), reference and doi (a list). A key the record lacks is absent; a molecule may have none. The record is what was reported, not a rule: the engine puts any molecule into any cage, and no lattice constant is applied. structure keeps the molecules reported in sI, sII or sH; query keeps those whose name, title or formula has every word of it; name gives one molecule with state, boiling_point_C, tier (how far the paper that determines the structure was read: full text or abstract), evidence and note as well. Changes nothing.",
+    "The guest molecules place_guest, build_phase and molecule_new take: the built-in library of the loaded engine, then those saved in the project. Each has name, title, formula, atoms and source (built-in or project). The library is a list of ready-made rigid molecules and says nothing about where a guest belongs: the engine puts any molecule into any cage. query keeps the molecules whose name, title or formula has every word of it; name gives one molecule, with geometry (where its coordinates come from) for a built-in one. A molecule that is not listed is made with molecule_new. Changes nothing.",
     {
       args: obj({
-        structure: str("Only molecules the record reports in this structure", { enum: [...STRUCTURES] }),
         query: str("Words to find in name, title or formula", { maxLength: 80 }),
-        name: str("One molecule, with its whole record", { minLength: 1, maxLength: 40 }),
+        name: str("One molecule", { minLength: 1, maxLength: 40 }),
       }),
       available: ready,
-      keywords: "guest library molecules list reported structure reference doi 객체 분자 목록 문헌",
+      keywords: "guest library molecules list formula 객체 분자 목록",
     },
     (a, ctx) => {
       const all = app.guests;
-      const by = (group: string) => all.filter((g) => groupOf(g) === group).length;
-      const counts = { built_in: all.filter((g) => g.source === "built-in").length, project: by("project"), by_structure: { sI: by("sI"), sII: by("sII"), sH: by("sH"), none: by("none") } };
+      const own = all.filter((g) => g.source === "project").length;
+      const counts = { built_in: all.length - own, project: own };
       if (a.name !== undefined) {
         const one = all.find((g) => g.name === a.name);
         if (!one) throw new Error(`no molecule ${a.name}; there are ${guestCount(all)}`);
         return { ...counts, count: 1, guests: [guestRecord(one, true)] };
       }
-      const found = filterGuests(all, a.query ?? "").filter((g) => !a.structure || (g.source === "built-in" && structuresOf(g.meta?.structure).includes(a.structure)));
-      if (ctx.source !== "agent") app.say("info", t("logGuestLibrary", { n: counts.built_in, own: counts.project, sI: counts.by_structure.sI, sII: counts.by_structure.sII, sH: counts.by_structure.sH, none: counts.by_structure.none }));
+      const found = filterGuests(all, a.query ?? "");
+      if (ctx.source !== "agent") app.say("info", t("logGuestLibrary", { n: counts.built_in, own: counts.project }));
       return { ...counts, count: found.length, guests: found.map((g) => guestRecord(g)) };
     },
   );
@@ -1215,7 +1204,7 @@ export function createCommands(app: App, host: Host) {
   define<{ phase?: number; cage?: string; molecule?: string; theta?: number; replace?: boolean; hypothesis?: (typeof TEMPLATES)[number] }>(
     "place_guest",
     "gProject",
-    () => `Put a guest molecule into every cage of one kind of a phase with a framework (sI, sII or sH): one rigid body at the cage centre with cage occupancy theta, and its cage group. molecule is a built-in guest such as CH4, CO2 or THF, or a molecule saved in the project from the molecule builder (${guestsThere()}, with the structure each is reported in; that is no rule, any molecule goes into any cage, and a reported lattice constant comes back as reported without being applied); replace first takes out atoms that sit on the cage centre and the guest a built-in reference has in that cage (the THF of sII THF), and the answer's removed counts the atoms it took out; 0 on a phase from a CIF means that the old guest is still there: make its atoms a cage with add_cage first. Or build a mixed-guest model of R22 and N2 with hypothesis: SC_only (R22 in LC, N2 in SC), SC_LC (N2 in LC too, the large cage full), pure (R22 in LC).`,
+    () => `Put a guest molecule into every cage of one kind of a phase with a framework (sI, sII or sH): one rigid body at the cage centre with cage occupancy theta, and its cage group. molecule is a built-in guest such as CH4, CO2 or THF, or a molecule saved in the project from the molecule builder (${guestsThere()}; any molecule goes into any cage); replace first takes out atoms that sit on the cage centre and the guest a built-in reference has in that cage (the THF of sII THF), and the answer's removed counts the atoms it took out; 0 on a phase from a CIF means that the old guest is still there: make its atoms a cage with add_cage first. Or build a mixed-guest model of R22 and N2 with hypothesis: SC_only (R22 in LC, N2 in SC), SC_LC (N2 in LC too, the large cage full), pure (R22 in LC).`,
     {
       args: obj({
         phase: phaseArg,
@@ -1247,8 +1236,7 @@ export function createCommands(app: App, host: Host) {
       const { place: _, ...picks } = app.guestPick;
       app.guestPick = picks;
       if (a.hypothesis) return { guests };
-      const lit = reported([a.molecule!]);
-      if (!a.replace) return { guests, ...lit };
+      if (!a.replace) return { guests };
       const names = { cage: a.cage!, phase: ph.name };
       const placed = project().cages.find((g) => g.phase === ph.name && g.cage === a.cage && g.guest === a.molecule)!.atoms.length;
       const removed = ph.atoms.length + placed - now.atoms.length;
@@ -1258,7 +1246,7 @@ export function createCommands(app: App, host: Host) {
         const loose = now.atoms.filter((x, i) => !caged.has(i) && !["O", "Wa", "H", "D"].includes(x.type)).length;
         if (loose) app.say("warn", t("logNotReplaced", { ...names, n: loose }));
       }
-      return { guests, removed, ...lit };
+      return { guests, removed };
     },
   );
 
@@ -2125,7 +2113,7 @@ export function createCommands(app: App, host: Host) {
   define<BuildRequest>(
     "build_phase",
     "gProject",
-    () => `Add a hydrate phase built from a framework: sI, sII or sH with guests, or the semiclathrates TBAB and TBPB as they are. Each guest is a built-in molecule such as CH4, CO2 or THF, or one saved in the project (${guestsThere()}), in a cage (SC, MC, LC) with its cage occupancy theta; guests of one cage share it, their theta adding up to at most 1, and full says they fill it. Without a cell the framework's own is used; a cell keeps the framework's symmetry and lies within 0.8 to 1.25 times its own. hypothesis builds a mixed-guest model of R22 and N2 (SC_only, SC_LC, pure) in place of guests. The phase comes with its cage groups and constraints. A reported lattice constant of a guest comes back as reported; the cell stays the one asked for.`,
+    () => `Add a hydrate phase built from a framework: sI, sII or sH with guests, or the semiclathrates TBAB and TBPB as they are. Each guest is a built-in molecule such as CH4, CO2 or THF, or one saved in the project (${guestsThere()}), in a cage (SC, MC, LC) with its cage occupancy theta; guests of one cage share it, their theta adding up to at most 1, and full says they fill it. Without a cell the framework's own is used; a cell keeps the framework's symmetry and lies within 0.8 to 1.25 times its own. hypothesis builds a mixed-guest model of R22 and N2 (SC_only, SC_LC, pure) in place of guests. The phase comes with its cage groups and constraints.`,
     {
       args: obj(
         {
@@ -2160,7 +2148,7 @@ export function createCommands(app: App, host: Host) {
       const ph = project().phases[at];
       app.selected = `phase:${at}`;
       app.say("info", t("logBuilt", { phase: ph.name, n: ph.atoms.length }));
-      return { phase: at, name: ph.name, atoms: ph.atoms.length, cell: ph.cell, guests: guestRows(project(), ph), ...(a.hypothesis ? {} : reported((a.guests ?? []).map((g) => g.molecule))) };
+      return { phase: at, name: ph.name, atoms: ph.atoms.length, cell: ph.cell, guests: guestRows(project(), ph) };
     },
   );
 

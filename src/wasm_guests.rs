@@ -45,10 +45,8 @@ fn edited(project_json: &str, edit: impl FnOnce(&mut Project) -> Result<(), Stri
 }
 
 /// The built-in guest molecules: `{name, title, elements, xyz}` with Cartesian Å about the centre of
-/// mass, and beside these the keys of the literature record that the entry has: `formula`, `state`,
-/// `structure`, `cage`, `help_gas`, `tier`, `evidence`, `reference`, `doi` (a list), `lattice`,
-/// `note`, `source`. A key the entry lacks is absent. An entry is still a molecule for the calls
-/// that take one: they read the first four keys and drop the others.
+/// mass, and beside these `formula` and `source` (where the geometry comes from). An entry is
+/// still a molecule for the calls that take one: they read the first four keys and drop the others.
 #[wasm_bindgen]
 pub fn guest_molecules() -> Result<JsValue, JsError> {
     to_js(&guests::library_info())
