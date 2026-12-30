@@ -57,24 +57,20 @@ pub fn guest_from_pdb(name: &str, text: &str) -> Result<JsValue, JsError> {
 }
 
 /// Project JSON with `molecule` in every `cage` of `phase` at occupancy `theta`, as one rigid body at
-/// the cage centre or at `pose`. With `replace`, atoms on the cage centre go first. A placement
-/// with a heavy atom within 2 Å of a host oxygen is refused unless `allow_contact` is true.
+/// the cage centre or at `pose`. With `replace`, atoms on the cage centre go first. A molecule that
+/// touches the host is placed all the same: `guest_contact` gives the warning for it.
 #[wasm_bindgen]
-#[allow(clippy::too_many_arguments)]
-pub fn place_guest(
-    project_json: &str,
-    phase: &str,
-    cage: &str,
-    molecule_js: JsValue,
-    theta: f64,
-    pose_js: JsValue,
-    replace: bool,
-    allow_contact: Option<bool>,
-) -> Result<String, JsError> {
+pub fn place_guest(project_json: &str, phase: &str, cage: &str, molecule_js: JsValue, theta: f64, pose_js: JsValue, replace: bool) -> Result<String, JsError> {
     let m = molecule(read("molecule", molecule_js)?).map_err(fail)?;
     let p = pose(pose_js)?;
-    let place = if allow_contact == Some(true) { guests::place_guest } else { guests::place_guest_checked };
-    edited(project_json, |project| place(project, phase, cage, &m, theta, &p, replace).map(drop))
+    edited(project_json, |project| guests::place_guest(project, phase, cage, &m, theta, &p, replace).map(drop))
+}
+
+/// The warning for `guest` in `cage` when a heavy atom of it is within 2 Å of a host oxygen, or null.
+#[wasm_bindgen]
+pub fn guest_contact(project_json: &str, phase: &str, guest: &str, cage: &str) -> Result<JsValue, JsError> {
+    let project = Project::from_json(project_json).map_err(fail)?;
+    to_js(&guests::guest_contact(&project, phase, guest, cage).map_err(fail)?)
 }
 
 /// How near `guest` in `cage` comes to the host water: `{heavy: [label, Å] | null, contact: {atom,
@@ -106,13 +102,12 @@ pub fn guest_pose(project_json: &str, phase: &str, guest: &str, cage: &str) -> R
     to_js(&guests::pose_of(&project, phase, guest, cage).map_err(fail)?)
 }
 
-/// Project JSON with a guest moved to `pose`. A pose with a heavy atom within 2 Å of a host oxygen
-/// is refused unless `allow_contact` is true.
+/// Project JSON with a guest moved to `pose`. A pose that touches the host is applied all the same:
+/// `guest_contact` gives the warning for it.
 #[wasm_bindgen]
-pub fn apply_pose(project_json: &str, phase: &str, guest: &str, cage: &str, pose_js: JsValue, allow_contact: Option<bool>) -> Result<String, JsError> {
+pub fn apply_pose(project_json: &str, phase: &str, guest: &str, cage: &str, pose_js: JsValue) -> Result<String, JsError> {
     let p = pose(pose_js)?;
-    let apply = if allow_contact == Some(true) { guests::apply_pose } else { guests::apply_pose_checked };
-    edited(project_json, |project| apply(project, phase, guest, cage, &p))
+    edited(project_json, |project| guests::apply_pose(project, phase, guest, cage, &p))
 }
 
 /// Keep a pose search for `targets` (`[{phase, guest, cage}]`) of a project JSON whose

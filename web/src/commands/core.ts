@@ -1177,6 +1177,22 @@ export function createCommands(app: App, host: Host) {
     app.store.replace(label, next);
   }
 
+  /** Say so when a guest just placed or moved touches the host. It stays where it was put: the choice is the user's. */
+  function warnContact(phase: string, guests: { guest: string; cage: string }[]) {
+    const said: string[] = [];
+    for (const g of guests) {
+      let w: string | null = null;
+      try {
+        w = engine().guestContact(json(), phase, g.guest, g.cage);
+      } catch {
+        // A guest that is no cage group of its own has nothing to check.
+      }
+      if (w && !said.includes(w)) said.push(w);
+    }
+    for (const w of said) app.say("warn", w);
+    return said;
+  }
+
   function molecule(name: string): Molecule {
     const m = app.molecules.find((x) => x.name === name);
     if (!m) throw new Error(`no molecule ${name}; there are ${app.molecules.map((x) => x.name).join(", ")}`);
@@ -1210,6 +1226,7 @@ export function createCommands(app: App, host: Host) {
         next = engine().placeGuest(bare(before), ph.name, a.cage, molecule(a.molecule), a.theta ?? 1, undefined, a.replace ?? false);
       }
       useModel(a.hypothesis ?? `guest ${a.molecule}`, before, next, true);
+      if (!a.hypothesis) warnContact(ph.name, [{ guest: a.molecule!, cage: a.cage! }]);
       app.say("info", a.hypothesis ? t("logHypothesis", { name: a.hypothesis, phase: ph.name }) : t("logGuestPlaced", { guest: a.molecule!, cage: a.cage!, phase: ph.name }));
       const at = a.phase ?? 0;
       const now = phaseAt(project(), at);
@@ -1350,6 +1367,7 @@ export function createCommands(app: App, host: Host) {
       let next = before;
       for (const m of moves) next = engine().applyPose(bare(next), m.phase, m.guest, m.cage, m.pose);
       useModel(POSE_STEP, before, next, false);
+      for (const m of moves) warnContact(m.phase, [m]);
       // What repeats the search goes with the next fit into the results file; another kind of pose is no search.
       const found = a.from === "search" ? app.search : null;
       app.poseApplied = found?.result && found.target
@@ -1827,17 +1845,31 @@ export function createCommands(app: App, host: Host) {
     return { rows: r.table.rows, frames: r.table.frames, warnings: r.table.warnings };
   });
 
-  define("apply_md_uiso", "gMd", "Hold the Uiso of the MD table in the project (undo takes it back).", { available: needs((a) => !!a.uiso, "whyNoUiso"), keywords: "apply fix uiso md 고정" }, async () => {
-    const before = project();
-    const r = (await engine().trajectory({ kind: "apply", project: json(), table: app.uiso!.table }, () => {}).done) as { project: Project; applied: { phase: string; sites: string[]; followers: string[]; warnings: string[] } };
-    if (project() !== before) throw new Cancelled();
-    r.project.histogram.data = before.histogram.data;
-    app.store.replace("Uiso from MD", r.project);
-    app.uisoApplied = { phase: r.applied.phase, sites: [...r.applied.sites, ...r.applied.followers] };
-    for (const w of r.applied.warnings) app.say("warn", w);
-    app.say("info", t("logUisoApplied", { sites: r.applied.sites.join(", ") }));
-    return r.applied;
-  });
+  define<{ mode?: "hold" | "limit" | "start"; width?: number }>(
+    "apply_md_uiso",
+    "gMd",
+    "Put the guest Uiso of the MD table into the project (undo takes it back). mode says how they enter the next fit. hold (the default) keeps them fixed: a powder pattern rarely tells a guest's Uiso from its cage occupancy, and with Uiso held the occupancy is refined against it. limit refines each Uiso inside a window of the MD value times (1 ± width), width 0.5 at first: use it to see how far the occupancy moves when Uiso is let go a little. start only sets the values and refines them freely, for data that determine them. Classical MD has no zero-point motion, so its Uiso are low at low temperature.",
+    {
+      args: obj({ mode: str("How the values enter the fit; hold at first", { enum: ["hold", "limit", "start"] }), width: num("Half-width of the window of mode limit, as a fraction of each value; 0.5 at first", { exclusiveMinimum: 0, maximum: 2 }) }),
+      available: needs((a) => !!a.uiso, "whyNoUiso"),
+      keywords: "apply fix hold limit start uiso md 고정 범위 시작값",
+    },
+    async (a) => {
+      const before = project();
+      const mode = a.mode ?? "hold";
+      if (a.width !== undefined && mode !== "limit") throw new Error("width belongs to mode limit");
+      const options = mode === "limit" ? { mode, width: { relative: a.width ?? 0.5 } } : { mode };
+      const r = (await engine().trajectory({ kind: "apply", project: json(), table: app.uiso!.table, options }, () => {}).done) as { project: Project; applied: { phase: string; sites: string[]; followers: string[]; warnings: string[] } };
+      if (project() !== before) throw new Cancelled();
+      r.project.histogram.data = before.histogram.data;
+      app.store.replace("Uiso from MD", r.project);
+      // Only held values are "from MD" in the results file; the other modes leave them to the fit.
+      app.uisoApplied = mode === "hold" ? { phase: r.applied.phase, sites: [...r.applied.sites, ...r.applied.followers] } : null;
+      for (const w of r.applied.warnings) app.say("warn", w);
+      app.say("info", t(mode === "hold" ? "logUisoApplied" : mode === "limit" ? "logUisoLimited" : "logUisoStarted", { sites: r.applied.sites.join(", "), width: String(Math.round((a.width ?? 0.5) * 100)) }));
+      return { mode, ...r.applied };
+    },
+  );
 
   define<MdArgs>("md_average", "gMd", "Frame-averaged structure factors of the guests on the fixed host of a phase (method B).", {
     args: obj(mdOptions), available: (a) => hasTraj(a) ?? hasPhase(a) ?? mdFree(a), keywords: "structure factor average 구조 인자 평균",
@@ -2145,7 +2177,8 @@ export function createCommands(app: App, host: Host) {
       const ph = project().phases[at];
       app.selected = `phase:${at}`;
       app.say("info", t("logBuilt", { phase: ph.name, n: ph.atoms.length }));
-      return { phase: at, name: ph.name, atoms: ph.atoms.length, cell: ph.cell, guests: guestRows(project(), ph) };
+      const contacts = warnContact(ph.name, (a.guests ?? []).map((g) => ({ guest: g.molecule, cage: g.cage })));
+      return { phase: at, name: ph.name, atoms: ph.atoms.length, cell: ph.cell, guests: guestRows(project(), ph), ...(contacts.length && { warnings: contacts }) };
     },
   );
 

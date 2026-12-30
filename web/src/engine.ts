@@ -471,6 +471,8 @@ export interface Engine {
   guestHypothesis(json: string, phase: string, name: string, molecules: Molecule[]): Project;
   guestPose(json: string, phase: string, guest: string, cage: string): Pose;
   applyPose(json: string, phase: string, guest: string, cage: string, pose: Pose): Project;
+  /** The warning for a guest with a heavy atom within 2 Å of a host oxygen, or null. An engine built before this check gives null. */
+  guestContact(json: string, phase: string, guest: string, cage: string): string | null;
   searchPose(projectJson: string, targets: SearchTarget[], options: Partial<SearchOptions>, on: (e: SearchEvent) => void): Job<SearchResult>;
   fit(projectJson: string, recipe: Recipe, on: (e: FitEvent) => void): Job<FitResult>;
   /** Refine `patterns` one after another on the project `templateJson`; with `state` it goes on where a stopped series ended. Shares its worker with `fit`: one of them at a time. */

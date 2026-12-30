@@ -2,21 +2,28 @@
 
 ## Unreleased
 
-`web/pkg` is not rebuilt in this change; the engine items below reach the page after `wasm-pack build`.
+`web/pkg` is rebuilt for this change with wasm-bindgen 0.2.130 and a standard library compiled from source, because
+the build host could not download the wasm32 target; `cd web && npm run wasm` on a normal toolchain replaces it.
 
 - Engine: host water is found by element, not by the literal type strings `O`, `H` and `D`. A CIF that types its
   atoms `O2-`, `O-2`, `OW`, `H1+` or `2H` now gives the same host, hydration number, weight fractions and search wall.
   Before, such a file gave 0 host oxygens and a hydration number of -0.0 with no warning. A hydrate phase with no
   host water now warns and has no hydration row. The web side reads type symbols the same way.
-- Engine: `place_guest` and `apply_pose` stop when the tabulated cage centre is within 3.0 Å of a host oxygen (a host
-  in another origin setting), and by default refuse a pose with a heavy atom within 2.0 Å of one; `allow_contact`
-  takes the pose anyway. Before, Xe went onto a host oxygen of such a host with no error. `guest_clearance` returns
-  the shortest contact, and `quantify` and `structure` warn of one.
+- Engine: `place_guest` and `apply_pose` stop when the tabulated cage centre is within 3.0 Å of a framework oxygen (a
+  host in another origin setting; an oxygen counts as framework when it has two or more oxygens at 2.4 to 3.1 Å, so
+  the oxygen of a guest that a CIF brought along does not). Before, Xe went onto a host oxygen of such a host with no
+  error.
+- Engine and web: a guest that touches the host is placed all the same and the log warns, naming the atom and the
+  distance; `guest_contact` gives the sentence and `guest_clearance` the distances. This also holds for a new hydrate
+  phase: a molecule too large for its cage was refused before and is now built in the orientation that comes nearest
+  to fitting. Where a guest goes is the user's choice. The pose search still needs a start that keeps clear.
 - Engine: when a fit moved a guest Uiso above its limit and the block ended held or tied, the result names the cage
   and the limit and says that θ of that cage is not reliable. The default limit and the tie between cages are as
   before.
-- Engine: `apply_md_uiso` takes a mode: `hold` (as before, the default), `start` (set and leave free) and `limit`
-  (set, with a window in `limits.params`). It returns what it set, and `release_md_uiso` takes it back.
+- Engine and web: `apply_md_uiso` takes a mode. `hold` (the default, as before) fixes the guest Uiso at the MD
+  values, so that the occupancy is refined against them. `limit` refines each within a window around its MD value
+  (±50 % unless `width` says otherwise). `start` only sets the values. The MD panel has the choice beside "Apply";
+  only held values are marked "MD" in the results file. `release_md_uiso` takes an application back.
 - Engine: a result warns that σ may be too small when the joint Hessian failed or left values out.
 - Web: `export_results` saves the results as CSV, JSON or Markdown: R factors, cells, weight fractions, θ ± σ, Uiso
   with its source, hydration numbers, the verdict, every held gate, and what the fit was run with (version, routine,

@@ -10,7 +10,7 @@ mod common;
 use clavisxrd::refine::builder::{build, BuildRequest};
 use clavisxrd::refine::gates::CONTACT_HEAVY;
 use clavisxrd::refine::guests::{
-    apply_pose, apply_pose_checked, centres, clearance, contact_message, guest_clearance, library, place_guest, place_guest_checked, Molecule, Pose,
+    apply_pose, centres, clearance, contact_message, guest_clearance, guest_contact, library, place_guest, Molecule, Pose,
 };
 use clavisxrd::refine::model::Project;
 
@@ -65,9 +65,8 @@ fn a_host_in_the_other_origin_setting_is_refused_by_name() {
     let mut p = shifted.clone();
     let e = place_guest(&mut p, "sI", "LC", &xe, 1.0, &Pose::default(), false).unwrap_err();
     println!("{e}");
-    assert!(e.contains("LC") && e.contains("not in the standard setting of sI") && e.contains("host oxygen") && e.contains("0.00 Å"), "{e}");
+    assert!(e.contains("LC") && e.contains("not in the standard setting of sI") && e.contains("framework oxygen") && e.contains("0.00 Å"), "{e}");
     assert_eq!(p, shifted, "a refused placement leaves the project as it was");
-    assert!(place_guest_checked(&mut p, "sI", "LC", &xe, 1.0, &Pose::default(), true).unwrap_err().contains("standard setting"));
     // The small cages are on 2a, which the shift maps onto itself: they are voids in both settings.
     place_guest(&mut p, "sI", "SC", &xe, 1.0, &Pose::default(), false).unwrap();
 
@@ -76,15 +75,13 @@ fn a_host_in_the_other_origin_setting_is_refused_by_name() {
     place_guest(&mut placed, "sI", "LC", &xe, 1.0, &Pose::default(), false).unwrap();
     let mut moved = other_setting(&placed);
     let before = moved.clone();
-    for apply in [apply_pose, apply_pose_checked] {
-        let e = apply(&mut moved, "sI", "Xe", "LC", &Pose { offset: [0.2, 0.0, 0.0], ..Pose::default() }).unwrap_err();
-        assert!(e.contains("standard setting"), "{e}");
-        assert_eq!(moved, before);
-    }
+    let e = apply_pose(&mut moved, "sI", "Xe", "LC", &Pose { offset: [0.2, 0.0, 0.0], ..Pose::default() }).unwrap_err();
+    assert!(e.contains("standard setting"), "{e}");
+    assert_eq!(moved, before);
 }
 
 #[test]
-fn a_molecule_too_large_for_its_cage_is_refused_with_the_distance() {
+fn a_molecule_too_large_for_its_cage_is_placed_with_a_warning_that_names_the_distance() {
     let start = host("sI");
     let nh = molecule("NH");
     // As before: the unchecked placement goes through, for the builder to try orientations with.
@@ -95,46 +92,35 @@ fn a_molecule_too_large_for_its_cage_is_refused_with_the_distance() {
     println!("neohexane in 5¹²: heavy atom {atom} {d:.2} Å, wall {:?}", c.contact);
     assert!(d < CONTACT_HEAVY && c.contact.as_ref().is_some_and(|w| w.distance <= d && w.distance < w.limit));
     let said = contact_message(&loose, "sI", "NH", "SC", &labels).unwrap().expect("a contact");
-    assert!(said.contains(&atom) && said.contains(&format!("{d:.2} Å")), "{said}");
+    let wall = c.contact.clone().unwrap();
+    assert!(said.contains(&wall.atom) && said.contains(&format!("{:.2} Å", wall.distance)), "{said}");
 
-    let mut p = start.clone();
-    let e = place_guest_checked(&mut p, "sI", "SC", &nh, 1.0, &Pose::default(), false).unwrap_err();
-    println!("{e}");
-    assert!(e.contains("NH in cage SC") && e.contains(&atom) && e.contains(&format!("{d:.2} Å")) && e.contains("nearer than 2 Å"), "{e}");
-    assert_eq!(p, start, "a refused placement leaves the project as it was");
+    assert!(said.contains("NH in cage SC") && said.contains("nearer than") && said.contains("pose search"), "{said}");
+    assert_eq!(guest_contact(&loose, "sI", "NH", "SC").unwrap(), Some(said));
 
-    // Guests that fit are placed as by `place_guest`.
+    // Guests that fit give no warning.
     for (name, cage) in [("CH4", "SC"), ("Xe", "SC"), ("CO2", "LC"), ("THF", "LC"), ("R22", "LC")] {
-        let (mut a, mut b) = (start.clone(), start.clone());
-        let labels = place_guest_checked(&mut a, "sI", cage, &molecule(name), 0.9, &Pose::default(), false).unwrap();
-        assert_eq!(labels, place_guest(&mut b, "sI", cage, &molecule(name), 0.9, &Pose::default(), false).unwrap());
-        assert_eq!(a, b, "{name} in {cage}");
-        assert_eq!(contact_message(&a, "sI", name, cage, &labels).unwrap(), None);
+        let mut a = start.clone();
+        place_guest(&mut a, "sI", cage, &molecule(name), 0.9, &Pose::default(), false).unwrap();
+        assert_eq!(guest_contact(&a, "sI", name, cage).unwrap(), None, "{name} in {cage}");
     }
 }
 
 #[test]
-fn a_pose_against_the_cage_wall_is_refused_and_one_inside_is_applied() {
+fn a_pose_against_the_cage_wall_is_applied_with_a_warning_and_one_inside_without() {
     let mut p = host("sI");
     place_guest(&mut p, "sI", "LC", &molecule("R22"), 0.9, &Pose::default(), false).unwrap();
-    let start = p.clone();
     // The large cage of sI is about 4.3 Å to its oxygens: 2.6 Å off the centre touches them.
-    let wall = Pose { offset: [2.6, 0.0, 0.0], ..Pose::default() };
-    let e = apply_pose_checked(&mut p, "sI", "R22", "LC", &wall).unwrap_err();
-    println!("{e}");
-    assert!(e.contains("R22 in cage LC") && e.contains("nearer than 2 Å") && e.contains("R22_LC_"), "{e}");
-    assert_eq!(p, start, "a refused pose leaves the project as it was");
-    // The unchecked call still takes it: the gates and the search are tested from such starts.
-    let mut loose = start.clone();
-    apply_pose(&mut loose, "sI", "R22", "LC", &wall).unwrap();
-    assert!(guest_clearance(&loose, "sI", "R22", "LC").unwrap().heavy.unwrap().1 < CONTACT_HEAVY);
+    let mut at_wall = p.clone();
+    apply_pose(&mut at_wall, "sI", "R22", "LC", &Pose { offset: [2.6, 0.0, 0.0], ..Pose::default() }).unwrap();
+    assert!(guest_clearance(&at_wall, "sI", "R22", "LC").unwrap().heavy.unwrap().1 < CONTACT_HEAVY);
+    let said = guest_contact(&at_wall, "sI", "R22", "LC").unwrap().expect("a warning");
+    println!("{said}");
+    assert!(said.contains("R22 in cage LC") && said.contains("nearer than 2 Å") && said.contains("R22_LC_"), "{said}");
 
-    let inside = Pose { offset: [0.3, 0.1, -0.2], quaternion: [0.5, 0.5, 0.5, 0.5] };
-    let mut want = start.clone();
-    apply_pose(&mut want, "sI", "R22", "LC", &inside).unwrap();
-    apply_pose_checked(&mut p, "sI", "R22", "LC", &inside).unwrap();
-    assert_eq!(p, want);
+    apply_pose(&mut p, "sI", "R22", "LC", &Pose { offset: [0.3, 0.1, -0.2], quaternion: [0.5, 0.5, 0.5, 0.5] }).unwrap();
     assert!(guest_clearance(&p, "sI", "R22", "LC").unwrap().heavy.unwrap().1 > CONTACT_HEAVY);
+    assert_eq!(guest_contact(&p, "sI", "R22", "LC").unwrap(), None);
 }
 
 /// The distance counts symmetry copies and neighbouring cells: an atom moved by a lattice vector,

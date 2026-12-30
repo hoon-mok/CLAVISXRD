@@ -103,12 +103,16 @@ export class TrajIndexer {
 }
 
 /**
- * Hold the Uiso of a method-A table in a project: `{project, applied}`.
+ * Put the Uiso of a method-A table into a project: `{project, applied}`. `options` is
+ * `{mode: "hold" | "start" | "limit", width: {relative: w} | {absolute: w}}`; without it the
+ * values are held, as before. `applied` says which parameters got which value and how, and is
+ * what `release_md_uiso` takes.
  */
-export function apply_md_uiso(project_json: string, table: any): any;
+export function apply_md_uiso(project_json: string, table: any, options: any): any;
 
 /**
- * Project JSON with a guest moved to `pose`.
+ * Project JSON with a guest moved to `pose`. A pose that touches the host is applied all the same:
+ * `guest_contact` gives the warning for it.
  */
 export function apply_pose(project_json: string, phase: string, guest: string, cage: string, pose_js: any): string;
 
@@ -153,6 +157,17 @@ export function fit_result(handle: number): any;
  * stage, and may call `fit_cancel`; the call blocks until the run ends.
  */
 export function fit_run(handle: number, recipe_json: string, progress?: Function | null): any;
+
+/**
+ * How near `guest` in `cage` comes to the host water: `{heavy: [label, Å] | null, contact: {atom,
+ * distance, limit} | null}`.
+ */
+export function guest_clearance(project_json: string, phase: string, guest: string, cage: string): any;
+
+/**
+ * The warning for `guest` in `cage` when a heavy atom of it is within 2 Å of a host oxygen, or null.
+ */
+export function guest_contact(project_json: string, phase: string, guest: string, cage: string): any;
 
 /**
  * A molecule from the ATOM and HETATM records of PDB text.
@@ -300,7 +315,8 @@ export function parse_structure(cif_text: string, block?: string | null): any;
 
 /**
  * Project JSON with `molecule` in every `cage` of `phase` at occupancy `theta`, as one rigid body at
- * the cage centre or at `pose`. With `replace`, atoms on the cage centre go first.
+ * the cage centre or at `pose`. With `replace`, atoms on the cage centre go first. A molecule that
+ * touches the host is placed all the same: `guest_contact` gives the warning for it.
  */
 export function place_guest(project_json: string, phase: string, cage: string, molecule_js: any, theta: number, pose_js: any, replace: boolean): string;
 
@@ -318,6 +334,13 @@ export function project_from_json(json: string): any;
  * Check a project object and return its JSON.
  */
 export function project_to_json(project: any): string;
+
+/**
+ * Take back the hold or the windows of an `applied` that `apply_md_uiso` returned:
+ * `{project, released}`. The MD values stay as the start of a refinement; with `restore` true the
+ * Uiso from before come back.
+ */
+export function release_md_uiso(project_json: string, applied: any, restore?: boolean | null): any;
 
 /**
  * Project JSON without the guest `guest` of `cage`.
@@ -413,7 +436,7 @@ export interface InitOutput {
     readonly __wbg_mduiso_free: (a: number, b: number) => void;
     readonly __wbg_moldescent_free: (a: number, b: number) => void;
     readonly __wbg_trajindexer_free: (a: number, b: number) => void;
-    readonly apply_md_uiso: (a: number, b: number, c: any) => [number, number, number];
+    readonly apply_md_uiso: (a: number, b: number, c: any, d: any) => [number, number, number];
     readonly apply_pose: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: any) => [number, number, number, number];
     readonly build_structure: (a: number, b: number, c: any, d: any) => [number, number, number, number];
     readonly export_bundle: (a: number, b: number) => [number, number, number, number];
@@ -424,6 +447,8 @@ export interface InitOutput {
     readonly fit_create: (a: number, b: number) => [number, number, number];
     readonly fit_result: (a: number) => [number, number, number];
     readonly fit_run: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly guest_clearance: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly guest_contact: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly guest_from_pdb: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly guest_hypothesis: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number, number, number];
     readonly guest_molecules: () => [number, number, number];
@@ -471,6 +496,7 @@ export interface InitOutput {
     readonly profile_widths: (a: number, b: number, c: number) => [number, number, number];
     readonly project_from_json: (a: number, b: number) => [number, number, number];
     readonly project_to_json: (a: any) => [number, number, number, number];
+    readonly release_md_uiso: (a: number, b: number, c: any, d: number) => [number, number, number];
     readonly remove_guest: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly series_cancel: (a: number) => [number, number];
     readonly series_create: (a: number, b: number, c: any, d: any) => [number, number, number];

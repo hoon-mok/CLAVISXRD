@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::cell::Cell;
 use crate::md_thermal::CAGE_RADIUS;
 use crate::refine::cages::{cages_per_cell, guest_name, host, hydrate_constraints, is_h};
-use crate::refine::gates::{contact_limits, CONTACT_HEAVY};
+use crate::refine::gates::contact_limits;
 use crate::refine::model::{Atom, CageGroup, Constraint, Phase, Project};
 use crate::refine::params::ParamId;
 use crate::refine::rigid::RigidBody;
@@ -185,19 +185,24 @@ impl Site<'_> {
     }
 
     /// The tabulated centre has to be a void of this host: a structure in another origin setting
-    /// has a framework oxygen there. A phase without host oxygens has nothing to tell.
+    /// has a framework oxygen there. A framework oxygen is one with two or more oxygens at a
+    /// hydrogen-bond distance (2.4 to 3.1 Å); an oxygen without them near the centre is that of a
+    /// guest a CIF brought along in no cage group (the O of THF), which is no reason to refuse.
+    /// A phase without host oxygens has nothing to tell.
     fn void(&self, project: &Project, cage: &str) -> Result<(), String> {
-        let nearest = self.water(project)?.into_iter().map(|(label, x)| (self.apart(self.centre, x), label)).min_by(|a, b| a.0.total_cmp(&b.0));
+        let water = self.water(project)?;
+        let networked = |x: [f64; 3]| water.iter().filter(|(_, y)| (2.4..3.1).contains(&self.apart(x, *y))).count() >= 2;
+        let nearest = water.iter().map(|(label, x)| (self.apart(self.centre, *x), *label, *x)).filter(|(d, _, x)| *d < CAGE_RADIUS && networked(*x)).min_by(|a, b| a.0.total_cmp(&b.0));
         match nearest {
-            Some((d, label)) if d < CAGE_RADIUS => {
+            Some((d, label, _)) => {
                 let framework = self.phase.framework.as_deref().unwrap_or_default();
                 let [x, y, z] = self.centre;
                 Err(format!(
-                    "phase {}: the centre of cage {cage} of {framework} ({x:.3}, {y:.3}, {z:.3}) is {d:.2} Å from the host oxygen {label}, so it is no cage of this structure (a void has no oxygen within {CAGE_RADIUS} Å): the phase is not in the standard setting of {framework}, as a CIF with the other origin choice, or {label} belongs to a guest that is in no cage group",
+                    "phase {}: the centre of cage {cage} of {framework} ({x:.3}, {y:.3}, {z:.3}) is {d:.2} Å from the framework oxygen {label}, so it is no cage of this structure (a void has no framework oxygen within {CAGE_RADIUS} Å): the phase is not in the standard setting of {framework}, as a CIF with the other origin choice",
                     self.phase.name
                 ))
             }
-            _ => Ok(()),
+            None => Ok(()),
         }
     }
 
@@ -282,49 +287,23 @@ pub fn guest_clearance(project: &Project, phase: &str, guest: &str, cage: &str) 
     clearance(project, phase, &project.cages[group_of(project, phase, guest, cage)?].atoms)
 }
 
-/// The sentence for a guest whose heavy atom is nearer to a host oxygen than
-/// [`CONTACT_HEAVY`], the wall of the pose search; None when it keeps clear.
+/// The warning for a guest with an atom nearer to a host oxygen than its contact limit
+/// ([`Clearance::contact`], the wall of the pose search and of the builder's orientations); None
+/// when it keeps clear. A warning and no refusal: where a guest goes is the user's choice, and a
+/// start that touches the host can still be turned, moved or searched.
 pub fn contact_message(project: &Project, phase: &str, guest: &str, cage: &str, labels: &[String]) -> Result<Option<String>, String> {
-    let found = clearance(project, phase, labels)?;
-    Ok(found.heavy.filter(|(_, d)| *d < CONTACT_HEAVY).map(|(atom, d)| {
-        format!("phase {phase}: {guest} in cage {cage}: atom {atom} is {d:.2} Å from a host oxygen, nearer than {CONTACT_HEAVY} Å; no molecule sits there")
+    Ok(clearance(project, phase, labels)?.contact.map(|c| {
+        format!(
+            "phase {phase}: {guest} in cage {cage}: atom {} is {:.2} Å from a host oxygen, nearer than {} Å, closer than a molecule sits; turn or move it, or run the pose search",
+            c.atom, c.distance, c.limit
+        )
     }))
 }
 
-fn refuse_contact(project: &Project, phase: &str, guest: &str, cage: &str, labels: &[String]) -> Result<(), String> {
-    match contact_message(project, phase, guest, cage, labels)? {
-        Some(m) => Err(format!("{m}: give another orientation or offset, or a guest that fits the cage")),
-        None => Ok(()),
-    }
-}
-
-/// [`place_guest`], refused when a heavy atom of the molecule ends nearer to a host oxygen than
-/// [`CONTACT_HEAVY`] ([`Clearance::heavy`]). On an error the project is as it was.
-pub fn place_guest_checked(
-    project: &mut Project,
-    phase: &str,
-    cage: &str,
-    molecule: &Molecule,
-    theta: f64,
-    pose: &Pose,
-    replace: bool,
-) -> Result<Vec<String>, String> {
-    let mut next = project.clone();
-    let labels = place_guest(&mut next, phase, cage, molecule, theta, pose, replace)?;
-    refuse_contact(&next, phase, &molecule.name, cage, &labels)?;
-    *project = next;
-    Ok(labels)
-}
-
-/// [`apply_pose`], refused when the pose puts a heavy atom of the guest nearer to a host oxygen
-/// than [`CONTACT_HEAVY`]. On an error the project is as it was.
-pub fn apply_pose_checked(project: &mut Project, phase: &str, guest: &str, cage: &str, pose: &Pose) -> Result<(), String> {
-    let mut next = project.clone();
-    apply_pose(&mut next, phase, guest, cage, pose)?;
-    let labels = next.cages[group_of(&next, phase, guest, cage)?].atoms.clone();
-    refuse_contact(&next, phase, guest, cage, &labels)?;
-    *project = next;
-    Ok(())
+/// [`contact_message`] of `guest` in `cage` as it stands in the project.
+pub fn guest_contact(project: &Project, phase: &str, guest: &str, cage: &str) -> Result<Option<String>, String> {
+    let labels = project.cages[group_of(project, phase, guest, cage)?].atoms.clone();
+    contact_message(project, phase, guest, cage, &labels)
 }
 
 /// Add `molecule` to every `cage` of `phase` at occupancy `theta`: its atoms (labels
@@ -333,7 +312,7 @@ pub fn apply_pose_checked(project: &mut Project, phase: &str, guest: &str, cage:
 /// `replace`, atoms sitting on that cage's centre and the guest a built-in reference put in that
 /// cage go first. The guests of a cage may not add up to more than one molecule; one that joins a
 /// cage marked full has to fill it. The cage centre has to be a void of the host. Contacts of the
-/// molecule with the host are not judged here: [`place_guest_checked`] does, and the builder tries
+/// molecule with the host are not judged here: [`contact_message`] words the warning, and the builder tries
 /// orientations with this one.
 /// Returns the new labels; on an error the project is as it was.
 pub fn place_guest(
@@ -578,7 +557,7 @@ pub fn pose_of(project: &Project, phase: &str, guest: &str, cage: &str) -> Resul
 
 /// Move `guest` in `cage` to `pose`: the body's origin and orientation are rewritten and a turn
 /// refined earlier is dropped. Each atom keeps its number per cell, so θ stays. The cage centre has
-/// to be a void of the host; contacts with the host are judged by [`apply_pose_checked`].
+/// to be a void of the host; contacts with the host give the warning of [`guest_contact`].
 pub fn apply_pose(project: &mut Project, phase: &str, guest: &str, cage: &str, pose: &Pose) -> Result<(), String> {
     let labels = project.cages[group_of(project, phase, guest, cage)?].atoms.clone();
     hydrate_constraints(project)?;

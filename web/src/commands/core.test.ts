@@ -61,6 +61,7 @@ const engine = (): Engine => ({
   guestHypothesis: (json, phase, name, molecules) => JSON.parse(wasm.guest_hypothesis(json, phase, name, molecules)) as Project,
   guestPose: (json, phase, guest, cage) => wasm.guest_pose(json, phase, guest, cage) as Pose,
   applyPose: (json, phase, guest, cage, pose) => JSON.parse(wasm.apply_pose(json, phase, guest, cage, pose)) as Project,
+  guestContact: (json, phase, guest, cage) => ((wasm as { guest_contact?: (...a: string[]) => unknown }).guest_contact?.(json, phase, guest, cage) as string | null | undefined) ?? null,
   searchPose: (project, targets, options, on) => {
     const handle = serveSearch((r: SearchReply) => {
       if ("event" in r) on(r.event);
@@ -769,7 +770,22 @@ describe("a fit", () => {
       },
     };
     app.uiso = { table: { rows: [] } as never, cuts: [], runs: [] };
+    // The mode goes to the engine as asked: a window of ±50 % for limit, nothing held for start.
+    const sent: unknown[] = [];
+    const stub = app.engine!;
+    app.engine = { ...stub, trajectory: (job, on) => (sent.push((job as { options?: unknown }).options), stub.trajectory(job, on)) };
+    expect(await ok("apply_md_uiso", { mode: "limit" })).toMatchObject({ mode: "limit" });
+    expect(app.uisoApplied).toBeNull();
+    await ok("undo");
+    await ok("apply_md_uiso", { mode: "limit", width: 0.2 });
+    await ok("undo");
+    await ok("apply_md_uiso", { mode: "start" });
+    expect(app.uisoApplied).toBeNull();
+    await ok("undo");
+    expect(await cmds.reg.run("apply_md_uiso", { mode: "start", width: 0.2 })).toMatchObject({ ok: false, error: { message: "width belongs to mode limit" } });
     await ok("apply_md_uiso");
+    expect(sent).toEqual([{ mode: "limit", width: { relative: 0.5 } }, { mode: "limit", width: { relative: 0.2 } }, { mode: "start" }, { mode: "hold" }]);
+    expect(app.log.map((l) => l.text)).toEqual(expect.arrayContaining([en.logUisoLimited.replace("{sites}", "LMC").replace("{width}", "20"), en.logUisoStarted.replace("{sites}", "LMC")]));
     expect(app.uisoApplied).toEqual({ phase: "sI-CH4", sites: ["LMC"] });
     app.engine = real;
     await ok("run_fit", { recipe: "structure" });
@@ -1145,6 +1161,20 @@ describe("guests", () => {
     expect(app.store.project).toBe(before);
   });
 
+  it("place a molecule too large for its cage all the same, with a warning that names the distance", async () => {
+    await openGuests();
+    const placed = (await ok("place_guest", { molecule: "NH", cage: "SC", theta: 0.3 })) as unknown as { guests: { guest: string; cage: string }[] };
+    expect(placed.guests.some((g) => g.guest === "NH" && g.cage === "SC")).toBe(true);
+    const warned = app.log.filter((l) => l.level === "warn").map((l) => l.text);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]).toMatch(/NH in cage SC: atom NH_SC_\w+ is \d\.\d\d Å from a host oxygen, nearer than .* Å, closer than a molecule sits; turn or move it, or run the pose search/);
+    // A molecule that fits gives none.
+    await ok("undo");
+    app.log.length = 0;
+    await ok("place_guest", { molecule: "CH4", cage: "SC", theta: 0.3 });
+    expect(app.log.some((l) => l.level === "warn")).toBe(false);
+  });
+
   it("say what replace took out, and warn when the old guest of a CIF phase is still there", async () => {
     const { inspectView } = await import("../views/inspect");
     /** Where the replace box of the form starts. */
@@ -1172,8 +1202,10 @@ describe("guests", () => {
     const carbons = app.store.project.phases[0].atoms.filter((x) => x.type === "C").length;
     expect(await ok("place_guest", args, "agent")).toMatchObject({ removed: 0 });
     const warned = app.log.filter((l) => l.level === "warn").map((l) => l.text);
-    expect(warned).toHaveLength(1);
-    expect(warned[0]).toContain(`but ${carbons} of its atoms are neither O nor H`);
+    // Two warnings: the new guest lies on the old one (its contact with the old guest's oxygen), and the old one is still there.
+    expect(warned).toHaveLength(2);
+    expect(warned[0]).toContain("closer than a molecule sits");
+    expect(warned[1]).toContain(`but ${carbons} of its atoms are neither O nor H`);
     // The way out that the warning names.
     await ok("undo");
     await ok("add_cage", { phase: 0, cage: "LC", atoms: app.store.project.phases[0].atoms.filter((x) => x.label.startsWith("Rb")).map((x) => x.label) });

@@ -8,7 +8,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::refine::cages::hydrate_constraints;
-use crate::refine::gates::{CONTACT_H, CONTACT_HEAVY};
 use crate::refine::guests::{clearance, hypothesis, library, place_guest, Molecule, Pose};
 use crate::refine::model::{Atom, Broadening, Phase, Project};
 use crate::refine::search::Rng;
@@ -88,11 +87,13 @@ fn touching(project: &Project, phase: &str, body: &str) -> Result<Option<(String
 }
 
 /// Place `m` on the centre of `cage` in the first of the identity and `ORIENTATIONS` seeded
-/// orientations that keeps the contact limits.
+/// orientations that keeps the contact limits. A molecule that keeps them in none is placed in
+/// the orientation that comes nearest to keeping them: where a guest goes is the user's choice,
+/// and [`crate::refine::guests::guest_contact`] words the warning.
 fn fit_in(project: &mut Project, phase: &str, g: &GuestRequest, m: &Molecule) -> Result<(), String> {
     let mut rng = Rng::new(SEED);
     let body = format!("{}_{}", m.name, g.cage);
-    let mut best: f64 = 0.0;
+    let mut best: Option<(f64, Project)> = None;
     for n in 0..=ORIENTATIONS {
         let quaternion = if n == 0 { Pose::default().quaternion } else { rng.rotation() };
         let mut trial = project.clone();
@@ -102,14 +103,16 @@ fn fit_in(project: &mut Project, phase: &str, g: &GuestRequest, m: &Molecule) ->
                 *project = trial;
                 return Ok(());
             }
-            Some((_, least, _)) => best = best.max(least),
+            // How far inside its limit the worst atom is: the least of these is the best orientation.
+            Some((_, least, limit)) => {
+                if best.as_ref().is_none_or(|b| limit - least < b.0) {
+                    best = Some((limit - least, trial));
+                }
+            }
         }
     }
-    let framework = project.phases.iter().find(|ph| ph.name == phase).and_then(|ph| ph.framework.clone()).unwrap_or_default();
-    Err(format!(
-        "{} is too large for the {} cage of {framework}: no orientation of {ORIENTATIONS} keeps {CONTACT_HEAVY} Å to the host oxygens ({CONTACT_H} Å for a hydrogen on O or N); the best one still has an atom {best:.2} Å from one",
-        m.name, g.cage
-    ))
+    *project = best.expect("the identity was tried").1;
+    Ok(())
 }
 
 /// Add the phase `request` asks for to `project`: host, guests, cage groups and the hydrate
@@ -354,8 +357,11 @@ mod tests {
         assert_eq!(e, "cage LC: R22 0.8 + N2 0.4 = 1.2 is more than one molecule per cage");
         let e = refused(&request("TBPB", &[("CH4", "SC", 0.5)]));
         assert_eq!(e, "TBPB is a semiclathrate: its cation is part of the framework, so CH4 cannot be put into a cage of it");
-        let e = refused(&request("sI", &[("NH", "SC", 1.0)]));
-        assert!(e.starts_with("NH is too large for the SC cage of sI: no orientation of 200 keeps 2 Å to the host oxygens"), "{e}");
+        // A molecule too large for its cage is built all the same, with a warning to be had.
+        let mut large = p.clone();
+        build(&mut large, &request("sI", &[("NH", "SC", 1.0)]), &[]).unwrap();
+        let said = crate::refine::guests::guest_contact(&large, "sI", "NH", "SC").unwrap().expect("a warning");
+        assert!(said.contains("NH in cage SC") && said.contains("nearer than"), "{said}");
         let mut full = request("sI", &[("R22", "LC", 0.7), ("N2", "LC", 0.2)]);
         full.guests[0].full = true;
         assert_eq!(refused(&full), "cage LC is marked full, but R22 0.7 + N2 0.2 = 0.9, not 1");
