@@ -430,6 +430,206 @@
    "source": "fixtures/structures/sH-Xe-NH.cif"
   },
   {
+   "name": "H2",
+   "title": "hydrogen",
+   "elements": [
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.3707
+    ],
+    [
+     0.0,
+     0.0,
+     0.3707
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "H2",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "SC, LC (several molecules per cage)",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "sII cell from diffraction at 220 MPa and 234 K, a = 17.047 A; occupancies inferred, not refined (Mao 2002). With THF, sII with H2 in the small cages only (Florusse 2004); Sloan & Koh: p.71 (pdf idx 97) text; p.72 (pdf idx 98) text; p.76 (pdf idx 102) Table 2.4; p.78 (pdf idx 104) Table 2.5a; p.21 (pdf idx 47) text; p.355 (pdf idx 381) Table 6.8",
+   "reference": "Mao et al., Science (2002); Florusse et al., Science (2004); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1126/science.1075394",
+    "10.1126/science.1102076",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 17.047 A (234 K, 220 MPa)",
+   "note": "Pure H2 hydrate exists only near 200 MPa, with 2 molecules per small and up to 4 per large cage. The engine places one molecule per cage, so use it for the small cage of a binary hydrate (for example with THF)."
+  },
+  {
+   "name": "Ar",
+   "title": "argon",
+   "elements": [
+    "Ar"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "Ar",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction, sII, a = 17.07 A at 100 K (Davidson 1984); Sloan & Koh: p.76 (pdf idx 102) Table 2.4; p.78 (pdf idx 104) Table 2.5a; p.57 (pdf idx 83) text; p.86 (pdf idx 112) text; p.70 (pdf idx 96) text; p.71 (pdf idx 97) text",
+   "reference": "Davidson et al., Nature (1984); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1038/311142a0",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 17.07 A (100 K)"
+  },
+  {
+   "name": "Kr",
+   "title": "krypton",
+   "elements": [
+    "Kr"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "Kr",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray and neutron powder diffraction, sII, a = 17.01 A at 5.7 K in D2O (Davidson 1984); Sloan & Koh: p.76 (pdf idx 102) Table 2.4; p.78 (pdf idx 104) Table 2.5a; p.57 (pdf idx 83) text; p.71 (pdf idx 97) text; p.86 (pdf idx 112) text",
+   "reference": "Davidson et al., Nature (1984); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1038/311142a0",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 17.01 A (5.7 K, D2O)"
+  },
+  {
+   "name": "O2",
+   "title": "oxygen",
+   "elements": [
+    "O",
+    "O"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.60375
+    ],
+    [
+     0.0,
+     0.0,
+     0.60375
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "O2",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "neutron powder Rietveld refinement, sII, a = 17.070 A, small-cage occupancy 0.80 with the large cage held at 1 (Tse 1986); Sloan & Koh: p.76 (pdf idx 102) Table 2.4; p.78 (pdf idx 104) Table 2.5a; p.57 (pdf idx 83) text; p.71 (pdf idx 97) text; p.86 (pdf idx 112) text; p.355 (pdf idx 381) Table 6.8",
+   "reference": "Tse et al., J. Incl. Phenom. (1986); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1007/bf00657996",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 17.070 A (5.7 K, D2O)"
+  },
+  {
+   "name": "CO",
+   "title": "carbon monoxide",
+   "elements": [
+    "C",
+    "O"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.644301
+    ],
+    [
+     0.0,
+     0.0,
+     0.483699
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "CO",
+   "state": "gas",
+   "structure": "sI (sII after weeks)",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "sI by diffraction, a = 11.877 A at 90 K (Davidson 1987); sI first and sII after five weeks or more, a = 17.034 A, with the large cage doubly occupied (Zhu 2014)",
+   "reference": "Davidson et al., Nature (1987); Zhu et al., Nat. Commun. (2014)",
+   "doi": [
+    "10.1038/328418a0",
+    "10.1038/ncomms5128"
+   ],
+   "lattice": "sI a = 11.877 A (90 K); sII a = 17.034 A (25 K)",
+   "note": "Forms sI first and sII on long ageing. The large-cage occupancy refined above one molecule; the engine holds one molecule per cage."
+  },
+  {
+   "name": "N2O",
+   "title": "nitrous oxide",
+   "elements": [
+    "N",
+    "N",
+    "O"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -1.199418
+    ],
+    [
+     0.0,
+     0.0,
+     -0.071418
+    ],
+    [
+     0.0,
+     0.0,
+     1.112582
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "N2O",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction, sI (von Stackelberg & Mueller 1954); Sloan & Koh: p.78 (pdf idx 104) Table 2.5a; p.4 (pdf idx 30) Table 1.2",
+   "reference": "von Stackelberg & Mueller, Z. Elektrochem. (1954); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1002/bbpc.19540580105",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
    "name": "H2S",
    "title": "hydrogen sulfide",
    "elements": [
@@ -460,12 +660,139 @@
    "structure": "sI",
    "cage": "SC, LC",
    "help_gas": false,
-   "reference": "Carroll, Natural Gas Hydrates, ch. 2 'Hydrate types and formers', Elsevier (2009); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.76 (pdf idx 102) Table 2.4; p.78 (pdf idx 104) Table 2.5a; p.75 (pdf idx 101) text; p.81 (pdf idx 107) Example 2.2",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1016/b978-0-7506-8490-3.00002-1",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "SO2",
+   "title": "sulfur dioxide",
+   "elements": [
+    "S",
+    "O",
+    "O"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.36115
+    ],
+    [
+     1.234889,
+     0.0,
+     0.361907
+    ],
+    [
+     -1.234889,
+     0.0,
+     0.361907
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "SO2",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "SC, LC",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction, sI, a = 11.94 A, about 96 % of all cages filled; a single crystal gave a Pm3n cell near 12 A (von Stackelberg & Mueller 1954); Sloan & Koh: p.78 (pdf idx 104) Table 2.5a; p.355 (pdf idx 381) Table 6.8; p.88 (pdf idx 114) text; p.85 (pdf idx 111) text",
+   "reference": "von Stackelberg & Mueller, Z. Elektrochem. (1954); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1002/bbpc.19540580105",
     "10.1201/9781420008494"
    ],
-   "evidence": "Carroll (2009), chapter abstract: common Type I formers include methane, ethane, carbon dioxide and hydrogen sulfide"
+   "lattice": "a = 11.94 A (powder, about 0 C)"
+  },
+  {
+   "name": "Cl2",
+   "title": "chlorine",
+   "elements": [
+    "Cl",
+    "Cl"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     -0.994
+    ],
+    [
+     0.0,
+     0.0,
+     0.994
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "Cl2",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "LC; SC disputed",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray, sI, a = 11.82 A with the large cages only (Pauling & Marsh 1952); sI, a = 12.03 A with about 96 % of all cages (von Stackelberg & Mueller 1954); Sloan & Koh: p.78 (pdf idx 104) Table 2.5a; p.87 (pdf idx 113) text; p.4 (pdf idx 30) Table 1.2",
+   "reference": "Pauling & Marsh, PNAS (1952); von Stackelberg & Mueller, Z. Elektrochem. (1954); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1073/pnas.38.2.112",
+    "10.1002/bbpc.19540580105",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 11.82 A (Pauling & Marsh, 4 C); 12.03 A (1954)",
+   "note": "The two structure papers disagree on the small cage; leave its occupancy free."
+  },
+  {
+   "name": "CF4",
+   "title": "tetrafluoromethane",
+   "elements": [
+    "C",
+    "F",
+    "F",
+    "F",
+    "F"
+   ],
+   "xyz": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.761525,
+     0.761525,
+     0.761525
+    ],
+    [
+     0.761525,
+     -0.761525,
+     -0.761525
+    ],
+    [
+     -0.761525,
+     0.761525,
+     -0.761525
+    ],
+    [
+     -0.761525,
+     -0.761525,
+     0.761525
+    ]
+   ],
+   "source": "experimental gas-phase geometry (tools/golden/guest_catalogue.json)",
+   "formula": "CF4",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.78 (pdf idx 104) Table 2.5a; p.81 (pdf idx 107) text",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ],
+   "note": "Listed as sI in the compilation; a 1984 simulation paper states that no structural data existed then (doi:10.1063/1.447569). A diffraction paper is wanted."
   },
   {
    "name": "C2H6",
@@ -526,14 +853,71 @@
    "formula": "C2H6",
    "state": "gas",
    "structure": "sI",
-   "cage": "LC",
+   "cage": "LC (SC marginal)",
    "help_gas": false,
-   "reference": "Udachin, Ratcliffe & Ripmeester, J. Supramol. Chem. (2002); Carroll, Natural Gas Hydrates, ch. 2 'Hydrate types and formers', Elsevier (2009)",
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.76 (pdf idx 102) Table 2.4; p.78 (pdf idx 104) Table 2.5a; p.75 (pdf idx 101) text; p.77 (pdf idx 103) text; p.89 (pdf idx 115) text",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1016/s1472-7862(03)00049-2",
-    "10.1016/b978-0-7506-8490-3.00002-1"
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "C2H4",
+   "title": "ethylene",
+   "elements": [
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H"
    ],
-   "evidence": "Carroll (2009), chapter abstract: ethane among the common Type I formers; Udachin et al. (2002): single-crystal structure of the C2H6 hydrate"
+   "xyz": [
+    [
+     0.667796,
+     0.002254,
+     0.01119
+    ],
+    [
+     -0.667796,
+     -0.002254,
+     -0.01119
+    ],
+    [
+     1.223203,
+     0.931006,
+     0.096254
+    ],
+    [
+     1.231997,
+     -0.922719,
+     -0.055111
+    ],
+    [
+     -1.231997,
+     0.922719,
+     0.055111
+    ],
+    [
+     -1.223203,
+     -0.931006,
+     -0.096254
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C=C",
+   "formula": "C2H4",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "LC and SC",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "both cages occupied by Raman, structure cited as sI (Sugahara 2000); Sloan & Koh: p.78 (pdf idx 104) Table 2.5a; p.89 (pdf idx 115) text; p.91 (pdf idx 117) text; p.90 (pdf idx 116) Fig. 2.15",
+   "reference": "Sugahara, Morita & Ohgaki, Chem. Eng. Sci. (2000); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1016/s0009-2509(00)00226-8",
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "C3H8",
@@ -614,12 +998,86 @@
    "structure": "sII",
    "cage": "LC",
    "help_gas": false,
-   "reference": "Udachin, Ratcliffe & Ripmeester, J. Supramol. Chem. (2002); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.76 (pdf idx 102) Table 2.4; p.78 (pdf idx 104) Table 2.5a; p.74 (pdf idx 100) text; p.80 (pdf idx 106) Example 2.1",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1016/s1472-7862(03)00049-2",
     "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "C3H6",
+   "title": "propylene",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
    ],
-   "evidence": "Udachin et al. (2002), abstract: single-crystal structures in sI, sII and sH for CO2, C2H6, C3H8 and methylcyclohexane + CH4"
+   "xyz": [
+    [
+     -1.248558,
+     0.1155,
+     -0.161367
+    ],
+    [
+     0.09804,
+     -0.139984,
+     0.431723
+    ],
+    [
+     1.251446,
+     0.007074,
+     -0.23147
+    ],
+    [
+     -1.852477,
+     -0.796127,
+     -0.121463
+    ],
+    [
+     -1.185806,
+     0.438385,
+     -1.205384
+    ],
+    [
+     -1.764293,
+     0.895469,
+     0.407001
+    ],
+    [
+     0.121224,
+     -0.465382,
+     1.469441
+    ],
+    [
+     2.201083,
+     -0.194342,
+     0.254789
+    ],
+    [
+     1.277567,
+     0.329456,
+     -1.267762
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC=C",
+   "formula": "C3H6",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.78 (pdf idx 104) Table 2.5a",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "cC3H6",
@@ -688,12 +1146,225 @@
    "structure": "sI and sII",
    "cage": "LC",
    "help_gas": false,
-   "reference": "Hafemann & Miller, J. Phys. Chem. (1969); Tse, Klein & McDonald, J. Chem. Phys. (1984)",
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.78 (pdf idx 104) Table 2.5a; p.58 (pdf idx 84) text; p.87 (pdf idx 113) text; p.88 (pdf idx 114) text + Fig. 2.14; p.89 (pdf idx 115) text; p.76 (pdf idx 102) Table 2.4",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1021/j100725a037",
-    "10.1063/1.447569"
+    "10.1201/9781420008494"
    ],
-   "evidence": "Handa, NBSIR 83-1682, abstract: cyclopropane (I and II); Hafemann & Miller (1969), 'Clathrate hydrates of cyclopropane'"
+   "note": "sII only between 257.1 and 274.6 K, otherwise sI; choose the structure per phase."
+  },
+  {
+   "name": "iC4H10",
+   "title": "isobutane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.450635,
+     -0.083711,
+     -0.03964
+    ],
+    [
+     -0.018307,
+     -0.013335,
+     0.371728
+    ],
+    [
+     -0.790954,
+     -1.204624,
+     -0.190245
+    ],
+    [
+     -0.643772,
+     1.299923,
+     -0.09315
+    ],
+    [
+     2.013835,
+     0.75362,
+     0.385799
+    ],
+    [
+     1.561735,
+     -0.048016,
+     -1.128786
+    ],
+    [
+     1.910108,
+     -1.011473,
+     0.317371
+    ],
+    [
+     -0.072226,
+     -0.052611,
+     1.466579
+    ],
+    [
+     -1.838658,
+     -1.172831,
+     0.126962
+    ],
+    [
+     -0.768766,
+     -1.21339,
+     -1.285365
+    ],
+    [
+     -0.362613,
+     -2.147955,
+     0.164674
+    ],
+    [
+     -0.109661,
+     2.156471,
+     0.331546
+    ],
+    [
+     -0.615746,
+     1.3905,
+     -1.184419
+    ],
+    [
+     -1.689433,
+     1.366501,
+     0.225405
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)C",
+   "formula": "C4H10",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction, sII, a = 17.53 A (von Stackelberg & Mueller 1954); Sloan & Koh: p.76 (pdf idx 102) Table 2.4; p.78 (pdf idx 104) Table 2.5a; p.75 (pdf idx 101) text; p.85 (pdf idx 111) text",
+   "reference": "von Stackelberg & Mueller, Z. Elektrochem. (1954); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1002/bbpc.19540580105",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 17.53 A"
+  },
+  {
+   "name": "nC4H10",
+   "title": "n-butane (gauche)",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.573624,
+     0.373085,
+     0.388256
+    ],
+    [
+     0.649956,
+     -0.109543,
+     -0.719487
+    ],
+    [
+     -0.673906,
+     -0.675311,
+     -0.204719
+    ],
+    [
+     -1.551174,
+     0.362642,
+     0.478099
+    ],
+    [
+     2.535737,
+     0.681907,
+     -0.033057
+    ],
+    [
+     1.762506,
+     -0.421748,
+     1.116701
+    ],
+    [
+     1.151742,
+     1.233574,
+     0.915738
+    ],
+    [
+     0.457783,
+     0.713288,
+     -1.417874
+    ],
+    [
+     1.165913,
+     -0.893107,
+     -1.287123
+    ],
+    [
+     -0.481871,
+     -1.502682,
+     0.488323
+    ],
+    [
+     -1.226575,
+     -1.094852,
+     -1.053799
+    ],
+    [
+     -2.517324,
+     -0.07848,
+     0.743623
+    ],
+    [
+     -1.738299,
+     1.215032,
+     -0.182568
+    ],
+    [
+     -1.091748,
+     0.732493,
+     1.399404
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy, gauche; SMILES CCCC",
+   "formula": "C4H10",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII, gauche conformer; sII double hydrate with H2S, gauche from dielectric data (Davidson 1977); Sloan & Koh: p.75 (pdf idx 101) text; p.76 (pdf idx 102) text; p.82 (pdf idx 108) Table 2.6; p.84 (pdf idx 110) text",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Davidson et al., Can. J. Chem. (1977); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1139/v77-512",
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "neoC5H12",
@@ -810,12 +1481,263 @@
    "structure": "sII",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Energies (2022), Raman table; Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed., CRC Press (2007)",
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII; Sloan & Koh: p.82 (pdf idx 108) Table 2.6; p.90 (pdf idx 116) Fig. 2.15; p.423 (pdf idx 449) sH data table, Sec. 6.3.1.2.2; p.434 (pdf idx 460) N2 + neopentane table",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.3390/en15020485",
+    "10.1021/j100388a006",
     "10.1201/9781420008494"
    ],
-   "evidence": "Energies 15, 485 (2022), Raman table: neo-C5H12, structure II, large cage"
+   "note": "Sloan & Koh list it as sII in Table 2.6 but tabulate its CH4 and N2 data in their structure H section (pp. 423, 434)."
+  },
+  {
+   "name": "iC4H8",
+   "title": "isobutylene",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.170622,
+     -0.840772,
+     0.191197
+    ],
+    [
+     -0.012162,
+     0.090532,
+     -0.020726
+    ],
+    [
+     1.35317,
+     -0.518044,
+     0.119884
+    ],
+    [
+     -0.186451,
+     1.38787,
+     -0.317733
+    ],
+    [
+     -1.137298,
+     -1.264765,
+     1.200023
+    ],
+    [
+     -2.133761,
+     -0.332915,
+     0.074034
+    ],
+    [
+     -1.135562,
+     -1.661242,
+     -0.532827
+    ],
+    [
+     1.483626,
+     -0.929616,
+     1.125966
+    ],
+    [
+     1.485361,
+     -1.326094,
+     -0.606883
+    ],
+    [
+     2.149626,
+     0.21482,
+     -0.046998
+    ],
+    [
+     0.657062,
+     2.054691,
+     -0.469457
+    ],
+    [
+     -1.17761,
+     1.820084,
+     -0.417617
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)=C",
+   "formula": "C4H8",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII; Sloan & Koh: p.82 (pdf idx 108) Table 2.6",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "c2C4H8",
+   "title": "cis-2-butene",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.567139,
+     -0.571684,
+     0.210953
+    ],
+    [
+     -0.685654,
+     0.477142,
+     -0.385618
+    ],
+    [
+     0.651003,
+     0.572626,
+     -0.307868
+    ],
+    [
+     1.597418,
+     -0.345625,
+     0.395029
+    ],
+    [
+     -2.284615,
+     -0.104897,
+     0.89311
+    ],
+    [
+     -1.021378,
+     -1.334485,
+     0.769585
+    ],
+    [
+     -2.12955,
+     -1.074351,
+     -0.582155
+    ],
+    [
+     -1.212967,
+     1.247727,
+     -0.947426
+    ],
+    [
+     1.125084,
+     1.414745,
+     -0.811426
+    ],
+    [
+     2.313065,
+     -0.756995,
+     -0.323737
+    ],
+    [
+     2.157999,
+     0.212459,
+     1.151529
+    ],
+    [
+     1.104463,
+     -1.182627,
+     0.893241
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C/C=C\\C",
+   "formula": "C4H8",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII; trans-2-butene gave no hydrate in the same test; Sloan & Koh: p.82 (pdf idx 108) Table 2.6",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "Allene",
+   "title": "allene (propadiene)",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.264178,
+     0.290691,
+     0.006605
+    ],
+    [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    [
+     -1.264178,
+     -0.290691,
+     -0.006605
+    ],
+    [
+     1.600769,
+     1.298906,
+     -0.20545
+    ],
+    [
+     2.005212,
+     -0.46973,
+     0.224291
+    ],
+    [
+     -1.855652,
+     -0.206182,
+     0.897704
+    ],
+    [
+     -1.750329,
+     -0.622993,
+     -0.916545
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C=C=C",
+   "formula": "C3H4",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII; Sloan & Koh: p.82 (pdf idx 108) Table 2.6",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "EO",
@@ -872,12 +1794,505 @@
    "structure": "sI",
    "cage": "LC (SC partly)",
    "help_gas": false,
-   "reference": "McMullan & Jeffrey, J. Chem. Phys. (1965); Seol, ACS Omega (2023)",
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.63 (pdf idx 89) text; p.72 (pdf idx 98) text; p.79 (pdf idx 105) Table 2.5b",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1063/1.1703228",
-    "10.1021/acsomega.3c05901"
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "R32",
+   "title": "difluoromethane (R32)",
+   "elements": [
+    "F",
+    "C",
+    "F",
+    "H",
+    "H"
    ],
-   "evidence": "McMullan & Jeffrey (1965), title: structure of ethylene oxide hydrate; Handa, NBSIR 83-1682: ethylene oxide (I); Seol (2023): ethylene oxide a simple sI former"
+   "xyz": [
+    [
+     1.102228,
+     0.165145,
+     -0.041978
+    ],
+    [
+     -0.038161,
+     -0.562269,
+     0.020908
+    ],
+    [
+     -1.06964,
+     0.315006,
+     0.024123
+    ],
+    [
+     -0.050138,
+     -1.143505,
+     0.945115
+    ],
+    [
+     -0.109356,
+     -1.206524,
+     -0.857729
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES FCF",
+   "formula": "CH2F2",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "sI cited, supported by the dissociation enthalpy only (Akiya 1999); Sloan & Koh: p.78 (pdf idx 104) Table 2.5a",
+   "reference": "Akiya et al., Int. J. Thermophys. (1999); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1023/a:1022614114505",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "R152a",
+   "title": "1,1-difluoroethane (R152a)",
+   "elements": [
+    "C",
+    "C",
+    "F",
+    "F",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.419696,
+     -0.303506,
+     0.16831
+    ],
+    [
+     0.079023,
+     -0.214497,
+     0.305015
+    ],
+    [
+     0.665413,
+     -0.661954,
+     -0.832163
+    ],
+    [
+     0.444706,
+     1.082422,
+     0.451721
+    ],
+    [
+     -1.756915,
+     0.285742,
+     -0.690254
+    ],
+    [
+     -1.914789,
+     0.091293,
+     1.060012
+    ],
+    [
+     -1.733862,
+     -1.338671,
+     0.007539
+    ],
+    [
+     0.457189,
+     -0.790942,
+     1.153223
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(F)F",
+   "formula": "C2H4F2",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "LC (inferred from the hydrate number)",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "sI with the large cages only, from the hydrate number 7.6, no diffraction (Kubota 1984); Sloan & Koh: p.78 (pdf idx 104) Table 2.5a; p.89 (pdf idx 115) text",
+   "reference": "Kubota et al., J. Chem. Eng. Jpn. (1984); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1252/jcej.17.423",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "R23",
+   "title": "trifluoromethane (R23)",
+   "elements": [
+    "F",
+    "C",
+    "F",
+    "F",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.066492,
+     -0.673485,
+     -0.093078
+    ],
+    [
+     -0.00447,
+     0.014214,
+     0.377887
+    ],
+    [
+     1.114893,
+     -0.593062,
+     -0.070299
+    ],
+    [
+     -0.044653,
+     1.254628,
+     -0.153513
+    ],
+    [
+     -0.017388,
+     0.055289,
+     1.469936
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES FC(F)F",
+   "formula": "CHF3",
+   "state": "gas",
+   "structure": "sI",
+   "cage": "LC (inferred from the hydrate number)",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "sI with the large cages only, from composition (Kubota 1984); Sloan & Koh: p.78 (pdf idx 104) Table 2.5a",
+   "reference": "Kubota et al., J. Chem. Eng. Jpn. (1984); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1252/jcej.17.423",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "R125",
+   "title": "pentafluoroethane (R125)",
+   "elements": [
+    "F",
+    "C",
+    "F",
+    "C",
+    "F",
+    "F",
+    "F",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.568165,
+     0.454084,
+     -0.908776
+    ],
+    [
+     -0.868074,
+     0.352805,
+     0.25325
+    ],
+    [
+     -1.462789,
+     -0.63702,
+     0.972451
+    ],
+    [
+     0.598598,
+     0.044062,
+     -0.007975
+    ],
+    [
+     1.186979,
+     1.032517,
+     -0.726475
+    ],
+    [
+     1.29226,
+     -0.057598,
+     1.153049
+    ],
+    [
+     0.77414,
+     -1.111359,
+     -0.687947
+    ],
+    [
+     -0.981258,
+     1.290633,
+     0.803527
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES FC(F)C(F)(F)F",
+   "formula": "C2HF5",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction at 80 to 100 K, sII (Brouwer 1997)",
+   "reference": "Brouwer et al., Supramol. Chem. (1997)",
+   "doi": [
+    "10.1080/10610279708034955"
+   ]
+  },
+  {
+   "name": "R143a",
+   "title": "1,1,1-trifluoroethane (R143a)",
+   "elements": [
+    "C",
+    "C",
+    "F",
+    "F",
+    "F",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.541932,
+     -0.13399,
+     0.052972
+    ],
+    [
+     0.044113,
+     -0.003833,
+     0.001515
+    ],
+    [
+     -0.322142,
+     1.070176,
+     -0.729075
+    ],
+    [
+     -0.516418,
+     -1.097325,
+     -0.556591
+    ],
+    [
+     -0.470563,
+     0.140908,
+     1.240693
+    ],
+    [
+     1.832332,
+     -1.005909,
+     0.646268
+    ],
+    [
+     1.990164,
+     0.754999,
+     0.50614
+    ],
+    [
+     1.952911,
+     -0.250958,
+     -0.953999
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(F)(F)F",
+   "formula": "C2H3F3",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction at 80 to 100 K, sII (Brouwer 1997)",
+   "reference": "Brouwer et al., Supramol. Chem. (1997)",
+   "doi": [
+    "10.1080/10610279708034955"
+   ]
+  },
+  {
+   "name": "R116",
+   "title": "hexafluoroethane (R116)",
+   "elements": [
+    "F",
+    "C",
+    "F",
+    "F",
+    "C",
+    "F",
+    "F",
+    "F"
+   ],
+   "xyz": [
+    [
+     1.153849,
+     1.230608,
+     0.599603
+    ],
+    [
+     0.761157,
+     0.052144,
+     0.052121
+    ],
+    [
+     1.361288,
+     -0.036328,
+     -1.162266
+    ],
+    [
+     1.286828,
+     -0.933821,
+     0.823006
+    ],
+    [
+     -0.761157,
+     -0.052144,
+     -0.052121
+    ],
+    [
+     -1.286828,
+     0.933821,
+     -0.823005
+    ],
+    [
+     -1.361288,
+     0.036327,
+     1.162266
+    ],
+    [
+     -1.153848,
+     -1.230608,
+     -0.599604
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES FC(F)(F)C(F)(F)F",
+   "formula": "C2F6",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction at 80 to 100 K, sII (Brouwer 1997)",
+   "reference": "Brouwer et al., Supramol. Chem. (1997)",
+   "doi": [
+    "10.1080/10610279708034955"
+   ]
+  },
+  {
+   "name": "R12",
+   "title": "dichlorodifluoromethane (R12)",
+   "elements": [
+    "F",
+    "C",
+    "F",
+    "Cl",
+    "Cl"
+   ],
+   "xyz": [
+    [
+     -0.026677,
+     1.237481,
+     -0.975124
+    ],
+    [
+     -0.0069,
+     0.326067,
+     0.031192
+    ],
+    [
+     -0.021311,
+     1.030282,
+     1.192058
+    ],
+    [
+     1.473029,
+     -0.631917,
+     -0.064063
+    ],
+    [
+     -1.444976,
+     -0.693789,
+     -0.062754
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES FC(F)(Cl)Cl",
+   "formula": "CCl2F2",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.79 (pdf idx 105) Table 2.5b",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "R142b",
+   "title": "1-chloro-1,1-difluoroethane (R142b)",
+   "elements": [
+    "C",
+    "C",
+    "F",
+    "F",
+    "Cl",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.662079,
+     -0.213478,
+     -0.310829
+    ],
+    [
+     -0.192108,
+     -0.307773,
+     0.02774
+    ],
+    [
+     0.399089,
+     -1.223872,
+     -0.779356
+    ],
+    [
+     -0.049853,
+     -0.756226,
+     1.300065
+    ],
+    [
+     0.615274,
+     1.255099,
+     -0.149426
+    ],
+    [
+     -1.81338,
+     0.099182,
+     -1.348816
+    ],
+    [
+     -2.1342,
+     -1.194365,
+     -0.192165
+    ],
+    [
+     -2.181349,
+     0.482481,
+     0.355552
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(F)(F)Cl",
+   "formula": "C2H3ClF2",
+   "state": "gas",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.79 (pdf idx 105) Table 2.5b",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "TMO",
@@ -952,11 +2367,625 @@
    "structure": "sI and sII",
    "cage": "LC",
    "help_gas": false,
-   "reference": "Rondinone et al., J. Phys. Chem. B (2003)",
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.76 (pdf idx 102) Table 2.4; p.79 (pdf idx 105) Table 2.5b; p.58 (pdf idx 84) text; p.87 (pdf idx 113) text; p.88 (pdf idx 114) text",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1021/jp027127q"
+    "10.1201/9781420008494"
    ],
-   "evidence": "Rondinone et al. (2003), title: structure I and structure II trimethylene oxide clathrate deuterate"
+   "note": "sI or sII depending on composition; choose the structure per phase."
+  },
+  {
+   "name": "PO",
+   "title": "propylene oxide",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.504942,
+     -0.282696,
+     0.242279
+    ],
+    [
+     -0.27813,
+     0.257233,
+     -0.40066
+    ],
+    [
+     1.006361,
+     -0.526179,
+     -0.415688
+    ],
+    [
+     0.787907,
+     0.551705,
+     0.508145
+    ],
+    [
+     -1.271663,
+     -0.959929,
+     1.070474
+    ],
+    [
+     -2.116834,
+     0.535754,
+     0.633802
+    ],
+    [
+     -2.101446,
+     -0.834134,
+     -0.490836
+    ],
+    [
+     -0.47919,
+     0.960747,
+     -1.19676
+    ],
+    [
+     1.013811,
+     -1.532488,
+     -0.016615
+    ],
+    [
+     1.704478,
+     -0.353578,
+     -1.225011
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1CO1",
+   "formula": "C3H6O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.79 (pdf idx 105) Table 2.5b",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ],
+   "note": "One enantiomer of the racemate."
+  },
+  {
+   "name": "Acetone",
+   "title": "acetone",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.190749,
+     0.694105,
+     0.48121
+    ],
+    [
+     -0.010425,
+     -0.072766,
+     -0.05083
+    ],
+    [
+     1.354046,
+     0.445643,
+     0.314944
+    ],
+    [
+     -0.153917,
+     -1.074281,
+     -0.750423
+    ],
+    [
+     -1.16173,
+     1.719238,
+     0.10388
+    ],
+    [
+     -1.165886,
+     0.693122,
+     1.573684
+    ],
+    [
+     -2.118584,
+     0.22082,
+     0.148171
+    ],
+    [
+     1.474636,
+     1.461835,
+     -0.068369
+    ],
+    [
+     1.470481,
+     0.435721,
+     1.401435
+    ],
+    [
+     2.122532,
+     -0.193264,
+     -0.128923
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)=O",
+   "formula": "C3H6O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.79 (pdf idx 105) Table 2.5b; p.73 (pdf idx 99) text",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "Dioxolane",
+   "title": "1,3-dioxolane",
+   "elements": [
+    "C",
+    "C",
+    "O",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.951666,
+     0.742154,
+     -0.185806
+    ],
+    [
+     -0.954814,
+     -0.757763,
+     -0.071468
+    ],
+    [
+     0.280505,
+     -1.038736,
+     0.583978
+    ],
+    [
+     1.155082,
+     0.009457,
+     0.155875
+    ],
+    [
+     0.408514,
+     1.044377,
+     -0.490997
+    ],
+    [
+     -1.617912,
+     1.120308,
+     -0.965002
+    ],
+    [
+     -1.199973,
+     1.219474,
+     0.768422
+    ],
+    [
+     -1.797587,
+     -1.148273,
+     0.50409
+    ],
+    [
+     -0.933614,
+     -1.236943,
+     -1.056344
+    ],
+    [
+     1.892521,
+     -0.392476,
+     -0.545353
+    ],
+    [
+     1.673726,
+     0.421675,
+     1.026605
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1COCO1",
+   "formula": "C3H6O2",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "sII inferred from dielectric behaviour and a composition near 17 H2O per molecule, no diffraction (Venkateswaran 1967); Sloan & Koh: p.79 (pdf idx 105) Table 2.5b",
+   "reference": "Venkateswaran, Easterfield & Davidson, Can. J. Chem. (1967); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1139/v67-147",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "Furan",
+   "title": "furan",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "O",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.114451,
+     0.498108,
+     0.051938
+    ],
+    [
+     0.106946,
+     1.210442,
+     0.127294
+    ],
+    [
+     1.105314,
+     0.269404,
+     0.028746
+    ],
+    [
+     0.574232,
+     -0.973795,
+     -0.102154
+    ],
+    [
+     -0.776026,
+     -0.827817,
+     -0.087325
+    ],
+    [
+     -2.117215,
+     0.899076,
+     0.093707
+    ],
+    [
+     0.244613,
+     2.276523,
+     0.239423
+    ],
+    [
+     2.185297,
+     0.317583,
+     0.034226
+    ],
+    [
+     -1.345548,
+     -1.741649,
+     -0.183615
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES c1ccoc1",
+   "formula": "C4H4O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.79 (pdf idx 105) Table 2.5b",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "DHF",
+   "title": "2,5-dihydrofuran",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.039509,
+     -0.597962,
+     0.206786
+    ],
+    [
+     -0.918092,
+     0.794939,
+     -0.281521
+    ],
+    [
+     0.366554,
+     1.124665,
+     -0.393499
+    ],
+    [
+     1.216733,
+     -0.018859,
+     0.010116
+    ],
+    [
+     0.307832,
+     -1.071398,
+     0.376752
+    ],
+    [
+     -1.550535,
+     -1.239951,
+     -0.516195
+    ],
+    [
+     -1.555385,
+     -0.648485,
+     1.16976
+    ],
+    [
+     -1.756001,
+     1.436075,
+     -0.508854
+    ],
+    [
+     0.74625,
+     2.078319,
+     -0.726967
+    ],
+    [
+     1.847388,
+     -0.367817,
+     -0.812382
+    ],
+    [
+     1.842537,
+     0.223648,
+     0.873574
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1C=CCO1",
+   "formula": "C4H6O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.79 (pdf idx 105) Table 2.5b",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "CB",
+   "title": "cyclobutanone",
+   "elements": [
+    "O",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.248743,
+     1.785111,
+     0.028949
+    ],
+    [
+     0.084552,
+     0.584883,
+     0.063328
+    ],
+    [
+     -1.154543,
+     -0.327893,
+     0.148596
+    ],
+    [
+     -0.221496,
+     -1.492864,
+     -0.261927
+    ],
+    [
+     1.031697,
+     -0.630521,
+     0.024667
+    ],
+    [
+     -1.56375,
+     -0.399633,
+     1.159933
+    ],
+    [
+     -1.945201,
+     -0.090255,
+     -0.565609
+    ],
+    [
+     -0.321061,
+     -1.780937,
+     -1.314904
+    ],
+    [
+     -0.311134,
+     -2.392652,
+     0.353994
+    ],
+    [
+     1.515715,
+     -0.825905,
+     0.98537
+    ],
+    [
+     1.7729,
+     -0.604929,
+     -0.776373
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES O=C1CCC1",
+   "formula": "C4H6O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.79 (pdf idx 105) Table 2.5b; p.73 (pdf idx 99) text",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "THP",
+   "title": "tetrahydropyran",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "O",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.161295,
+     1.155615,
+     0.939108
+    ],
+    [
+     -1.339174,
+     0.568933,
+     0.168382
+    ],
+    [
+     -1.077972,
+     -0.888727,
+     -0.188214
+    ],
+    [
+     0.143718,
+     -1.020933,
+     -0.914897
+    ],
+    [
+     1.271815,
+     -0.588125,
+     -0.154535
+    ],
+    [
+     1.147575,
+     0.887056,
+     0.204023
+    ],
+    [
+     -0.117679,
+     0.702846,
+     1.937281
+    ],
+    [
+     -0.301137,
+     2.233022,
+     1.079475
+    ],
+    [
+     -2.260369,
+     0.659562,
+     0.753306
+    ],
+    [
+     -1.47418,
+     1.145361,
+     -0.755139
+    ],
+    [
+     -1.03832,
+     -1.517718,
+     0.708912
+    ],
+    [
+     -1.885925,
+     -1.267542,
+     -0.822145
+    ],
+    [
+     1.366466,
+     -1.21008,
+     0.743379
+    ],
+    [
+     2.166644,
+     -0.749106,
+     -0.764061
+    ],
+    [
+     1.999434,
+     1.204509,
+     0.81436
+    ],
+    [
+     1.159143,
+     1.482235,
+     -0.717397
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCOCC1",
+   "formula": "C5H10O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.73 (pdf idx 99) text; p.79 (pdf idx 105) Table 2.5b; p.81 (pdf idx 107) text; cited as a simple sII former by Seol (2020)",
+   "reference": "Seol, Shin & Park, Front. Chem. (2020); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.3389/fchem.2020.00614",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 17.316 A (-100 C; Sloan & Koh Table 2.5b)"
   },
   {
    "name": "CP",
@@ -1061,12 +3090,110 @@
    "structure": "sII",
    "cage": "LC",
    "help_gas": false,
-   "reference": "Sun et al., J. Chem. Eng. Data (2002); Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011)",
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.78 (pdf idx 104) Table 2.5a; p.90 (pdf idx 116) Fig. 2.15; p.428 (pdf idx 454) sH data table footnote; p.434 (pdf idx 460) table footnote",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1021/je0102199",
-    "10.1021/ie200442h"
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "cC5H8",
+   "title": "cyclopentene",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
    ],
-   "evidence": "Illbeigi et al. (2011), abstract: cyclopentane + methane forms structure II; Sun et al. (2002), title: hydrate equilibrium data of cyclohexane and cyclopentane"
+   "xyz": [
+    [
+     0.820328,
+     0.919339,
+     -0.057641
+    ],
+    [
+     1.171709,
+     -0.352657,
+     0.155486
+    ],
+    [
+     -0.002875,
+     -1.270778,
+     0.089007
+    ],
+    [
+     -1.189492,
+     -0.308092,
+     0.122336
+    ],
+    [
+     -0.645668,
+     1.056123,
+     -0.300872
+    ],
+    [
+     1.510104,
+     1.751806,
+     -0.083824
+    ],
+    [
+     2.184812,
+     -0.690628,
+     0.325413
+    ],
+    [
+     0.019801,
+     -1.850591,
+     -0.839341
+    ],
+    [
+     -0.030063,
+     -1.959946,
+     0.938017
+    ],
+    [
+     -1.586961,
+     -0.246712,
+     1.143973
+    ],
+    [
+     -2.00943,
+     -0.642491,
+     -0.521614
+    ],
+    [
+     -1.085032,
+     1.859029,
+     0.298136
+    ],
+    [
+     -0.838371,
+     1.255984,
+     -1.359857
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1=CCCC1",
+   "formula": "C5H8",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.78 (pdf idx 104) Table 2.5a",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "CH",
@@ -1189,541 +3316,20 @@
    "structure": "sII",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Sun et al., J. Chem. Eng. Data (2002); Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011); Ripmeester & Ratcliffe, J. Phys. Chem. (1990)",
-   "doi": [
-    "10.1021/je0102199",
-    "10.1021/ie200442h",
-    "10.1021/j100388a006"
-   ],
-   "evidence": "Illbeigi et al. (2011), abstract: cyclohexane + methane forms structure II"
-  },
-  {
-   "name": "Acetone",
-   "title": "acetone",
-   "elements": [
-    "C",
-    "C",
-    "C",
-    "O",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H"
-   ],
-   "xyz": [
-    [
-     -1.190749,
-     0.694105,
-     0.48121
-    ],
-    [
-     -0.010425,
-     -0.072766,
-     -0.05083
-    ],
-    [
-     1.354046,
-     0.445643,
-     0.314944
-    ],
-    [
-     -0.153917,
-     -1.074281,
-     -0.750423
-    ],
-    [
-     -1.16173,
-     1.719238,
-     0.10388
-    ],
-    [
-     -1.165886,
-     0.693122,
-     1.573684
-    ],
-    [
-     -2.118584,
-     0.22082,
-     0.148171
-    ],
-    [
-     1.474636,
-     1.461835,
-     -0.068369
-    ],
-    [
-     1.470481,
-     0.435721,
-     1.401435
-    ],
-    [
-     2.122532,
-     -0.193264,
-     -0.128923
-    ]
-   ],
-   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)=O",
-   "formula": "C3H6O",
-   "state": "liquid",
-   "structure": "sII",
-   "cage": "LC",
-   "help_gas": false,
-   "reference": "Quist & Frank, J. Phys. Chem. (1961); Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011)",
-   "doi": [
-    "10.1021/j100821a501",
-    "10.1021/ie200442h"
-   ],
-   "evidence": "Illbeigi et al. (2011), abstract: acetone + methane forms structure II"
-  },
-  {
-   "name": "Dioxane14",
-   "title": "1,4-dioxane",
-   "elements": [
-    "C",
-    "C",
-    "O",
-    "C",
-    "C",
-    "O",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H"
-   ],
-   "xyz": [
-    [
-     -1.081616,
-     -0.891717,
-     0.026161
-    ],
-    [
-     -1.246026,
-     0.6106,
-     -0.200802
-    ],
-    [
-     -0.19558,
-     1.337288,
-     0.454102
-    ],
-    [
-     1.081616,
-     0.891717,
-     -0.02616
-    ],
-    [
-     1.246027,
-     -0.6106,
-     0.200801
-    ],
-    [
-     0.195579,
-     -1.337289,
-     -0.454102
-    ],
-    [
-     -1.157133,
-     -1.137075,
-     1.091824
-    ],
-    [
-     -1.857386,
-     -1.446076,
-     -0.51018
-    ],
-    [
-     -2.20119,
-     0.955907,
-     0.205669
-    ],
-    [
-     -1.219899,
-     0.849995,
-     -1.27017
-    ],
-    [
-     1.857385,
-     1.446076,
-     0.51018
-    ],
-    [
-     1.157133,
-     1.137077,
-     -1.091823
-    ],
-    [
-     2.20119,
-     -0.955907,
-     -0.20567
-    ],
-    [
-     1.219899,
-     -0.849995,
-     1.270169
-    ]
-   ],
-   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1COCCO1",
-   "formula": "C4H8O2",
-   "state": "liquid",
-   "structure": "sII",
-   "cage": "LC",
-   "help_gas": false,
-   "reference": "Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011)",
-   "doi": [
-    "10.1021/ie200442h"
-   ],
-   "evidence": "Illbeigi et al. (2011), abstract: 1,4-dioxane + methane forms structure II"
-  },
-  {
-   "name": "PO",
-   "title": "propylene oxide",
-   "elements": [
-    "C",
-    "C",
-    "C",
-    "O",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H"
-   ],
-   "xyz": [
-    [
-     -1.504942,
-     -0.282696,
-     0.242279
-    ],
-    [
-     -0.27813,
-     0.257233,
-     -0.40066
-    ],
-    [
-     1.006361,
-     -0.526179,
-     -0.415688
-    ],
-    [
-     0.787907,
-     0.551705,
-     0.508145
-    ],
-    [
-     -1.271663,
-     -0.959929,
-     1.070474
-    ],
-    [
-     -2.116834,
-     0.535754,
-     0.633802
-    ],
-    [
-     -2.101446,
-     -0.834134,
-     -0.490836
-    ],
-    [
-     -0.47919,
-     0.960747,
-     -1.19676
-    ],
-    [
-     1.013811,
-     -1.532488,
-     -0.016615
-    ],
-    [
-     1.704478,
-     -0.353578,
-     -1.225011
-    ]
-   ],
-   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1CO1",
-   "formula": "C3H6O",
-   "state": "liquid",
-   "structure": "sII",
-   "cage": "LC",
-   "help_gas": false,
-   "reference": "Seol, ACS Omega (2023)",
-   "doi": [
-    "10.1021/acsomega.3c05901"
-   ],
-   "evidence": "Seol (2023): propylene oxide identified as a simple sII former"
-  },
-  {
-   "name": "THP",
-   "title": "tetrahydropyran",
-   "elements": [
-    "C",
-    "C",
-    "C",
-    "O",
-    "C",
-    "C",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H"
-   ],
-   "xyz": [
-    [
-     -0.161295,
-     1.155615,
-     0.939108
-    ],
-    [
-     -1.339174,
-     0.568933,
-     0.168382
-    ],
-    [
-     -1.077972,
-     -0.888727,
-     -0.188214
-    ],
-    [
-     0.143718,
-     -1.020933,
-     -0.914897
-    ],
-    [
-     1.271815,
-     -0.588125,
-     -0.154535
-    ],
-    [
-     1.147575,
-     0.887056,
-     0.204023
-    ],
-    [
-     -0.117679,
-     0.702846,
-     1.937281
-    ],
-    [
-     -0.301137,
-     2.233022,
-     1.079475
-    ],
-    [
-     -2.260369,
-     0.659562,
-     0.753306
-    ],
-    [
-     -1.47418,
-     1.145361,
-     -0.755139
-    ],
-    [
-     -1.03832,
-     -1.517718,
-     0.708912
-    ],
-    [
-     -1.885925,
-     -1.267542,
-     -0.822145
-    ],
-    [
-     1.366466,
-     -1.21008,
-     0.743379
-    ],
-    [
-     2.166644,
-     -0.749106,
-     -0.764061
-    ],
-    [
-     1.999434,
-     1.204509,
-     0.81436
-    ],
-    [
-     1.159143,
-     1.482235,
-     -0.717397
-    ]
-   ],
-   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCOCC1",
-   "formula": "C5H10O",
-   "state": "liquid",
-   "structure": "sII",
-   "cage": "LC",
-   "help_gas": true,
-   "reference": "Takeya et al., J. Phys. Chem. Lett. (2023)",
-   "doi": [
-    "10.1021/acs.jpclett.2c03392"
-   ],
-   "evidence": "Takeya et al. (2023), title: cubic structure II hydrate, tetrahydropyran-CO2 binary hydrate"
-  },
-  {
-   "name": "MCH",
-   "title": "methylcyclohexane",
-   "elements": [
-    "C",
-    "C",
-    "C",
-    "C",
-    "C",
-    "C",
-    "C",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H"
-   ],
-   "xyz": [
-    [
-     2.379619,
-     0.584991,
-     -0.422687
-    ],
-    [
-     1.023253,
-     0.254391,
-     0.19722
-    ],
-    [
-     -0.028711,
-     1.293029,
-     -0.215012
-    ],
-    [
-     -1.406578,
-     0.95456,
-     0.349444
-    ],
-    [
-     -1.842152,
-     -0.455589,
-     -0.036603
-    ],
-    [
-     -0.801167,
-     -1.494863,
-     0.367798
-    ],
-    [
-     0.577698,
-     -1.160424,
-     -0.196625
-    ],
-    [
-     2.71411,
-     1.581509,
-     -0.115653
-    ],
-    [
-     2.333468,
-     0.565387,
-     -1.516832
-    ],
-    [
-     3.138747,
-     -0.136526,
-     -0.102782
-    ],
-    [
-     1.13415,
-     0.289985,
-     1.28928
-    ],
-    [
-     0.270754,
-     2.287998,
-     0.135329
-    ],
-    [
-     -0.091079,
-     1.347173,
-     -1.309504
-    ],
-    [
-     -2.142339,
-     1.68023,
-     -0.015131
-    ],
-    [
-     -1.384615,
-     1.043537,
-     1.442589
-    ],
-    [
-     -2.003503,
-     -0.503592,
-     -1.120591
-    ],
-    [
-     -2.800981,
-     -0.689009,
-     0.439766
-    ],
-    [
-     -0.744101,
-     -1.547918,
-     1.462007
-    ],
-    [
-     -1.112889,
-     -2.484801,
-     0.016075
-    ],
-    [
-     1.30496,
-     -1.896272,
-     0.166691
-    ],
-    [
-     0.551558,
-     -1.252842,
-     -1.290018
-    ]
-   ],
-   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1CCCCC1",
-   "formula": "C7H14",
-   "state": "liquid",
-   "structure": "sH",
-   "cage": "LC",
-   "help_gas": true,
-   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Udachin, Ratcliffe & Ripmeester, J. Supramol. Chem. (2002); Susilo et al., J. Phys. Chem. C (2008)",
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII; sII with CH4, a = 17.480 A at 150 K, stated in the text of Seol (2020); the pattern is in its supplement, which was not read; Sloan & Koh: p.81 (pdf idx 107) text; p.82 (pdf idx 108) Table 2.6; p.90 (pdf idx 116) Fig. 2.15; p.432 (pdf idx 458) propane + cyclohexane; p.435 (pdf idx 461) CO2 + cyclohexane; p.439 (pdf idx 465) Fig. 6.39; p.447 (pdf idx 473) CH4 + N2 + cyclohexane",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Seol, Shin & Park, Front. Chem. (2020); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
     "10.1021/j100388a006",
-    "10.1016/s1472-7862(03)00049-2",
-    "10.1021/jp8006848"
+    "10.3389/fchem.2020.00614",
+    "10.1201/9781420008494"
    ],
-   "evidence": "Illbeigi et al. (2011), abstract: methylcyclohexane + methane forms structure H; Mehta & Sloan (1999), abstract; Udachin et al. (2002), abstract"
+   "lattice": "a = 17.480 A (150 K, with CH4)",
+   "note": "Sloan & Koh list it as sII in Table 2.6, but their Fig. 6.39 labels CH4 + N2 + cyclohexane as sH."
   },
   {
-   "name": "MCP",
-   "title": "methylcyclopentane",
+   "name": "Bz",
+   "title": "benzene",
    "elements": [
     "C",
     "C",
@@ -1731,12 +3337,6 @@
     "C",
     "C",
     "C",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
-    "H",
     "H",
     "H",
     "H",
@@ -1746,117 +3346,339 @@
    ],
    "xyz": [
     [
-     2.170936,
-     -0.370074,
-     -0.16782
+     0.631073,
+     1.241027,
+     0.084485
     ],
     [
-     0.785692,
-     0.02385,
-     0.313996
+     -0.761204,
+     1.16804,
+     0.042323
     ],
     [
-     -0.202806,
-     -1.137881,
-     0.317347
+     -1.392277,
+     -0.072987,
+     -0.042162
     ],
     [
-     -1.568419,
-     -0.461117,
-     0.37786
+     -0.631073,
+     -1.241027,
+     -0.084485
     ],
     [
-     -1.375538,
-     0.937401,
-     -0.211
+     0.761204,
+     -1.16804,
+     -0.042323
     ],
     [
-     0.096816,
-     1.034583,
-     -0.597392
+     1.392277,
+     0.072987,
+     0.042162
     ],
     [
-     2.834893,
-     0.500299,
-     -0.185401
+     1.122752,
+     2.20793,
+     0.150308
     ],
     [
-     2.140873,
-     -0.791405,
-     -1.178308
+     -1.354269,
+     2.078077,
+     0.075298
     ],
     [
-     2.611389,
-     -1.120258,
-     0.496953
+     -2.477021,
+     -0.129853,
+     -0.075011
     ],
     [
-     0.861442,
-     0.440033,
-     1.327223
+     -1.122752,
+     -2.20793,
+     -0.150309
     ],
     [
-     -0.12115,
-     -1.72335,
-     -0.606816
+     1.354269,
+     -2.078077,
+     -0.075298
     ],
     [
-     -0.044648,
-     -1.817923,
-     1.160088
-    ],
-    [
-     -2.321734,
-     -1.034492,
-     -0.171763
-    ],
-    [
-     -1.909518,
-     -0.382041,
-     1.416579
-    ],
-    [
-     -2.026053,
-     1.109394,
-     -1.074468
-    ],
-    [
-     -1.623177,
-     1.694111,
-     0.542395
-    ],
-    [
-     0.221146,
-     0.758528,
-     -1.651838
-    ],
-    [
-     0.488561,
-     2.048201,
-     -0.467785
+     2.477021,
+     0.129853,
+     0.075011
     ]
    ],
-   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1CCCC1",
-   "formula": "C6H12",
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES c1ccccc1",
+   "formula": "C6H6",
    "state": "liquid",
-   "structure": "sH",
+   "structure": "sII",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Mehta & Sloan, SPE J. (1999); Jin, Kida & Nagao, J. Phys. Chem. C (2013)",
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII; X-ray, sII double hydrate with H2S, a = 17.48 A (von Stackelberg & Mueller 1954); Sloan & Koh: p.73 (pdf idx 99) text; p.81 (pdf idx 107) text; p.82 (pdf idx 108) Table 2.6; p.90 (pdf idx 116) Fig. 2.15",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); von Stackelberg & Mueller, Z. Elektrochem. (1954); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.2118/53450-pa",
-    "10.1021/jp403430z"
+    "10.1021/j100388a006",
+    "10.1002/bbpc.19540580105",
+    "10.1201/9781420008494"
    ],
-   "evidence": "Mehta & Sloan (1999), abstract: sH formers such as methylcyclopentane, methylcyclohexane, neohexane and adamantane"
+   "lattice": "a = 17.48 A (with H2S)"
   },
   {
-   "name": "TBME",
-   "title": "tert-butyl methyl ether",
+   "name": "CHO",
+   "title": "cyclohexene oxide",
    "elements": [
+    "C",
+    "C",
+    "C",
     "C",
     "O",
     "C",
     "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.011735,
+     -1.439604,
+     0.881418
+    ],
+    [
+     -1.317038,
+     -0.864238,
+     0.334501
+    ],
+    [
+     -1.332499,
+     0.661301,
+     0.43616
+    ],
+    [
+     -0.071875,
+     1.298202,
+     -0.052886
+    ],
+    [
+     0.379482,
+     0.867131,
+     -1.338103
+    ],
+    [
+     1.186108,
+     0.482425,
+     -0.20719
+    ],
+    [
+     1.188586,
+     -0.99231,
+     0.047458
+    ],
+    [
+     -0.060703,
+     -2.534268,
+     0.889768
+    ],
+    [
+     0.120369,
+     -1.11581,
+     1.921362
+    ],
+    [
+     -2.167813,
+     -1.273764,
+     0.890683
+    ],
+    [
+     -1.441612,
+     -1.170191,
+     -0.711602
+    ],
+    [
+     -1.474528,
+     0.945945,
+     1.485743
+    ],
+    [
+     -2.188552,
+     1.060089,
+     -0.119351
+    ],
+    [
+     -0.000673,
+     2.351927,
+     0.178709
+    ],
+    [
+     2.154944,
+     0.951205,
+     -0.109543
+    ],
+    [
+     2.11032,
+     -1.271938,
+     0.570402
+    ],
+    [
+     1.196206,
+     -1.527877,
+     -0.909661
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCC2OC2C1",
+   "formula": "C6H10O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII; powder diffraction with CH4, sII, a = 17.382 A (Seol 2020, as 1,2-epoxycyclohexane); Sloan & Koh: p.82 (pdf idx 108) Table 2.6",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Seol, Shin & Park, Front. Chem. (2020); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.3389/fchem.2020.00614",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 17.382 A (150 K, with CH4)"
+  },
+  {
+   "name": "ECH14",
+   "title": "1,4-epoxycyclohexane (7-oxabicyclo[2.2.1]heptane)",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.289464,
+     -0.5514,
+     0.662541
+    ],
+    [
+     1.234019,
+     0.912788,
+     0.223014
+    ],
+    [
+     -0.043367,
+     0.94552,
+     -0.614036
+    ],
+    [
+     -1.276655,
+     0.834976,
+     0.280514
+    ],
+    [
+     -1.22121,
+     -0.629213,
+     0.72004
+    ],
+    [
+     0.035139,
+     -1.127664,
+     0.008301
+    ],
+    [
+     -0.016587,
+     -0.367216,
+     -1.221208
+    ],
+    [
+     1.300873,
+     -0.673212,
+     1.749563
+    ],
+    [
+     2.189805,
+     -1.021964,
+     0.251795
+    ],
+    [
+     1.214306,
+     1.612841,
+     1.063325
+    ],
+    [
+     2.1079,
+     1.140974,
+     -0.397485
+    ],
+    [
+     -0.085181,
+     1.749009,
+     -1.352498
+    ],
+    [
+     -1.261897,
+     1.536097,
+     1.120036
+    ],
+    [
+     -2.190447,
+     1.007757,
+     -0.299044
+    ],
+    [
+     -2.108542,
+     -1.155182,
+     0.350236
+    ],
+    [
+     -1.175329,
+     -0.749957,
+     1.806273
+    ],
+    [
+     0.064564,
+     -2.205449,
+     -0.165432
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CC2CCC1O2",
+   "formula": "C6H10O",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "powder diffraction, sII with CH4 and as a simple hydrate, a = 17.333 A (Seol 2020)",
+   "reference": "Seol, Shin & Park, Front. Chem. (2020)",
+   "doi": [
+    "10.3389/fchem.2020.00614"
+   ],
+   "lattice": "a = 17.333 A (simple hydrate), 17.330 A (with CH4), 150 K"
+  },
+  {
+   "name": "Norbornane",
+   "title": "norbornane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
     "C",
     "C",
     "H",
@@ -1874,108 +3696,517 @@
    ],
    "xyz": [
     [
-     1.946789,
-     0.233219,
-     0.534929
+     -1.325298,
+     0.178496,
+     0.78263
     ],
     [
-     0.997283,
-     -0.266895,
-     -0.393842
+     -0.832901,
+     1.298302,
+     -0.146542
     ],
     [
-     -0.388257,
-     -0.039492,
-     -0.094548
+     0.299683,
+     0.618974,
+     -0.934907
     ],
     [
-     -1.159224,
-     -0.681687,
-     -1.25684
+     1.496892,
+     0.400083,
+     0.005587
     ],
     [
-     -0.717121,
-     1.457567,
-     -0.051496
+     1.004496,
+     -0.719723,
+     0.934758
     ],
     [
-     -0.80266,
-     -0.726651,
-     1.212078
+     -0.413684,
+     -1.003361,
+     0.411243
     ],
     [
-     1.889643,
-     1.321261,
-     0.616986
+     -0.238063,
+     -0.802697,
+     -1.09354
     ],
     [
-     2.943842,
-     -0.020795,
-     0.16334
+     -2.37404,
+     -0.055289,
+     0.567237
     ],
     [
-     1.828777,
-     -0.232893,
-     1.516074
+     -1.24666,
+     0.455371,
+     1.838673
     ],
     [
-     -0.867996,
-     -0.231612,
-     -2.213148
+     -0.490316,
+     2.175447,
+     0.411421
     ],
     [
-     -2.242257,
-     -0.570841,
-     -1.138548
+     -1.640408,
+     1.613134,
+     -0.817155
     ],
     [
-     -0.927475,
-     -1.750408,
-     -1.334522
+     0.558615,
+     1.133532,
+     -1.862191
     ],
     [
-     -0.3321,
-     1.967176,
-     -0.941822
+     2.376735,
+     0.064381,
+     -0.55485
     ],
     [
-     -1.797473,
-     1.628268,
-     0.008401
+     1.768615,
+     1.304549,
+     0.55892
     ],
     [
-     -0.259994,
-     1.945105,
-     0.816059
+     1.643106,
+     -1.60404,
+     0.829543
     ],
     [
-     -0.34574,
-     -0.244441,
-     2.082714
+     1.012271,
+     -0.41553,
+     1.986175
     ],
     [
-     -0.478588,
-     -1.773313,
-     1.222056
+     -0.807998,
+     -1.974398,
+     0.716652
     ],
     [
-     -1.888507,
-     -0.69626,
-     1.353146
+     -1.180843,
+     -0.848822,
+     -1.648739
+    ],
+    [
+     0.486689,
+     -1.491715,
+     -1.539853
     ]
    ],
-   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES COC(C)(C)C",
-   "formula": "C5H12O",
-   "state": "liquid",
-   "structure": "sH",
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CC2CCC1C2",
+   "formula": "C7H12",
+   "state": "solid",
+   "structure": "sII",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Susilo et al., J. Phys. Chem. C (2008); Jin, Kida & Nagao, J. Phys. Chem. C (2013)",
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII; Sloan & Koh: p.82 (pdf idx 108) Table 2.6",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1021/jp8006848",
-    "10.1021/jp403430z"
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "MeCN",
+   "title": "acetonitrile",
+   "elements": [
+    "C",
+    "C",
+    "N",
+    "H",
+    "H",
+    "H"
    ],
-   "evidence": "Susilo et al. (2008), abstract: sH hydrates with the large guests TBME, neohexane and methylcyclohexane; Jin et al. (2013), abstract"
+   "xyz": [
+    [
+     -1.293522,
+     0.017476,
+     0.016566
+    ],
+    [
+     0.168141,
+     -0.002272,
+     -0.002153
+    ],
+    [
+     1.328188,
+     -0.017944,
+     -0.01701
+    ],
+    [
+     -1.700905,
+     -0.582978,
+     -0.802225
+    ],
+    [
+     -1.675726,
+     -0.387909,
+     0.95811
+    ],
+    [
+     -1.669886,
+     1.039066,
+     -0.091257
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC#N",
+   "formula": "C2H3N",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII; Sloan & Koh: p.82 (pdf idx 108) Table 2.6",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "MeFormate",
+   "title": "methyl formate",
+   "elements": [
+    "C",
+    "O",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.458165,
+     -0.040736,
+     -0.15961
+    ],
+    [
+     -0.243728,
+     -0.656126,
+     -0.590368
+    ],
+    [
+     0.869224,
+     -0.12068,
+     -0.030701
+    ],
+    [
+     0.912241,
+     0.798374,
+     0.770819
+    ],
+    [
+     -2.289314,
+     -0.540792,
+     -0.664542
+    ],
+    [
+     -1.58675,
+     -0.160534,
+     0.920766
+    ],
+    [
+     -1.47107,
+     1.018065,
+     -0.436869
+    ],
+    [
+     1.753898,
+     -0.65113,
+     -0.415818
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES COC=O",
+   "formula": "C2H4O2",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sII; Sloan & Koh: p.82 (pdf idx 108) Table 2.6",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "CH2Cl2",
+   "title": "dichloromethane",
+   "elements": [
+    "Cl",
+    "C",
+    "Cl",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.456233,
+     -0.190325,
+     -0.020673
+    ],
+    [
+     -0.006456,
+     0.815659,
+     0.075477
+    ],
+    [
+     1.45907,
+     -0.168006,
+     -0.012486
+    ],
+    [
+     -0.013283,
+     1.359706,
+     1.023136
+    ],
+    [
+     -0.009547,
+     1.524392,
+     -0.756255
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES ClCCl",
+   "formula": "CH2Cl2",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction, sII simple hydrate, a = 17.31 A (von Stackelberg & Mueller 1954); Sloan & Koh: p.79 (pdf idx 105) Table 2.5b",
+   "reference": "von Stackelberg & Mueller, Z. Elektrochem. (1954); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1002/bbpc.19540580105",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 17.31 A"
+  },
+  {
+   "name": "CHCl3",
+   "title": "chloroform",
+   "elements": [
+    "Cl",
+    "C",
+    "Cl",
+    "Cl",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.66284,
+     1.54713,
+     0.008428
+    ],
+    [
+     0.00416,
+     -0.022924,
+     0.486797
+    ],
+    [
+     -1.008142,
+     -1.342067,
+     -0.12468
+    ],
+    [
+     1.669189,
+     -0.195183,
+     -0.093548
+    ],
+    [
+     0.013489,
+     -0.074339,
+     1.578582
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES ClC(Cl)Cl",
+   "formula": "CHCl3",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction, sII simple hydrate, a = 17.30 A (von Stackelberg & Mueller 1954); Sloan & Koh: p.79 (pdf idx 105) Table 2.5b; p.73 (pdf idx 99) text",
+   "reference": "von Stackelberg & Mueller, Z. Elektrochem. (1954); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1002/bbpc.19540580105",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 17.30 A"
+  },
+  {
+   "name": "CCl4",
+   "title": "carbon tetrachloride",
+   "elements": [
+    "Cl",
+    "C",
+    "Cl",
+    "Cl",
+    "Cl"
+   ],
+   "xyz": [
+    [
+     1.270303,
+     -1.242153,
+     -0.133957
+    ],
+    [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    [
+     0.737722,
+     1.618135,
+     -0.109383
+    ],
+    [
+     -1.175413,
+     -0.207495,
+     -1.322841
+    ],
+    [
+     -0.832613,
+     -0.168487,
+     1.566182
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES ClC(Cl)(Cl)Cl",
+   "formula": "CCl4",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction, sII double hydrate with H2S (a = 17.46 A) and with H2Se (17.60 A) (von Stackelberg & Mueller 1954)",
+   "reference": "von Stackelberg & Mueller, Z. Elektrochem. (1954); Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1002/bbpc.19540580105",
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ],
+   "lattice": "a = 17.46 A (with H2S)",
+   "note": "The structure is determined only for the double hydrate. Ripmeester & Ratcliffe (1990, p. 8776) call CCl4 the largest former of a single hydrate, and Sloan & Koh (Table 2.6) list it with help gases and leave the structure blank, so whether it needs a help gas is not settled."
+  },
+  {
+   "name": "R141b",
+   "title": "1,1-dichloro-1-fluoroethane (R141b)",
+   "elements": [
+    "C",
+    "C",
+    "F",
+    "Cl",
+    "Cl",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -1.760683,
+     -0.258832,
+     -0.028303
+    ],
+    [
+     -0.274132,
+     -0.094629,
+     0.228747
+    ],
+    [
+     -0.030969,
+     -0.363536,
+     1.540075
+    ],
+    [
+     0.233105,
+     1.573767,
+     -0.116144
+    ],
+    [
+     0.656256,
+     -1.233156,
+     -0.770211
+    ],
+    [
+     -2.340468,
+     0.414939,
+     0.612459
+    ],
+    [
+     -2.085585,
+     -1.275803,
+     0.218483
+    ],
+    [
+     -2.024743,
+     -0.055528,
+     -1.071618
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(F)(Cl)Cl",
+   "formula": "C2H3Cl2F",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "determined",
+   "evidence": "X-ray powder diffraction at 80 to 100 K, sII, a = 17.234 A (Brouwer 1997)",
+   "reference": "Brouwer et al., Supramol. Chem. (1997)",
+   "doi": [
+    "10.1080/10610279708034955"
+   ],
+   "lattice": "a = 17.234 A (80-100 K)"
+  },
+  {
+   "name": "R11",
+   "title": "trichlorofluoromethane (R11)",
+   "elements": [
+    "F",
+    "C",
+    "Cl",
+    "Cl",
+    "Cl"
+   ],
+   "xyz": [
+    [
+     -0.036268,
+     0.020453,
+     1.613232
+    ],
+    [
+     -0.005694,
+     0.003211,
+     0.253267
+    ],
+    [
+     -0.809791,
+     1.464393,
+     -0.353748
+    ],
+    [
+     1.687239,
+     -0.030269,
+     -0.27866
+    ],
+    [
+     -0.856084,
+     -1.446172,
+     -0.317887
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES FC(Cl)(Cl)Cl",
+   "formula": "CCl3F",
+   "state": "liquid",
+   "structure": "sII",
+   "cage": "not stated",
+   "help_gas": false,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.79 (pdf idx 105) Table 2.5b",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "iC5H12",
@@ -2092,12 +4323,316 @@
    "structure": "sH",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Mehta & Sloan, AIChE J. (1994); Ripmeester & Ratcliffe, J. Phys. Chem. (1990)",
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; powder diffraction with CH4, sH (Takeya 2006); Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.45 (pdf idx 71) text; p.65 (pdf idx 91) text; p.247 (pdf idx 273) Table 4.9; p.423 (pdf idx 449) sH data table",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Takeya et al., J. Phys. Chem. B (2006); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1002/aic.690400210",
-    "10.1021/j100388a006"
+    "10.1021/j100388a006",
+    "10.1021/jp060198v",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "DMB23",
+   "title": "2,3-dimethylbutane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
    ],
-   "evidence": "Mehta & Sloan (1994, AIChE J.), abstract: structure-H-forming systems methane + adamantane, + neohexane, + isopentane, + methylcyclohexane"
+   "xyz": [
+    [
+     1.223779,
+     1.248121,
+     0.297451
+    ],
+    [
+     0.771267,
+     -0.214445,
+     0.322148
+    ],
+    [
+     1.598045,
+     -1.024186,
+     -0.682566
+    ],
+    [
+     -0.752714,
+     -0.410029,
+     0.09958
+    ],
+    [
+     -1.573139,
+     0.185861,
+     1.248716
+    ],
+    [
+     -1.265005,
+     0.139543,
+     -1.234588
+    ],
+    [
+     1.060957,
+     1.707435,
+     -0.682526
+    ],
+    [
+     2.294436,
+     1.31986,
+     0.519584
+    ],
+    [
+     0.697844,
+     1.844208,
+     1.048658
+    ],
+    [
+     1.009454,
+     -0.611647,
+     1.318401
+    ],
+    [
+     2.660688,
+     -0.992781,
+     -0.417733
+    ],
+    [
+     1.500763,
+     -0.633345,
+     -1.700216
+    ],
+    [
+     1.289317,
+     -2.074702,
+     -0.686689
+    ],
+    [
+     -0.946975,
+     -1.491361,
+     0.101832
+    ],
+    [
+     -2.628481,
+     -0.091285,
+     1.149839
+    ],
+    [
+     -1.222055,
+     -0.189276,
+     2.215632
+    ],
+    [
+     -1.519943,
+     1.278912,
+     1.264242
+    ],
+    [
+     -2.331172,
+     -0.083311,
+     -1.354669
+    ],
+    [
+     -0.743327,
+     -0.313236,
+     -2.082575
+    ],
+    [
+     -1.148104,
+     1.225864,
+     -1.29843
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)C(C)C",
+   "formula": "C6H14",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; sH line with CH4 (Mehta & Sloan 1994); Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.247 (pdf idx 273) Table 4.9; p.424 (pdf idx 450) sH data table",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Mehta & Sloan, J. Chem. Eng. Data (1994); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1021/je00016a056",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "TMB223",
+   "title": "2,2,3-trimethylbutane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.44007,
+     1.007842,
+     1.084173
+    ],
+    [
+     0.932086,
+     -0.165681,
+     0.232975
+    ],
+    [
+     1.758762,
+     -0.215461,
+     -1.060807
+    ],
+    [
+     -0.621118,
+     -0.15634,
+     -0.003121
+    ],
+    [
+     -1.093778,
+     1.085796,
+     -0.781745
+    ],
+    [
+     -1.367384,
+     -0.190295,
+     1.348608
+    ],
+    [
+     -1.04908,
+     -1.412109,
+     -0.793773
+    ],
+    [
+     2.519998,
+     0.920367,
+     1.250125
+    ],
+    [
+     1.261593,
+     1.971208,
+     0.597162
+    ],
+    [
+     0.971524,
+     1.025884,
+     2.071877
+    ],
+    [
+     1.171608,
+     -1.081998,
+     0.791146
+    ],
+    [
+     1.525676,
+     -1.101234,
+     -1.657882
+    ],
+    [
+     1.599898,
+     0.672625,
+     -1.679817
+    ],
+    [
+     2.8289,
+     -0.26536,
+     -0.828965
+    ],
+    [
+     -0.862266,
+     2.012679,
+     -0.247723
+    ],
+    [
+     -0.63549,
+     1.142202,
+     -1.774055
+    ],
+    [
+     -2.18003,
+     1.063069,
+     -0.930173
+    ],
+    [
+     -2.447392,
+     -0.309194,
+     1.201668
+    ],
+    [
+     -1.02437,
+     -1.026489,
+     1.967937
+    ],
+    [
+     -1.22636,
+     0.734842,
+     1.916535
+    ],
+    [
+     -2.14106,
+     -1.485049,
+     -0.860131
+    ],
+    [
+     -0.671055,
+     -1.396692,
+     -1.820986
+    ],
+    [
+     -0.685892,
+     -2.325746,
+     -0.310236
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)C(C)(C)C",
+   "formula": "C7H16",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; sH line with CH4 (Mehta & Sloan 1994); Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.247 (pdf idx 273) Table 4.9; p.424 (pdf idx 450) sH data table",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Mehta & Sloan, J. Chem. Eng. Data (1994); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1021/je00016a056",
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "DMP22",
@@ -2250,12 +4785,938 @@
    "structure": "sH",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011); Mehta & Sloan, J. Chem. Eng. Data (1994)",
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; sH line with CH4 (Mehta & Sloan 1994); Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.247 (pdf idx 273) Table 4.9; p.424 (pdf idx 450) sH data table",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Mehta & Sloan, J. Chem. Eng. Data (1994); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1021/ie200442h",
-    "10.1021/je00016a056"
+    "10.1021/j100388a006",
+    "10.1021/je00016a056",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "DMP33",
+   "title": "3,3-dimethylpentane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
    ],
-   "evidence": "Illbeigi et al. (2011), abstract: 2,2-dimethylpentane + methane forms structure H"
+   "xyz": [
+    [
+     1.742609,
+     1.360654,
+     -0.502484
+    ],
+    [
+     1.056184,
+     0.562703,
+     0.599646
+    ],
+    [
+     0.032837,
+     -0.503509,
+     0.123004
+    ],
+    [
+     0.750931,
+     -1.597494,
+     -0.69563
+    ],
+    [
+     -0.569914,
+     -1.178115,
+     1.373691
+    ],
+    [
+     -1.098766,
+     0.09022,
+     -0.75915
+    ],
+    [
+     -1.910537,
+     1.214245,
+     -0.126545
+    ],
+    [
+     2.31401,
+     0.714195,
+     -1.174138
+    ],
+    [
+     1.024649,
+     1.933612,
+     -1.095553
+    ],
+    [
+     2.444728,
+     2.074566,
+     -0.058793
+    ],
+    [
+     0.566095,
+     1.269461,
+     1.280754
+    ],
+    [
+     1.836351,
+     0.070325,
+     1.195507
+    ],
+    [
+     1.590268,
+     -2.025288,
+     -0.135921
+    ],
+    [
+     0.066128,
+     -2.417068,
+     -0.942796
+    ],
+    [
+     1.142113,
+     -1.206462,
+     -1.640542
+    ],
+    [
+     -1.034207,
+     -0.448106,
+     2.044741
+    ],
+    [
+     0.202489,
+     -1.701732,
+     1.948991
+    ],
+    [
+     -1.33333,
+     -1.914429,
+     1.098366
+    ],
+    [
+     -1.794485,
+     -0.712264,
+     -1.038687
+    ],
+    [
+     -0.678842,
+     0.45934,
+     -1.703087
+    ],
+    [
+     -2.681277,
+     1.552527,
+     -0.82728
+    ],
+    [
+     -1.286322,
+     2.078716,
+     0.115371
+    ],
+    [
+     -2.418232,
+     0.883867,
+     0.783743
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CCC(C)(C)CC",
+   "formula": "C7H16",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; sH line with CH4 (Mehta & Sloan 1994); Sloan & Koh: p.83 (pdf idx 109) Table 2.7",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Mehta & Sloan, J. Chem. Eng. Data (1994); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1021/je00016a056",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "HME",
+   "title": "hexamethylethane (2,2,3,3-tetramethylbutane)",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.687829,
+     0.059332,
+     1.052491
+    ],
+    [
+     0.765897,
+     -0.143671,
+     -0.174344
+    ],
+    [
+     1.291993,
+     0.791713,
+     -1.289949
+    ],
+    [
+     0.98644,
+     -1.595057,
+     -0.665398
+    ],
+    [
+     -0.765897,
+     0.143671,
+     0.174344
+    ],
+    [
+     -1.309908,
+     -0.832884,
+     1.245179
+    ],
+    [
+     -1.679681,
+     0.001829,
+     -1.067097
+    ],
+    [
+     -0.976673,
+     1.575067,
+     0.724774
+    ],
+    [
+     1.419618,
+     -0.60206,
+     1.881453
+    ],
+    [
+     1.665753,
+     1.091588,
+     1.414699
+    ],
+    [
+     2.731748,
+     -0.161566,
+     0.797739
+    ],
+    [
+     0.75284,
+     0.649458,
+     -2.231389
+    ],
+    [
+     1.221017,
+     1.846424,
+     -1.008703
+    ],
+    [
+     2.349855,
+     0.591982,
+     -1.500893
+    ],
+    [
+     0.407022,
+     -1.816056,
+     -1.566501
+    ],
+    [
+     0.724771,
+     -2.330694,
+     0.101152
+    ],
+    [
+     2.040155,
+     -1.76635,
+     -0.917997
+    ],
+    [
+     -0.751069,
+     -0.766368,
+     2.18317
+    ],
+    [
+     -2.356332,
+     -0.606862,
+     1.48471
+    ],
+    [
+     -1.284644,
+     -1.871663,
+     0.902348
+    ],
+    [
+     -2.728803,
+     0.183671,
+     -0.803019
+    ],
+    [
+     -1.423863,
+     0.724031,
+     -1.848259
+    ],
+    [
+     -1.633372,
+     -1.00239,
+     -1.498318
+    ],
+    [
+     -0.663213,
+     2.340453,
+     0.008896
+    ],
+    [
+     -0.43486,
+     1.737283,
+     1.661447
+    ],
+    [
+     -2.036623,
+     1.759124,
+     0.939463
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC(C)(C)C(C)(C)C",
+   "formula": "C8H18",
+   "state": "solid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; Sloan & Koh: p.83 (pdf idx 109) Table 2.7",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "MCP",
+   "title": "methylcyclopentane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     2.170936,
+     -0.370074,
+     -0.16782
+    ],
+    [
+     0.785692,
+     0.02385,
+     0.313996
+    ],
+    [
+     -0.202806,
+     -1.137881,
+     0.317347
+    ],
+    [
+     -1.568419,
+     -0.461117,
+     0.37786
+    ],
+    [
+     -1.375538,
+     0.937401,
+     -0.211
+    ],
+    [
+     0.096816,
+     1.034583,
+     -0.597392
+    ],
+    [
+     2.834893,
+     0.500299,
+     -0.185401
+    ],
+    [
+     2.140873,
+     -0.791405,
+     -1.178308
+    ],
+    [
+     2.611389,
+     -1.120258,
+     0.496953
+    ],
+    [
+     0.861442,
+     0.440033,
+     1.327223
+    ],
+    [
+     -0.12115,
+     -1.72335,
+     -0.606816
+    ],
+    [
+     -0.044648,
+     -1.817923,
+     1.160088
+    ],
+    [
+     -2.321734,
+     -1.034492,
+     -0.171763
+    ],
+    [
+     -1.909518,
+     -0.382041,
+     1.416579
+    ],
+    [
+     -2.026053,
+     1.109394,
+     -1.074468
+    ],
+    [
+     -1.623177,
+     1.694111,
+     0.542395
+    ],
+    [
+     0.221146,
+     0.758528,
+     -1.651838
+    ],
+    [
+     0.488561,
+     2.048201,
+     -0.467785
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1CCCC1",
+   "formula": "C6H12",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; sH line with CH4 (Mehta & Sloan 1994); Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.247 (pdf idx 273) Table 4.9; p.347 (pdf idx 373) text; p.424 (pdf idx 450) sH data tables 424-425; p.434 (pdf idx 460) N2 + MCP",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Mehta & Sloan, J. Chem. Eng. Data (1994); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1021/je00016a056",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "MCH",
+   "title": "methylcyclohexane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     2.379619,
+     0.584991,
+     -0.422687
+    ],
+    [
+     1.023253,
+     0.254391,
+     0.19722
+    ],
+    [
+     -0.028711,
+     1.293029,
+     -0.215012
+    ],
+    [
+     -1.406578,
+     0.95456,
+     0.349444
+    ],
+    [
+     -1.842152,
+     -0.455589,
+     -0.036603
+    ],
+    [
+     -0.801167,
+     -1.494863,
+     0.367798
+    ],
+    [
+     0.577698,
+     -1.160424,
+     -0.196625
+    ],
+    [
+     2.71411,
+     1.581509,
+     -0.115653
+    ],
+    [
+     2.333468,
+     0.565387,
+     -1.516832
+    ],
+    [
+     3.138747,
+     -0.136526,
+     -0.102782
+    ],
+    [
+     1.13415,
+     0.289985,
+     1.28928
+    ],
+    [
+     0.270754,
+     2.287998,
+     0.135329
+    ],
+    [
+     -0.091079,
+     1.347173,
+     -1.309504
+    ],
+    [
+     -2.142339,
+     1.68023,
+     -0.015131
+    ],
+    [
+     -1.384615,
+     1.043537,
+     1.442589
+    ],
+    [
+     -2.003503,
+     -0.503592,
+     -1.120591
+    ],
+    [
+     -2.800981,
+     -0.689009,
+     0.439766
+    ],
+    [
+     -0.744101,
+     -1.547918,
+     1.462007
+    ],
+    [
+     -1.112889,
+     -2.484801,
+     0.016075
+    ],
+    [
+     1.30496,
+     -1.896272,
+     0.166691
+    ],
+    [
+     0.551558,
+     -1.252842,
+     -1.290018
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1CCCCC1",
+   "formula": "C7H14",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.73 (pdf idx 99) text; p.247 (pdf idx 273) Table 4.9; p.425 (pdf idx 451) sH data tables 425-427",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "ECP",
+   "title": "ethylcyclopentane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -2.771256,
+     0.244905,
+     0.19769
+    ],
+    [
+     -1.645705,
+     -0.655478,
+     -0.289199
+    ],
+    [
+     -0.283829,
+     -0.256205,
+     0.278399
+    ],
+    [
+     0.840731,
+     -1.174101,
+     -0.196135
+    ],
+    [
+     2.105283,
+     -0.394804,
+     0.139576
+    ],
+    [
+     1.719968,
+     1.08129,
+     0.047137
+    ],
+    [
+     0.209036,
+     1.117996,
+     -0.173044
+    ],
+    [
+     -2.82484,
+     0.249809,
+     1.290979
+    ],
+    [
+     -3.731962,
+     -0.112047,
+     -0.186943
+    ],
+    [
+     -2.635585,
+     1.274762,
+     -0.146219
+    ],
+    [
+     -1.622096,
+     -0.637056,
+     -1.385513
+    ],
+    [
+     -1.868869,
+     -1.688333,
+     0.004458
+    ],
+    [
+     -0.325014,
+     -0.281036,
+     1.376
+    ],
+    [
+     0.781098,
+     -1.339296,
+     -1.278976
+    ],
+    [
+     0.818539,
+     -2.150836,
+     0.296886
+    ],
+    [
+     2.929615,
+     -0.648002,
+     -0.534232
+    ],
+    [
+     2.430602,
+     -0.627244,
+     1.160504
+    ],
+    [
+     2.244883,
+     1.583466,
+     -0.77226
+    ],
+    [
+     1.990421,
+     1.598664,
+     0.974469
+    ],
+    [
+     -0.259888,
+     1.933978,
+     0.385664
+    ],
+    [
+     -0.003063,
+     1.276901,
+     -1.237537
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CCC1CCCC1",
+   "formula": "C7H14",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.83 (pdf idx 109) Table 2.7",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "ECH",
+   "title": "ethylcyclohexane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -3.064983,
+     -0.418266,
+     0.052707
+    ],
+    [
+     -1.971973,
+     0.493487,
+     -0.486394
+    ],
+    [
+     -0.596398,
+     0.261689,
+     0.165968
+    ],
+    [
+     -0.04697,
+     -1.147112,
+     -0.112877
+    ],
+    [
+     1.352982,
+     -1.340177,
+     0.467535
+    ],
+    [
+     2.321361,
+     -0.268551,
+     -0.019415
+    ],
+    [
+     1.789631,
+     1.131384,
+     0.264603
+    ],
+    [
+     0.395533,
+     1.33133,
+     -0.323605
+    ],
+    [
+     -3.134806,
+     -0.347025,
+     1.142629
+    ],
+    [
+     -2.887072,
+     -1.463096,
+     -0.217339
+    ],
+    [
+     -4.033932,
+     -0.13038,
+     -0.367996
+    ],
+    [
+     -2.279481,
+     1.532333,
+     -0.31305
+    ],
+    [
+     -1.900547,
+     0.363536,
+     -1.573185
+    ],
+    [
+     -0.708394,
+     0.377079,
+     1.252864
+    ],
+    [
+     -0.707161,
+     -1.907371,
+     0.318604
+    ],
+    [
+     -0.01731,
+     -1.326501,
+     -1.195129
+    ],
+    [
+     1.73157,
+     -2.330978,
+     0.191889
+    ],
+    [
+     1.299172,
+     -1.312874,
+     1.562919
+    ],
+    [
+     2.485172,
+     -0.386213,
+     -1.097654
+    ],
+    [
+     3.293834,
+     -0.400348,
+     0.468085
+    ],
+    [
+     2.475565,
+     1.877547,
+     -0.152058
+    ],
+    [
+     1.756139,
+     1.297877,
+     1.348322
+    ],
+    [
+     0.032203,
+     2.329591,
+     -0.051364
+    ],
+    [
+     0.459846,
+     1.305076,
+     -1.419084
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CCC1CCCCC1",
+   "formula": "C8H16",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.83 (pdf idx 109) Table 2.7",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "DMCH11",
@@ -2414,11 +5875,12 @@
    "structure": "sH",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011)",
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.247 (pdf idx 273) Table 4.9; p.429 (pdf idx 455) sH data table; p.437 (pdf idx 463) Fig. 6.34",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1021/ie200442h"
-   ],
-   "evidence": "Illbeigi et al. (2011), abstract: 1,1-dimethylcyclohexane + methane forms structure H"
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "cDMCH12",
@@ -2577,11 +6039,616 @@
    "structure": "sH",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Illbeigi, Fazlali & Mohammadi, Ind. Eng. Chem. Res. (2011)",
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH, and the trans isomer gave no hydrate; sH line with CH4 (Mehta & Sloan 1994); Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.247 (pdf idx 273) Table 4.9; p.427 (pdf idx 453) sH data table",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Mehta & Sloan, J. Chem. Eng. Data (1994); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1021/ie200442h"
+    "10.1021/j100388a006",
+    "10.1021/je00016a056",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "cC7H14",
+   "title": "cycloheptane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
    ],
-   "evidence": "Illbeigi et al. (2011), abstract: cis-1,2-dimethylcyclohexane + methane forms structure H"
+   "xyz": [
+    [
+     -0.202287,
+     -1.707325,
+     0.319147
+    ],
+    [
+     1.059659,
+     -1.168164,
+     -0.348042
+    ],
+    [
+     1.564403,
+     0.163768,
+     0.197668
+    ],
+    [
+     0.903148,
+     1.3663,
+     -0.473521
+    ],
+    [
+     -0.550335,
+     1.611489,
+     -0.083112
+    ],
+    [
+     -1.493884,
+     0.431421,
+     -0.308926
+    ],
+    [
+     -1.280487,
+     -0.695657,
+     0.696443
+    ],
+    [
+     0.081462,
+     -2.251365,
+     1.229338
+    ],
+    [
+     -0.639773,
+     -2.460852,
+     -0.348493
+    ],
+    [
+     1.847747,
+     -1.921662,
+     -0.222033
+    ],
+    [
+     0.89667,
+     -1.090155,
+     -1.430241
+    ],
+    [
+     1.458023,
+     0.212917,
+     1.287311
+    ],
+    [
+     2.639799,
+     0.22481,
+     -0.012994
+    ],
+    [
+     0.974427,
+     1.265332,
+     -1.563733
+    ],
+    [
+     1.477535,
+     2.264629,
+     -0.214216
+    ],
+    [
+     -0.917368,
+     2.463263,
+     -0.669561
+    ],
+    [
+     -0.596479,
+     1.924604,
+     0.967444
+    ],
+    [
+     -1.42526,
+     0.0636,
+     -1.339
+    ],
+    [
+     -2.517813,
+     0.804774,
+     -0.179465
+    ],
+    [
+     -1.058539,
+     -0.276055,
+     1.685625
+    ],
+    [
+     -2.223017,
+     -1.24567,
+     0.814098
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCCCCC1",
+   "formula": "C7H14",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "compiled",
+   "evidence": "Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.247 (pdf idx 273) Table 4.9; p.430 (pdf idx 456) sH data table; p.439 (pdf idx 465) Fig. 6.38",
+   "reference": "Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1201/9781420008494"
+   ],
+   "note": "The primary source is a 1994 conference paper (Thomas & Behar) that was not read."
+  },
+  {
+   "name": "cC7H12",
+   "title": "cycloheptene",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.82458,
+     1.282313,
+     -0.650463
+    ],
+    [
+     0.44078,
+     1.568111,
+     -0.306756
+    ],
+    [
+     1.476948,
+     0.628683,
+     0.242713
+    ],
+    [
+     1.320767,
+     -0.828655,
+     -0.187013
+    ],
+    [
+     0.214489,
+     -1.59298,
+     0.534947
+    ],
+    [
+     -1.096052,
+     -0.84026,
+     0.747462
+    ],
+    [
+     -1.559889,
+     -0.012696,
+     -0.44957
+    ],
+    [
+     -1.41879,
+     2.081337,
+     -1.09327
+    ],
+    [
+     0.790265,
+     2.586635,
+     -0.474312
+    ],
+    [
+     1.515239,
+     0.716576,
+     1.33442
+    ],
+    [
+     2.4498,
+     0.973964,
+     -0.130767
+    ],
+    [
+     2.267255,
+     -1.354306,
+     -0.007595
+    ],
+    [
+     1.152927,
+     -0.879318,
+     -1.270833
+    ],
+    [
+     0.5839,
+     -1.917477,
+     1.516025
+    ],
+    [
+     0.012643,
+     -2.512971,
+     -0.028215
+    ],
+    [
+     -1.872677,
+     -1.576158,
+     0.991691
+    ],
+    [
+     -1.008198,
+     -0.195559,
+     1.631795
+    ],
+    [
+     -1.530586,
+     -0.602623,
+     -1.372685
+    ],
+    [
+     -2.613633,
+     0.242802,
+     -0.277837
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1=CCCCCC1",
+   "formula": "C7H12",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; sH line with CH4 (Mehta & Sloan 1994); Sloan & Koh: p.83 (pdf idx 109) Table 2.7",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Mehta & Sloan, J. Chem. Eng. Data (1994); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1021/je00016a056",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "cC8H16",
+   "title": "cyclooctane",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.309186,
+     -1.008857,
+     0.477541
+    ],
+    [
+     0.453533,
+     -1.7523,
+     -0.543273
+    ],
+    [
+     -0.869417,
+     -1.110405,
+     -0.9611
+    ],
+    [
+     -1.698345,
+     -0.521787,
+     0.180689
+    ],
+    [
+     -1.619789,
+     1.001604,
+     0.304475
+    ],
+    [
+     -0.283214,
+     1.589939,
+     0.762343
+    ],
+    [
+     0.851235,
+     1.457239,
+     -0.253869
+    ],
+    [
+     1.858015,
+     0.343538,
+     0.034003
+    ],
+    [
+     0.775736,
+     -0.913344,
+     1.428632
+    ],
+    [
+     2.1724,
+     -1.649598,
+     0.703642
+    ],
+    [
+     1.048274,
+     -1.946129,
+     -1.444656
+    ],
+    [
+     0.226361,
+     -2.739494,
+     -0.118978
+    ],
+    [
+     -1.464055,
+     -1.901156,
+     -1.43873
+    ],
+    [
+     -0.705787,
+     -0.371376,
+     -1.751543
+    ],
+    [
+     -1.467393,
+     -1.001459,
+     1.137981
+    ],
+    [
+     -2.750655,
+     -0.762773,
+     -0.022172
+    ],
+    [
+     -2.381456,
+     1.311652,
+     1.03192
+    ],
+    [
+     -1.912835,
+     1.460439,
+     -0.648388
+    ],
+    [
+     0.00155,
+     1.190565,
+     1.741753
+    ],
+    [
+     -0.454833,
+     2.663162,
+     0.921472
+    ],
+    [
+     1.417431,
+     2.398744,
+     -0.254369
+    ],
+    [
+     0.460316,
+     1.368741,
+     -1.272245
+    ],
+    [
+     2.491034,
+     0.206829,
+     -0.851648
+    ],
+    [
+     2.529564,
+     0.697462,
+     0.827695
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1CCCCCCC1",
+   "formula": "C8H16",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.247 (pdf idx 273) Table 4.9; p.430 (pdf idx 456) sH data tables 430-431",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "cC8H14",
+   "title": "cis-cyclooctene",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -0.694192,
+     1.546997,
+     0.393214
+    ],
+    [
+     0.63188,
+     1.539129,
+     0.597704
+    ],
+    [
+     1.632159,
+     0.778337,
+     -0.223709
+    ],
+    [
+     1.741291,
+     -0.705344,
+     0.135509
+    ],
+    [
+     0.590489,
+     -1.595632,
+     -0.358861
+    ],
+    [
+     -0.712753,
+     -1.470992,
+     0.437452
+    ],
+    [
+     -1.807167,
+     -0.624502,
+     -0.227431
+    ],
+    [
+     -1.390421,
+     0.772451,
+     -0.684201
+    ],
+    [
+     -1.326375,
+     2.123432,
+     1.0656
+    ],
+    [
+     1.031825,
+     2.116582,
+     1.429319
+    ],
+    [
+     2.611188,
+     1.246155,
+     -0.056509
+    ],
+    [
+     1.435693,
+     0.899702,
+     -1.295035
+    ],
+    [
+     1.870575,
+     -0.827183,
+     1.218259
+    ],
+    [
+     2.663501,
+     -1.083539,
+     -0.325102
+    ],
+    [
+     0.93492,
+     -2.633151,
+     -0.252398
+    ],
+    [
+     0.418778,
+     -1.446141,
+     -1.430947
+    ],
+    [
+     -1.129945,
+     -2.478655,
+     0.566393
+    ],
+    [
+     -0.513442,
+     -1.107012,
+     1.4523
+    ],
+    [
+     -2.196017,
+     -1.167986,
+     -1.097953
+    ],
+    [
+     -2.645982,
+     -0.538875,
+     0.475526
+    ],
+    [
+     -0.769391,
+     0.700414,
+     -1.583567
+    ],
+    [
+     -2.281492,
+     1.331032,
+     -0.996182
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C1=C\\CCCCCC/1",
+   "formula": "C8H14",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; sH line with CH4 (Mehta & Sloan 1994); Sloan & Koh: p.83 (pdf idx 109) Table 2.7",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Mehta & Sloan, J. Chem. Eng. Data (1994); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1021/je00016a056",
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "Adamantane",
@@ -2752,13 +6819,436 @@
    "structure": "sH",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Mehta & Sloan, AIChE J. (1994); Mehta & Sloan, SPE J. (1999); Ripmeester et al., Nature (1987)",
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.12 (pdf idx 38) text; p.247 (pdf idx 273) Table 4.9; p.428 (pdf idx 454) sH data tables 428-429; p.207 (pdf idx 233) text",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
    "doi": [
-    "10.1002/aic.690400210",
-    "10.2118/53450-pa",
-    "10.1038/325135a0"
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "Adamantanone",
+   "title": "2-adamantanone",
+   "elements": [
+    "O",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
    ],
-   "evidence": "Mehta & Sloan (1999), abstract; Mehta & Sloan (1994, AIChE J.), abstract: methane + adamantane forms structure H"
+   "xyz": [
+    [
+     0.306723,
+     0.425678,
+     2.606245
+    ],
+    [
+     0.16516,
+     0.229214,
+     1.403376
+    ],
+    [
+     0.127675,
+     1.355017,
+     0.380355
+    ],
+    [
+     1.276114,
+     1.112499,
+     -0.607691
+    ],
+    [
+     1.11769,
+     -0.267127,
+     -1.278075
+    ],
+    [
+     -0.236125,
+     -0.3277,
+     -2.006367
+    ],
+    [
+     -1.386915,
+     -0.10651,
+     -1.009546
+    ],
+    [
+     -1.224702,
+     1.272874,
+     -0.33957
+    ],
+    [
+     -1.338503,
+     -1.199084,
+     0.077568
+    ],
+    [
+     0.011827,
+     -1.161413,
+     0.804998
+    ],
+    [
+     1.162314,
+     -1.359459,
+     -0.190553
+    ],
+    [
+     0.243651,
+     2.318893,
+     0.885555
+    ],
+    [
+     1.285283,
+     1.899984,
+     -1.370953
+    ],
+    [
+     2.239095,
+     1.158711,
+     -0.083881
+    ],
+    [
+     1.932312,
+     -0.42536,
+     -1.993528
+    ],
+    [
+     -0.271517,
+     0.435787,
+     -2.793149
+    ],
+    [
+     -0.351443,
+     -1.300347,
+     -2.500179
+    ],
+    [
+     -2.347537,
+     -0.150899,
+     -1.53467
+    ],
+    [
+     -1.295291,
+     2.065471,
+     -1.094282
+    ],
+    [
+     -2.041656,
+     1.433232,
+     0.375075
+    ],
+    [
+     -1.490989,
+     -2.185467,
+     -0.376942
+    ],
+    [
+     -2.155649,
+     -1.042905,
+     0.792918
+    ],
+    [
+     0.04883,
+     -1.91298,
+     1.599675
+    ],
+    [
+     2.125102,
+     -1.317424,
+     0.333961
+    ],
+    [
+     1.089584,
+     -2.350957,
+     -0.653614
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES O=C1C2CC3CC(C2)CC1C3",
+   "formula": "C10H14O",
+   "state": "solid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; Sloan & Koh: p.83 (pdf idx 109) Table 2.7",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "TMS",
+   "title": "tetramethylsilane",
+   "elements": [
+    "C",
+    "Si",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     0.690806,
+     -0.716704,
+     1.589246
+    ],
+    [
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    [
+     -1.050415,
+     1.502028,
+     0.396383
+    ],
+    [
+     -1.053793,
+     -1.290062,
+     -0.861301
+    ],
+    [
+     1.413402,
+     0.504739,
+     -1.124328
+    ],
+    [
+     -0.11837,
+     -1.018295,
+     2.260959
+    ],
+    [
+     1.307954,
+     -1.595635,
+     1.380608
+    ],
+    [
+     1.30991,
+     0.020729,
+     2.108691
+    ],
+    [
+     -1.882414,
+     1.229518,
+     1.052462
+    ],
+    [
+     -1.464098,
+     1.936621,
+     -0.518448
+    ],
+    [
+     -0.454134,
+     2.268543,
+     0.900192
+    ],
+    [
+     -0.459512,
+     -2.176508,
+     -1.102059
+    ],
+    [
+     -1.885836,
+     -1.599168,
+     -0.221709
+    ],
+    [
+     -1.467518,
+     -0.892066,
+     -1.792618
+    ],
+    [
+     2.040024,
+     -0.358181,
+     -1.368534
+    ],
+    [
+     2.041977,
+     1.258183,
+     -0.640451
+    ],
+    [
+     1.032014,
+     0.92626,
+     -2.059091
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C[Si](C)(C)C",
+   "formula": "C4H12Si",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; Sloan & Koh: p.83 (pdf idx 109) Table 2.7",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
+  },
+  {
+   "name": "TBME",
+   "title": "tert-butyl methyl ether",
+   "elements": [
+    "C",
+    "O",
+    "C",
+    "C",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     1.946789,
+     0.233219,
+     0.534929
+    ],
+    [
+     0.997283,
+     -0.266895,
+     -0.393842
+    ],
+    [
+     -0.388257,
+     -0.039492,
+     -0.094548
+    ],
+    [
+     -1.159224,
+     -0.681687,
+     -1.25684
+    ],
+    [
+     -0.717121,
+     1.457567,
+     -0.051496
+    ],
+    [
+     -0.80266,
+     -0.726651,
+     1.212078
+    ],
+    [
+     1.889643,
+     1.321261,
+     0.616986
+    ],
+    [
+     2.943842,
+     -0.020795,
+     0.16334
+    ],
+    [
+     1.828777,
+     -0.232893,
+     1.516074
+    ],
+    [
+     -0.867996,
+     -0.231612,
+     -2.213148
+    ],
+    [
+     -2.242257,
+     -0.570841,
+     -1.138548
+    ],
+    [
+     -0.927475,
+     -1.750408,
+     -1.334522
+    ],
+    [
+     -0.3321,
+     1.967176,
+     -0.941822
+    ],
+    [
+     -1.797473,
+     1.628268,
+     0.008401
+    ],
+    [
+     -0.259994,
+     1.945105,
+     0.816059
+    ],
+    [
+     -0.34574,
+     -0.244441,
+     2.082714
+    ],
+    [
+     -0.478588,
+     -1.773313,
+     1.222056
+    ],
+    [
+     -1.888507,
+     -0.69626,
+     1.353146
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES COC(C)(C)C",
+   "formula": "C5H12O",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "129Xe NMR of the double hydrate with Xe (Ripmeester & Ratcliffe 1990, Table I): sH; Sloan & Koh: p.83 (pdf idx 109) Table 2.7; p.431 (pdf idx 457) sH data table; p.436 (pdf idx 462) Fig. 6.33",
+   "reference": "Ripmeester & Ratcliffe, J. Phys. Chem. (1990); Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2007)",
+   "doi": [
+    "10.1021/j100388a006",
+    "10.1201/9781420008494"
+   ]
   },
   {
    "name": "Pinacolone",
@@ -2887,23 +7377,27 @@
    "structure": "sH",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Ohmura et al., J. Chem. Eng. Data (2003)",
+   "tier": "determined",
+   "evidence": "powder diffraction with CH4, sH, P6/mmm (Takeya 2006)",
+   "reference": "Takeya et al., J. Phys. Chem. B (2006)",
    "doi": [
-    "10.1021/je034086y"
-   ],
-   "evidence": "Ohmura et al. (2003), title: structure-H hydrates formed with methane and either pinacolone or pinacolyl alcohol"
+    "10.1021/jp060198v"
+   ]
   },
   {
-   "name": "BrCH",
-   "title": "bromocyclohexane",
+   "name": "PinacolylOH",
+   "title": "pinacolyl alcohol (3,3-dimethyl-2-butanol)",
    "elements": [
-    "Br",
+    "C",
+    "C",
+    "O",
     "C",
     "C",
     "C",
     "C",
-    "C",
-    "C",
+    "H",
+    "H",
+    "H",
     "H",
     "H",
     "H",
@@ -2918,118 +7412,136 @@
    ],
    "xyz": [
     [
-     0.924239,
-     -0.94183,
-     0.605008
+     1.914775,
+     -0.717259,
+     -0.202552
     ],
     [
-     0.435105,
-     0.236672,
-     -0.885138
+     0.791213,
+     0.290131,
+     -0.436259
     ],
     [
-     -0.863913,
-     -0.245168,
-     -1.526471
+     1.118936,
+     1.485406,
+     0.276758
     ],
     [
-     -2.10886,
-     0.090035,
-     -0.704855
+     -0.630415,
+     -0.190919,
+     -0.020014
     ],
     [
-     -2.155876,
-     1.566302,
-     -0.326356
+     -1.034955,
+     -1.448062,
+     -0.811165
     ],
     [
-     -0.889837,
-     1.999127,
-     0.404839
+     -0.71162,
+     -0.501791,
+     1.486474
     ],
     [
-     0.368161,
-     1.684364,
-     -0.404897
+     -1.652668,
+     0.923649,
+     -0.331994
     ],
     [
-     1.263495,
-     0.118627,
-     -1.592062
+     2.035506,
+     -0.945364,
+     0.861072
     ],
     [
-     -0.832062,
-     -1.324605,
-     -1.717099
+     2.87138,
+     -0.295299,
+     -0.531782
     ],
     [
-     -0.962655,
-     0.238705,
-     -2.507087
+     1.754884,
+     -1.648015,
+     -0.752466
     ],
     [
-     -2.134376,
-     -0.521961,
-     0.204405
+     0.778491,
+     0.550056,
+     -1.502308
     ],
     [
-     -3.005092,
-     -0.168452,
-     -1.280613
+     1.977625,
+     1.799867,
+     -0.053868
     ],
     [
-     -2.280008,
-     2.172197,
-     -1.232359
+     -0.94708,
+     -1.28026,
+     -1.890316
     ],
     [
-     -3.030012,
-     1.756592,
-     0.306533
+     -0.412532,
+     -2.310234,
+     -0.550806
     ],
     [
-     -0.933446,
-     3.07592,
-     0.605237
+     -2.074139,
+     -1.728026,
+     -0.602771
     ],
     [
-     -0.842365,
-     1.501435,
-     1.380541
+     -0.426671,
+     0.36483,
+     2.092647
     ],
     [
-     0.378556,
-     2.339156,
-     -1.286163
+     -1.731545,
+     -0.782469,
+     1.774427
     ],
     [
-     1.255909,
-     1.945333,
-     0.183609
+     -0.058314,
+     -1.335852,
+     1.762497
+    ],
+    [
+     -1.630928,
+     1.191344,
+     -1.394415
+    ],
+    [
+     -1.45082,
+     1.831392,
+     0.247111
+    ],
+    [
+     -2.673315,
+     0.603743,
+     -0.092242
     ]
    ],
-   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES BrC1CCCCC1",
-   "formula": "C6H11Br",
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C[C@H](O)C(C)(C)C",
+   "formula": "C6H14O",
    "state": "liquid",
    "structure": "sH",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Jin, Kida & Nagao, J. Phys. Chem. C (2013)",
+   "tier": "determined",
+   "evidence": "powder diffraction with CH4, sH, P6/mmm (Takeya 2006)",
+   "reference": "Takeya et al., J. Phys. Chem. B (2006)",
    "doi": [
-    "10.1021/jp403430z"
+    "10.1021/jp060198v"
    ],
-   "evidence": "Jin et al. (2013), abstract: new sH hydrates with the large guests bromocyclopentane and bromocyclohexane (PXRD, Raman)"
+   "note": "One enantiomer of the racemate."
   },
   {
-   "name": "BrCP",
-   "title": "bromocyclopentane",
+   "name": "MeTHF2",
+   "title": "2-methyltetrahydrofuran",
    "elements": [
-    "Br",
     "C",
     "C",
     "C",
     "C",
     "C",
+    "O",
+    "H",
     "H",
     "H",
     "H",
@@ -3042,92 +7554,515 @@
    ],
    "xyz": [
     [
-     0.277148,
-     -0.797358,
-     0.918886
+     2.0146,
+     0.663771,
+     0.224396
     ],
     [
-     0.15023,
-     -0.285262,
-     -0.959847
+     0.787034,
+     -0.056818,
+     -0.298281
     ],
     [
-     -1.273792,
-     0.10535,
-     -1.313617
+     0.153324,
+     -0.990326,
+     0.718578
     ],
     [
-     -1.402883,
-     1.567228,
-     -0.890863
+     -1.275527,
+     -1.0325,
+     0.238014
     ],
     [
-     0.018746,
-     2.126302,
-     -0.834513
+     -1.497352,
+     0.396684,
+     -0.209778
     ],
     [
-     0.947972,
-     0.979087,
-     -1.225549
+     -0.227108,
+     0.899221,
+     -0.650672
     ],
     [
-     0.510844,
-     -1.144666,
-     -1.53108
+     2.413669,
+     1.339139,
+     -0.539878
     ],
     [
-     -1.408592,
-     0.038191,
-     -2.400473
+     2.797982,
+     -0.044077,
+     0.510865
     ],
     [
-     -2.039247,
-     -0.523625,
-     -0.848234
+     1.766339,
+     1.285531,
+     1.091511
     ],
     [
-     -1.872205,
-     1.641834,
-     0.096903
+     1.042726,
+     -0.608337,
+     -1.211048
     ],
     [
-     -2.030908,
-     2.127697,
-     -1.591056
+     0.189945,
+     -0.558971,
+     1.726322
     ],
     [
-     0.242765,
-     2.473574,
-     0.180735
+     0.63085,
+     -1.973582,
+     0.748722
     ],
     [
-     0.143805,
-     2.98293,
-     -1.504856
+     -1.359511,
+     -1.71073,
+     -0.619434
     ],
     [
-     1.166551,
-     1.050897,
-     -2.298398
+     -1.9879,
+     -1.356192,
+     1.001247
     ],
     [
-     1.902526,
-     1.026527,
-     -0.691987
+     -2.226323,
+     0.474019,
+     -1.021308
+    ],
+    [
+     -1.832609,
+     1.024944,
+     0.622223
     ]
    ],
-   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES BrC1CCCC1",
-   "formula": "C5H9Br",
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C[C@H]1CCCO1",
+   "formula": "C5H10O",
    "state": "liquid",
    "structure": "sH",
    "cage": "LC",
    "help_gas": true,
-   "reference": "Jin, Kida & Nagao, J. Phys. Chem. C (2013)",
+   "tier": "determined",
+   "evidence": "powder diffraction with CH4, sH, P6/mmm (Takeya 2006)",
+   "reference": "Takeya et al., J. Phys. Chem. B (2006)",
    "doi": [
-    "10.1021/jp403430z"
+    "10.1021/jp060198v"
    ],
-   "evidence": "Jin et al. (2013), abstract: new sH hydrates with the large guests bromocyclopentane and bromocyclohexane (PXRD, Raman)"
+   "note": "One enantiomer of the racemate."
+  },
+  {
+   "name": "MeTHP3",
+   "title": "3-methyltetrahydropyran",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "O",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -2.378127,
+     0.652386,
+     0.265859
+    ],
+    [
+     -1.020154,
+     0.201441,
+     -0.260939
+    ],
+    [
+     0.013094,
+     1.330088,
+     -0.167553
+    ],
+    [
+     1.393977,
+     0.828716,
+     -0.578649
+    ],
+    [
+     1.755739,
+     -0.438334,
+     0.184022
+    ],
+    [
+     0.759068,
+     -1.442257,
+     -0.003554
+    ],
+    [
+     -0.517307,
+     -1.033818,
+     0.490646
+    ],
+    [
+     -2.741915,
+     1.52136,
+     -0.292384
+    ],
+    [
+     -3.119209,
+     -0.147146,
+     0.162713
+    ],
+    [
+     -2.323313,
+     0.928497,
+     1.324339
+    ],
+    [
+     -1.12696,
+     -0.06391,
+     -1.321317
+    ],
+    [
+     -0.281701,
+     2.170333,
+     -0.80686
+    ],
+    [
+     0.059651,
+     1.710667,
+     0.860822
+    ],
+    [
+     1.381008,
+     0.610078,
+     -1.65352
+    ],
+    [
+     2.147067,
+     1.604952,
+     -0.407428
+    ],
+    [
+     2.705292,
+     -0.837522,
+     -0.186304
+    ],
+    [
+     1.875765,
+     -0.238806,
+     1.255373
+    ],
+    [
+     -1.208089,
+     -1.871117,
+     0.3448
+    ],
+    [
+     -0.445866,
+     -0.851433,
+     1.569963
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C[C@H]1CCCOC1",
+   "formula": "C6H12O",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "powder diffraction with CH4, sH, P6/mmm (Takeya 2006)",
+   "reference": "Takeya et al., J. Phys. Chem. B (2006)",
+   "doi": [
+    "10.1021/jp060198v"
+   ],
+   "note": "One enantiomer of the racemate."
+  },
+  {
+   "name": "MCHone2",
+   "title": "2-methylcyclohexanone",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "O",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     -2.376954,
+     -0.214033,
+     0.191736
+    ],
+    [
+     -0.98956,
+     0.08604,
+     -0.366643
+    ],
+    [
+     -0.50959,
+     1.467655,
+     0.088546
+    ],
+    [
+     0.911565,
+     1.760851,
+     -0.390269
+    ],
+    [
+     1.88598,
+     0.693996,
+     0.10179
+    ],
+    [
+     1.465047,
+     -0.699413,
+     -0.341705
+    ],
+    [
+     0.028436,
+     -0.970802,
+     0.050801
+    ],
+    [
+     -0.291135,
+     -2.028426,
+     0.591672
+    ],
+    [
+     -3.097777,
+     0.547365,
+     -0.123806
+    ],
+    [
+     -2.738132,
+     -1.185689,
+     -0.162371
+    ],
+    [
+     -2.368276,
+     -0.24424,
+     1.286926
+    ],
+    [
+     -1.043028,
+     0.058895,
+     -1.462358
+    ],
+    [
+     -0.536168,
+     1.531795,
+     1.184202
+    ],
+    [
+     -1.185812,
+     2.241664,
+     -0.293434
+    ],
+    [
+     1.227045,
+     2.743596,
+     -0.022095
+    ],
+    [
+     0.93186,
+     1.805347,
+     -1.485933
+    ],
+    [
+     2.892635,
+     0.911606,
+     -0.272133
+    ],
+    [
+     1.934883,
+     0.729951,
+     1.197381
+    ],
+    [
+     1.547075,
+     -0.807205,
+     -1.428662
+    ],
+    [
+     2.112476,
+     -1.449847,
+     0.12394
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES C[C@H]1CCCCC1=O",
+   "formula": "C7H12O",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "powder diffraction with CH4, sH, P6/mmm (Takeya 2006)",
+   "reference": "Takeya et al., J. Phys. Chem. B (2006)",
+   "doi": [
+    "10.1021/jp060198v"
+   ],
+   "note": "One enantiomer of the racemate."
+  },
+  {
+   "name": "MCHone4",
+   "title": "4-methylcyclohexanone",
+   "elements": [
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "O",
+    "C",
+    "C",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H",
+    "H"
+   ],
+   "xyz": [
+    [
+     2.797626,
+     0.579493,
+     0.102653
+    ],
+    [
+     1.351623,
+     0.393091,
+     -0.353399
+    ],
+    [
+     0.925408,
+     -1.075448,
+     -0.212153
+    ],
+    [
+     -0.515573,
+     -1.291711,
+     -0.655704
+    ],
+    [
+     -1.441058,
+     -0.327345,
+     0.049895
+    ],
+    [
+     -2.513435,
+     -0.694598,
+     0.527562
+    ],
+    [
+     -1.042202,
+     1.130272,
+     0.024137
+    ],
+    [
+     0.409377,
+     1.297792,
+     0.454007
+    ],
+    [
+     2.921483,
+     0.310431,
+     1.157148
+    ],
+    [
+     3.474529,
+     -0.04643,
+     -0.488287
+    ],
+    [
+     3.111905,
+     1.621285,
+     -0.020166
+    ],
+    [
+     1.290389,
+     0.677014,
+     -1.41233
+    ],
+    [
+     1.031857,
+     -1.389304,
+     0.83455
+    ],
+    [
+     1.58601,
+     -1.7178,
+     -0.806404
+    ],
+    [
+     -0.620127,
+     -1.135618,
+     -1.734814
+    ],
+    [
+     -0.824734,
+     -2.317191,
+     -0.427936
+    ],
+    [
+     -1.194672,
+     1.506734,
+     -0.993116
+    ],
+    [
+     -1.696739,
+     1.69319,
+     0.697763
+    ],
+    [
+     0.702022,
+     2.34769,
+     0.334763
+    ],
+    [
+     0.499146,
+     1.060658,
+     1.522244
+    ]
+   ],
+   "source": "RDKit ETKDGv3 seed 7, 30 conformers, MMFF94, lowest energy; SMILES CC1CCC(=O)CC1",
+   "formula": "C7H12O",
+   "state": "liquid",
+   "structure": "sH",
+   "cage": "LC",
+   "help_gas": true,
+   "tier": "determined",
+   "evidence": "powder diffraction with CH4, sH, P6/mmm (Takeya 2006)",
+   "reference": "Takeya et al., J. Phys. Chem. B (2006)",
+   "doi": [
+    "10.1021/jp060198v"
+   ]
   }
  ]
 }

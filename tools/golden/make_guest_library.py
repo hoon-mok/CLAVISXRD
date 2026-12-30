@@ -35,7 +35,7 @@ OUT = ROOT / "fixtures/structures/guests.json"
 CATALOGUE = Path(__file__).resolve().parent / "guest_catalogue.json"
 MASS = {"C": 12.011, "F": 18.998403, "H": 1.00794, "Cl": 35.453, "N": 14.0067, "O": 15.999, "Xe": 131.293}
 # Masses the catalogue needs beside the first eight; kept apart so that "mass" of guests.json stays as it was.
-MORE_MASS = {"S": 32.065, "Br": 79.904}
+MORE_MASS = {"S": 32.065, "Ar": 39.948, "Kr": 83.798, "Si": 28.0855}
 SEED, CONFORMERS = 7, 30
 
 
@@ -147,7 +147,7 @@ def catalogue(kept: dict) -> list[dict]:
         else:
             raise SystemExit(f"{e['name']}: RDKit is needed to build it")
         row = {"name": e["name"], "title": e["title"], "elements": list(el), "xyz": centred(el, xyz), "source": source}
-        row |= {k: e[k] for k in ("formula", "state", "structure", "cage", "help_gas", "reference", "doi", "evidence") if k in e}
+        row |= {k: e[k] for k in ("formula", "state", "structure", "cage", "help_gas", "tier", "evidence", "reference", "doi", "lattice", "note") if k in e}
         rows.append(row)
     return rows
 
